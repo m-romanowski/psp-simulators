@@ -57,7 +57,7 @@ final class AutraPixWebhook {
     Map<String, AutraJson> envelope = new LinkedHashMap<>();
     envelope.put(AutraFields.EVENT_ID, AutraJson.text(eventId));
     envelope.put(AutraFields.EVENT_TYPE, AutraJson.text(event.eventType()));
-    envelope.put(AutraFields.OCCURRED_AT, AutraJson.text(CreatePixCheckout.asAutraWritesIt(now)));
+    envelope.put(AutraFields.OCCURRED_AT, AutraJson.text(AutraMoments.asAutraWritesIt(now)));
     envelope.put(AutraFields.USER_DOCUMENT, AutraJson.text(pix.documentId()));
     if (event == AutraPixEvent.FINANCIAL_TRANSACTION) {
       envelope.put(AutraFields.STATUS, AutraJson.text(pix.statusAt(now)));

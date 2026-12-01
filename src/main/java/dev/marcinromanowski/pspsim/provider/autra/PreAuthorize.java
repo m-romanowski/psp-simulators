@@ -116,7 +116,7 @@ final class PreAuthorize {
 
   private @Nullable AutraOperationResult theRefusalOf(
       AutraJson.JsonObject body, TestRunId testRunId, AutraMerchant merchant, boolean schema) {
-    Optional<String> documentId = textIn(body, AutraFields.DOCUMENT_ID);
+    Optional<String> documentId = AutraJsonFields.textIn(body, AutraFields.DOCUMENT_ID);
     if (documentId.isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
@@ -125,7 +125,8 @@ final class PreAuthorize {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
-    Optional<String> transactionalToken = textIn(body, AutraFields.TRANSACTIONAL_TOKEN);
+    Optional<String> transactionalToken =
+        AutraJsonFields.textIn(body, AutraFields.TRANSACTIONAL_TOKEN);
     if (transactionalToken.isEmpty() && schema) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
@@ -135,11 +136,11 @@ final class PreAuthorize {
       return AutraAnswers.refusedRequest(
           AutraErrors.BAD_REQUEST, THE_SESSION_TOKEN_NAMES_NO_SESSION);
     }
-    Optional<String> transactionType = textIn(body, AutraFields.TRANSACTION_TYPE);
+    Optional<String> transactionType = AutraJsonFields.textIn(body, AutraFields.TRANSACTION_TYPE);
     if (transactionType.isPresent() ? !AutraFields.CREDIT.equals(transactionType.get()) : schema) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, ONLY_CREDIT_IS_PRE_AUTHORIZED);
     }
-    if (textIn(body, AutraFields.CURRENCY).isEmpty()) {
+    if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, THE_CURRENCY_IS_REQUIRED);
     }
     Optional<String> amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT);
@@ -223,7 +224,7 @@ final class PreAuthorize {
         null,
         theSlugTokenIn(body),
         Amount.of(AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElse("")),
-        textIn(body, AutraFields.CURRENCY).orElse(null),
+        AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElse(null),
         AutraOperations.PRE_AUTHORIZATION,
         headers);
   }
@@ -238,7 +239,7 @@ final class PreAuthorize {
       @Nullable String orderId,
       String paymentId) {
     String amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElseThrow();
-    String currency = textIn(body, AutraFields.CURRENCY).orElseThrow();
+    String currency = AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElseThrow();
     int installments = theInstallmentsOrTheGuidesDefault(body);
     AutraPayment payment =
         stored(
@@ -299,7 +300,7 @@ final class PreAuthorize {
       String paymentId,
       String code) {
     String amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElseThrow();
-    String currency = textIn(body, AutraFields.CURRENCY).orElseThrow();
+    String currency = AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElseThrow();
     AutraPayment payment =
         stored(
             testRunId,
@@ -495,7 +496,7 @@ final class PreAuthorize {
   }
 
   static @Nullable String theOrderIn(AutraJson.JsonObject body) {
-    return textIn(body, AutraFields.ORDER_ID).orElse(null);
+    return AutraJsonFields.textIn(body, AutraFields.ORDER_ID).orElse(null);
   }
 
   static @Nullable String theSlugTokenIn(AutraJson.JsonObject body) {
@@ -516,10 +517,6 @@ final class PreAuthorize {
         .flatMap(tokenData -> tokenData.text(name))
         .filter(slug -> !slug.isBlank())
         .orElse(null);
-  }
-
-  static Optional<String> textIn(AutraJson.JsonObject body, String name) {
-    return body.text(name).filter(sent -> !sent.isBlank());
   }
 
   static @Nullable Integer theInstallmentsIn(AutraJson.JsonObject body) {

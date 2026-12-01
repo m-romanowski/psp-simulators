@@ -414,7 +414,7 @@ final class AutraReads {
         + " "
         + payment.currency()
         + " autra took at "
-        + CreatePixCheckout.asAutraWritesIt(payment.createdAt())
+        + AutraMoments.asAutraWritesIt(payment.createdAt())
         + ", which holds "
         + payment.nativeStatus()
         + (orderId == null ? "" : ", your order " + orderId);

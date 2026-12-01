@@ -9,8 +9,6 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,9 +51,6 @@ final class CreatePixCheckout {
   static final String THE_AMOUNT_MUST_BE_ABOVE_ZERO =
       "amount is required and must be a number above zero";
 
-  private static final DateTimeFormatter AS_AUTRA_WRITES_A_MOMENT =
-      DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).withZone(ZoneOffset.UTC);
-
   private final AutraPixPayments pixPayments;
   private final AutraSessions sessions;
   private final IdGenerator ids;
@@ -94,7 +89,7 @@ final class CreatePixCheckout {
 
   private @Nullable AutraOperationResult theRefusalOf(
       AutraJson.JsonObject body, TestRunId testRunId, AutraMerchant merchant) {
-    Optional<String> documentId = PreAuthorize.textIn(body, AutraFields.DOCUMENT_ID);
+    Optional<String> documentId = AutraJsonFields.textIn(body, AutraFields.DOCUMENT_ID);
     if (documentId.isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
@@ -104,7 +99,7 @@ final class CreatePixCheckout {
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
     Optional<String> transactionalToken =
-        PreAuthorize.textIn(body, AutraFields.TRANSACTIONAL_TOKEN);
+        AutraJsonFields.textIn(body, AutraFields.TRANSACTIONAL_TOKEN);
     if (transactionalToken.isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
@@ -112,7 +107,7 @@ final class CreatePixCheckout {
     if (sessions.session(testRunId, transactionalToken.get()).isEmpty()) {
       return theSessionExpiredBetweenTheSteps();
     }
-    if (PreAuthorize.textIn(body, AutraFields.CURRENCY).isEmpty()) {
+    if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, THE_CURRENCY_IS_REQUIRED);
     }
     Optional<String> amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT);
@@ -160,7 +155,7 @@ final class CreatePixCheckout {
         null,
         null,
         Amount.of(AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElse("")),
-        PreAuthorize.textIn(body, AutraFields.CURRENCY).orElse(null),
+        AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElse(null),
         AutraOperations.PIX_CHECKOUT,
         headers);
   }
@@ -173,7 +168,7 @@ final class CreatePixCheckout {
       ObjectOrigin askedBy,
       String pixId) {
     String amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElseThrow();
-    String currency = PreAuthorize.textIn(body, AutraFields.CURRENCY).orElseThrow();
+    String currency = AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElseThrow();
     Instant expiresAt = now.plus(THE_QR_LIVES_FOR);
     AutraPixPayment pix =
         new AutraPixPayment(
@@ -182,7 +177,7 @@ final class CreatePixCheckout {
             merchant.accountId(),
             merchant.documentId(),
             PreAuthorize.theOrderIn(body),
-            PreAuthorize.textIn(body, AutraFields.DESCRIPTION).orElse(null),
+            AutraJsonFields.textIn(body, AutraFields.DESCRIPTION).orElse(null),
             Amount.of(amount),
             currency,
             AutraStatus.PENDING,
@@ -204,7 +199,7 @@ final class CreatePixCheckout {
     answer.put(AutraFields.QR_CODE, AutraJson.text(pix.qrCode()));
     answer.put(AutraFields.AMOUNT, AutraJson.number(amount));
     answer.put(AutraFields.CURRENCY, AutraJson.text(currency));
-    answer.put(AutraFields.EXPIRES_AT, AutraJson.text(asAutraWritesIt(expiresAt)));
+    answer.put(AutraFields.EXPIRES_AT, AutraJson.text(AutraMoments.asAutraWritesIt(expiresAt)));
     return AutraOperationResult.succeeded(
         pixId, AutraBody.of(AutraAnswers.OK, AutraJson.object(answer)));
   }
@@ -219,10 +214,6 @@ final class CreatePixCheckout {
 
   static String theQrCodeOf(String pixId) {
     return THE_PUBLISHED_QR_PREFIX + pixId;
-  }
-
-  static String asAutraWritesIt(Instant at) {
-    return AS_AUTRA_WRITES_A_MOMENT.format(at);
   }
 
   private String aPixIdNothingOfThisRunHolds(TestRunId testRunId) {

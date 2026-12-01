@@ -54,7 +54,7 @@ final class OpenCardSession {
           AutraErrors.INVALID_JSON, A_BODY_THIS_ENDPOINT_CANNOT_READ);
     }
     AutraJson.JsonObject body = parsed.get();
-    Optional<String> documentId = PreAuthorize.textIn(body, AutraFields.DOCUMENT_ID);
+    Optional<String> documentId = AutraJsonFields.textIn(body, AutraFields.DOCUMENT_ID);
     if (documentId.isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
@@ -106,8 +106,7 @@ final class OpenCardSession {
         AutraJson.text(
             AutraCardPage.urlFor(publicBaseUrl, session.cardSessionId(), session.pageToken())));
     answer.put(
-        AutraFields.EXPIRES_AT,
-        AutraJson.text(CreatePixCheckout.asAutraWritesIt(session.expiresAt())));
+        AutraFields.EXPIRES_AT, AutraJson.text(AutraMoments.asAutraWritesIt(session.expiresAt())));
     return AutraOperationResult.succeeded(
         session.cardSessionId(), AutraBody.of(AutraAnswers.OK, AutraJson.object(answer)));
   }
@@ -128,7 +127,7 @@ final class OpenCardSession {
               cardSessionId,
               merchant.accountId(),
               merchant.documentId(),
-              PreAuthorize.textIn(body, AutraFields.NICKNAME).orElse(null),
+              AutraJsonFields.textIn(body, AutraFields.NICKNAME).orElse(null),
               AutraStatus.PENDING,
               pageToken,
               null,

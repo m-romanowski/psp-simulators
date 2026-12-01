@@ -669,7 +669,7 @@ final class AutraProvider implements SimulatorProvider {
     Map<String, String> related = new LinkedHashMap<>();
     related.put("merchantId", session.accountId());
     related.put(AutraFields.DOCUMENT_ID, session.documentId());
-    related.put(AutraFields.EXPIRES_AT, CreatePixCheckout.asAutraWritesIt(session.expiresAt()));
+    related.put(AutraFields.EXPIRES_AT, AutraMoments.asAutraWritesIt(session.expiresAt()));
     String nickname = session.nickname();
     if (nickname != null) {
       related.put(AutraFields.NICKNAME, nickname);
@@ -698,7 +698,7 @@ final class AutraProvider implements SimulatorProvider {
     related.put("merchantId", pix.accountId());
     related.put(AutraFields.DOCUMENT_ID, pix.documentId());
     related.put(AutraFields.QR_CODE, pix.qrCode());
-    related.put(AutraFields.EXPIRES_AT, CreatePixCheckout.asAutraWritesIt(pix.expiresAt()));
+    related.put(AutraFields.EXPIRES_AT, AutraMoments.asAutraWritesIt(pix.expiresAt()));
     related.put(AutraFields.SLUG, pix.slug());
     related.put(AutraFields.MUID, pix.muid());
     String orderId = pix.orderId();
@@ -722,7 +722,7 @@ final class AutraProvider implements SimulatorProvider {
     related.put(AutraFields.TRANSACTION_METHOD, payment.transactionMethod());
     related.put(AutraFields.REFUNDED_AMOUNT, payment.refundedAmount());
     related.put(AutraFields.INSTALLMENTS, Integer.toString(payment.installments()));
-    related.put(AutraFields.CREATED_AT, CreatePixCheckout.asAutraWritesIt(payment.createdAt()));
+    related.put(AutraFields.CREATED_AT, AutraMoments.asAutraWritesIt(payment.createdAt()));
     related.put(
         AutraFields.VOID_RETRYABLE, Boolean.toString(AutraPaymentRead.isWorthAVoidNow(payment)));
     related.put(AutraFields.AUTHORIZATION_CODE, payment.authorizationCode());
@@ -750,7 +750,7 @@ final class AutraProvider implements SimulatorProvider {
             + " "
             + event.amount().value()
             + " "
-            + CreatePixCheckout.asAutraWritesIt(event.at());
+            + AutraMoments.asAutraWritesIt(event.at());
     if (!event.reportsARefusal()) {
       return happened;
     }

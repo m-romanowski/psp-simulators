@@ -122,7 +122,7 @@ final class ChargeStoredCard {
 
   private @Nullable AutraOperationResult theRefusalOf(
       AutraJson.JsonObject body, TestRunId testRunId, AutraMerchant merchant) {
-    Optional<String> documentId = PreAuthorize.textIn(body, AutraFields.DOCUMENT_ID);
+    Optional<String> documentId = AutraJsonFields.textIn(body, AutraFields.DOCUMENT_ID);
     if (documentId.isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
@@ -132,7 +132,7 @@ final class ChargeStoredCard {
           merchant.merchantNotFoundStatus(), PreAuthorize.NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
     Optional<String> transactionalToken =
-        PreAuthorize.textIn(body, AutraFields.TRANSACTIONAL_TOKEN);
+        AutraJsonFields.textIn(body, AutraFields.TRANSACTIONAL_TOKEN);
     if (transactionalToken.isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
@@ -141,11 +141,11 @@ final class ChargeStoredCard {
       return AutraAnswers.refusedRequest(
           AutraErrors.BAD_REQUEST, THE_SESSION_TOKEN_NAMES_NO_SESSION);
     }
-    Optional<String> transactionType = PreAuthorize.textIn(body, AutraFields.TRANSACTION_TYPE);
+    Optional<String> transactionType = AutraJsonFields.textIn(body, AutraFields.TRANSACTION_TYPE);
     if (transactionType.filter(ChargeStoredCard::isACardProduct).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, ONLY_CREDIT_OR_DEBIT_IS_SOLD);
     }
-    if (PreAuthorize.textIn(body, AutraFields.CURRENCY).isEmpty()) {
+    if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, THE_CURRENCY_IS_REQUIRED);
     }
     Optional<String> amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT);
@@ -234,7 +234,7 @@ final class ChargeStoredCard {
         null,
         PreAuthorize.theSlugTokenIn(body),
         Amount.of(AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElse("")),
-        PreAuthorize.textIn(body, AutraFields.CURRENCY).orElse(null),
+        AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElse(null),
         AutraOperations.SALE,
         headers);
   }
@@ -249,7 +249,7 @@ final class ChargeStoredCard {
       @Nullable String orderId,
       String paymentId) {
     String amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElseThrow();
-    String currency = PreAuthorize.textIn(body, AutraFields.CURRENCY).orElseThrow();
+    String currency = AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElseThrow();
     AutraPayment payment =
         stored(
             body,
@@ -307,7 +307,7 @@ final class ChargeStoredCard {
       String paymentId,
       String code) {
     String amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElseThrow();
-    String currency = PreAuthorize.textIn(body, AutraFields.CURRENCY).orElseThrow();
+    String currency = AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElseThrow();
     stored(
         body,
         testRunId,
@@ -401,7 +401,7 @@ final class ChargeStoredCard {
             merchant.documentId(),
             orderId,
             AutraTimeline.SALE,
-            PreAuthorize.textIn(body, AutraFields.TRANSACTION_TYPE).orElseThrow(),
+            AutraJsonFields.textIn(body, AutraFields.TRANSACTION_TYPE).orElseThrow(),
             Amount.of(amount),
             currency,
             PreAuthorize.theInstallmentsOrTheGuidesDefault(body),

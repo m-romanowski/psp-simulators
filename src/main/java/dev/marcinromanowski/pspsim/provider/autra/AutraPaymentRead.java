@@ -48,11 +48,9 @@ final class AutraPaymentRead {
       answer.put(AutraFields.ERRORS, AutraJson.array(refusals));
     }
     answer.put(
-        AutraFields.CREATED_AT,
-        AutraJson.text(CreatePixCheckout.asAutraWritesIt(payment.createdAt())));
+        AutraFields.CREATED_AT, AutraJson.text(AutraMoments.asAutraWritesIt(payment.createdAt())));
     answer.put(
-        AutraFields.UPDATED_AT,
-        AutraJson.text(CreatePixCheckout.asAutraWritesIt(payment.updatedAt())));
+        AutraFields.UPDATED_AT, AutraJson.text(AutraMoments.asAutraWritesIt(payment.updatedAt())));
     return answer;
   }
 
@@ -85,7 +83,7 @@ final class AutraPaymentRead {
     member.put(AutraFields.TYPE, AutraJson.text(event.type()));
     member.put(AutraFields.STATUS, AutraJson.text(event.status()));
     member.put(AutraFields.AMOUNT, AutraJson.numberOrText(event.amount().value()));
-    member.put(AutraFields.AT, AutraJson.text(CreatePixCheckout.asAutraWritesIt(event.at())));
+    member.put(AutraFields.AT, AutraJson.text(AutraMoments.asAutraWritesIt(event.at())));
     if (event.reportsARefusal()) {
       member.put(AutraFields.ERROR_CODE, AutraJson.text(event.theCodeItWasRefusedWith()));
       member.put(AutraFields.MSG, AutraJson.text(event.theMessageItWasRefusedWith()));
