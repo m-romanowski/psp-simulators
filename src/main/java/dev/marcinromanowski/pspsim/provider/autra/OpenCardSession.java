@@ -64,7 +64,7 @@ final class OpenCardSession {
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
     String cardSessionId = AutraIdentifiers.uuidOf(ids);
-    return AutraOperationResult.decidedBy(
+    return AutraAcquiringScenarios.decidedBy(
         scenarios.decide(requestOf(headers, testRunId, merchant, cardSessionId)),
         () -> opened(body, testRunId, merchant, now, askedBy, cardSessionId),
         code -> declined(merchant, code));

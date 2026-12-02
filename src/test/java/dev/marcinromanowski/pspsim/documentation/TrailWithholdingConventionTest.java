@@ -52,7 +52,7 @@ class TrailWithholdingConventionTest {
 
   private static final List<String> THE_CLASSES_THAT_ANSWER_A_CLIENT =
       List.of(
-          "dev.marcinromanowski.pspsim.provider.autra.AutraApi",
+          "dev.marcinromanowski.pspsim.provider.autra.AutraApiExecution",
           "dev.marcinromanowski.pspsim.provider.autra.PayerOnTheHostedCardPage",
           "dev.marcinromanowski.pspsim.provider.azericard.AzericardGateway",
           "dev.marcinromanowski.pspsim.provider.azericard.AzericardPayerCheckout",

@@ -160,7 +160,7 @@ final class ReverseOrRelease {
     if (decision instanceof ScenarioDecision.Preempt preempted) {
       return AutraOperationResult.answeredInsteadOf(preempted.scenarioId(), preempted.answer());
     }
-    return AutraOperationResult.decidedBy(
+    return AutraAcquiringScenarios.decidedBy(
         decision,
         () -> reversed(call, testRunId, merchant, payment, amount, inFull, now),
         code -> declined(call, testRunId, merchant, payment, now, code));

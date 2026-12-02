@@ -4,9 +4,6 @@ import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.fault.FaultedDelivery;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
-import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDecision;
-import java.util.function.Function;
-import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
 record AutraOperationResult(
@@ -32,23 +29,6 @@ record AutraOperationResult(
         null,
         null,
         body);
-  }
-
-  static AutraOperationResult decidedBy(
-      ScenarioDecision decision,
-      Supplier<AutraOperationResult> operation,
-      Function<String, AutraOperationResult> decline) {
-    return switch (decision) {
-      case ScenarioDecision.NoScenario _ -> operation.get();
-      case ScenarioDecision.Proceed matched -> operation.get().proceededUnder(matched.scenarioId());
-      case ScenarioDecision.Disrupt disrupted ->
-          operation.get().faultedBy(disrupted.scenarioId(), disrupted.fault());
-      case ScenarioDecision.Preempt preempted ->
-          answeredInsteadOf(preempted.scenarioId(), preempted.answer());
-      case ScenarioDecision.Fail declined ->
-          decline.apply(declined.providerCode()).declinedBy(declined.scenarioId());
-      case ScenarioDecision.Pend pending -> throw pending.theOperationAnswersNoProcessingState();
-    };
   }
 
   static AutraOperationResult answeredInsteadOf(String scenarioId, FaultedDelivery answer) {

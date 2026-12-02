@@ -123,7 +123,7 @@ final class CaptureHold {
     if (decision instanceof ScenarioDecision.Preempt preempted) {
       return AutraOperationResult.answeredInsteadOf(preempted.scenarioId(), preempted.answer());
     }
-    return AutraOperationResult.decidedBy(
+    return AutraAcquiringScenarios.decidedBy(
         decision,
         () -> captured(call, testRunId, merchant, payment, amount, now),
         code -> declined(call, testRunId, merchant, payment, now, code));

@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.AuditTrail;
 import dev.marcinromanowski.pspsim.kernel.clock.SimulatorClock;
 import dev.marcinromanowski.pspsim.kernel.credentials.ProviderAccounts;
 import dev.marcinromanowski.pspsim.kernel.fault.DelayedDeliveries;
+import dev.marcinromanowski.pspsim.kernel.fault.FaultDelayCeiling;
 import dev.marcinromanowski.pspsim.kernel.fixture.PaymentMethodFixtures;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
@@ -192,7 +193,7 @@ public class AutraModule {
   }
 
   @Bean
-  AutraApi autraApi(
+  AutraApiExecution autraApiExecution(
       AutraMerchants merchants,
       AutraSessions sessions,
       TestRuns testRuns,
@@ -200,6 +201,27 @@ public class AutraModule {
       SimulatorClock clock,
       IdGenerator ids,
       IssueAccessToken issueAccessToken,
+      @Value("${simulator.default-test-run-id}") String defaultTestRunId) {
+    return new AutraApiExecution(
+        merchants,
+        sessions,
+        testRuns,
+        audit,
+        clock,
+        ids,
+        TestRunId.of(defaultTestRunId),
+        issueAccessToken);
+  }
+
+  @Bean
+  AutraHttpResponses autraHttpResponses(
+      DelayedDeliveries delays, FaultDelayCeiling faultDelayCeiling) {
+    return new AutraHttpResponses(delays, faultDelayCeiling);
+  }
+
+  @Bean
+  AutraApi autraApi(
+      AutraApiExecution execution,
       OpenAcquiringSession openAcquiringSession,
       OpenCardSession openCardSession,
       ChargeStoredCard chargeStoredCard,
@@ -208,17 +230,9 @@ public class AutraModule {
       ReverseOrRelease reverseOrRelease,
       CreatePixCheckout createPixCheckout,
       LookUpPayment lookUpPayment,
-      ListPayments listPayments,
-      @Value("${simulator.default-test-run-id}") String defaultTestRunId) {
+      ListPayments listPayments) {
     return new AutraApi(
-        merchants,
-        sessions,
-        testRuns,
-        audit,
-        clock,
-        ids,
-        TestRunId.of(defaultTestRunId),
-        issueAccessToken,
+        execution,
         openAcquiringSession,
         openCardSession,
         chargeStoredCard,

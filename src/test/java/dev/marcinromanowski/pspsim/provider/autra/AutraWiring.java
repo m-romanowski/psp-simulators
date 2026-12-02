@@ -106,14 +106,15 @@ final class AutraWiring {
       AutraDoubles.Runs runs) {
     IdGenerator ids = new AutraDoubles.CountingIds();
     return new AutraApi(
-        merchants,
-        sessions,
-        runs,
-        audit,
-        AutraDoubles.clockAt(now),
-        ids,
-        defaultRun,
-        new IssueAccessToken(sessions, ids),
+        new AutraApiExecution(
+            merchants,
+            sessions,
+            runs,
+            audit,
+            AutraDoubles.clockAt(now),
+            ids,
+            defaultRun,
+            new IssueAccessToken(sessions, ids)),
         new OpenAcquiringSession(sessions, ids, scenarios),
         new OpenCardSession(cardSessions, ids, scenarios, PUBLIC_BASE_URL),
         new ChargeStoredCard(
