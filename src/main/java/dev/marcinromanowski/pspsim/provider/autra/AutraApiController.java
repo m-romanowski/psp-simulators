@@ -21,12 +21,6 @@ class AutraApiController {
 
   static final String OF_A_PAYMENT = PAYMENTS + "/{paymentId}";
 
-  static final String PIX = "/v1/acquiring/pix";
-
-  static final String PIX_INITIALIZE = PIX + "/initialize";
-
-  static final String PIX_CHECKOUT = PIX + "/checkout";
-
   private final AutraApi api;
   private final AutraHttpResponses responses;
 
@@ -63,16 +57,6 @@ class AutraApiController {
   @PostMapping(INITIALIZE)
   Object initialize(HttpServletRequest request) {
     return responses.delivered(api.initialize(AutraWireRequest.callOf(request)));
-  }
-
-  @PostMapping(PIX_INITIALIZE)
-  Object pixInitialize(HttpServletRequest request) {
-    return responses.delivered(api.pixInitialize(AutraWireRequest.callOf(request)));
-  }
-
-  @PostMapping(PIX_CHECKOUT)
-  Object pixCheckout(HttpServletRequest request) {
-    return responses.delivered(api.pixCheckout(AutraWireRequest.callOf(request)));
   }
 
   @PostMapping(PRE_AUTHORIZATION)

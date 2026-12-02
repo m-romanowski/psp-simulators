@@ -267,6 +267,11 @@ record AutraMerchant(
     };
   }
 
+  AutraAcquiringAccount acquiringAccount() {
+    return new AutraAcquiringAccount(
+        accountId, documentId, merchantNotFoundStatus, authorizerRejectedMessage);
+  }
+
   DisclosedAccount disclosure() {
     Map<String, List<String>> disclosed = new LinkedHashMap<>();
     disclosed.put(CLIENT_ID_PROPERTY, List.of(clientId));

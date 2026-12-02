@@ -88,16 +88,18 @@ class AutraSynthesizedRequestTest {
   @Test
   void a_pix_started_from_a_screen_is_posted_to_the_pix_checkout_route() {
     AutraApiCall call =
-        AutraOrigination.pixCallOf(pixOrigination("99.90", null, null), MERCHANT, "a-session");
+        PixCheckoutOrigination.callOf(
+            pixOrigination("99.90", null, null), MERCHANT.acquiringAccount(), "a-session");
 
     assertThat(call.method()).isEqualTo(AutraOrigination.WIRE_METHOD);
-    assertThat(call.path()).isEqualTo(AutraApiController.PIX_CHECKOUT);
+    assertThat(call.path()).isEqualTo(AutraPixCheckout.CHECKOUT_PATH);
   }
 
   @Test
   void a_pix_started_from_a_screen_carries_the_four_fields_the_checkout_requires_and_no_card() {
     AutraApiCall call =
-        AutraOrigination.pixCallOf(pixOrigination("99.90", null, null), MERCHANT, "a-session");
+        PixCheckoutOrigination.callOf(
+            pixOrigination("99.90", null, null), MERCHANT.acquiringAccount(), "a-session");
 
     AutraJson.JsonObject body = call.body().orElseThrow();
     assertThat(body.text(AutraFields.TRANSACTIONAL_TOKEN)).contains("a-session");
@@ -113,12 +115,15 @@ class AutraSynthesizedRequestTest {
   void
       a_pix_started_with_a_description_and_an_order_carries_both_and_one_without_carries_neither() {
     AutraJson.JsonObject both =
-        AutraOrigination.pixCallOf(
-                pixOrigination("99.90", "Pedido #1234", "pedido-1"), MERCHANT, "a-session")
+        PixCheckoutOrigination.callOf(
+                pixOrigination("99.90", "Pedido #1234", "pedido-1"),
+                MERCHANT.acquiringAccount(),
+                "a-session")
             .body()
             .orElseThrow();
     AutraJson.JsonObject neither =
-        AutraOrigination.pixCallOf(pixOrigination("99.90", null, null), MERCHANT, "a-session")
+        PixCheckoutOrigination.callOf(
+                pixOrigination("99.90", null, null), MERCHANT.acquiringAccount(), "a-session")
             .body()
             .orElseThrow();
 
@@ -219,7 +224,7 @@ class AutraSynthesizedRequestTest {
       values.put(AutraFields.ORDER_ID, orderId);
     }
     return OriginationRequest.of(
-        RUN, ACCOUNT, AutraOrigination.A_PIX, values, ObjectOrigin.CONTROL_API);
+        RUN, ACCOUNT, AutraPixCheckout.origination().name(), values, ObjectOrigin.CONTROL_API);
   }
 
   private static ObjectActionRequest action(ObjectAction action, String amount) {
@@ -264,7 +269,8 @@ class AutraSynthesizedRequestTest {
   @Test
   void an_amount_a_tester_typed_that_is_no_number_still_reaches_autra_as_a_body_it_can_read() {
     AutraJson.JsonObject pix =
-        AutraOrigination.pixCallOf(pixOrigination("abc", null, null), MERCHANT, "a-session")
+        PixCheckoutOrigination.callOf(
+                pixOrigination("abc", null, null), MERCHANT.acquiringAccount(), "a-session")
             .body()
             .orElseThrow();
     AutraJson.JsonObject hold =

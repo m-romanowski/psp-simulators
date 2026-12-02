@@ -121,19 +121,55 @@ public class AutraModule {
   }
 
   @Bean
+  PixCheckoutAccounts autraPixCheckoutAccounts(AutraMerchants merchants) {
+    return new AutraPixCheckoutAccounts(merchants);
+  }
+
+  @Bean
+  PixCheckoutSessions autraPixCheckoutSessions(AutraSessions sessions, OpenAcquiringSession open) {
+    return new AutraPixCheckoutSessions(sessions, open);
+  }
+
+  @Bean
+  PixCheckoutCallbackConfiguration autraPixCheckoutCallbackConfiguration(
+      AutraMerchants merchants, ProviderAccounts accounts) {
+    return new AutraPixCheckoutCallbackSettings(merchants, accounts);
+  }
+
+  @Bean
+  AutraPixCheckout autraPixCheckout(
+      PixCheckoutAccounts accounts,
+      PixCheckoutSessions sessions,
+      AutraPixPayments payments,
+      CreatePixCheckout checkout,
+      CompletePixPayment completion,
+      SettlePixPayment settlement,
+      AutraCallbacks callbacks,
+      SimulatorClock clock) {
+    return new AutraPixCheckout(
+        sessions,
+        checkout,
+        new PixCheckoutOrigination(accounts, sessions, checkout, clock),
+        new PixCheckoutReads(payments),
+        payments,
+        completion,
+        settlement,
+        callbacks);
+  }
+
+  @Bean
   AutraCallbacks autraCallbacks(
       AutraPixPayments pixPayments,
-      AutraMerchants merchants,
-      ProviderAccounts accounts,
+      PixCheckoutCallbackConfiguration configuration,
       WebhookDispatcher dispatcher,
       IdGenerator ids) {
-    return new AutraCallbacks(pixPayments, merchants, accounts, dispatcher, ids);
+    return new AutraCallbacks(pixPayments, configuration, dispatcher, ids);
   }
 
   @Bean
   CreatePixCheckout autraCreatePixCheckout(
       AutraPixPayments pixPayments,
-      AutraSessions sessions,
+      PixCheckoutSessions sessions,
       IdGenerator ids,
       ScenarioEngine scenarios) {
     return new CreatePixCheckout(pixPayments, sessions, ids, scenarios);
@@ -228,7 +264,7 @@ public class AutraModule {
       PreAuthorize preAuthorize,
       CaptureHold captureHold,
       ReverseOrRelease reverseOrRelease,
-      CreatePixCheckout createPixCheckout,
+      AutraPixCheckout pixCheckout,
       LookUpPayment lookUpPayment,
       ListPayments listPayments) {
     return new AutraApi(
@@ -239,7 +275,7 @@ public class AutraModule {
         preAuthorize,
         captureHold,
         reverseOrRelease,
-        createPixCheckout,
+        pixCheckout,
         lookUpPayment,
         listPayments);
   }
@@ -249,7 +285,7 @@ public class AutraModule {
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
-      AutraPixPayments pixPayments,
+      AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
       PaymentMethodFixtures fixtures,
@@ -263,18 +299,14 @@ public class AutraModule {
       PreAuthorize preAuthorize,
       CaptureHold captureHold,
       ReverseOrRelease reverseOrRelease,
-      CreatePixCheckout createPixCheckout,
       LookUpPayment lookUpPayment,
       ListPayments listPayments,
-      CompletePixPayment completePixPayment,
-      SettlePixPayment settlePixPayment,
-      AutraCallbacks callbacks,
       WebhookDispatcher callbackDeliveries) {
     return new AutraProvider(
         merchants,
         sessions,
         payments,
-        pixPayments,
+        pixCheckout,
         cardSessions,
         audit,
         fixtures,
@@ -288,12 +320,8 @@ public class AutraModule {
         preAuthorize,
         captureHold,
         reverseOrRelease,
-        createPixCheckout,
         lookUpPayment,
         listPayments,
-        completePixPayment,
-        settlePixPayment,
-        callbacks,
         callbackDeliveries);
   }
 }

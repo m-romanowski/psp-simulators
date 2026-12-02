@@ -20,7 +20,7 @@ enum AutraSessionKind {
   PIX {
     @Override
     String operation() {
-      return AutraOperations.PIX_INITIALIZE;
+      return AutraPixCheckout.initializeOperation().name();
     }
 
     @Override

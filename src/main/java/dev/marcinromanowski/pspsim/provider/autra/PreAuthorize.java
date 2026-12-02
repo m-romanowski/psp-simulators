@@ -103,7 +103,7 @@ final class PreAuthorize {
     if (refused != null) {
       return refused;
     }
-    String orderId = theOrderIn(body);
+    String orderId = AutraOrders.theOrderIn(body);
     if (orderId != null) {
       AutraOrderClaim claim =
           payments.claimOrder(testRunId, merchant.accountId(), merchant.documentId(), orderId, now);
@@ -325,14 +325,15 @@ final class PreAuthorize {
             AutraStatus.DECLINED,
             Amount.of(amount),
             code,
-            AutraDeclineMessages.of(code, merchant),
+            AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage()),
             now));
     AutraOperationResult result =
         AutraOperationResult.failed(
             AutraRefusals.aDeclinedPreAuthorization(),
             AutraBody.of(
                 AutraAnswers.UNPROCESSABLE,
-                AutraErrors.envelope(code, AutraDeclineMessages.of(code, merchant))));
+                AutraErrors.envelope(
+                    code, AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage()))));
     record(
         call,
         testRunId,
@@ -493,10 +494,6 @@ final class PreAuthorize {
     }
     throw new IllegalStateException(
         "no Autra paymentID could be claimed in " + PAYMENT_ID_ATTEMPTS + " attempts");
-  }
-
-  static @Nullable String theOrderIn(AutraJson.JsonObject body) {
-    return AutraJsonFields.textIn(body, AutraFields.ORDER_ID).orElse(null);
   }
 
   static @Nullable String theSlugTokenIn(AutraJson.JsonObject body) {

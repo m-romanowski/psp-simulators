@@ -238,11 +238,12 @@ class AutraPixMoveIntegrationTest extends PostgresBackedTest {
             pixPayments,
             new AutraCallbacks(
                 pixPayments,
-                new AutraDoubles.Merchants()
-                    .with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, Map.of())),
-                new AutraDoubles.Accounts()
-                    .callingBack(RUN, ACCOUNT, TARGET)
-                    .callingBack(RUN, ACCOUNT, TARGET + "/second"),
+                new AutraPixCheckoutCallbackSettings(
+                    new AutraDoubles.Merchants()
+                        .with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, Map.of())),
+                    new AutraDoubles.Accounts()
+                        .callingBack(RUN, ACCOUNT, TARGET)
+                        .callingBack(RUN, ACCOUNT, TARGET + "/second")),
                 afterItsCommit,
                 new AutraDoubles.CountingIds()),
             unitOfWork);
@@ -272,8 +273,10 @@ class AutraPixMoveIntegrationTest extends PostgresBackedTest {
             OutsideAnyUnitOfWork.RUNS_AT_ONCE);
     return new AutraCallbacks(
         pixPayments,
-        new AutraDoubles.Merchants().with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, Map.of())),
-        new AutraDoubles.Accounts().callingBack(RUN, ACCOUNT, TARGET),
+        new AutraPixCheckoutCallbackSettings(
+            new AutraDoubles.Merchants()
+                .with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, Map.of())),
+            new AutraDoubles.Accounts().callingBack(RUN, ACCOUNT, TARGET)),
         dispatcher,
         new AutraDoubles.CountingIds());
   }

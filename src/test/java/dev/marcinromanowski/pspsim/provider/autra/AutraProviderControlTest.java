@@ -65,6 +65,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderFixtureRejectedException;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectPage;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOriginationFields;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderPairing;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderPaymentMethodFields;
@@ -158,14 +159,25 @@ class AutraProviderControlTest {
 
   private final AutraCallbacks callbacks =
       new AutraCallbacks(
-          pixPayments, merchants, accounts, callbackDeliveries, new AutraDoubles.CountingIds());
+          pixPayments,
+          new AutraPixCheckoutCallbackSettings(merchants, accounts),
+          callbackDeliveries,
+          new AutraDoubles.CountingIds());
 
   private final SimulatorProvider provider =
       new AutraProvider(
           merchants,
           sessions,
           payments,
-          pixPayments,
+          AutraWiring.pixCheckout(
+              merchants,
+              sessions,
+              pixPayments,
+              ids,
+              scenarios,
+              AutraDoubles.clockAt(NOW),
+              callbacks,
+              new RecordedUnitsOfWork()),
           cardSessions,
           audit,
           fixtures,
@@ -191,12 +203,8 @@ class AutraProviderControlTest {
               scenarios),
           new CaptureHold(payments, scenarios),
           new ReverseOrRelease(payments, scenarios),
-          new CreatePixCheckout(pixPayments, sessions, ids, scenarios),
           new LookUpPayment(payments),
           new ListPayments(payments),
-          new CompletePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork()),
-          new SettlePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork()),
-          callbacks,
           callbackDeliveries);
 
   private static Map<String, String> configuration(Map<String, String> extra) {
@@ -218,7 +226,7 @@ class AutraProviderControlTest {
   @Test
   void the_wire_namespaces_and_the_answer_off_them_are_the_ones_this_module_declares() {
     assertThat(provider.wireRoutes()).isEqualTo(AutraWireFaults.ROUTES);
-    assertThat(provider.wireRoutes().covers(AutraApiController.PIX_CHECKOUT))
+    assertThat(provider.wireRoutes().covers(AutraPixCheckout.CHECKOUT_PATH))
         .as("a namespace this module forgot to claim leaves a client on the wrong answer")
         .isTrue();
     for (WireFault fault : WireFault.values()) {
@@ -228,7 +236,7 @@ class AutraProviderControlTest {
     }
     assertThat(
             provider.theAnswerOffItsRoutes(
-                WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED, AutraApiController.PIX_CHECKOUT))
+                WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED, AutraPixCheckout.CHECKOUT_PATH))
         .as(
             "autra publishes a 500 with a body on its acquiring namespace and none on the token"
                 + " route, so a module that answers one answer everywhere answers one of the two"
@@ -288,7 +296,7 @@ class AutraProviderControlTest {
             AutraOrigination.A_HOLD,
             AutraOrigination.A_CARD_SESSION,
             AutraOrigination.A_SALE,
-            AutraOrigination.A_PIX);
+            AutraPixCheckout.origination().name());
     assertThat(fields.wayNamed(AutraOrigination.A_HOLD).orElseThrow().keys())
         .containsExactly(
             AutraFields.AMOUNT,
@@ -306,7 +314,7 @@ class AutraProviderControlTest {
             AutraFields.SLUG_TOKEN,
             AutraFields.SLUG_STORED_CARD,
             AutraFields.ORDER_ID);
-    assertThat(fields.wayNamed(AutraOrigination.A_PIX).orElseThrow().keys())
+    assertThat(fields.wayNamed(AutraPixCheckout.origination().name()).orElseThrow().keys())
         .containsExactly(
             AutraFields.AMOUNT,
             AutraFields.CURRENCY,
@@ -697,8 +705,11 @@ class AutraProviderControlTest {
             AutraOperations.PRE_AUTHORIZATION,
             AutraOperations.CAPTURE,
             AutraOperations.VOID,
-            AutraOperations.PIX_INITIALIZE,
-            AutraOperations.PIX_CHECKOUT);
+            AutraPixCheckout.initializeOperation().name(),
+            AutraPixCheckout.origination().name());
+    assertThat(AutraPixCheckout.operations())
+        .extracting(ProviderOperation::name)
+        .containsExactly("POST /v1/acquiring/pix/initialize", "POST /v1/acquiring/pix/checkout");
     assertThat(provider.vocabulary().factsItNeverCarries()).containsKey(MatchFact.CUSTOMER_ID);
   }
 
@@ -1166,6 +1177,21 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void a_card_cursor_pages_into_an_older_pix_through_the_flow_boundary() {
+    configure(configuration(Map.of()));
+    String pixId = originatedPix("99.90", null, null);
+    String paymentId =
+        ((OriginationOutcome.Originated) originate("100.00", null)).providerObjectId();
+
+    ProviderObjectPage.Listed page =
+        (ProviderObjectPage.Listed) provider.objects(new ProviderObjectQuery(RUN, paymentId, 1));
+
+    assertThat(page.objects())
+        .extracting(ProviderObjectState::providerObjectId)
+        .containsExactly(pixId);
+  }
+
+  @Test
   void a_cursor_this_run_issued_for_a_pix_pages_past_it_to_the_reservation_before_it() {
     configure(configuration(Map.of()));
     String paymentId =
@@ -1425,7 +1451,8 @@ class AutraProviderControlTest {
         theSessionFactsOf(originatedPix("99.90", null, null));
 
     assertThat(session.theAccountItBelongsTo()).isEqualTo(ACCOUNT);
-    assertThat(session.theOperationItWasStartedFor()).isEqualTo(AutraOperations.PIX_CHECKOUT);
+    assertThat(session.theOperationItWasStartedFor())
+        .isEqualTo(AutraPixCheckout.origination().name());
     assertThat(session.createdAt()).isEqualTo(NOW);
     assertThat(session.deadline())
         .isEqualTo(
@@ -2012,7 +2039,7 @@ class AutraProviderControlTest {
     }
     return provider.originate(
         OriginationRequest.of(
-            RUN, ACCOUNT, AutraOrigination.A_PIX, values, ObjectOrigin.CONTROL_API));
+            RUN, ACCOUNT, AutraPixCheckout.origination().name(), values, ObjectOrigin.CONTROL_API));
   }
 
   @Test

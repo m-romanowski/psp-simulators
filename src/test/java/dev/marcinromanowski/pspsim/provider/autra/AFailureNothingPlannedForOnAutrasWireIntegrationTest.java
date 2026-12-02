@@ -72,7 +72,7 @@ class AFailureNothingPlannedForOnAutrasWireIntegrationTest extends PostgresBacke
     ResponseEntity<String> inTheOperation =
         whatItAnswers("POST", AutraApiController.PAYMENTS + "?testRunId=" + THE_RUN);
     ResponseEntity<String> onAnotherAcquiringAddress =
-        whatItAnswers("POST", AutraApiController.PIX_CHECKOUT + "?testRunId=" + THE_RUN);
+        whatItAnswers("POST", AutraPixCheckout.CHECKOUT_PATH + "?testRunId=" + THE_RUN);
 
     assertThat(onAnotherAcquiringAddress.getBody()).isEqualTo(inTheOperation.getBody());
     assertThat(onAnotherAcquiringAddress.getHeaders().getContentType())

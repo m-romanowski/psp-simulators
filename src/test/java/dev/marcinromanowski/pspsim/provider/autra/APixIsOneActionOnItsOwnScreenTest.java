@@ -15,7 +15,11 @@ class APixIsOneActionOnItsOwnScreenTest {
 
   @Test
   void the_way_of_starting_a_pix_is_named_by_the_words_on_the_button_that_starts_one() {
-    String label = AutraOrigination.DECLARED.wayNamed(AutraOrigination.A_PIX).orElseThrow().label();
+    String label =
+        AutraOrigination.DECLARED
+            .wayNamed(AutraPixCheckout.origination().name())
+            .orElseThrow()
+            .label();
 
     assertThat(thePixScreenThisBuildShips())
         .as(
@@ -28,7 +32,7 @@ class APixIsOneActionOnItsOwnScreenTest {
   @Test
   void the_form_on_that_screen_posts_the_very_way_of_starting_whose_label_it_carries() {
     assertThat(thePixScreenThisBuildShips())
-        .contains("name=\"startedAs\" value=\"" + AutraOrigination.A_PIX + "\"");
+        .contains("name=\"startedAs\" value=\"" + AutraPixCheckout.origination().name() + "\"");
   }
 
   private static String thePixScreenThisBuildShips() {

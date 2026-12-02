@@ -96,14 +96,25 @@ class AutraAsksOnceForWhatItNamesTest {
 
   private final AutraCallbacks callbacks =
       new AutraCallbacks(
-          pixPayments, merchants, accounts, callbackDeliveries, new AutraDoubles.CountingIds());
+          pixPayments,
+          new AutraPixCheckoutCallbackSettings(merchants, accounts),
+          callbackDeliveries,
+          new AutraDoubles.CountingIds());
 
   private final SimulatorProvider provider =
       new AutraProvider(
           merchants,
           sessions,
           payments,
-          pixPayments,
+          AutraWiring.pixCheckout(
+              merchants,
+              sessions,
+              pixPayments,
+              ids,
+              scenarios,
+              clock,
+              callbacks,
+              new RecordedUnitsOfWork()),
           cardSessions,
           audit,
           fixtures,
@@ -127,13 +138,25 @@ class AutraAsksOnceForWhatItNamesTest {
               scenarios),
           new CaptureHold(payments, scenarios),
           new ReverseOrRelease(payments, scenarios),
-          new CreatePixCheckout(pixPayments, sessions, ids, scenarios),
           new LookUpPayment(payments),
           new ListPayments(payments),
-          new CompletePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork()),
-          new SettlePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork()),
-          callbacks,
           callbackDeliveries);
+
+  @Test
+  void a_pix_started_on_a_missing_account_reads_no_clock_and_opens_no_session() {
+    OriginationOutcome outcome =
+        provider.originate(
+            OriginationRequest.of(
+                RUN,
+                ACCOUNT,
+                AutraPixCheckout.origination().name(),
+                Map.of(),
+                ObjectOrigin.CONTROL_API));
+
+    assertThat(outcome).isInstanceOf(OriginationOutcome.NoSuchAccount.class);
+    assertThat(clockCalls).isEmpty();
+    assertThat(sessions.clear(RUN)).isZero();
+  }
 
   @Test
   void a_listing_asks_for_the_timelines_of_the_page_once_however_many_payments_the_page_carries() {
@@ -307,7 +330,11 @@ class AutraAsksOnceForWhatItNamesTest {
     OriginationOutcome started =
         provider.originate(
             OriginationRequest.of(
-                RUN, ACCOUNT, AutraOrigination.A_PIX, values, ObjectOrigin.CONTROL_API));
+                RUN,
+                ACCOUNT,
+                AutraPixCheckout.origination().name(),
+                values,
+                ObjectOrigin.CONTROL_API));
     return ((OriginationOutcome.Originated) started).providerObjectId();
   }
 

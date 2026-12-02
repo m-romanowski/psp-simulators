@@ -8,8 +8,6 @@ final class AutraStoryKey {
 
   private static final String OF_AN_ACQUIRING_SESSION = "acquiring-session";
 
-  private static final String OF_A_PIX = "pix";
-
   private static final String OF_A_PIX_SESSION = "pix-session";
 
   private static final String OF_A_CARD_SESSION = "card-session";
@@ -22,10 +20,6 @@ final class AutraStoryKey {
 
   static String ofSession(String documentId) {
     return StoryKey.inSpace(OF_AN_ACQUIRING_SESSION, documentId);
-  }
-
-  static String ofPix(String pixId) {
-    return StoryKey.inSpace(OF_A_PIX, pixId);
   }
 
   static String ofPixSession(String documentId) {

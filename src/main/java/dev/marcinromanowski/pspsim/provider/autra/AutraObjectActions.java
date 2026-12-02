@@ -54,7 +54,7 @@ final class AutraObjectActions {
     }
     if (result.outcome() != ProviderOutcome.SUCCESS) {
       return new ObjectActionOutcome.RefusedByTheProvider(
-          AutraOrigination.theWordsOf(result), result.scenarioId());
+          AutraAcquiringOutcomes.theWordsOf(result), result.scenarioId());
     }
     return new ObjectActionOutcome.Applied(acted.paymentId(), null, result.scenarioId());
   }

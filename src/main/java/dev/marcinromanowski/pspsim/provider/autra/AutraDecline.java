@@ -40,9 +40,9 @@ enum AutraDecline {
     return code;
   }
 
-  String theMsgNoDeclineCanBeDeclaredWithout(AutraMerchant merchant) {
+  String theMsgNoDeclineCanBeDeclaredWithout(String authorizerRejectedMessage) {
     return switch (this) {
-      case AUTHORIZER_REJECTED -> merchant.authorizerRejectedMessage();
+      case AUTHORIZER_REJECTED -> authorizerRejectedMessage;
       case INSUFFICIENT_FUNDS -> AutraDeclineMessages.THE_PUBLISHED_INSUFFICIENT_FUNDS_MESSAGE;
       case CARD_DECLINED -> AutraDeclineMessages.THE_CARD_WAS_DECLINED;
       case TOKEN_NOT_AVAILABLE -> AutraDeclineMessages.TOKEN_IS_NO_LONGER_ELIGIBLE;

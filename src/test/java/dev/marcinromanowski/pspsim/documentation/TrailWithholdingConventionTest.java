@@ -750,12 +750,12 @@ class TrailWithholdingConventionTest {
                 + " name, each excused in the initializer that stores it")
         .isEqualTo(50);
     assertThat(excused.asTheNameOfAnEnumConstant()).isEqualTo(258);
-    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(735);
+    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(738);
     assertThat(excused.occurrences())
         .as(
             "the denominator of this exclusion, against the %s occurrences read",
             build.constantsRead())
-        .isEqualTo(1043);
+        .isEqualTo(1046);
     assertThat(excused.theNamesOfItsOwnEnumConstantsAndRecordComponentsPublishedAnyway())
         .as(
             "what a class-wide exclusion dropped and this one reads: the names these classes name"

@@ -6,6 +6,7 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRequest;
+import dev.marcinromanowski.pspsim.kernel.scenario.StoryKey;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,13 +53,13 @@ final class CreatePixCheckout {
       "amount is required and must be a number above zero";
 
   private final AutraPixPayments pixPayments;
-  private final AutraSessions sessions;
+  private final PixCheckoutSessions sessions;
   private final IdGenerator ids;
   private final ScenarioEngine scenarios;
 
   CreatePixCheckout(
       AutraPixPayments pixPayments,
-      AutraSessions sessions,
+      PixCheckoutSessions sessions,
       IdGenerator ids,
       ScenarioEngine scenarios) {
     this.pixPayments = pixPayments;
@@ -71,7 +72,7 @@ final class CreatePixCheckout {
       AutraApiCall call,
       Map<String, List<String>> headers,
       TestRunId testRunId,
-      AutraMerchant merchant,
+      AutraAcquiringAccount merchant,
       Instant now,
       ObjectOrigin askedBy) {
     Optional<AutraJson.JsonObject> parsed = call.body();
@@ -88,7 +89,7 @@ final class CreatePixCheckout {
   }
 
   private @Nullable AutraOperationResult theRefusalOf(
-      AutraJson.JsonObject body, TestRunId testRunId, AutraMerchant merchant) {
+      AutraJson.JsonObject body, TestRunId testRunId, AutraAcquiringAccount merchant) {
     Optional<String> documentId = AutraJsonFields.textIn(body, AutraFields.DOCUMENT_ID);
     if (documentId.isEmpty()) {
       return AutraAnswers.refusedRequest(
@@ -104,7 +105,7 @@ final class CreatePixCheckout {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
     }
-    if (sessions.session(testRunId, transactionalToken.get()).isEmpty()) {
+    if (!sessions.knowsTransactionalToken(testRunId, transactionalToken.get())) {
       return theSessionExpiredBetweenTheSteps();
     }
     if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
@@ -129,7 +130,7 @@ final class CreatePixCheckout {
       AutraJson.JsonObject body,
       Map<String, List<String>> headers,
       TestRunId testRunId,
-      AutraMerchant merchant,
+      AutraAcquiringAccount merchant,
       Instant now,
       ObjectOrigin askedBy) {
     String pixId = aPixIdNothingOfThisRunHolds(testRunId);
@@ -143,27 +144,27 @@ final class CreatePixCheckout {
       AutraJson.JsonObject body,
       Map<String, List<String>> headers,
       TestRunId testRunId,
-      AutraMerchant merchant,
+      AutraAcquiringAccount merchant,
       String pixId) {
     return new ScenarioRequest(
         AutraApi.AUTRA,
         testRunId,
-        AutraStoryKey.ofPix(pixId),
+        storyKeyOf(pixId),
         merchant.accountId(),
-        PreAuthorize.theOrderIn(body),
+        AutraOrders.theOrderIn(body),
         null,
         null,
         null,
         Amount.of(AutraAmounts.lexicalIn(body, AutraFields.AMOUNT).orElse("")),
         AutraJsonFields.textIn(body, AutraFields.CURRENCY).orElse(null),
-        AutraOperations.PIX_CHECKOUT,
+        PixCheckoutDeclarations.PIX_CHECKOUT,
         headers);
   }
 
   private AutraOperationResult created(
       AutraJson.JsonObject body,
       TestRunId testRunId,
-      AutraMerchant merchant,
+      AutraAcquiringAccount merchant,
       Instant now,
       ObjectOrigin askedBy,
       String pixId) {
@@ -176,7 +177,7 @@ final class CreatePixCheckout {
             pixId,
             merchant.accountId(),
             merchant.documentId(),
-            PreAuthorize.theOrderIn(body),
+            AutraOrders.theOrderIn(body),
             AutraJsonFields.textIn(body, AutraFields.DESCRIPTION).orElse(null),
             Amount.of(amount),
             currency,
@@ -204,12 +205,17 @@ final class CreatePixCheckout {
         pixId, AutraBody.of(AutraAnswers.OK, AutraJson.object(answer)));
   }
 
-  private static AutraOperationResult declined(AutraMerchant merchant, String code) {
+  private static AutraOperationResult declined(AutraAcquiringAccount merchant, String code) {
     return AutraOperationResult.failed(
         RefusalSubject.anObjectItWillNotName(AutraRefusals.A_DECLINED_PIX_IS_NAMED_BY_NOTHING),
         AutraBody.of(
             AutraAnswers.UNPROCESSABLE,
-            AutraErrors.envelope(code, AutraDeclineMessages.of(code, merchant))));
+            AutraErrors.envelope(
+                code, AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage()))));
+  }
+
+  private static String storyKeyOf(String pixId) {
+    return StoryKey.inSpace("pix", pixId);
   }
 
   static String theQrCodeOf(String pixId) {

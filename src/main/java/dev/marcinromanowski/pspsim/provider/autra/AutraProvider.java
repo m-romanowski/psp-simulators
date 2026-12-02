@@ -88,7 +88,7 @@ final class AutraProvider implements SimulatorProvider {
   private final AutraMerchants merchants;
   private final AutraSessions sessions;
   private final AutraPayments payments;
-  private final AutraPixPayments pixPayments;
+  private final AutraPixCheckout pixCheckout;
   private final AutraCardSessions cardSessions;
   private final AuditTrail audit;
   private final PaymentMethodFixtures fixtures;
@@ -102,19 +102,15 @@ final class AutraProvider implements SimulatorProvider {
   private final PreAuthorize preAuthorize;
   private final CaptureHold captureHold;
   private final ReverseOrRelease reverseOrRelease;
-  private final CreatePixCheckout createPixCheckout;
   private final LookUpPayment lookUpPayment;
   private final ListPayments listPayments;
-  private final CompletePixPayment completePixPayment;
-  private final SettlePixPayment settlePixPayment;
-  private final AutraCallbacks callbacks;
   private final WebhookDispatcher callbackDeliveries;
 
   AutraProvider(
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
-      AutraPixPayments pixPayments,
+      AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
       PaymentMethodFixtures fixtures,
@@ -128,17 +124,13 @@ final class AutraProvider implements SimulatorProvider {
       PreAuthorize preAuthorize,
       CaptureHold captureHold,
       ReverseOrRelease reverseOrRelease,
-      CreatePixCheckout createPixCheckout,
       LookUpPayment lookUpPayment,
       ListPayments listPayments,
-      CompletePixPayment completePixPayment,
-      SettlePixPayment settlePixPayment,
-      AutraCallbacks callbacks,
       WebhookDispatcher callbackDeliveries) {
     this.merchants = merchants;
     this.sessions = sessions;
     this.payments = payments;
-    this.pixPayments = pixPayments;
+    this.pixCheckout = pixCheckout;
     this.cardSessions = cardSessions;
     this.audit = audit;
     this.fixtures = fixtures;
@@ -152,12 +144,8 @@ final class AutraProvider implements SimulatorProvider {
     this.preAuthorize = preAuthorize;
     this.captureHold = captureHold;
     this.reverseOrRelease = reverseOrRelease;
-    this.createPixCheckout = createPixCheckout;
     this.lookUpPayment = lookUpPayment;
     this.listPayments = listPayments;
-    this.completePixPayment = completePixPayment;
-    this.settlePixPayment = settlePixPayment;
-    this.callbacks = callbacks;
     this.callbackDeliveries = callbackDeliveries;
   }
 
@@ -305,7 +293,7 @@ final class AutraProvider implements SimulatorProvider {
       heldResponses.cancelAll(AutraApi.AUTRA);
       return new ResetOutcome(
           payments.clearAll()
-              + pixPayments.clearAll()
+              + pixCheckout.clearAll()
               + cardSessions.clearAll()
               + callbackDeliveries.clearAll(AutraApi.AUTRA)
               + sessions.clearAll()
@@ -316,7 +304,7 @@ final class AutraProvider implements SimulatorProvider {
     heldResponses.cancel(AutraApi.AUTRA, testRunId);
     return new ResetOutcome(
         payments.clear(testRunId)
-            + pixPayments.clear(testRunId)
+            + pixCheckout.clear(testRunId)
             + cardSessions.clear(testRunId)
             + callbackDeliveries.clear(AutraApi.AUTRA, testRunId)
             + sessions.clear(testRunId)
@@ -333,8 +321,7 @@ final class AutraProvider implements SimulatorProvider {
       return card;
     }
     Instant now = clock.now(testRunId);
-    Optional<ProviderObjectState> pix =
-        pixPayments.findById(testRunId, providerObjectId).map(held -> stateOfPix(held, now));
+    Optional<ProviderObjectState> pix = pixCheckout.state(testRunId, providerObjectId, now);
     return pix.isPresent()
         ? pix
         : cardSessions
@@ -348,9 +335,7 @@ final class AutraProvider implements SimulatorProvider {
     List<String> asked = List.copyOf(providerObjectIds);
     List<ProviderObjectState> held = new ArrayList<>(theCardPaymentsAmong(testRunId, asked));
     Instant now = clock.now(testRunId);
-    for (AutraPixPayment pix : pixPayments.allById(testRunId, asked)) {
-      held.add(stateOfPix(pix, now));
-    }
+    held.addAll(pixCheckout.states(testRunId, asked, now));
     for (AutraCardSession session : cardSessions.allById(testRunId, asked)) {
       held.add(stateOfCardSession(session, now));
     }
@@ -382,14 +367,22 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public OriginationOutcome originate(OriginationRequest request) {
+    if (AutraPixCheckout.origination().name().equals(request.startedAs())) {
+      return pixCheckout.originate(request);
+    }
     TestRunId testRunId = request.testRunId();
     Optional<AutraMerchant> merchant = merchants.find(testRunId, request.accountId());
     if (merchant.isEmpty()) {
       return new OriginationOutcome.NoSuchAccount();
     }
     Instant now = clock.now(testRunId);
-    return AutraOrigination.outcomeOf(
-        theWayItWasStarted(request, merchant.get(), testRunId, now), request);
+    return AutraAcquiringOutcomes.outcomeOf(
+        theWayItWasStarted(request, merchant.get(), testRunId, now),
+        () ->
+            AutraOrigination.DECLARED
+                .wayNamed(request.startedAs())
+                .orElseThrow()
+                .whatItLeavesBehind());
   }
 
   private AutraOperationResult theWayItWasStarted(
@@ -407,15 +400,6 @@ final class AutraProvider implements SimulatorProvider {
     if (AutraOrigination.A_SALE.equals(request.startedAs())) {
       return chargeStoredCard.handle(
           AutraOrigination.saleCallOf(request, merchant, transactionalToken),
-          Map.of(),
-          testRunId,
-          merchant,
-          now,
-          request.askedBy());
-    }
-    if (AutraOrigination.A_PIX.equals(request.startedAs())) {
-      return createPixCheckout.handle(
-          AutraOrigination.pixCallOf(request, merchant, transactionalToken),
           Map.of(),
           testRunId,
           merchant,
@@ -467,7 +451,7 @@ final class AutraProvider implements SimulatorProvider {
     return new HostedPageContract.ObjectsAPayerFinishes(
         List.of(
             new HostedPageContract.AnObjectItKeepsWaiting("a card session", true),
-            new HostedPageContract.AnObjectItKeepsWaiting("a Pix", false)));
+            AutraPixCheckout.payerObject()));
   }
 
   @Override
@@ -476,7 +460,7 @@ final class AutraProvider implements SimulatorProvider {
     Optional<AutraCardSession> session = cardSessions.findById(testRunId, providerObjectId);
     return session.isPresent()
         ? tokenizeOnTheHostedPage.offerOn(session.get(), now)
-        : completePixPayment.offer(testRunId, providerObjectId, now);
+        : pixCheckout.hostedCompletion(testRunId, providerObjectId, now);
   }
 
   @Override
@@ -487,17 +471,17 @@ final class AutraProvider implements SimulatorProvider {
         cardSessions.findById(testRunId, request.providerObjectId());
     return session.isPresent()
         ? tokenizeOnTheHostedPage.complete(request, session.get(), now)
-        : completePixPayment.complete(request, now);
+        : pixCheckout.complete(request, now);
   }
 
   @Override
   public List<FollowUp> followUps(TestRunId testRunId, String providerObjectId, Instant now) {
-    return settlePixPayment.offeredOn(testRunId, providerObjectId, now);
+    return pixCheckout.followUps(testRunId, providerObjectId, now);
   }
 
   @Override
   public List<ScheduledWebhook> followUp(FollowUpRequest request, Instant now) {
-    return settlePixPayment.perform(request, now);
+    return pixCheckout.followUp(request, now);
   }
 
   @Override
@@ -526,7 +510,9 @@ final class AutraProvider implements SimulatorProvider {
 
   private String aSessionOpenedForTheScreen(
       TestRunId testRunId, AutraMerchant merchant, Instant now) {
-    return openAcquiringSession.aSessionClaimedFor(testRunId, merchant, now).transactionalToken();
+    return openAcquiringSession
+        .aSessionClaimedFor(testRunId, merchant.acquiringAccount(), now)
+        .transactionalToken();
   }
 
   @Override
@@ -538,7 +524,7 @@ final class AutraProvider implements SimulatorProvider {
       after =
           payments
               .placeOf(testRunId, cursor)
-              .or(() -> pixPayments.placeOf(testRunId, cursor))
+              .or(() -> pixCheckout.placeOf(testRunId, cursor))
               .or(() -> cardSessions.placeOf(testRunId, cursor))
               .orElse(null);
       if (after == null) {
@@ -561,13 +547,7 @@ final class AutraProvider implements SimulatorProvider {
               stateOf(
                   payment, AutraPaymentTimelines.theTimelineOf(timelines, payment.paymentId()))));
     }
-    for (ArrivalOf<AutraPixPayment> arrived :
-        pixPayments.newestFirst(testRunId, after, query.limit())) {
-      AutraPixPayment pix = arrived.row();
-      placed.add(
-          new PlacedProviderObject(
-              new ProviderObjectCursor(arrived.arrival(), pix.pixId()), stateOfPix(pix, now)));
-    }
+    placed.addAll(pixCheckout.newestFirst(testRunId, after, query.limit(), now));
     for (ArrivalOf<AutraCardSession> arrived :
         cardSessions.newestFirst(testRunId, after, query.limit())) {
       AutraCardSession session = arrived.row();
@@ -586,7 +566,7 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public List<ScheduledWebhook> schedule(WebhookScheduleRequest request) {
-    return callbacks.schedule(request, clock.now(request.testRunId()));
+    return pixCheckout.schedule(request, clock.now(request.testRunId()));
   }
 
   private ProviderObjectState stateOf(AutraPayment payment) {
@@ -609,24 +589,6 @@ final class AutraProvider implements SimulatorProvider {
         relatedObjectsOf(payment, timeline),
         payment.origin(),
         payment.updatedAt());
-  }
-
-  private static ProviderObjectState stateOfPix(AutraPixPayment pix, Instant now) {
-    return new ProviderObjectState(
-        ProviderObjectIdentity.of(pix.pixId()),
-        AutraObjectKinds.ofAPix(),
-        pix.statusAt(now),
-        pix.normalizedStatusAt(now),
-        pix.amount(),
-        pix.currency(),
-        pix.ledgerAt(now),
-        false,
-        false,
-        false,
-        relatedObjectsOfPix(pix),
-        pix.origin(),
-        pix.updatedAt(),
-        sessionFactsOfPix(pix));
   }
 
   private static ProviderObjectState stateOfCardSession(AutraCardSession session, Instant now) {
@@ -656,15 +618,6 @@ final class AutraProvider implements SimulatorProvider {
         new HostedSessionFacts.Deadline.ItExpiresAt(session.expiresAt()));
   }
 
-  private static HostedSessionFacts sessionFactsOfPix(AutraPixPayment pix) {
-    return new HostedSessionFacts.AnObjectAPayerFinishes(
-        pix.accountId(),
-        new HostedSessionFacts.Party.NoPartyThisProviderPublishes(AutraOperations.NO_CUSTOMER),
-        AutraOperations.PIX_CHECKOUT,
-        pix.createdAt(),
-        new HostedSessionFacts.Deadline.ItExpiresAt(pix.expiresAt()));
-  }
-
   private static Map<String, String> relatedObjectsOfCardSession(AutraCardSession session) {
     Map<String, String> related = new LinkedHashMap<>();
     related.put("merchantId", session.accountId());
@@ -691,25 +644,6 @@ final class AutraProvider implements SimulatorProvider {
     if (value != null) {
       related.put(name, value);
     }
-  }
-
-  private static Map<String, String> relatedObjectsOfPix(AutraPixPayment pix) {
-    Map<String, String> related = new LinkedHashMap<>();
-    related.put("merchantId", pix.accountId());
-    related.put(AutraFields.DOCUMENT_ID, pix.documentId());
-    related.put(AutraFields.QR_CODE, pix.qrCode());
-    related.put(AutraFields.EXPIRES_AT, AutraMoments.asAutraWritesIt(pix.expiresAt()));
-    related.put(AutraFields.SLUG, pix.slug());
-    related.put(AutraFields.MUID, pix.muid());
-    String orderId = pix.orderId();
-    if (orderId != null) {
-      related.put(AutraFields.ORDER_ID, orderId);
-    }
-    String description = pix.description();
-    if (description != null) {
-      related.put(AutraFields.DESCRIPTION, description);
-    }
-    return related;
   }
 
   private static Map<String, String> relatedObjectsOf(

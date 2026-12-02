@@ -36,12 +36,12 @@ final class AutraDeclineMessages {
 
   private AutraDeclineMessages() {}
 
-  static String of(String code, AutraMerchant merchant) {
+  static String of(String code, String authorizerRejectedMessage) {
     return AutraDecline.of(code)
         .orElseThrow(
             () ->
                 new IllegalStateException(
                     NO_DECLINE_OF_THIS_CONTRACT_CARRIES_THE_CODE_HANDED_HERE + code))
-        .theMsgNoDeclineCanBeDeclaredWithout(merchant);
+        .theMsgNoDeclineCanBeDeclaredWithout(authorizerRejectedMessage);
   }
 }

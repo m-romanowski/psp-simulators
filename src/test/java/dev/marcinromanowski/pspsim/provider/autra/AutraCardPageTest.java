@@ -76,8 +76,7 @@ class AutraCardPageTest {
   private final AutraCallbacks callbacks =
       new AutraCallbacks(
           pixPayments,
-          merchants,
-          new AutraDoubles.Accounts(),
+          new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
           callbackDeliveries,
           new AutraDoubles.CountingIds());
 
@@ -86,7 +85,15 @@ class AutraCardPageTest {
           merchants,
           sessions,
           payments,
-          pixPayments,
+          AutraWiring.pixCheckout(
+              merchants,
+              sessions,
+              pixPayments,
+              ids,
+              scenarios,
+              testRunId -> now.get(),
+              callbacks,
+              new RecordedUnitsOfWork()),
           cardSessions,
           audit,
           fixtures,
@@ -102,12 +109,8 @@ class AutraCardPageTest {
               payments, sessions, new AutraStoredCards(cardSessions, fixtures), ids, scenarios),
           new CaptureHold(payments, scenarios),
           new ReverseOrRelease(payments, scenarios),
-          new CreatePixCheckout(pixPayments, sessions, ids, scenarios),
           new LookUpPayment(payments),
           new ListPayments(payments),
-          new CompletePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork()),
-          new SettlePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork()),
-          callbacks,
           callbackDeliveries);
 
   private final PayerOnTheHostedCardPage page =
