@@ -459,6 +459,11 @@ final class AutraDoubles {
   static final class Merchants implements AutraMerchants {
 
     private final List<AutraMerchant> stored = new ArrayList<>();
+    private int finds;
+
+    int finds() {
+      return finds;
+    }
 
     Merchants with(AutraMerchant merchant) {
       stored.add(merchant);
@@ -489,6 +494,7 @@ final class AutraDoubles {
 
     @Override
     public Optional<AutraMerchant> find(TestRunId testRunId, String accountId) {
+      finds++;
       return stored.stream()
           .filter(merchant -> merchant.testRunId().equals(testRunId))
           .filter(merchant -> merchant.accountId().equals(accountId))

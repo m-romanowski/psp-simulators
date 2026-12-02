@@ -66,7 +66,10 @@ class AutraPixSettlementTest {
 
   private final AutraCallbacks callbacks =
       new AutraCallbacks(
-          pixPayments, merchants, accounts, dispatcher, new AutraDoubles.CountingIds());
+          pixPayments,
+          new AutraPixCheckoutCallbackSettings(merchants, accounts),
+          dispatcher,
+          new AutraDoubles.CountingIds());
 
   private final SettlePixPayment settlement =
       new SettlePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork());

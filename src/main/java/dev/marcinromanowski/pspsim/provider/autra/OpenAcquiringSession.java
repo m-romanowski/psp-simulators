@@ -41,7 +41,7 @@ final class OpenAcquiringSession {
       AutraApiCall call,
       Map<String, List<String>> headers,
       TestRunId testRunId,
-      AutraMerchant merchant,
+      AutraAcquiringAccount merchant,
       Instant now,
       AutraSessionKind kind) {
     Optional<AutraJson.JsonObject> body = call.body();
@@ -67,7 +67,7 @@ final class OpenAcquiringSession {
   private static ScenarioRequest requestOf(
       Map<String, List<String>> headers,
       TestRunId testRunId,
-      AutraMerchant merchant,
+      AutraAcquiringAccount merchant,
       AutraSessionKind kind) {
     return new ScenarioRequest(
         AutraApi.AUTRA,
@@ -85,7 +85,7 @@ final class OpenAcquiringSession {
   }
 
   private AutraOperationResult opened(
-      TestRunId testRunId, AutraMerchant merchant, Instant now, AutraSessionKind kind) {
+      TestRunId testRunId, AutraAcquiringAccount merchant, Instant now, AutraSessionKind kind) {
     AutraSession session = aSessionClaimedFor(testRunId, merchant, now);
     Map<String, AutraJson> answer = new LinkedHashMap<>();
     if (kind.answersWithACode()) {
@@ -96,15 +96,17 @@ final class OpenAcquiringSession {
         null, AutraBody.of(AutraAnswers.OK, AutraJson.object(answer)));
   }
 
-  private static AutraOperationResult declined(AutraMerchant merchant, String code) {
+  private static AutraOperationResult declined(AutraAcquiringAccount merchant, String code) {
     return AutraOperationResult.failed(
         AutraRefusals.theBodyWasRefused(),
         AutraBody.of(
             AutraAnswers.UNPROCESSABLE,
-            AutraErrors.envelope(code, AutraDeclineMessages.of(code, merchant))));
+            AutraErrors.envelope(
+                code, AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage()))));
   }
 
-  AutraSession aSessionClaimedFor(TestRunId testRunId, AutraMerchant merchant, Instant now) {
+  AutraSession aSessionClaimedFor(
+      TestRunId testRunId, AutraAcquiringAccount merchant, Instant now) {
     for (int attempt = 0; attempt < SESSION_ATTEMPTS; attempt++) {
       AutraSession session =
           new AutraSession(

@@ -26,20 +26,6 @@ final class AutraOperations {
 
   static final String VOID = "POST /v1/acquiring/payments/{paymentId}/void";
 
-  static final String PIX_INITIALIZE = "POST /v1/acquiring/pix/initialize";
-
-  static final String PIX_CHECKOUT = "POST /v1/acquiring/pix/checkout";
-
-  static final String THE_PIX =
-      "the Pix the call creates, which provider autra names by the pixId it draws while answering"
-          + " the checkout and which its acquiring webhooks carry in operationData.pixId, the same"
-          + " value its correlation table equates with the Pix txid";
-
-  static final String THE_PIX_SESSION =
-      "the Pix session this call opens, which provider autra names by the merchant's documentId,"
-          + " because initialize carries that field and nothing else and the transactionalToken it"
-          + " answers with does not exist until the call has been decided";
-
   static final String THE_CARD_SESSION =
       "the hosted card session the call opens, which provider autra names by the"
           + " hostedCardSessionId it draws while answering and puts inside the hostedCardUrl a"
@@ -71,68 +57,62 @@ final class AutraOperations {
           + " pre-authorization, the capture and the initialize of this contract publish no"
           + " in-flight status at all";
 
+  private static List<ProviderOperation> operations() {
+    List<ProviderOperation> operations =
+        new java.util.ArrayList<>(
+            List.of(
+                new ProviderOperation(
+                    CARD_SESSION,
+                    Set.of(MatchFact.MERCHANT_ID),
+                    THE_CARD_SESSION,
+                    StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
+                new ProviderOperation(
+                    INITIALIZE,
+                    Set.of(MatchFact.MERCHANT_ID),
+                    THE_ACQUIRING_SESSION,
+                    StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
+                new ProviderOperation(
+                    SALE,
+                    Set.of(
+                        MatchFact.MERCHANT_ID,
+                        MatchFact.ORDER_ID,
+                        MatchFact.AMOUNT,
+                        MatchFact.CURRENCY,
+                        MatchFact.PAYMENT_METHOD_ID),
+                    THE_PAYMENT,
+                    StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
+                new ProviderOperation(
+                    PRE_AUTHORIZATION,
+                    Set.of(
+                        MatchFact.MERCHANT_ID,
+                        MatchFact.ORDER_ID,
+                        MatchFact.AMOUNT,
+                        MatchFact.CURRENCY,
+                        MatchFact.PAYMENT_METHOD_ID),
+                    THE_PAYMENT,
+                    StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
+                new ProviderOperation(
+                    CAPTURE,
+                    Set.of(MatchFact.MERCHANT_ID, MatchFact.PROVIDER_OBJECT_ID, MatchFact.AMOUNT),
+                    THE_PAYMENT,
+                    StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
+                new ProviderOperation(
+                    VOID,
+                    Set.of(
+                        MatchFact.MERCHANT_ID,
+                        MatchFact.PROVIDER_OBJECT_ID,
+                        MatchFact.AMOUNT,
+                        MatchFact.CURRENCY),
+                    THE_PAYMENT,
+                    StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE)));
+    operations.addAll(AutraPixCheckout.operations());
+    return List.copyOf(operations);
+  }
+
   static final ProviderVocabulary VOCABULARY =
       new ProviderVocabulary(
           AutraApi.AUTRA,
-          List.of(
-              new ProviderOperation(
-                  CARD_SESSION,
-                  Set.of(MatchFact.MERCHANT_ID),
-                  THE_CARD_SESSION,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
-              new ProviderOperation(
-                  INITIALIZE,
-                  Set.of(MatchFact.MERCHANT_ID),
-                  THE_ACQUIRING_SESSION,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
-              new ProviderOperation(
-                  SALE,
-                  Set.of(
-                      MatchFact.MERCHANT_ID,
-                      MatchFact.ORDER_ID,
-                      MatchFact.AMOUNT,
-                      MatchFact.CURRENCY,
-                      MatchFact.PAYMENT_METHOD_ID),
-                  THE_PAYMENT,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
-              new ProviderOperation(
-                  PRE_AUTHORIZATION,
-                  Set.of(
-                      MatchFact.MERCHANT_ID,
-                      MatchFact.ORDER_ID,
-                      MatchFact.AMOUNT,
-                      MatchFact.CURRENCY,
-                      MatchFact.PAYMENT_METHOD_ID),
-                  THE_PAYMENT,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
-              new ProviderOperation(
-                  CAPTURE,
-                  Set.of(MatchFact.MERCHANT_ID, MatchFact.PROVIDER_OBJECT_ID, MatchFact.AMOUNT),
-                  THE_PAYMENT,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
-              new ProviderOperation(
-                  VOID,
-                  Set.of(
-                      MatchFact.MERCHANT_ID,
-                      MatchFact.PROVIDER_OBJECT_ID,
-                      MatchFact.AMOUNT,
-                      MatchFact.CURRENCY),
-                  THE_PAYMENT,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
-              new ProviderOperation(
-                  PIX_INITIALIZE,
-                  Set.of(MatchFact.MERCHANT_ID),
-                  THE_PIX_SESSION,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
-              new ProviderOperation(
-                  PIX_CHECKOUT,
-                  Set.of(
-                      MatchFact.MERCHANT_ID,
-                      MatchFact.ORDER_ID,
-                      MatchFact.AMOUNT,
-                      MatchFact.CURRENCY),
-                  THE_PIX,
-                  StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE)),
+          operations(),
           Map.of(MatchFact.CUSTOMER_ID, NO_CUSTOMER),
           new FailureCodes(AutraErrors.theCodesAScenarioMayName(), AutraErrors.DECLINE_CODES),
           ProcessingStates.noneOfThem(NO_PROCESSING_OUTCOME));

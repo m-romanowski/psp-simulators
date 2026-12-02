@@ -72,7 +72,8 @@ class AutraDeclineTest {
     assertThat(
             AutraDecline.of(code)
                 .orElseThrow()
-                .theMsgNoDeclineCanBeDeclaredWithout(AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE))
+                .theMsgNoDeclineCanBeDeclaredWithout(
+                    AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE.authorizerRejectedMessage()))
         .as(
             "the msg a decline carrying %s goes to the wire beside, spelled out in this test rather"
                 + " than read off the declaration under test, so a declaration that respelled it"
@@ -98,12 +99,12 @@ class AutraDeclineTest {
   void the_msg_an_issuer_refusal_carries_is_the_account_setting_and_not_a_value_of_this_build() {
     assertThat(
             AutraDecline.AUTHORIZER_REJECTED.theMsgNoDeclineCanBeDeclaredWithout(
-                AN_ACCOUNT_CONFIGURING_AN_ISSUER_MESSAGE))
+                AN_ACCOUNT_CONFIGURING_AN_ISSUER_MESSAGE.authorizerRejectedMessage()))
         .as("the msg the wire carries beside AUTHORIZER_REJECTED for an account configuring one")
         .isEqualTo("59 - Suspected fraud");
     assertThat(
             AutraDecline.AUTHORIZER_REJECTED.theMsgNoDeclineCanBeDeclaredWithout(
-                AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE))
+                AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE.authorizerRejectedMessage()))
         .as("the msg the wire carries beside AUTHORIZER_REJECTED for an account configuring none")
         .isEqualTo("05 - Do not honor");
   }
@@ -115,7 +116,8 @@ class AutraDeclineTest {
                 AutraErrors.envelope(
                     "INSUFFICIENT_FUNDS",
                     AutraDeclineMessages.of(
-                        "INSUFFICIENT_FUNDS", AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE))))
+                        "INSUFFICIENT_FUNDS",
+                        AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE.authorizerRejectedMessage()))))
         .as("the bytes provider autra answers a refused acquiring call with")
         .isEqualTo(
             "{\"errors\":[{\"code\":\"INSUFFICIENT_FUNDS\",\"msg\":\"insufficient funds\"}]}");
@@ -126,14 +128,16 @@ class AutraDeclineTest {
   void no_decline_of_this_contract_can_be_declared_without_the_msg_its_code_carries(
       AutraDecline decline) {
     assertThat(
-            decline.theMsgNoDeclineCanBeDeclaredWithout(AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE))
+            decline.theMsgNoDeclineCanBeDeclaredWithout(
+                AN_ACCOUNT_CONFIGURING_NO_ISSUER_MESSAGE.authorizerRejectedMessage()))
         .as(
             "the msg %s carries for an account configuring no issuer message, which the"
                 + " declaration of %s had to supply for it to exist at all",
             decline, decline)
         .isNotBlank();
     assertThat(
-            decline.theMsgNoDeclineCanBeDeclaredWithout(AN_ACCOUNT_CONFIGURING_AN_ISSUER_MESSAGE))
+            decline.theMsgNoDeclineCanBeDeclaredWithout(
+                AN_ACCOUNT_CONFIGURING_AN_ISSUER_MESSAGE.authorizerRejectedMessage()))
         .as("the msg %s carries for an account configuring an issuer message", decline)
         .isNotBlank();
   }

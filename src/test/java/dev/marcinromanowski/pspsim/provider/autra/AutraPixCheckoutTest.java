@@ -46,6 +46,43 @@ class AutraPixCheckoutTest {
   }
 
   @Test
+  void pix_api_uses_the_authenticated_account_snapshot_without_reading_it_again() {
+    AutraApi api = api();
+    String bearer = aBearer(api);
+    AutraApiResponse initialized =
+        api.pixInitialize(
+            AutraWire.call(
+                AutraPixCheckout.INITIALIZE_PATH,
+                AutraWire.bearer(bearer),
+                "{\"documentId\":\"" + DOCUMENT + "\"}"));
+    assertThat(initialized.httpStatus()).isEqualTo(200);
+    assertThat(merchants.finds()).isEqualTo(1);
+    String token = bodyOf(initialized).text(AutraFields.TRANSACTIONAL_TOKEN).orElseThrow();
+
+    AutraApiResponse checkedOut =
+        api.pixCheckout(
+            AutraWire.call(
+                AutraPixCheckout.CHECKOUT_PATH,
+                AutraWire.bearer(bearer),
+                "{\"documentId\":\""
+                    + DOCUMENT
+                    + "\",\"transactionalToken\":\""
+                    + token
+                    + "\",\"amount\":99.90,\"currency\":\"BRL\"}"));
+
+    assertThat(checkedOut.httpStatus()).isEqualTo(200);
+    assertThat(merchants.finds()).isEqualTo(2);
+    AutraPixPayment pix =
+        pixPayments
+            .findById(RUN, bodyOf(checkedOut).text(AutraFields.PIX_ID).orElseThrow())
+            .orElseThrow();
+    assertThat(pix.accountId()).isEqualTo(ACCOUNT);
+    assertThat(pix.documentId()).isEqualTo(DOCUMENT);
+    assertThat(pix.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+    assertThat(pix.createdAt()).isEqualTo(NOW);
+  }
+
+  @Test
   void the_pix_initialize_answers_the_only_code_autra_publishes_beside_the_session_token() {
     AutraApi api = api();
 
@@ -289,7 +326,7 @@ class AutraPixCheckoutTest {
             AutraApi.AUTRA,
             RUN,
             1,
-            ScenarioMatch.anyRequest().naming(AutraOperations.PIX_CHECKOUT),
+            ScenarioMatch.anyRequest().naming(AutraPixCheckout.origination().name()),
             new ScenarioAction.TerminalFailure(AutraErrors.MSG_GENERAL_ERROR),
             null));
 
@@ -373,12 +410,12 @@ class AutraPixCheckoutTest {
 
   private AutraApiResponse initialize(AutraApi api, String body) {
     return api.pixInitialize(
-        AutraWire.call(AutraApiController.PIX_INITIALIZE, AutraWire.bearer(aBearer(api)), body));
+        AutraWire.call(AutraPixCheckout.INITIALIZE_PATH, AutraWire.bearer(aBearer(api)), body));
   }
 
   private AutraApiResponse checkout(AutraApi api, String body) {
     return api.pixCheckout(
-        AutraWire.call(AutraApiController.PIX_CHECKOUT, AutraWire.bearer(aBearer(api)), body));
+        AutraWire.call(AutraPixCheckout.CHECKOUT_PATH, AutraWire.bearer(aBearer(api)), body));
   }
 
   private String body(AutraApi api, String amount, String orderId, String description) {

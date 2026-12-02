@@ -20,7 +20,7 @@ public final class AutraApi {
   private final PreAuthorize preAuthorize;
   private final CaptureHold captureHold;
   private final ReverseOrRelease reverseOrRelease;
-  private final CreatePixCheckout createPixCheckout;
+  private final AutraPixCheckout pixCheckout;
   private final LookUpPayment lookUpPayment;
   private final ListPayments listPayments;
 
@@ -32,7 +32,7 @@ public final class AutraApi {
       PreAuthorize preAuthorize,
       CaptureHold captureHold,
       ReverseOrRelease reverseOrRelease,
-      CreatePixCheckout createPixCheckout,
+      AutraPixCheckout pixCheckout,
       LookUpPayment lookUpPayment,
       ListPayments listPayments) {
     this.execution = execution;
@@ -42,7 +42,7 @@ public final class AutraApi {
     this.preAuthorize = preAuthorize;
     this.captureHold = captureHold;
     this.reverseOrRelease = reverseOrRelease;
-    this.createPixCheckout = createPixCheckout;
+    this.pixCheckout = pixCheckout;
     this.lookUpPayment = lookUpPayment;
     this.listPayments = listPayments;
   }
@@ -56,23 +56,22 @@ public final class AutraApi {
         call,
         (merchant, at) ->
             openAcquiringSession.handle(
-                call, call.headers(), at.testRunId(), merchant, at.now(), AutraSessionKind.CARD));
+                call,
+                call.headers(),
+                at.testRunId(),
+                merchant.acquiringAccount(),
+                at.now(),
+                AutraSessionKind.CARD));
   }
 
   public AutraApiResponse pixInitialize(AutraApiCall call) {
     return acquiring(
-        call,
-        (merchant, at) ->
-            openAcquiringSession.handle(
-                call, call.headers(), at.testRunId(), merchant, at.now(), AutraSessionKind.PIX));
+        call, (merchant, at) -> pixCheckout.initialize(call, at, merchant.acquiringAccount()));
   }
 
   public AutraApiResponse pixCheckout(AutraApiCall call) {
     return acquiring(
-        call,
-        (merchant, at) ->
-            createPixCheckout.handle(
-                call, call.headers(), at.testRunId(), merchant, at.now(), at.origin()));
+        call, (merchant, at) -> pixCheckout.checkout(call, at, merchant.acquiringAccount()));
   }
 
   public AutraApiResponse cardSession(AutraApiCall call) {

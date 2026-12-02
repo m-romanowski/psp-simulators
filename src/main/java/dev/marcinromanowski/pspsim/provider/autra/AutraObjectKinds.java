@@ -19,15 +19,6 @@ final class AutraObjectKinds {
               + " call, so there is no reservation left for a capture to take and what the screen"
               + " offers afterwards is a reversal.");
 
-  static final ProviderObjectKind A_PIX =
-      new ProviderObjectKind(
-          "a Pix",
-          "A Pix is the Brazilian instant transfer a payer pays by copying the payload behind its"
-              + " QR code into their own bank app. No card is involved anywhere in one, and autra"
-              + " publishes no status endpoint for one — \"Sem endpoint público de status\", no"
-              + " public status endpoint — so what moves one is the payer step and what reports"
-              + " one is the callback the merchant receives.");
-
   static final ProviderObjectKind A_CARD_SESSION =
       new ProviderObjectKind(
           "a hosted card page",
@@ -57,10 +48,6 @@ final class AutraObjectKinds {
       return A_SALE;
     }
     return A_CARD_PAYMENT_AUTRA_DECLINED;
-  }
-
-  static ProviderObjectKind ofAPix() {
-    return A_PIX;
   }
 
   static ProviderObjectKind ofACardSession() {

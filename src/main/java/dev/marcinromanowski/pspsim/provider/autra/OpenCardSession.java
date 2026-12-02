@@ -149,6 +149,7 @@ final class OpenCardSession {
         AutraRefusals.theBodyWasRefused(),
         AutraBody.of(
             AutraAnswers.UNPROCESSABLE,
-            AutraErrors.envelope(code, AutraDeclineMessages.of(code, merchant))));
+            AutraErrors.envelope(
+                code, AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage()))));
   }
 }

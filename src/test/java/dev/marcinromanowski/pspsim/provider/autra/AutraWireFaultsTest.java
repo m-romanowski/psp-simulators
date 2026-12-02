@@ -13,7 +13,7 @@ class AutraWireFaultsTest {
   @Test
   void every_address_this_build_serves_for_autra_is_inside_a_namespace_autra_claims() {
     assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.OAUTH_TOKEN)).isTrue();
-    assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.PIX_CHECKOUT)).isTrue();
+    assertThat(AutraWireFaults.ROUTES.covers(AutraPixCheckout.CHECKOUT_PATH)).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.PRE_AUTHORIZATION)).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.CARD_SESSIONS)).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraCardPage.SESSIONS + "abc")).isTrue();
@@ -61,7 +61,7 @@ class AutraWireFaultsTest {
   void a_failure_inside_autra_on_its_acquiring_namespace_answers_the_code_autra_publishes() {
     ProviderWireAnswer answered =
         AutraWireFaults.theAnswerTo(
-            WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED, AutraApiController.PIX_CHECKOUT);
+            WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED, AutraPixCheckout.CHECKOUT_PATH);
 
     assertThat(answered).isInstanceOf(ProviderWireAnswer.InThisProvidersOwnWords.class);
     ProviderWireAnswer.InThisProvidersOwnWords own =

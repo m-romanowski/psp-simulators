@@ -1,7 +1,5 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
-import dev.marcinromanowski.pspsim.kernel.credentials.ProviderAccounts;
-import dev.marcinromanowski.pspsim.kernel.credentials.WebhookTarget;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
 import dev.marcinromanowski.pspsim.kernel.spi.UnknownProviderObjectException;
@@ -55,20 +53,17 @@ final class AutraCallbacks {
           + " Autra.\" Configure a callback target for the account on the Configuration screen";
 
   private final AutraPixPayments pixPayments;
-  private final AutraMerchants merchants;
-  private final ProviderAccounts accounts;
+  private final PixCheckoutCallbackConfiguration configuration;
   private final WebhookDispatcher dispatcher;
   private final IdGenerator ids;
 
   AutraCallbacks(
       AutraPixPayments pixPayments,
-      AutraMerchants merchants,
-      ProviderAccounts accounts,
+      PixCheckoutCallbackConfiguration configuration,
       WebhookDispatcher dispatcher,
       IdGenerator ids) {
     this.pixPayments = pixPayments;
-    this.merchants = merchants;
-    this.accounts = accounts;
+    this.configuration = configuration;
     this.dispatcher = dispatcher;
     this.ids = ids;
   }
@@ -95,14 +90,20 @@ final class AutraCallbacks {
       @Nullable String reuseEventId,
       @Nullable Duration delay,
       Instant now) {
-    List<WebhookTarget> targets = theTargetsOf(pix);
+    List<String> targets = configuration.targetUrls(pix.testRunId(), pix.accountId());
     if (targets.isEmpty()) {
       return List.of();
     }
     String eventId = reuseEventId == null ? AutraIdentifiers.uuidOf(ids) : reuseEventId;
-    WebhookPayload payload = AutraPixWebhook.of(event, pix, eventId, theSecretOf(pix), now);
+    WebhookPayload payload =
+        AutraPixWebhook.of(
+            event,
+            pix,
+            eventId,
+            configuration.signingSecret(pix.testRunId(), pix.accountId()),
+            now);
     List<ScheduledWebhook> jobs = new ArrayList<>();
-    for (WebhookTarget target : targets) {
+    for (String target : targets) {
       for (WebhookDelivery delivery :
           dispatcher.schedule(
               new WebhookDeliveryRequest(
@@ -111,7 +112,7 @@ final class AutraCallbacks {
                   pix.accountId(),
                   event.eventType(),
                   pix.pixId(),
-                  target.url(),
+                  target,
                   payload,
                   eventId,
                   null,
@@ -132,7 +133,9 @@ final class AutraCallbacks {
   }
 
   String whyNothingWasSentFor(AutraPixPayment pix) {
-    return theTargetsOf(pix).isEmpty() ? THE_RUN_CONFIGURES_NO_TARGET_FOR_THIS_MERCHANT : "";
+    return configuration.targetUrls(pix.testRunId(), pix.accountId()).isEmpty()
+        ? THE_RUN_CONFIGURES_NO_TARGET_FOR_THIS_MERCHANT
+        : "";
   }
 
   private static AutraPixEvent theEventAsked(@Nullable String eventType) {
@@ -144,22 +147,5 @@ final class AutraCallbacks {
     } catch (IllegalArgumentException unknown) {
       throw new WebhookNotSchedulableException(String.valueOf(unknown.getMessage()));
     }
-  }
-
-  private @Nullable String theSecretOf(AutraPixPayment pix) {
-    return merchants
-        .find(pix.testRunId(), pix.accountId())
-        .map(AutraMerchant::webhookSecret)
-        .orElse(null);
-  }
-
-  private List<WebhookTarget> theTargetsOf(AutraPixPayment pix) {
-    List<WebhookTarget> mine = new ArrayList<>();
-    for (WebhookTarget target : accounts.webhookTargetsOf(AutraApi.AUTRA, pix.testRunId())) {
-      if (target.accountId().equals(pix.accountId())) {
-        mine.add(target);
-      }
-    }
-    return List.copyOf(mine);
   }
 }

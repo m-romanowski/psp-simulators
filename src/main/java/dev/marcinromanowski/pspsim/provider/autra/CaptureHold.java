@@ -210,11 +210,13 @@ final class CaptureHold {
             payment.nativeStatus(),
             payment.amount(),
             code,
-            AutraDeclineMessages.of(code, merchant),
+            AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage()),
             now));
     AutraOperationResult result =
         AutraAnswers.refusedObject(
-            payment.paymentId(), code, AutraDeclineMessages.of(code, merchant));
+            payment.paymentId(),
+            code,
+            AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage()));
     record(call, testRunId, merchant, payment, now, false, result);
     return result;
   }

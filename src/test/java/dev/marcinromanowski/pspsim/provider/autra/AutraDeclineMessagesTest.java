@@ -24,7 +24,7 @@ class AutraDeclineMessagesTest {
   @MethodSource("theCodesADeclineOfThisContractCarries")
   void every_code_a_decline_of_this_contract_carries_is_answered_with_a_msg_and_not_refused(
       String code) {
-    assertThat(AutraDeclineMessages.of(code, MERCHANT))
+    assertThat(AutraDeclineMessages.of(code, MERCHANT.authorizerRejectedMessage()))
         .as("the msg a decline carrying %s goes to the wire beside", code)
         .isNotBlank();
   }
@@ -45,7 +45,8 @@ class AutraDeclineMessagesTest {
     assertThatCode(
             () ->
                 AutraDeclineMessages.of(
-                    A_CODE_SPELLED_LIKE_THE_REVERSAL_CYCLE_ONE_AND_PUBLISHED_BY_NONE, MERCHANT))
+                    A_CODE_SPELLED_LIKE_THE_REVERSAL_CYCLE_ONE_AND_PUBLISHED_BY_NONE,
+                    MERCHANT.authorizerRejectedMessage()))
         .as(
             "a code no decline of this contract carries is refused where it is read, rather than"
                 + " reaching an acquiring response beside the msg of a code that is not the one the"
@@ -65,37 +66,63 @@ class AutraDeclineMessagesTest {
             "11111111111",
             Map.of(AutraAuthorizerMessage.SETTING, "59 - Suspected fraud"));
 
-    assertThat(AutraDeclineMessages.of(AutraErrors.AUTHORIZER_REJECTED, configured))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.AUTHORIZER_REJECTED, configured.authorizerRejectedMessage()))
         .isEqualTo("59 - Suspected fraud");
-    assertThat(AutraDeclineMessages.of(AutraErrors.AUTHORIZER_REJECTED, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.AUTHORIZER_REJECTED, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraAuthorizerMessage.DEFAULT);
   }
 
   @Test
   void each_code_that_is_not_an_issuer_refusal_is_given_the_message_its_own_decline_was_declared() {
-    assertThat(AutraDeclineMessages.of(AutraErrors.INSUFFICIENT_FUNDS, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.INSUFFICIENT_FUNDS, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.THE_PUBLISHED_INSUFFICIENT_FUNDS_MESSAGE);
-    assertThat(AutraDeclineMessages.of(AutraErrors.CARD_DECLINED, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.CARD_DECLINED, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.THE_CARD_WAS_DECLINED);
-    assertThat(AutraDeclineMessages.of(AutraErrors.TOKEN_NOT_AVAILABLE, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.TOKEN_NOT_AVAILABLE, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.TOKEN_IS_NO_LONGER_ELIGIBLE);
-    assertThat(AutraDeclineMessages.of(AutraErrors.INVALID_CARD_BRAND, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.INVALID_CARD_BRAND, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.BRAND_IS_NOT_SUPPORTED);
-    assertThat(AutraDeclineMessages.of(AutraErrors.MSG_GENERAL_ERROR, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.MSG_GENERAL_ERROR, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.TRANSIENT_PROCESSING_ERROR);
-    assertThat(AutraDeclineMessages.of(AutraErrors.UNAUTHORIZED, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(AutraErrors.UNAUTHORIZED, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.TRANSIENT_AUTHENTICATION_ERROR);
     assertThat(
             AutraDeclineMessages.of(
-                AutraErrors.AMOUNT_IS_HIGHER_THAN_THE_REMAINING_BALANCE, MERCHANT))
+                AutraErrors.AMOUNT_IS_HIGHER_THAN_THE_REMAINING_BALANCE,
+                MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.HIGHER_THAN_THE_REMAINING_BALANCE);
-    assertThat(AutraDeclineMessages.of(AutraErrors.CANT_REFUND_TRANSACTION_FROM_TODAY, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.CANT_REFUND_TRANSACTION_FROM_TODAY,
+                MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.FROM_TODAY);
-    assertThat(AutraDeclineMessages.of(AutraErrors.ORIGINAL_TRANSACTION_DATE_IS_TOO_OLD, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.ORIGINAL_TRANSACTION_DATE_IS_TOO_OLD,
+                MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.TOO_OLD);
-    assertThat(AutraDeclineMessages.of(AutraErrors.CARD_BRAND_NOT_SUPPORTED, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.CARD_BRAND_NOT_SUPPORTED, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.BRAND_IS_NOT_SUPPORTED);
-    assertThat(AutraDeclineMessages.of(AutraErrors.ORIGINAL_CYCLE_NOT_ACCEPTED, MERCHANT))
+    assertThat(
+            AutraDeclineMessages.of(
+                AutraErrors.ORIGINAL_CYCLE_NOT_ACCEPTED, MERCHANT.authorizerRejectedMessage()))
         .isEqualTo(AutraDeclineMessages.CYCLE_NOT_ACCEPTED);
   }
 }

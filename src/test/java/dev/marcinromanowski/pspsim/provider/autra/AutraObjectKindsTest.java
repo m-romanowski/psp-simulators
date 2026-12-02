@@ -100,17 +100,16 @@ class AutraObjectKindsTest {
 
   @Test
   void a_pix_and_a_hosted_card_page_are_named_apart_from_each_other_and_from_every_payment() {
-    assertThat(AutraObjectKinds.ofAPix()).isEqualTo(AutraObjectKinds.A_PIX);
-    assertThat(AutraObjectKinds.ofAPix().asThisProviderNamesIt()).isEqualTo("a Pix");
+    assertThat(PixCheckoutDeclarations.A_PIX.asThisProviderNamesIt()).isEqualTo("a Pix");
     assertThat(AutraObjectKinds.ofACardSession()).isEqualTo(AutraObjectKinds.A_CARD_SESSION);
     assertThat(AutraObjectKinds.ofACardSession().asThisProviderNamesIt())
         .isEqualTo("a hosted card page");
-    assertThat(AutraObjectKinds.ofAPix()).isNotEqualTo(AutraObjectKinds.ofACardSession());
+    assertThat(PixCheckoutDeclarations.A_PIX).isNotEqualTo(AutraObjectKinds.ofACardSession());
   }
 
   @Test
   void what_a_pix_is_says_what_one_of_them_is_and_never_what_state_this_one_is_in() {
-    String whatOneIs = AutraObjectKinds.ofAPix().whatItIsInItsOwnWords();
+    String whatOneIs = PixCheckoutDeclarations.A_PIX.whatItIsInItsOwnWords();
 
     assertThat(whatOneIs)
         .as(

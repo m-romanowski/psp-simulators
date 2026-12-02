@@ -319,13 +319,13 @@ public final class AutraCompatibilityChecks {
   }
 
   private @Nullable String aPixAwaitingItsPayer(CheckTransport transport, String bearer) {
-    String transactionalToken = aSessionToken(transport, bearer, AutraApiController.PIX_INITIALIZE);
+    String transactionalToken = aSessionToken(transport, bearer, AutraPixCheckout.INITIALIZE_PATH);
     CheckResponse created =
         transport.send(
             bearing(
                 CheckRequest.json(
                     "POST",
-                    AutraApiController.PIX_CHECKOUT,
+                    AutraPixCheckout.CHECKOUT_PATH,
                     "{\"transactionalToken\":\""
                         + transactionalToken
                         + "\",\"documentId\":\""

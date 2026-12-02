@@ -340,7 +340,7 @@ final class AutraReads {
 
   private static ReadOutcome theRefusalOf(AutraOperationResult result) {
     return new ReadOutcome.RefusedByTheProvider(
-        AutraOrigination.theWordsOf(result), result.scenarioId());
+        AutraAcquiringOutcomes.theWordsOf(result), result.scenarioId());
   }
 
   private static Map<String, List<String>> theDocumentHeaderOf(AutraMerchant merchant) {

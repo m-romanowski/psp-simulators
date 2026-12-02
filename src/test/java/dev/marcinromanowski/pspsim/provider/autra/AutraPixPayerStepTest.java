@@ -9,6 +9,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.credentials.Redaction;
+import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
 import dev.marcinromanowski.pspsim.kernel.scenario.DeliveryShaping;
@@ -73,10 +74,50 @@ class AutraPixPayerStepTest {
 
   private final AutraCallbacks callbacks =
       new AutraCallbacks(
-          pixPayments, merchants, accounts, dispatcher, new AutraDoubles.CountingIds());
+          pixPayments,
+          new AutraPixCheckoutCallbackSettings(merchants, accounts),
+          dispatcher,
+          new AutraDoubles.CountingIds());
 
   private final CompletePixPayment payerStep =
       new CompletePixPayment(pixPayments, callbacks, new RecordedUnitsOfWork());
+
+  @Test
+  void no_callback_target_means_no_secret_read_no_event_id_and_no_delivery() {
+    aPixThatIs(AutraStatus.AUTHORIZED);
+    PixCheckoutCallbackConfiguration noTargets =
+        new PixCheckoutCallbackConfiguration() {
+          @Override
+          public List<String> targetUrls(TestRunId run, String accountId) {
+            assertThat(run).isEqualTo(RUN);
+            assertThat(accountId).isEqualTo(ACCOUNT);
+            return List.of();
+          }
+
+          @Override
+          public String signingSecret(TestRunId run, String accountId) {
+            throw new AssertionError("no payload needs signing when no target is configured");
+          }
+        };
+    IdGenerator noEvent =
+        new IdGenerator() {
+          @Override
+          public String hex(int length) {
+            throw new AssertionError("no delivery needs an event id when no target is configured");
+          }
+
+          @Override
+          public String digits(int length) {
+            throw new AssertionError("no delivery needs an event id when no target is configured");
+          }
+        };
+    AutraCallbacks withoutTargets = new AutraCallbacks(pixPayments, noTargets, dispatcher, noEvent);
+
+    assertThat(withoutTargets.schedule(scheduleOf(null), NOW)).isEmpty();
+    assertThat(withoutTargets.whyNothingWasSentFor(pixPayments.findById(RUN, PIX_ID).orElseThrow()))
+        .isEqualTo(AutraCallbacks.THE_RUN_CONFIGURES_NO_TARGET_FOR_THIS_MERCHANT);
+    assertThat(deliveries.of(AutraApi.AUTRA, RUN)).isEmpty();
+  }
 
   @Test
   void a_pix_awaiting_its_payer_offers_a_payer_step_that_collects_no_card() {
@@ -358,7 +399,8 @@ class AutraPixPayerStepTest {
   @Test
   void the_two_session_kinds_name_two_operations_two_story_key_spaces_and_one_code() {
     assertThat(AutraSessionKind.CARD.operation()).isEqualTo(AutraOperations.INITIALIZE);
-    assertThat(AutraSessionKind.PIX.operation()).isEqualTo(AutraOperations.PIX_INITIALIZE);
+    assertThat(AutraSessionKind.PIX.operation())
+        .isEqualTo(AutraPixCheckout.initializeOperation().name());
     assertThat(AutraSessionKind.CARD.storyKeyOf(DOCUMENT))
         .isEqualTo(AutraStoryKey.ofSession(DOCUMENT))
         .isNotEqualTo(AutraSessionKind.PIX.storyKeyOf(DOCUMENT));

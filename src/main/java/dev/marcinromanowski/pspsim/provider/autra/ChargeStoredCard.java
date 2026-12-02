@@ -109,7 +109,7 @@ final class ChargeStoredCard {
     if (refused != null) {
       return refused;
     }
-    String orderId = PreAuthorize.theOrderIn(body);
+    String orderId = AutraOrders.theOrderIn(body);
     if (orderId != null) {
       Optional<String> approved =
           payments.theApprovedPaymentUnder(testRunId, merchant.documentId(), orderId);
@@ -320,7 +320,7 @@ final class ChargeStoredCard {
         now,
         askedBy);
     AutraSaleDecline where = merchant.saleDecline();
-    String msg = AutraDeclineMessages.of(code, merchant);
+    String msg = AutraDeclineMessages.of(code, merchant.authorizerRejectedMessage());
     payments.recordEvent(
         AutraPaymentEvent.refused(
             testRunId,

@@ -93,7 +93,7 @@ final class AutraPresets {
           rules(
               shaping(
                   request,
-                  AutraPixEvent.FINANCIAL_TRANSACTION.eventType(),
+                  AutraPixCheckout.financialTransactionEventType(),
                   new ScenarioAction.DeliveryDelayed(HELD_BACK_BY)));
       case WEBHOOK_INVALID_SIGNATURE -> notExpressible(NO_ACTION_CORRUPTS_A_SIGNATURE);
       case STATUS_LOOKUP_PROCESSING_THEN_SUCCESS, STATUS_LOOKUP_PROCESSING_THEN_FAILED ->
