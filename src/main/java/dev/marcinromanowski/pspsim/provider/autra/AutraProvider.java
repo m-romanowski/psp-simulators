@@ -68,6 +68,13 @@ import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringOutcomes;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraMoments;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -151,7 +158,7 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public ProviderId id() {
-    return AutraApi.AUTRA;
+    return AutraIdentity.AUTRA;
   }
 
   @Override
@@ -290,27 +297,27 @@ final class AutraProvider implements SimulatorProvider {
   @Override
   public ResetOutcome reset(TestRunId testRunId, ResetScope scope) {
     if (scope == ResetScope.ALL) {
-      heldResponses.cancelAll(AutraApi.AUTRA);
+      heldResponses.cancelAll(AutraIdentity.AUTRA);
       return new ResetOutcome(
           payments.clearAll()
               + pixCheckout.clearAll()
               + cardSessions.clearAll()
-              + callbackDeliveries.clearAll(AutraApi.AUTRA)
+              + callbackDeliveries.clearAll(AutraIdentity.AUTRA)
               + sessions.clearAll()
-              + fixtures.clearAll(AutraApi.AUTRA)
-              + scenarios.clearAll(AutraApi.AUTRA),
-          audit.clearAll(AutraApi.AUTRA));
+              + fixtures.clearAll(AutraIdentity.AUTRA)
+              + scenarios.clearAll(AutraIdentity.AUTRA),
+          audit.clearAll(AutraIdentity.AUTRA));
     }
-    heldResponses.cancel(AutraApi.AUTRA, testRunId);
+    heldResponses.cancel(AutraIdentity.AUTRA, testRunId);
     return new ResetOutcome(
         payments.clear(testRunId)
             + pixCheckout.clear(testRunId)
             + cardSessions.clear(testRunId)
-            + callbackDeliveries.clear(AutraApi.AUTRA, testRunId)
+            + callbackDeliveries.clear(AutraIdentity.AUTRA, testRunId)
             + sessions.clear(testRunId)
-            + fixtures.clear(AutraApi.AUTRA, testRunId)
-            + scenarios.clear(AutraApi.AUTRA, testRunId),
-        audit.clear(AutraApi.AUTRA, testRunId));
+            + fixtures.clear(AutraIdentity.AUTRA, testRunId)
+            + scenarios.clear(AutraIdentity.AUTRA, testRunId),
+        audit.clear(AutraIdentity.AUTRA, testRunId));
   }
 
   @Override
@@ -612,7 +619,8 @@ final class AutraProvider implements SimulatorProvider {
   private static HostedSessionFacts sessionFactsOfCardSession(AutraCardSession session) {
     return new HostedSessionFacts.AnObjectAPayerFinishes(
         session.accountId(),
-        new HostedSessionFacts.Party.NoPartyThisProviderPublishes(AutraOperations.NO_CUSTOMER),
+        new HostedSessionFacts.Party.NoPartyThisProviderPublishes(
+            AutraAcquiringDeclarations.NO_CUSTOMER),
         AutraOperations.CARD_SESSION,
         session.createdAt(),
         new HostedSessionFacts.Deadline.ItExpiresAt(session.expiresAt()));

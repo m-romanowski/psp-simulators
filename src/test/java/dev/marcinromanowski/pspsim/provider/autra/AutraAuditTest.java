@@ -19,6 +19,10 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import dev.marcinromanowski.pspsim.ui.Disclosure;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -208,7 +212,7 @@ class AutraAuditTest {
                 InboundRoute.aliased(
                     AutraApiController.OAUTH_TOKEN,
                     new RouteAlias(
-                        AutraApi.AUTRA,
+                        AutraIdentity.AUTRA,
                         RUN,
                         new RouteAliasKey("autra.example", AutraApiController.OAUTH_TOKEN),
                         "https://autra.example" + AutraApiController.OAUTH_TOKEN,
@@ -267,7 +271,7 @@ class AutraAuditTest {
   void an_answer_a_server_error_replaced_is_recorded_under_the_gateways_own_media_type() {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.INITIALIZE),
@@ -292,7 +296,7 @@ class AutraAuditTest {
     ScenarioRule written =
         rules.add(
             new NewScenarioRule(
-                AutraApi.AUTRA,
+                AutraIdentity.AUTRA,
                 RUN,
                 10,
                 ScenarioMatch.anyRequest().naming(AutraOperations.INITIALIZE),

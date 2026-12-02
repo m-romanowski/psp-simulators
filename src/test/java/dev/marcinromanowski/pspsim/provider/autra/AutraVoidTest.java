@@ -16,6 +16,12 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -204,14 +210,14 @@ class AutraVoidTest {
     AutraApi api = apiFor(Map.of());
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.PRE_AUTHORIZATION),
             new ScenarioAction.TerminalFailure(AutraErrors.AUTHORIZER_REJECTED),
             null));
     AutraFlow.reserve(api, RUN, ACCOUNT, DOCUMENT, sessions, "500.00", null);
-    rules.clearAll(AutraApi.AUTRA);
+    rules.clearAll(AutraIdentity.AUTRA);
     String paymentId = payments.all().get(0).paymentId();
 
     AutraApiResponse response = reverse(api, paymentId, voidBody("500.00"));
@@ -328,7 +334,7 @@ class AutraVoidTest {
     String paymentId = aCapturedPaymentOf(api, "500.00");
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.VOID),
@@ -349,7 +355,7 @@ class AutraVoidTest {
     String paymentId = aCapturedPaymentOf(api, "500.00");
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.VOID),
@@ -425,7 +431,7 @@ class AutraVoidTest {
     String paymentId = aCapturedPaymentOf(api, "500.00");
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.VOID),

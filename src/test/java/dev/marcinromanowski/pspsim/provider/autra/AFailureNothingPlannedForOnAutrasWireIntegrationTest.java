@@ -8,6 +8,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.TheCausesOfAFailure;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;

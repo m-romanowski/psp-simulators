@@ -29,6 +29,11 @@ import dev.marcinromanowski.pspsim.kernel.webhook.InMemoryWebhookDeliveries;
 import dev.marcinromanowski.pspsim.kernel.webhook.MerchantResponse;
 import dev.marcinromanowski.pspsim.kernel.webhook.RetryPlan;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,7 +56,7 @@ class AutraCardPageTest {
   private final AutraDoubles.Merchants merchants = new AutraDoubles.Merchants();
   private final AutraDoubles.Sessions sessions = new AutraDoubles.Sessions();
   private final AutraDoubles.Payments payments = new AutraDoubles.Payments();
-  private final AutraDoubles.PixPayments pixPayments = new AutraDoubles.PixPayments();
+  private final PixCheckoutFixture pixPayments = new PixCheckoutFixture();
   private final AutraDoubles.CardSessions cardSessions = new AutraDoubles.CardSessions();
   private final AutraDoubles.Audit audit = new AutraDoubles.Audit();
   private final InMemoryScenarioRules rules = new InMemoryScenarioRules();
@@ -73,13 +78,6 @@ class AutraCardPageTest {
           List.of(),
           OutsideAnyUnitOfWork.RUNS_AT_ONCE);
 
-  private final AutraCallbacks callbacks =
-      new AutraCallbacks(
-          pixPayments,
-          new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
-          callbackDeliveries,
-          new AutraDoubles.CountingIds());
-
   private final SimulatorProvider provider =
       new AutraProvider(
           merchants,
@@ -92,7 +90,8 @@ class AutraCardPageTest {
               ids,
               scenarios,
               testRunId -> now.get(),
-              callbacks,
+              new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
+              callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,
           audit,
@@ -296,7 +295,7 @@ class AutraCardPageTest {
 
     assertThat(refused.httpStatus()).isEqualTo(PayerOnTheHostedCardPage.REFUSED);
     assertThat(refused.body()).contains("choose what the payer did");
-    List<AuditRecord> recorded = audit.of(AutraApi.AUTRA, RUN);
+    List<AuditRecord> recorded = audit.of(AutraIdentity.AUTRA, RUN);
     assertThat(recorded.get(recorded.size() - 2).sanitizedBody()).isEmpty();
     assertThat(cardSessions.findById(RUN, session.cardSessionId()).orElseThrow().nativeStatus())
         .isEqualTo(AutraStatus.PENDING);
@@ -346,7 +345,7 @@ class AutraCardPageTest {
                 .nativeStatus())
         .isEqualTo(AutraCardSession.TOKENIZED);
     assertThat(cardSessions.findById(RUN, elsewhere.cardSessionId())).isEmpty();
-    assertThat(audit.of(AutraApi.AUTRA, ANOTHER_RUN))
+    assertThat(audit.of(AutraIdentity.AUTRA, ANOTHER_RUN))
         .extracting(AuditRecord::path)
         .contains("/tokenize/sessions/" + elsewhere.cardSessionId());
   }
@@ -394,11 +393,11 @@ class AutraCardPageTest {
   @Test
   void a_submission_is_recorded_as_the_payer_exchange_and_the_token_is_not() {
     AutraCardSession session = aSessionOf(RUN);
-    int before = audit.of(AutraApi.AUTRA, RUN).size();
+    int before = audit.of(AutraIdentity.AUTRA, RUN).size();
 
     save(session, AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS);
 
-    List<AuditRecord> recorded = audit.of(AutraApi.AUTRA, RUN);
+    List<AuditRecord> recorded = audit.of(AutraIdentity.AUTRA, RUN);
     List<AuditRecord> added = recorded.subList(before, recorded.size());
     assertThat(added)
         .extracting(AuditRecord::direction)
@@ -500,7 +499,7 @@ class AutraCardPageTest {
   }
 
   private AuditRecord theLastRecordOf(TestRunId run) {
-    List<AuditRecord> recorded = audit.of(AutraApi.AUTRA, run);
+    List<AuditRecord> recorded = audit.of(AutraIdentity.AUTRA, run);
     return recorded.get(recorded.size() - 1);
   }
 
@@ -556,7 +555,7 @@ class AutraCardPageTest {
   private void seedACard() {
     fixtures.seed(
         new NewPaymentMethodFixture(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             ACCOUNT,
             "owner-1",
@@ -580,7 +579,7 @@ class AutraCardPageTest {
 
     save(session, AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS);
 
-    List<AuditRecord> recorded = audit.of(AutraApi.AUTRA, RUN);
+    List<AuditRecord> recorded = audit.of(AutraIdentity.AUTRA, RUN);
     AuditRecord answered = recorded.get(recorded.size() - 1);
     assertThat(answered.direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
     assertThat(answered.sanitizedBody())

@@ -32,6 +32,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderPaymentMethodFields;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -50,18 +51,18 @@ import java.util.Set;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
-final class AutraDoubles {
+public final class AutraDoubles {
 
   private AutraDoubles() {}
 
   private static long arrivals;
 
-  static synchronized long theNextArrival() {
+  public static synchronized long theNextArrival() {
     arrivals++;
     return arrivals;
   }
 
-  static String placeKey(TestRunId testRunId, String id) {
+  public static String placeKey(TestRunId testRunId, String id) {
     return testRunId.value() + '\u0000' + id;
   }
 
@@ -74,7 +75,7 @@ final class AutraDoubles {
     for (TestRunId run : runs) {
       fixtures.seed(
           new NewPaymentMethodFixture(
-              AutraApi.AUTRA,
+              AutraIdentity.AUTRA,
               run,
               "merchant-1",
               "owner-1",
@@ -120,15 +121,15 @@ final class AutraDoubles {
             now);
   }
 
-  static SimulatorClock clockAt(Instant instant) {
+  public static SimulatorClock clockAt(Instant instant) {
     return testRunId -> instant;
   }
 
-  static AutraMerchant merchant(TestRunId testRunId, String accountId, String documentId) {
+  public static AutraMerchant merchant(TestRunId testRunId, String accountId, String documentId) {
     return merchant(testRunId, accountId, documentId, Map.of());
   }
 
-  static AutraMerchant merchant(
+  public static AutraMerchant merchant(
       TestRunId testRunId, String accountId, String documentId, Map<String, String> configuration) {
     Map<String, String> declared = new LinkedHashMap<>(configuration);
     declared.putIfAbsent(AutraMerchant.CLIENT_ID_PROPERTY, "client-" + accountId);
@@ -138,11 +139,11 @@ final class AutraDoubles {
         "accounts[0].configuration.", testRunId, new ConfiguredAccount(accountId, declared));
   }
 
-  static final class Accounts implements ProviderAccounts {
+  public static final class Accounts implements ProviderAccounts {
 
     private final Map<TestRunId, List<WebhookTarget>> targets = new LinkedHashMap<>();
 
-    Accounts callingBack(TestRunId testRunId, String accountId, String url) {
+    public Accounts callingBack(TestRunId testRunId, String accountId, String url) {
       targets
           .computeIfAbsent(testRunId, run -> new ArrayList<>())
           .add(new WebhookTarget(accountId, url));
@@ -175,145 +176,6 @@ final class AutraDoubles {
     @Override
     public List<WebhookTarget> webhookTargetsOf(ProviderId provider, TestRunId testRunId) {
       return List.copyOf(targets.getOrDefault(testRunId, List.of()));
-    }
-  }
-
-  static final class PixPayments implements AutraPixPayments {
-
-    private final Map<String, AutraPixPayment> stored = new LinkedHashMap<>();
-    private final Map<String, Long> arrivedAt = new LinkedHashMap<>();
-    private String movedByAnotherRequestFirst = "";
-
-    private String losingTo = "";
-
-    PixPayments movedByAnotherRequestFirst(String pixId, String nativeStatus) {
-      movedByAnotherRequestFirst = pixId;
-      losingTo = nativeStatus;
-      return this;
-    }
-
-    private String removedByAnotherRequestFirst = "";
-
-    PixPayments removedByAnotherRequestFirst(String pixId) {
-      removedByAnotherRequestFirst = pixId;
-      return this;
-    }
-
-    private boolean removedFirst(String key, String pixId) {
-      if (!pixId.equals(removedByAnotherRequestFirst)) {
-        return false;
-      }
-      removedByAnotherRequestFirst = "";
-      stored.remove(key);
-      arrivedAt.remove(key);
-      return true;
-    }
-
-    @Override
-    public boolean insertIfAbsent(AutraPixPayment payment) {
-      String key = placeKey(payment.testRunId(), payment.pixId());
-      if (stored.containsKey(key)) {
-        return false;
-      }
-      stored.put(key, payment);
-      arrivedAt.put(key, Long.valueOf(theNextArrival()));
-      return true;
-    }
-
-    @Override
-    public Optional<AutraPixPayment> findById(TestRunId testRunId, String pixId) {
-      return Optional.ofNullable(stored.get(placeKey(testRunId, pixId)));
-    }
-
-    @Override
-    public List<AutraPixPayment> allById(TestRunId testRunId, List<String> pixIds) {
-      List<AutraPixPayment> found = new ArrayList<>();
-      for (String pixId : new LinkedHashSet<>(pixIds)) {
-        findById(testRunId, pixId).ifPresent(found::add);
-      }
-      return List.copyOf(found);
-    }
-
-    @Override
-    public boolean moveFromPendingTo(AutraPixPayment payment, String nativeStatus, Instant at) {
-      String key = placeKey(payment.testRunId(), payment.pixId());
-      AutraPixPayment held = stored.get(key);
-      if (held == null || !AutraStatus.PENDING.equals(held.nativeStatus())) {
-        return false;
-      }
-      if (removedFirst(key, payment.pixId())) {
-        return false;
-      }
-      if (payment.pixId().equals(movedByAnotherRequestFirst)) {
-        movedByAnotherRequestFirst = "";
-        stored.put(key, held.movedTo(losingTo, at));
-        return false;
-      }
-      stored.put(key, held.movedTo(nativeStatus, at));
-      return true;
-    }
-
-    @Override
-    public boolean moveFromAuthorizedToSettled(AutraPixPayment payment, Instant at) {
-      String key = placeKey(payment.testRunId(), payment.pixId());
-      AutraPixPayment held = stored.get(key);
-      if (held == null || !AutraStatus.AUTHORIZED.equals(held.nativeStatus())) {
-        return false;
-      }
-      if (removedFirst(key, payment.pixId())) {
-        return false;
-      }
-      if (payment.pixId().equals(movedByAnotherRequestFirst)) {
-        movedByAnotherRequestFirst = "";
-        stored.put(key, held.movedTo(losingTo, at));
-        return false;
-      }
-      stored.put(key, held.movedTo(AutraStatus.SETTLED, at));
-      return true;
-    }
-
-    @Override
-    public Optional<ProviderObjectCursor> placeOf(TestRunId testRunId, String pixId) {
-      Long arrival = arrivedAt.get(placeKey(testRunId, pixId));
-      return arrival == null
-          ? Optional.empty()
-          : Optional.of(new ProviderObjectCursor(arrival.longValue(), pixId));
-    }
-
-    @Override
-    public List<ArrivalOf<AutraPixPayment>> newestFirst(
-        TestRunId testRunId, @Nullable ProviderObjectCursor after, int limit) {
-      long walkingBackFrom = ProviderObjectCursor.walkingBackFrom(after);
-      List<ArrivalOf<AutraPixPayment>> found = new ArrayList<>();
-      for (AutraPixPayment pix : stored.values()) {
-        long arrival = arrivedAt.get(placeKey(pix.testRunId(), pix.pixId())).longValue();
-        if (pix.testRunId().equals(testRunId) && arrival < walkingBackFrom) {
-          found.add(new ArrivalOf<>(arrival, pix));
-        }
-      }
-      found.sort((left, right) -> Long.compare(right.arrival(), left.arrival()));
-      return List.copyOf(found.subList(0, Math.min(limit, found.size())));
-    }
-
-    @Override
-    public int clear(TestRunId testRunId) {
-      int cleared = 0;
-      for (String key : List.copyOf(stored.keySet())) {
-        if (stored.get(key).testRunId().equals(testRunId)) {
-          stored.remove(key);
-          arrivedAt.remove(key);
-          cleared++;
-        }
-      }
-      return cleared;
-    }
-
-    @Override
-    public int clearAll() {
-      int cleared = stored.size();
-      stored.clear();
-      arrivedAt.clear();
-      return cleared;
     }
   }
 
@@ -456,21 +318,21 @@ final class AutraDoubles {
     }
   }
 
-  static final class Merchants implements AutraMerchants {
+  public static final class Merchants implements AutraMerchants {
 
     private final List<AutraMerchant> stored = new ArrayList<>();
     private int finds;
 
-    int finds() {
+    public int finds() {
       return finds;
     }
 
-    Merchants with(AutraMerchant merchant) {
+    public Merchants with(AutraMerchant merchant) {
       stored.add(merchant);
       return this;
     }
 
-    List<AutraMerchant> all() {
+    public List<AutraMerchant> all() {
       return List.copyOf(stored);
     }
 
@@ -515,7 +377,7 @@ final class AutraDoubles {
     }
   }
 
-  static final class Sessions implements AutraSessions {
+  public static final class Sessions implements AutraSessions {
 
     private final Map<String, AutraAccessToken> tokens = new LinkedHashMap<>();
     private final List<AutraSession> opened = new ArrayList<>();
@@ -584,12 +446,12 @@ final class AutraDoubles {
       return size;
     }
 
-    List<AutraSession> all() {
+    public List<AutraSession> all() {
       return List.copyOf(opened);
     }
   }
 
-  static final class Payments implements AutraPayments {
+  public static final class Payments implements AutraPayments {
 
     private final Map<String, Long> arrivalOf = new LinkedHashMap<>();
     private final List<AutraPayment> stored = new ArrayList<>();
@@ -626,7 +488,7 @@ final class AutraDoubles {
       return this;
     }
 
-    List<AutraPayment> all() {
+    public List<AutraPayment> all() {
       return List.copyOf(stored);
     }
 
@@ -864,7 +726,7 @@ final class AutraDoubles {
       exchanged.logOf(AutraKeyMechanisms.MECHANISMS).record(observation);
     }
 
-    List<RecordedKeyedRequest> observedRequests() {
+    public List<RecordedKeyedRequest> observedRequests() {
       return exchanged.recorded();
     }
 
@@ -938,7 +800,7 @@ final class AutraDoubles {
     }
   }
 
-  static final class Audit implements AuditTrail {
+  public static final class Audit implements AuditTrail {
 
     private final List<AuditRecord> records = new ArrayList<>();
 
@@ -968,17 +830,17 @@ final class AutraDoubles {
       return size;
     }
 
-    List<AuditRecord> all() {
+    public List<AuditRecord> all() {
       return List.copyOf(records);
     }
   }
 
-  static final class Runs implements TestRuns {
+  public static final class Runs implements TestRuns {
 
     private final TestRunId defaultTestRun;
     private final Set<TestRunId> registered = new LinkedHashSet<>();
 
-    Runs(TestRunId defaultTestRun) {
+    public Runs(TestRunId defaultTestRun) {
       this.defaultTestRun = defaultTestRun;
     }
 
@@ -1006,7 +868,7 @@ final class AutraDoubles {
     }
   }
 
-  static final class CountingIds implements IdGenerator {
+  public static final class CountingIds implements IdGenerator {
 
     private final Map<Integer, Integer> issued = new HashMap<>();
 

@@ -10,6 +10,8 @@ import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
 import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
@@ -98,32 +100,6 @@ class AutraObjectKindsTest {
         .contains("transactionType DEBIT is a sale");
   }
 
-  @Test
-  void a_pix_and_a_hosted_card_page_are_named_apart_from_each_other_and_from_every_payment() {
-    assertThat(PixCheckoutDeclarations.A_PIX.asThisProviderNamesIt()).isEqualTo("a Pix");
-    assertThat(AutraObjectKinds.ofACardSession()).isEqualTo(AutraObjectKinds.A_CARD_SESSION);
-    assertThat(AutraObjectKinds.ofACardSession().asThisProviderNamesIt())
-        .isEqualTo("a hosted card page");
-    assertThat(PixCheckoutDeclarations.A_PIX).isNotEqualTo(AutraObjectKinds.ofACardSession());
-  }
-
-  @Test
-  void what_a_pix_is_says_what_one_of_them_is_and_never_what_state_this_one_is_in() {
-    String whatOneIs = PixCheckoutDeclarations.A_PIX.whatItIsInItsOwnWords();
-
-    assertThat(whatOneIs)
-        .as(
-            "a screen prints this sentence under a Pix in every state a Pix can be in, so a"
-                + " sentence that reports the state of the one in front of a reader is a falsehood"
-                + " on the first one that expired or settled")
-        .startsWith("A Pix is ")
-        .doesNotContain("waiting for its payer");
-    assertThat(whatOneIs)
-        .as("autra publishes this in Portuguese, and a tester reading the screen reads English")
-        .contains("\"Sem endpoint público de status\"")
-        .contains("no public status endpoint");
-  }
-
   private static Ledger aReservation() {
     return Ledger.empty()
         .with(
@@ -185,5 +161,10 @@ class AutraObjectKindsTest {
 
   private static String theTypeOf(Ledger ledger) {
     return ledger.holds(OperationKind.AUTHORIZATION) ? AutraTimeline.PREAUTH : AutraTimeline.SALE;
+  }
+
+  @Test
+  void the_hosted_card_page_kind_is_the_declared_card_session_kind() {
+    assertThat(AutraObjectKinds.ofACardSession()).isEqualTo(AutraObjectKinds.A_CARD_SESSION);
   }
 }

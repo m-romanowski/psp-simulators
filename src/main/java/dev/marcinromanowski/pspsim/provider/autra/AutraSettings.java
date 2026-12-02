@@ -18,7 +18,7 @@ final class AutraSettings {
 
   static final ProviderSettings DECLARED =
       new ProviderSettings(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           List.of(
               new ConfigurableSetting(
                   SettingKey.WEBHOOK_RETRY_PLAN, SIXTEEN_ATTEMPTS_IN_ABOUT_AN_HOUR)));

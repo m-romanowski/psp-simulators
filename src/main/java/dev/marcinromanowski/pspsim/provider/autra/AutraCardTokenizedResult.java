@@ -1,5 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;

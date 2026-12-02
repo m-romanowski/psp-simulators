@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;

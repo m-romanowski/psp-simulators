@@ -6,25 +6,32 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.DeliveryShaping;
 import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.OutsideAnyUnitOfWork;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
+import dev.marcinromanowski.pspsim.kernel.webhook.AcknowledgementPolicy;
 import dev.marcinromanowski.pspsim.kernel.webhook.InMemoryWebhookDeliveries;
 import dev.marcinromanowski.pspsim.kernel.webhook.MerchantResponse;
 import dev.marcinromanowski.pspsim.kernel.webhook.RetryPlan;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringAccount;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutCallbackConfiguration;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
-final class AutraWiring {
+public final class AutraWiring {
 
   static final String PUBLIC_BASE_URL = "https://simulator.test";
 
   private AutraWiring() {}
 
-  static AutraApi api(
+  public static AutraApi api(
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
@@ -41,7 +48,7 @@ final class AutraWiring {
         new ScenarioEngine(new InMemoryScenarioRules()));
   }
 
-  static AutraApi api(
+  public static AutraApi api(
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
@@ -60,7 +67,7 @@ final class AutraWiring {
         new AutraDoubles.Runs(defaultRun));
   }
 
-  static AutraApi api(
+  public static AutraApi api(
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
@@ -73,7 +80,7 @@ final class AutraWiring {
         merchants,
         sessions,
         payments,
-        new AutraDoubles.PixPayments(),
+        new PixCheckoutFixture(),
         audit,
         defaultRun,
         now,
@@ -81,11 +88,11 @@ final class AutraWiring {
         runs);
   }
 
-  static AutraApi api(
+  public static AutraApi api(
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
-      AutraPixPayments pixPayments,
+      PixCheckoutFixture pixPayments,
       AuditTrail audit,
       TestRunId defaultRun,
       Instant now,
@@ -104,11 +111,11 @@ final class AutraWiring {
         runs);
   }
 
-  static AutraApi api(
+  public static AutraApi api(
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
-      AutraPixPayments pixPayments,
+      PixCheckoutFixture pixPayments,
       AutraCardSessions cardSessions,
       AuditTrail audit,
       TestRunId defaultRun,
@@ -151,7 +158,8 @@ final class AutraWiring {
             ids,
             scenarios,
             AutraDoubles.clockAt(now),
-            callbacks(merchants, pixPayments, audit, now),
+            new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
+            dispatcher(audit, now),
             new RecordedUnitsOfWork()),
         new LookUpPayment(payments),
         new ListPayments(payments));
@@ -160,28 +168,43 @@ final class AutraWiring {
   static AutraPixCheckout pixCheckout(
       AutraMerchants merchants,
       AutraSessions sessions,
-      AutraPixPayments payments,
+      PixCheckoutFixture payments,
       IdGenerator ids,
       ScenarioEngine scenarios,
       SimulatorClock clock,
-      AutraCallbacks callbacks,
+      PixCheckoutCallbackConfiguration configuration,
+      WebhookDispatcher dispatcher,
       UnitOfWork unitOfWork) {
-    PixCheckoutSessions port =
-        new AutraPixCheckoutSessions(sessions, new OpenAcquiringSession(sessions, ids, scenarios));
-    CreatePixCheckout checkout = new CreatePixCheckout(payments, port, ids, scenarios);
-    return new AutraPixCheckout(
-        port,
-        checkout,
-        new PixCheckoutOrigination(new AutraPixCheckoutAccounts(merchants), port, checkout, clock),
-        new PixCheckoutReads(payments),
-        payments,
-        new CompletePixPayment(payments, callbacks, unitOfWork),
-        new SettlePixPayment(payments, callbacks, unitOfWork),
-        callbacks);
+    return payments.facade(
+        new AutraPixCheckoutAccounts(merchants),
+        new AutraPixCheckoutSessions(sessions, new OpenAcquiringSession(sessions, ids, scenarios)),
+        configuration,
+        dispatcher,
+        ids,
+        scenarios,
+        clock,
+        unitOfWork);
   }
 
-  private static AutraCallbacks callbacks(
-      AutraMerchants merchants, AutraPixPayments payments, AuditTrail audit, Instant now) {
+  public static AutraAcquiringAccount account(
+      TestRunId run, String accountId, String documentId, Map<String, String> configuration) {
+    return AutraDoubles.merchant(run, accountId, documentId, configuration).acquiringAccount();
+  }
+
+  public static ProviderObjectKind cardSessionKind() {
+    return AutraObjectKinds.ofACardSession();
+  }
+
+  public static PixCheckoutCallbackConfiguration callbackConfiguration(
+      AutraDoubles.Merchants merchants, AutraDoubles.Accounts accounts) {
+    return new AutraPixCheckoutCallbackSettings(merchants, accounts);
+  }
+
+  public static AcknowledgementPolicy callbackAcknowledgement() {
+    return new AutraCallbackAcknowledgement();
+  }
+
+  private static WebhookDispatcher dispatcher(AuditTrail audit, Instant now) {
     WebhookDispatcher dispatcher =
         new WebhookDispatcher(
             new InMemoryWebhookDeliveries(),
@@ -194,10 +217,6 @@ final class AutraWiring {
             List.of(new AutraCallbackAcknowledgement()),
             List.of(),
             OutsideAnyUnitOfWork.RUNS_AT_ONCE);
-    return new AutraCallbacks(
-        payments,
-        new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
-        dispatcher,
-        new AutraDoubles.CountingIds());
+    return dispatcher;
   }
 }

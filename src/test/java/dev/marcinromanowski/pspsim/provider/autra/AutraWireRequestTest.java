@@ -3,6 +3,9 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraAmounts;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;

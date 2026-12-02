@@ -2,6 +2,8 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;

@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.ClaimConstraints;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;

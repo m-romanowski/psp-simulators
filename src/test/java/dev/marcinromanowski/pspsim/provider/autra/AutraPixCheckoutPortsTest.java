@@ -3,6 +3,12 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringAccount;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutAccounts;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutCallbackConfiguration;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

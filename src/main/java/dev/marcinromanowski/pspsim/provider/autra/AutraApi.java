@@ -1,11 +1,16 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
-import dev.marcinromanowski.pspsim.kernel.ProviderId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraRefusals;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.util.function.BiFunction;
 
 public final class AutraApi {
-
-  public static final ProviderId AUTRA = ProviderId.of("autra");
 
   static final int UNAUTHORIZED_STATUS = 401;
 

@@ -15,6 +15,14 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraDeclineMessages;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -33,7 +41,7 @@ class AutraSaleTest {
   private final AutraDoubles.Merchants merchants = new AutraDoubles.Merchants();
   private final AutraDoubles.Sessions sessions = new AutraDoubles.Sessions();
   private final AutraDoubles.Payments payments = new AutraDoubles.Payments();
-  private final AutraDoubles.PixPayments pixPayments = new AutraDoubles.PixPayments();
+  private final PixCheckoutFixture pixPayments = new PixCheckoutFixture();
   private final AutraDoubles.CardSessions cardSessions = new AutraDoubles.CardSessions();
   private final AutraDoubles.Audit audit = new AutraDoubles.Audit();
   private final InMemoryScenarioRules rules = new InMemoryScenarioRules();
@@ -505,7 +513,7 @@ class AutraSaleTest {
     AutraApi api = apiFor(Map.of());
     String declining = aRuleThatDeclinesTheSale(AutraErrors.INSUFFICIENT_FUNDS);
     sell(api, body("150.00", ORDER));
-    rules.remove(AutraApi.AUTRA, RUN, declining);
+    rules.remove(AutraIdentity.AUTRA, RUN, declining);
 
     AutraApiResponse repeat = sell(api, body("150.00", ORDER));
 
@@ -565,7 +573,7 @@ class AutraSaleTest {
     AutraApi api = apiFor(Map.of());
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.SALE),
@@ -687,7 +695,7 @@ class AutraSaleTest {
     return rules
         .add(
             new NewScenarioRule(
-                AutraApi.AUTRA,
+                AutraIdentity.AUTRA,
                 RUN,
                 10,
                 ScenarioMatch.anyRequest().naming(AutraOperations.SALE),
@@ -815,5 +823,13 @@ class AutraSaleTest {
   private String aSaleAlsoCarrying(String member) {
     String written = body("150.00", null);
     return written.substring(0, written.length() - 1) + "," + member + "}";
+  }
+
+  @Test
+  void a_sale_can_write_only_a_nonnegative_json_number_as_its_amount() {
+    assertThat(ChargeStoredCard.isZeroOrAbove("0")).isTrue();
+    assertThat(ChargeStoredCard.isZeroOrAbove("+5.00")).isFalse();
+    assertThat(ChargeStoredCard.isZeroOrAbove("abc")).isFalse();
+    assertThat(ChargeStoredCard.isZeroOrAbove("-1")).isFalse();
   }
 }

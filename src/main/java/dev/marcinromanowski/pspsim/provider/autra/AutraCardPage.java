@@ -3,6 +3,8 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerCard;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.WhatAPayerPageMayLoad;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.util.HtmlUtils;

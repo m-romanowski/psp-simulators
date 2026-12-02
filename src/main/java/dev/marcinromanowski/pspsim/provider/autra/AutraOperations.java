@@ -6,6 +6,9 @@ import dev.marcinromanowski.pspsim.kernel.spi.MatchFact;
 import dev.marcinromanowski.pspsim.kernel.spi.ProcessingStates;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderVocabulary;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -40,22 +43,6 @@ final class AutraOperations {
       "the acquiring session this call opens, which provider autra names by the merchant's"
           + " documentId, because initialize carries that field and nothing else and the"
           + " transactionalToken it answers with does not exist until the call has been decided";
-
-  static final String NO_CUSTOMER =
-      "provider autra publishes no customer, payer or owner object anywhere on its acquiring"
-          + " surface: the only party field these endpoints carry is documentId, which this"
-          + " contract carries as the merchant's own CPF or CNPJ, so nothing here names a payer a"
-          + " later call could address";
-
-  static final String NO_PROCESSING_OUTCOME =
-      "provider autra publishes two statuses that mean accepted-but-unsettled, REFUND_PENDING and"
-          + " PARTIAL_REFUND_PENDING, and publishes them on the void endpoint alone as \"aceito"
-          + " para analise; o resultado definitivo chega depois pelo webhook"
-          + " acquiring.financial_cycle, correlacionado por rrn\". It publishes that event's"
-          + " payload nowhere, and it never says which status a resolved reversal lands on, so"
-          + " there is no published outcome for a rule to settle a held one with. The"
-          + " pre-authorization, the capture and the initialize of this contract publish no"
-          + " in-flight status at all";
 
   private static List<ProviderOperation> operations() {
     List<ProviderOperation> operations =
@@ -111,9 +98,9 @@ final class AutraOperations {
 
   static final ProviderVocabulary VOCABULARY =
       new ProviderVocabulary(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           operations(),
-          Map.of(MatchFact.CUSTOMER_ID, NO_CUSTOMER),
+          Map.of(MatchFact.CUSTOMER_ID, AutraAcquiringDeclarations.NO_CUSTOMER),
           new FailureCodes(AutraErrors.theCodesAScenarioMayName(), AutraErrors.DECLINE_CODES),
-          ProcessingStates.noneOfThem(NO_PROCESSING_OUTCOME));
+          ProcessingStates.noneOfThem(AutraAcquiringDeclarations.NO_PROCESSING_OUTCOME));
 }

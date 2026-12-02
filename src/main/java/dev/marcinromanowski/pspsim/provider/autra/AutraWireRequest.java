@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.routing.InboundRoute;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;

@@ -23,6 +23,13 @@ import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderConfigurationRejectedException;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderPaymentMethodFields;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,7 +48,7 @@ class AutraCardSessionTest {
   private final AutraDoubles.Merchants merchants = new AutraDoubles.Merchants();
   private final AutraDoubles.Sessions sessions = new AutraDoubles.Sessions();
   private final AutraDoubles.Payments payments = new AutraDoubles.Payments();
-  private final AutraDoubles.PixPayments pixPayments = new AutraDoubles.PixPayments();
+  private final PixCheckoutFixture pixPayments = new PixCheckoutFixture();
   private final AutraDoubles.CardSessions cardSessions = new AutraDoubles.CardSessions();
   private final AutraDoubles.Audit audit = new AutraDoubles.Audit();
   private final InMemoryScenarioRules rules = new InMemoryScenarioRules();
@@ -140,7 +147,7 @@ class AutraCardSessionTest {
   void a_rule_that_declines_a_card_session_answers_the_error_envelope_at_the_published_status() {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.CARD_SESSION),
@@ -352,7 +359,7 @@ class AutraCardSessionTest {
     assertThat(offer)
         .isEqualTo(
             new HostedCompletionOffer.NotOffered(
-                AutraApi.AUTRA, session.whyItIsNoLongerWaitingAt(NOW.plusSeconds(901))));
+                AutraIdentity.AUTRA, session.whyItIsNoLongerWaitingAt(NOW.plusSeconds(901))));
     assertThat(((HostedCompletionOffer.NotOffered) offer).whatThisProviderHasInstead())
         .contains("no longer loads");
   }
@@ -496,7 +503,7 @@ class AutraCardSessionTest {
   void a_seeded_fixture_that_describes_no_card_is_no_card_a_payer_may_name_on_this_page() {
     fixtures.seed(
         new NewPaymentMethodFixture(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             ACCOUNT,
             "owner-1",
@@ -532,7 +539,7 @@ class AutraCardSessionTest {
   void a_card_expiring_in_october_is_written_as_four_digits_and_takes_no_leading_zero() {
     fixtures.seed(
         new NewPaymentMethodFixture(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             ACCOUNT,
             "owner-1",
@@ -596,7 +603,7 @@ class AutraCardSessionTest {
   private void seedACard(Map<String, String> providerIds) {
     fixtures.seed(
         new NewPaymentMethodFixture(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             ACCOUNT,
             "owner-1",

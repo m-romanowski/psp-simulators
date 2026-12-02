@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 
 final class AutraObjectKinds {
 

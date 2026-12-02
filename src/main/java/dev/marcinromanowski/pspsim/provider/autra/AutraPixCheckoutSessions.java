@@ -1,6 +1,11 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringAccount;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutSessions;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 
 final class AutraPixCheckoutSessions implements PixCheckoutSessions {
   private final AutraSessions sessions;

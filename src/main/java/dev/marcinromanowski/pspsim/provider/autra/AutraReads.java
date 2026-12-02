@@ -10,6 +10,14 @@ import dev.marcinromanowski.pspsim.kernel.spi.DeclaredRead;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderReads;
 import dev.marcinromanowski.pspsim.kernel.spi.ReadOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ReadRequest;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringOutcomes;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraMoments;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -202,7 +210,7 @@ final class AutraReads {
 
   static final ProviderReads DECLARED =
       ProviderReads.theOnesItPublishes(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           List.of(
               new DeclaredRead(
                   ONE_PAYMENT_AND_THE_TIMELINE_OF_ITS_STEPS,

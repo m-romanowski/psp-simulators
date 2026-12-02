@@ -1,10 +1,12 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
-final class AutraFlow {
+public final class AutraFlow {
 
   static final Instant WHEN = Instant.parse("2026-09-22T10:00:00Z");
 
@@ -20,7 +22,7 @@ final class AutraFlow {
                 AutraWire.basic("client-" + accountId, "secret-" + accountId))));
   }
 
-  static synchronized String session(
+  public static synchronized String session(
       AutraDoubles.Sessions sessions, TestRunId runId, String accountId, String documentId) {
     sessionsOpened++;
     String token = "session-token-" + sessionsOpened;

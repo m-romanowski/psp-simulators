@@ -10,6 +10,8 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraDeclineMessages;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +41,7 @@ class AutraPaymentTimelineTest {
   private void declining(String operation, String code) {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(operation),
@@ -261,7 +263,7 @@ class AutraPaymentTimelineTest {
   void a_declined_sale_and_a_second_attempt_each_leave_their_own_event() {
     declining(AutraOperations.SALE, AutraErrors.INSUFFICIENT_FUNDS);
     aSale("500.00");
-    rules.clear(AutraApi.AUTRA, RUN);
+    rules.clear(AutraIdentity.AUTRA, RUN);
     String accepted = aSale("500.00");
 
     List<AutraPaymentEvent> recorded = payments.everyEvent();

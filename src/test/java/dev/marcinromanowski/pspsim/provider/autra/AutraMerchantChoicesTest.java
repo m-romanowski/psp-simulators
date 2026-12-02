@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import dev.marcinromanowski.pspsim.kernel.spi.AcceptedValue;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfigurableField;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiFunction;

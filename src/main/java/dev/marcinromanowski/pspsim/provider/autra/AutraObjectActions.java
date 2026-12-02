@@ -5,12 +5,18 @@ import dev.marcinromanowski.pspsim.kernel.spi.ObjectAction;
 import dev.marcinromanowski.pspsim.kernel.spi.ObjectActionOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ObjectActionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ObjectActions;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringOutcomes;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 final class AutraObjectActions {
 
-  static final ObjectActions DECLARED = new ObjectActions(AutraApi.AUTRA, Map.of());
+  static final ObjectActions DECLARED = new ObjectActions(AutraIdentity.AUTRA, Map.of());
 
   static final String THE_RUN_CONFIGURES_NO_MERCHANT =
       "this test run configures no provider autra account under the documentId this payment was"

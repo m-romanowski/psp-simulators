@@ -14,6 +14,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOffer;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -181,7 +182,7 @@ final class PayerOnTheHostedCardPage {
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
         session.testRunId(),
         null,
-        AutraApi.AUTRA,
+        AutraIdentity.AUTRA,
         session.accountId(),
         ObjectOrigin.PROVIDER_API,
         direction,

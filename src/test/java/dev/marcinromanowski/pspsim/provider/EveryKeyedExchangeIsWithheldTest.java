@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider;
 
 import static dev.marcinromanowski.pspsim.documentation.TrailWithholdingConvention.assertEverySurfaceWithholds;
+import static dev.marcinromanowski.pspsim.documentation.TrailWithholdingDeclarations.providerOf;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -38,10 +39,16 @@ class EveryKeyedExchangeIsWithheldTest {
           continue;
         }
         if (field.getName().equals(THE_DECLARATION)) {
-          declared.put(type.getPackageName(), valueOf(field, Set.class));
+          assertThat(declared.put(providerOf(type.getName()), valueOf(field, Set.class)))
+              .as("one trail withholding declaration per provider module")
+              .isNull();
         }
         if (field.getRawType().isEquivalentTo(ProviderKeyMechanisms.class)) {
-          mechanisms.put(type.getPackageName(), valueOf(field, ProviderKeyMechanisms.class));
+          assertThat(
+                  mechanisms.put(
+                      providerOf(type.getName()), valueOf(field, ProviderKeyMechanisms.class)))
+              .as("one key mechanism declaration per provider module")
+              .isNull();
         }
       }
     }

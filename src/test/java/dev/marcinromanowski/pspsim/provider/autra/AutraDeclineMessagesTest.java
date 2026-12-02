@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraDeclineMessages;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;

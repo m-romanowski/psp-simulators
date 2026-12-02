@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 

@@ -18,7 +18,7 @@ final class AutraPairing {
 
   static final ProviderPairing PAIRING =
       new ProviderPairing(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           BASE_PATH,
           HOW_A_REQUEST_NAMES_ITS_ACCOUNT,
           List.of(

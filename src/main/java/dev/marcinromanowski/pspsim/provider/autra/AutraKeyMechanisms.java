@@ -6,6 +6,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderKeyMechanisms;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.util.List;
 import java.util.Map;
 
@@ -81,7 +82,7 @@ final class AutraKeyMechanisms {
 
   static final ProviderKeyMechanisms MECHANISMS =
       new ProviderKeyMechanisms(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           List.of(
               new DeclaredKey(
                   ORDER_ID,

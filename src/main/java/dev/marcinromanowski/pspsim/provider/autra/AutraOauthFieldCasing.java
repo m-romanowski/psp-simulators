@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.spi.AcceptedValue;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 

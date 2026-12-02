@@ -30,6 +30,9 @@ import dev.marcinromanowski.pspsim.kernel.webhook.InMemoryWebhookDeliveries;
 import dev.marcinromanowski.pspsim.kernel.webhook.MerchantResponse;
 import dev.marcinromanowski.pspsim.kernel.webhook.RetryPlan;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -71,9 +74,8 @@ class AutraAsksOnceForWhatItNamesTest {
   private final AutraDoubles.HeldResponses heldResponses = new AutraDoubles.HeldResponses();
   private final Map<String, Integer> pixCalls = new LinkedHashMap<>();
   private final Map<String, Integer> sessionCalls = new LinkedHashMap<>();
-  private final AutraDoubles.PixPayments pixStore = new AutraDoubles.PixPayments();
   private final AutraDoubles.CardSessions sessionStore = new AutraDoubles.CardSessions();
-  private final AutraPixPayments pixPayments = counting(AutraPixPayments.class, pixStore, pixCalls);
+  private final PixCheckoutFixture pixPayments = PixCheckoutFixture.countingCallsInto(pixCalls);
   private final AutraCardSessions cardSessions =
       counting(AutraCardSessions.class, sessionStore, sessionCalls);
   private final AutraDoubles.Accounts accounts = new AutraDoubles.Accounts();
@@ -94,13 +96,6 @@ class AutraAsksOnceForWhatItNamesTest {
           List.of(),
           OutsideAnyUnitOfWork.RUNS_AT_ONCE);
 
-  private final AutraCallbacks callbacks =
-      new AutraCallbacks(
-          pixPayments,
-          new AutraPixCheckoutCallbackSettings(merchants, accounts),
-          callbackDeliveries,
-          new AutraDoubles.CountingIds());
-
   private final SimulatorProvider provider =
       new AutraProvider(
           merchants,
@@ -113,7 +108,8 @@ class AutraAsksOnceForWhatItNamesTest {
               ids,
               scenarios,
               clock,
-              callbacks,
+              new AutraPixCheckoutCallbackSettings(merchants, accounts),
+              callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,
           audit,

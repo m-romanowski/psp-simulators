@@ -3,6 +3,9 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderWireAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderWireRoutes;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.util.List;
 
 final class AutraWireFaults {
@@ -18,7 +21,7 @@ final class AutraWireFaults {
   static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
   static final ProviderWireRoutes ROUTES =
-      new ProviderWireRoutes(AutraApi.AUTRA, List.of(OAUTH, ACQUIRING, CARD_PAGE));
+      new ProviderWireRoutes(AutraIdentity.AUTRA, List.of(OAUTH, ACQUIRING, CARD_PAGE));
 
   static final String WHAT_AUTRA_PUBLISHES_FOR_A_FAILURE_INSIDE_IT = "Falha interna.";
 

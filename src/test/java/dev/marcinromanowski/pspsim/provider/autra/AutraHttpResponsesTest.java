@@ -9,6 +9,7 @@ import dev.marcinromanowski.pspsim.kernel.fault.RenderedResponse;
 import dev.marcinromanowski.pspsim.kernel.fault.ScheduledDeliveries;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import jakarta.servlet.AsyncEvent;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -78,14 +79,14 @@ class AutraHttpResponsesTest {
     assertThat(written.getStatusCode().value()).isEqualTo(201);
     assertThat(written.getHeaders().getFirst("Content-Type")).isEqualTo("application/json");
     assertThat(written.getBody()).isEqualTo(rendered().body());
-    assertThat(deliveries.cancel(AutraApi.AUTRA, RUN)).isZero();
+    assertThat(deliveries.cancel(AutraIdentity.AUTRA, RUN)).isZero();
   }
 
   @Test
   void a_reset_replaces_a_held_answer_with_a_diagnostic_and_never_delivers_its_stale_bytes() {
     DeferredResult<?> held = held();
 
-    assertThat(deliveries.cancel(AutraApi.AUTRA, RUN)).isEqualTo(1);
+    assertThat(deliveries.cancel(AutraIdentity.AUTRA, RUN)).isEqualTo(1);
     scheduled.getFirst().run();
 
     assertDiagnostic(held, 503, "was reset before the delay elapsed");
@@ -113,7 +114,7 @@ class AutraHttpResponsesTest {
     scheduled.getFirst().run();
 
     assertDiagnostic(held, 504, "did not deliver it before the asynchronous request deadline");
-    assertThat(deliveries.cancel(AutraApi.AUTRA, RUN)).isZero();
+    assertThat(deliveries.cancel(AutraIdentity.AUTRA, RUN)).isZero();
   }
 
   @Test
@@ -125,7 +126,7 @@ class AutraHttpResponsesTest {
     IllegalStateException disconnected = new IllegalStateException("connection closed");
 
     async.onError(new AsyncEvent(request.getAsyncContext(), disconnected));
-    assertThat(deliveries.cancel(AutraApi.AUTRA, RUN)).isZero();
+    assertThat(deliveries.cancel(AutraIdentity.AUTRA, RUN)).isZero();
     scheduled.getFirst().run();
 
     assertThat(held.getResult()).isSameAs(disconnected);

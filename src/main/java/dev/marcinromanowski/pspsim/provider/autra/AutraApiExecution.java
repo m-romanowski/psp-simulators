@@ -18,6 +18,13 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolution;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -134,7 +141,7 @@ final class AutraApiExecution {
   private TestRunResolution resolve(AutraApiCall call, List<TestRunId> byCredential) {
     List<TestRunCandidates> evaluated = new ArrayList<>();
     evaluated.add(TestRunHeader.in(call.headers(), testRuns::exists));
-    evaluated.add(call.route().candidatesFor(AutraApi.AUTRA));
+    evaluated.add(call.route().candidatesFor(AutraIdentity.AUTRA));
     evaluated.add(TestRunCandidates.of(TestRunResolutionRule.ACCOUNT_CREDENTIALS, byCredential));
     return TestRunResolution.of(evaluated, defaultTestRun);
   }
@@ -166,7 +173,7 @@ final class AutraApiExecution {
             auditId(),
             resolution.testRunId(),
             resolution.rule(),
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             accountId,
             ObjectOrigin.PROVIDER_API,
             AuditDirection.INBOUND_REQUEST,
@@ -200,7 +207,7 @@ final class AutraApiExecution {
             auditId(),
             resolution.testRunId(),
             resolution.rule(),
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             accountId,
             ObjectOrigin.PROVIDER_API,
             AuditDirection.OUTBOUND_RESPONSE,
