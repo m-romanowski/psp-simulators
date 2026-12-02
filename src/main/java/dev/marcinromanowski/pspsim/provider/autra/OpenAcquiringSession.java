@@ -58,7 +58,7 @@ final class OpenAcquiringSession {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
-    return AutraOperationResult.decidedBy(
+    return AutraAcquiringScenarios.decidedBy(
         scenarios.decide(requestOf(headers, testRunId, merchant, kind)),
         () -> opened(testRunId, merchant, now, kind),
         code -> declined(merchant, code));

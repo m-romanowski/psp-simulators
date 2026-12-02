@@ -201,7 +201,7 @@ final class PreAuthorize {
       }
       return AutraOperationResult.answeredInsteadOf(preempted.scenarioId(), preempted.answer());
     }
-    return AutraOperationResult.decidedBy(
+    return AutraAcquiringScenarios.decidedBy(
         decision,
         () -> held(call, body, testRunId, merchant, now, askedBy, orderId, paymentId),
         code -> declined(call, body, testRunId, merchant, now, askedBy, orderId, paymentId, code));

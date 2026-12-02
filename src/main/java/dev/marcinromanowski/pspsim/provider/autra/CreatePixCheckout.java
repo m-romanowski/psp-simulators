@@ -133,7 +133,7 @@ final class CreatePixCheckout {
       Instant now,
       ObjectOrigin askedBy) {
     String pixId = aPixIdNothingOfThisRunHolds(testRunId);
-    return AutraOperationResult.decidedBy(
+    return AutraAcquiringScenarios.decidedBy(
         scenarios.decide(requestOf(body, headers, testRunId, merchant, pixId)),
         () -> created(body, testRunId, merchant, now, askedBy, pixId),
         code -> declined(merchant, code));

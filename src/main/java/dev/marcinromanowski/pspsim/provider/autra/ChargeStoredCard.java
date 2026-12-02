@@ -211,7 +211,7 @@ final class ChargeStoredCard {
     if (decision instanceof ScenarioDecision.Preempt preempted) {
       return AutraOperationResult.answeredInsteadOf(preempted.scenarioId(), preempted.answer());
     }
-    return AutraOperationResult.decidedBy(
+    return AutraAcquiringScenarios.decidedBy(
         decision,
         () -> accepted(call, body, testRunId, merchant, now, askedBy, orderId, paymentId),
         code -> declined(call, body, testRunId, merchant, now, askedBy, orderId, paymentId, code));
