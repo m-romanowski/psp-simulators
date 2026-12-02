@@ -16,7 +16,7 @@ import org.springframework.web.client.RestClient;
 
 class AContributedPageThatCannotRenderIntegrationTest extends PostgresBackedTest {
 
-  private static final String THE_PAGE_THIS_BUILD_SERVES = "extensions/autra/pix.html";
+  private static final String THE_PAGE_THIS_BUILD_SERVES = "extensions/autra/pix-checkout.html";
 
   private static final String THE_EXPRESSION_NO_MODEL_ANSWERS =
       "<p th:text=\"${objects.theFieldIMeantToType}\"></p>";
@@ -49,7 +49,7 @@ class AContributedPageThatCannotRenderIntegrationTest extends PostgresBackedTest
   void a_typo_in_a_contributed_page_hands_the_tester_a_page_and_never_a_blank_one() {
     ResponseEntity<String> answered =
         http.get()
-            .uri("/ui/x/autra/pix?provider=autra")
+            .uri("/ui/x/autra/pix-checkout?provider=autra")
             .accept(MediaType.TEXT_HTML)
             .retrieve()
             .onStatus(status -> true, (request, response) -> {})
@@ -91,7 +91,7 @@ class AContributedPageThatCannotRenderIntegrationTest extends PostgresBackedTest
     StringBuilder markup = new StringBuilder(64000);
     markup.append("<!DOCTYPE html>\n");
     markup.append("<html xmlns:th=\"http://www.thymeleaf.org\">\n");
-    markup.append("  <head th:replace=\"~{fragments :: head('Pix')}\"></head>\n");
+    markup.append("  <head th:replace=\"~{fragments :: head('Pix Checkout')}\"></head>\n");
     markup.append("  <body>\n");
     markup.append("    <div th:replace=\"~{fragments :: bar}\"></div>\n");
     markup.append("    <main>\n");

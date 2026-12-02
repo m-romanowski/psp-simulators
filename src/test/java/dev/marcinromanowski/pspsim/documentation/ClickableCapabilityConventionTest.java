@@ -302,7 +302,7 @@ class ClickableCapabilityConventionTest {
             REACH,
             ROUTES,
             everyPathOfAScreenThisBuildSpellsOut(),
-            List.of("/ui/x/autra/pix"),
+            List.of("/ui/x/autra/pix-checkout"),
             List.of(new Binding(RESET, RESET_SCREEN, RESET_EFFECT)),
             List.of());
 
@@ -343,7 +343,7 @@ class ClickableCapabilityConventionTest {
             REACH,
             theRoutesThatSpellThemselvesOut(),
             everyScreenPath(),
-            List.of("/ui/x/autra/pix"),
+            List.of("/ui/x/autra/pix-checkout"),
             List.of(new Binding(RESET, RESET_SCREEN, RESET_EFFECT)),
             List.of());
 
@@ -351,7 +351,7 @@ class ClickableCapabilityConventionTest {
         .anySatisfy(
             message ->
                 assertThat(message)
-                    .contains("the navigation offers `/ui/x/autra/pix` as a tab")
+                    .contains("the navigation offers `/ui/x/autra/pix-checkout` as a tab")
                     .contains("no screen route of this build answers it"));
   }
 

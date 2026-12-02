@@ -38,11 +38,11 @@ class ContributedPageTest {
   void a_contributed_screen_is_rendered_from_the_page_that_was_put_there() {
     Model model = new ConcurrentModel();
 
-    String view = aPageServing(aPixScreen()).render("autra", "pix", A_RUN, model);
+    String view = aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
-    assertThat(view).isEqualTo("extensions/autra/pix");
-    assertThat(model.getAttribute("screen")).isEqualTo("x/autra/pix");
-    assertThat(model.getAttribute("path")).isEqualTo("/ui/x/autra/pix");
+    assertThat(view).isEqualTo("extensions/autra/pix-checkout");
+    assertThat(model.getAttribute("screen")).isEqualTo("x/autra/pix-checkout");
+    assertThat(model.getAttribute("path")).isEqualTo("/ui/x/autra/pix-checkout");
     assertThat(model.getAttribute("provider")).isEqualTo("autra");
     assertThat(model.getAttribute("testRunId")).isEqualTo(A_RUN);
     assertThat(model.getAttribute("providers")).isEqualTo(List.of("autra"));
@@ -52,7 +52,7 @@ class ContributedPageTest {
   void a_contributed_screen_is_handed_the_objects_of_its_run_and_the_time_it_is_read_at() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat(model.getAttribute("objects")).isEqualTo(List.of());
     assertThat(model.getAttribute("accounts")).isEqualTo(List.of("merchant-1"));
@@ -63,7 +63,7 @@ class ContributedPageTest {
   void a_contributed_screen_is_handed_each_object_with_what_a_tester_may_do_to_it() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen(), holdingOneObject()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen(), holdingOneObject()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat((List<?>) model.getAttribute("objects"))
         .singleElement()
@@ -85,7 +85,7 @@ class ContributedPageTest {
   void a_contributed_screen_is_told_the_provider_is_not_a_choice_a_screen_of_one_provider_offers() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat(model.getAttribute(ContributedPage.THE_SCREEN_IS_ONE_PROVIDERS_OWN))
         .as(
@@ -99,7 +99,7 @@ class ContributedPageTest {
   void a_contributed_screen_is_handed_the_run_clock_in_words_so_a_deadline_reads_as_one() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat(model.getAttribute(ContributedPage.A_MOMENT_IN_WORDS))
         .isEqualTo(new AMomentInWords(NOW));
@@ -109,7 +109,7 @@ class ContributedPageTest {
   void a_row_carries_the_normalized_word_beside_the_providers_own_so_both_can_be_printed() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen(), holdingOneObject()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen(), holdingOneObject()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat((List<?>) model.getAttribute("objects"))
         .singleElement()
@@ -125,7 +125,7 @@ class ContributedPageTest {
   void an_empty_run_is_reported_as_one_the_screen_read_to_the_end_of() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat(model.getAttribute(ContributedPage.THE_WHOLE_RUN_WAS_READ)).isEqualTo(true);
   }
@@ -134,7 +134,8 @@ class ContributedPageTest {
   void a_run_exactly_as_wide_as_one_read_carries_is_reported_as_a_run_the_screen_read_whole() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen(), holding(A_HUNDRED_OBJECTS)).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen(), holding(A_HUNDRED_OBJECTS))
+        .render("autra", "pix-checkout", A_RUN, model);
 
     assertThat((List<?>) model.getAttribute("objects")).hasSize(A_HUNDRED_OBJECTS);
     assertThat(model.getAttribute(ContributedPage.THE_WHOLE_RUN_WAS_READ))
@@ -149,7 +150,8 @@ class ContributedPageTest {
   void a_run_wider_than_one_read_carries_is_read_as_far_as_it_goes_and_said_to_be_wider() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen(), holding(A_HUNDRED_OBJECTS + 1)).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen(), holding(A_HUNDRED_OBJECTS + 1))
+        .render("autra", "pix-checkout", A_RUN, model);
 
     assertThat((List<?>) model.getAttribute("objects")).hasSize(A_HUNDRED_OBJECTS);
     assertThat(model.getAttribute(ContributedPage.THE_WHOLE_RUN_WAS_READ))
@@ -178,7 +180,7 @@ class ContributedPageTest {
     Model model = new ConcurrentModel();
 
     aPageServing(aPixScreen(), holding(A_HUNDRED_OBJECTS).refusingToReadTheRunAtAll())
-        .render("autra", "pix", A_RUN, model);
+        .render("autra", "pix-checkout", A_RUN, model);
 
     assertThat((List<?>) model.getAttribute("objects")).isEmpty();
     assertThat(model.getAttribute(ContributedPage.THE_WHOLE_RUN_WAS_READ))
@@ -190,7 +192,7 @@ class ContributedPageTest {
   void a_screen_no_form_was_answered_on_is_still_handed_the_values_a_form_draws_from() {
     Model model = new ConcurrentModel();
 
-    aPageServing(aPixScreen()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat(model.getAttribute(WhatWasTyped.ATTRIBUTE))
         .as(
@@ -205,7 +207,7 @@ class ContributedPageTest {
     WhatWasTyped carried = WhatWasTyped.theFieldsOf(Map.of("amount", "abc"));
     model.addAttribute(WhatWasTyped.ATTRIBUTE, carried);
 
-    aPageServing(aPixScreen()).render("autra", "pix", A_RUN, model);
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat(model.getAttribute(WhatWasTyped.ATTRIBUTE)).isSameAs(carried);
   }
@@ -217,7 +219,7 @@ class ContributedPageTest {
         WhatWasTyped.ATTRIBUTE, WhatWasTyped.thePayerStepChosenFor("pix-1", "PAID", "visa"));
 
     aPageServing(aPixScreen(), holdingOneObject().stillAwaitingThePayerOn("pix-1"))
-        .render("autra", "pix", A_RUN, model);
+        .render("autra", "pix-checkout", A_RUN, model);
 
     assertThat((List<?>) model.getAttribute("objects"))
         .singleElement()
@@ -238,9 +240,10 @@ class ContributedPageTest {
   void a_run_this_simulator_cannot_name_is_refused_on_the_contributed_screen_itself() {
     Model model = new ConcurrentModel();
 
-    String view = aPageServing(aPixScreen()).render("autra", "pix", "a run with spaces", model);
+    String view =
+        aPageServing(aPixScreen()).render("autra", "pix-checkout", "a run with spaces", model);
 
-    assertThat(view).isEqualTo("extensions/autra/pix");
+    assertThat(view).isEqualTo("extensions/autra/pix-checkout");
     assertThat(model.getAttribute("refusal")).isNotNull();
     assertThat(model.getAttribute("objects")).isNull();
   }
@@ -251,7 +254,7 @@ class ContributedPageTest {
             () -> aPageServing(aPixScreen()).render("autra", "qr", A_RUN, new ConcurrentModel()))
         .isInstanceOf(UnknownContributedScreenException.class)
         .hasMessageContaining("src/main/resources/templates/extensions/autra/qr.html")
-        .hasMessageContaining("/ui/x/autra/pix");
+        .hasMessageContaining("/ui/x/autra/pix-checkout");
   }
 
   @Test
@@ -260,13 +263,13 @@ class ContributedPageTest {
 
     String view =
         new ContributedScreenController(aPageServing(aPixScreen()))
-            .contributedScreen("autra", "pix", A_RUN, model);
+            .contributedScreen("autra", "pix-checkout", A_RUN, model);
 
-    assertThat(view).isEqualTo("extensions/autra/pix");
+    assertThat(view).isEqualTo("extensions/autra/pix-checkout");
   }
 
   private static ContributedScreen aPixScreen() {
-    return new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15);
+    return new ContributedScreen("autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15);
   }
 
   private static ProviderModuleDouble holding(int objects) {
@@ -275,7 +278,7 @@ class ContributedPageTest {
       module.holding(
           new ProviderObjectState(
               ProviderObjectIdentity.of("pix-" + row),
-              new ProviderObjectKind("a Pix", "what this double stands in for"),
+              new ProviderObjectKind("a Pix Checkout payment", "what this double stands in for"),
               "PENDING",
               NormalizedStatus.PROCESSING,
               Amount.of("99.90"),
@@ -296,7 +299,7 @@ class ContributedPageTest {
         .holding(
             new ProviderObjectState(
                 ProviderObjectIdentity.of("pix-1"),
-                new ProviderObjectKind("a Pix", "what this double stands in for"),
+                new ProviderObjectKind("a Pix Checkout payment", "what this double stands in for"),
                 "PENDING",
                 NormalizedStatus.PROCESSING,
                 Amount.of("99.90"),

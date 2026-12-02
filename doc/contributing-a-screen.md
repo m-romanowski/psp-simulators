@@ -6,7 +6,7 @@ A provider-specific screen is one HTML file dropped at
 business: the file says what its tab reads and where the tab sits, and the core puts a fixed set of attributes in the
 model and nothing else.
 
-`src/main/resources/templates/extensions/autra/pix.html` is the worked example.
+`src/main/resources/templates/extensions/autra/pix-checkout.html` is the worked example.
 
 Each rule below says what enforces it. **Refused at startup** means the application does not start and the message names
 the file; the same refusals also fail `verifyClickableCapabilities`, which re-runs discovery. **Convention** means

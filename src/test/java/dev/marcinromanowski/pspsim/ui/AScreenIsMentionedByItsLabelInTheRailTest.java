@@ -207,15 +207,16 @@ class AScreenIsMentionedByItsLabelInTheRailTest {
         .as("no contributed page was read, so no contributed tab is in this sweep at all")
         .isNotEmpty();
     assertThat(theScreensThisBuildOffers())
-        .containsEntry("Pix", "Pix")
+        .containsEntry("Pix Checkout", "Pix Checkout")
+        .containsEntry("pix-checkout", "Pix Checkout")
         .containsEntry("Read back", "Read back")
         .containsEntry("read-back", "Read back");
     assertThat(theMentionsIn("page.html", "the read-back screen prints the slugs"))
         .extracting(Mention::written, Mention::labelItShouldRead)
         .containsExactly(tuple("read-back", "Read back"));
-    assertThat(theMentionsIn("page.html", "the pix screen hands one out"))
+    assertThat(theMentionsIn("page.html", "the pix-checkout screen hands one out"))
         .extracting(Mention::written, Mention::labelItShouldRead)
-        .containsExactly(tuple("pix", "Pix"));
+        .containsExactly(tuple("pix-checkout", "Pix Checkout"));
   }
 
   static List<Mention> theMentionsIn(String file, String source) {

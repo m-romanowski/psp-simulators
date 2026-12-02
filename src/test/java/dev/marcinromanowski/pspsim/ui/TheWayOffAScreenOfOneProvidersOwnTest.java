@@ -53,13 +53,15 @@ class TheWayOffAScreenOfOneProvidersOwnTest {
                 new NoAccountOfAnyProvider(),
                 aClockAt(NOW),
                 "default")
-            .render("autra", "pix", testRunId, model);
+            .render("autra", "pix-checkout", testRunId, model);
     return ScreensThisTestDraws.drawn(view, model, contributed, "autra");
   }
 
   private static ContributedScreens theScreensContributed() {
     return new ContributedScreens(
-        List.of(new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15)));
+        List.of(
+            new ContributedScreen(
+                "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15)));
   }
 
   private static SimulatorClock aClockAt(Instant moment) {

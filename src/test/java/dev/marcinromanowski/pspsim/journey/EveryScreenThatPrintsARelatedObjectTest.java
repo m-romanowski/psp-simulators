@@ -47,7 +47,8 @@ class EveryScreenThatPrintsARelatedObjectTest {
                   + " produced"));
 
   private static final List<String> THE_TEMPLATES_THAT_NAME_THE_MAP =
-      List.of("extensions/autra/pix.html", "extensions/autra/read-back.html", "timeline.html");
+      List.of(
+          "extensions/autra/pix-checkout.html", "extensions/autra/read-back.html", "timeline.html");
 
   private static final String WHY_THIS_IS_PINNED =
       "every one of these prints the same map of the same object, so a journey that opens that"

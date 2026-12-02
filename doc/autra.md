@@ -4,7 +4,7 @@
 
 The vendor contract for the Autra acquiring API, and what this simulator answers on each route: OAuth, hosted card
 sessions, the acquiring session, direct sale with a tokenized card, pre-authorization with capture and void, payment
-lookup, Pix checkout and acquiring webhooks. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não
+lookup, Pix Checkout and acquiring webhooks. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não
 fala com o adquirente — só com a API da Autra."), and several irregular shapes below are Dock's, passed through.
 
 Each statement names its evidence class (`README.md`, "Evidence Classes"). **No statement rests on a live probe except
@@ -66,7 +66,7 @@ Autra's, Portuguese where Autra writes them.
 | Tokenize card                          | `post_v1-acquiring-tokenize-card`                 |                                                                                                                                                |
 | React Native Card SDK                  | `react-native-card-sdk`                           | "How it works", "Quick start", "Props reference", "Callback data", "Security & PCI"                                                             |
 | Initialize Pix session                 | `post_v1-acquiring-pix-initialize`                |                                                                                                                                                |
-| Create Pix checkout                    | `post_v1-acquiring-pix-checkout`                  |                                                                                                                                                |
+| Create Pix Checkout                    | `post_v1-acquiring-pix-checkout`                  |                                                                                                                                                |
 | Pix Checkout                           | `pix-checkout`                                    | "Conceitos fundamentais", "State machine", "Idempotência — `orderId`", "Erros comuns", "Limitações conhecidas"                                  |
 | Outbound Webhooks                      | `outbound-webhooks`                               | "Domínios suportados", "Formato do payload (envelope Autra)", "Headers enviados", "Validação do `X-Autra-Signature` (HMAC-SHA256)", "Política de entrega + retry", "Como cadastrar a subscription" |
 | Checkout Embed SDK                     | `checkout`                                        | "Callback data"                                                                                                                                |
@@ -93,7 +93,7 @@ simulation, merchant listing. `paymentSplit` is an optional field of the sale th
 - `transactionalToken`: "gerado por `/initialize` e usado nas chamadas de pagamento. Válido por poucos minutos." "Posso
   reaproveitar o `transactionalToken` em várias vendas? Não. Gere um novo a cada venda." No numeric TTL.
 - IP allow-list: most acquiring operations declare `403` "Token inválido ou IP não autorizado" (initialize,
-  pre-authorization, capture, void, get payment, Pix checkout, tokenize card); card sessions say "Tenant não autenticado
+  pre-authorization, capture, void, get payment, Pix Checkout, tokenize card); card sessions say "Tenant não autenticado
   ou IP fora da allow-list". A client cannot attribute such a `403`.
 - `401` is declared on one operation only: the sale, "Token de acesso inválido", beside `403` "IP não autorizado ou
   merchant não encontrado". Prose elsewhere: "`401`/`403` token ou IP não autorizado"; the Pix guide gives `401` "JWT
@@ -923,7 +923,7 @@ Simulator: synchronous `VOIDED` / `PARTIALLY_VOIDED` only. A repeated full void 
 INVALID_STATUS` (simulator's choice; the vendor publishes no code). An uncaptured hold reports `refundsAccepted` `true`
 with `refundableRemainder` zero (`README.md`, "State response rules").
 
-### PIX Initialize
+### Pix Checkout initialize
 
 `POST /v1/acquiring/pix/initialize`. `documentId` is the merchant's: "CPF ou CNPJ do estabelecimento (merchant)
 cadastrado no tenant, somente números. Não é o documento do pagador."
@@ -947,7 +947,13 @@ para este tenant (`MERCHANT_NOT_FOUND`)".
 Simulator: `code` is always `ACCEPTED`; the card initialize answers `transactionalToken` alone, as published; a token
 from either initialize opens either payment call (nothing published forbids it).
 
-### PIX Checkout
+### Pix Checkout
+
+The **Pix Checkout** tab at `/ui/x/autra/pix-checkout` starts and lists acquiring Pix
+payments. The control API and Payments screen call this kind `a Pix Checkout payment`;
+the tab selects that kind explicitly. A QR payload on another kind does not put it on
+this screen. API-created and operator-created payments share the same screen, payer
+step and `settle` follow-up. Vendor paths remain `/v1/acquiring/pix/*`.
 
 `POST /v1/acquiring/pix/checkout`. Required `transactionalToken`, `documentId`, `amount`, `currency`; optional
 `description` ("Aparece no app do banco do pagador") and `orderId`.
@@ -1243,7 +1249,7 @@ No idempotency header. State-derived from the body field `orderId`, with a diffe
 |-------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|-----------------------------------------------------------------------------------------------|
 | sale              | "Se um pagamento com o mesmo `orderId` já estiver `ACCEPTED` ou `CAPTURED`, retorna `409` sem criar um novo débito."                                                                                                            | `409 ORDER_ALREADY_APPROVED`, "this orderId already has an approved payment" | no claim; refuses only once an `ACCEPTED` or `CAPTURED` payment holds the `orderId` |
 | pre-authorization | "com escopo por merchant (`documentId`) dentro do seu tenant"; "A ordem é reivindicada **antes** da chamada ao adquirente"; "Tentativas que terminaram em falha (`FAILED`/`ERROR`/`EXPIRED`) liberam o `orderId` para reuso"; "**Sem `orderId`** (ausente ou vazio) a idempotência fica desligada" | `409 ORDER_ALREADY_PREAUTHORIZED`         | claims before the acquirer; a failure releases the key                                        |
-| Pix checkout      | "Não é tecnicamente uma chave de idempotência (a API não bloqueia 2 Pix com mesmo `orderId` hoje)"; "**Bloqueie duplo-clique no botão 'Pagar'** no front"                                                                        | none                                      | two checkouts give two `pixId`s; no keyed exchange recorded                                   |
+| Pix Checkout      | "Não é tecnicamente uma chave de idempotência (a API não bloqueia 2 Pix com mesmo `orderId` hoje)"; "**Bloqueie duplo-clique no botão 'Pagar'** no front"                                                                        | none                                      | two checkouts give two `pixId`s; no keyed exchange recorded                                   |
 
 Consequences of the sale's rule: a declined sale leaves the `orderId` free; two concurrent sales are both charged; an
 `orderId` held by a **live reservation is refused**, because a reservation answers `ACCEPTED` and the rule names that

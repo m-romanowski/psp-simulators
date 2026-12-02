@@ -70,7 +70,8 @@ public final class AutraPixCheckout {
   }
 
   public static HostedPageContract.AnObjectItKeepsWaiting payerObject() {
-    return new HostedPageContract.AnObjectItKeepsWaiting("a Pix", false);
+    return new HostedPageContract.AnObjectItKeepsWaiting(
+        PixCheckoutDeclarations.A_PIX_CHECKOUT.asThisProviderNamesIt(), false);
   }
 
   public static String financialTransactionEventType() {

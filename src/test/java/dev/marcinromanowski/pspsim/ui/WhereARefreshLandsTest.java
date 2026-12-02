@@ -60,7 +60,7 @@ class WhereARefreshLandsTest {
 
   @Test
   void an_address_under_no_deeper_screen_lands_on_the_screen_a_run_is_read_on() {
-    assertThat(WhereARefreshLands.theScreenBehind("/ui/x/autra/pix"))
+    assertThat(WhereARefreshLands.theScreenBehind("/ui/x/autra/pix-checkout"))
         .isEqualTo(WhereARefreshLands.THE_SCREEN_A_RUN_IS_READ_ON);
     assertThat(WhereARefreshLands.theScreenBehind("/ui/nothing-of-ours"))
         .isEqualTo(WhereARefreshLands.THE_SCREEN_A_RUN_IS_READ_ON);

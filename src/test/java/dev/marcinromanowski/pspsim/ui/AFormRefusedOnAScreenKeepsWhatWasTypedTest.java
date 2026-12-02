@@ -107,7 +107,7 @@ class AFormRefusedOnAScreenKeepsWhatWasTypedTest {
                 new OneConfiguredAccount(),
                 aClockAt(NOW),
                 "default")
-            .render("autra", "pix", A_RUN, model);
+            .render("autra", "pix-checkout", A_RUN, model);
     return ScreensThisTestDraws.drawn(view, model, contributed, "autra");
   }
 
@@ -116,7 +116,7 @@ class AFormRefusedOnAScreenKeepsWhatWasTypedTest {
         .holding(
             new ProviderObjectState(
                 ProviderObjectIdentity.of(THE_PIX),
-                new ProviderObjectKind("a Pix", "what this double stands in for"),
+                new ProviderObjectKind("a Pix Checkout payment", "what this double stands in for"),
                 "PENDING",
                 NormalizedStatus.PROCESSING,
                 Amount.of("99.90"),
@@ -133,7 +133,9 @@ class AFormRefusedOnAScreenKeepsWhatWasTypedTest {
 
   private static ContributedScreens theScreensContributed() {
     return new ContributedScreens(
-        List.of(new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15)));
+        List.of(
+            new ContributedScreen(
+                "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15)));
   }
 
   private static SimulatorClock aClockAt(Instant moment) {

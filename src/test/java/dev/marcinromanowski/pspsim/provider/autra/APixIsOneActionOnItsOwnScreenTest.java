@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class APixIsOneActionOnItsOwnScreenTest {
 
   private static final Path WHERE_THE_PIX_SCREEN_IS_SHIPPED =
-      Path.of("src", "main", "resources", "templates", "extensions", "autra", "pix.html");
+      Path.of("src", "main", "resources", "templates", "extensions", "autra", "pix-checkout.html");
 
   @Test
   void the_way_of_starting_a_pix_is_named_by_the_words_on_the_button_that_starts_one() {

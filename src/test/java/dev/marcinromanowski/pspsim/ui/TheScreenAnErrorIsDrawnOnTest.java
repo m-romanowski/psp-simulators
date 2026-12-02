@@ -16,7 +16,7 @@ import org.springframework.web.servlet.view.RedirectView;
 class TheScreenAnErrorIsDrawnOnTest {
 
   private static final Map<String, Object> WHAT_IT_COULD_NOT_DO =
-      Map.of("status", 500, "path", "/ui/x/autra/pix");
+      Map.of("status", 500, "path", "/ui/x/autra/pix-checkout");
 
   private final TheScreenAnErrorIsDrawnOn drawnOn = new TheScreenAnErrorIsDrawnOn();
 
@@ -24,11 +24,13 @@ class TheScreenAnErrorIsDrawnOnTest {
   void a_screen_that_could_not_be_served_is_drawn_on_a_screen_of_this_simulator() {
     ModelAndView page =
         drawnOn.resolveErrorView(
-            asked("/ui/x/autra/pix"), HttpStatus.INTERNAL_SERVER_ERROR, WHAT_IT_COULD_NOT_DO);
+            asked("/ui/x/autra/pix-checkout"),
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            WHAT_IT_COULD_NOT_DO);
 
     assertThat(page).isNotNull();
     assertThat(page.getViewName()).isEqualTo(TheScreenAnErrorIsDrawnOn.THE_VIEW);
-    assertThat(page.getModel()).containsEntry("path", "/ui/x/autra/pix");
+    assertThat(page.getModel()).containsEntry("path", "/ui/x/autra/pix-checkout");
   }
 
   @Test
@@ -54,7 +56,7 @@ class TheScreenAnErrorIsDrawnOnTest {
   void a_screen_route_that_stopped_for_any_other_reason_is_still_drawn_the_page_that_says_so() {
     ModelAndView page =
         drawnOn.resolveErrorView(
-            askedWith("/ui/x/autra/pix", "autra", "tester-run"),
+            askedWith("/ui/x/autra/pix-checkout", "autra", "tester-run"),
             HttpStatus.INTERNAL_SERVER_ERROR,
             WHAT_IT_COULD_NOT_DO);
 

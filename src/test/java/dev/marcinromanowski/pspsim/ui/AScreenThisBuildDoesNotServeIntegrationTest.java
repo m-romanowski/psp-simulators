@@ -37,7 +37,7 @@ class AScreenThisBuildDoesNotServeIntegrationTest extends PostgresBackedTest {
         .contains("no page of this build is contributed at")
         .contains("src/main/resources/templates/extensions/grow/nope.html")
         .contains("The pages this build serves are")
-        .contains("/ui/x/autra/pix");
+        .contains("/ui/x/autra/pix-checkout");
     assertThat(answered.getBody())
         .as("a refusal a tester reads is a refusal inside the shell they were already in")
         .contains("Skip the navigation")
@@ -59,18 +59,29 @@ class AScreenThisBuildDoesNotServeIntegrationTest extends PostgresBackedTest {
     assertThat(answered.getBody())
         .as("what a tester reads on a screen is what CI reads on the wire")
         .contains("no page of this build is contributed at")
-        .contains("/ui/x/autra/pix");
+        .contains("/ui/x/autra/pix-checkout");
   }
 
   @Test
   void the_screen_this_build_does_serve_is_drawn_with_the_navigation_it_was_handed() {
-    ResponseEntity<String> answered = whatAskingFor("/ui/x/autra/pix", MediaType.TEXT_HTML);
+    ResponseEntity<String> answered =
+        whatAskingFor("/ui/x/autra/pix-checkout", MediaType.TEXT_HTML);
 
     assertThat(answered.getStatusCode()).isEqualTo(HttpStatus.OK);
     assertThat(answered.getBody())
-        .contains("Hand out a Pix payload")
+        .contains("Start a Pix Checkout payment")
         .contains("aria-current=\"page\"")
         .contains("Payments");
+  }
+
+  @Test
+  void the_previous_pix_screen_address_is_not_an_alias_for_pix_checkout() {
+    ResponseEntity<String> answered = whatAskingFor("/ui/x/autra/pix", MediaType.TEXT_HTML);
+
+    assertThat(answered.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(answered.getBody())
+        .contains("no page of this build is contributed at")
+        .contains("/ui/x/autra/pix-checkout");
   }
 
   private ResponseEntity<String> whatAskingFor(String screen, MediaType asRead) {
