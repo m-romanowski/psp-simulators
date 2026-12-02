@@ -33,6 +33,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraAuditTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-audit");
   private static final TestRunId THE_RUN_NOTHING_CONFIGURES = TestRunId.of("autra-audit-default");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
@@ -54,6 +56,7 @@ class AutraAuditTest {
           merchants,
           sessions,
           payments,
+          exchanges,
           audit,
           THE_RUN_NOTHING_CONFIGURES,
           NOW,
@@ -147,6 +150,7 @@ class AutraAuditTest {
             shared,
             sessions,
             payments,
+            exchanges,
             audit,
             THE_RUN_NOTHING_CONFIGURES,
             NOW,
@@ -199,6 +203,7 @@ class AutraAuditTest {
             merchants,
             sessions,
             payments,
+            exchanges,
             audit,
             THE_RUN_NOTHING_CONFIGURES,
             NOW,

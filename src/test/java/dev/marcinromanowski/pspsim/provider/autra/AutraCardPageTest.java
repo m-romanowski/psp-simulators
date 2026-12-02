@@ -46,6 +46,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraCardPageTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-card-page");
   private static final TestRunId ANOTHER_RUN = TestRunId.of("autra-card-page-elsewhere");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
@@ -83,6 +85,7 @@ class AutraCardPageTest {
           merchants,
           sessions,
           payments,
+          exchanges,
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -102,12 +105,22 @@ class AutraCardPageTest {
           new OpenAcquiringSession(sessions, ids, scenarios),
           new OpenCardSession(cardSessions, ids, scenarios, AutraWiring.PUBLIC_BASE_URL),
           new ChargeStoredCard(
-              payments, sessions, new AutraStoredCards(cardSessions, fixtures), ids, scenarios),
+              payments,
+              exchanges,
+              sessions,
+              new AutraStoredCards(cardSessions, fixtures),
+              ids,
+              scenarios),
           new TokenizeOnTheHostedPage(cardSessions, new AutraPayerCards(fixtures), ids),
           new PreAuthorize(
-              payments, sessions, new AutraStoredCards(cardSessions, fixtures), ids, scenarios),
-          new CaptureHold(payments, scenarios),
-          new ReverseOrRelease(payments, scenarios),
+              payments,
+              exchanges,
+              sessions,
+              new AutraStoredCards(cardSessions, fixtures),
+              ids,
+              scenarios),
+          new CaptureHold(payments, exchanges, scenarios),
+          new ReverseOrRelease(payments, exchanges, scenarios),
           new LookUpPayment(payments),
           new ListPayments(payments),
           callbackDeliveries);
@@ -526,6 +539,7 @@ class AutraCardPageTest {
             merchants,
             sessions,
             payments,
+            exchanges,
             pixPayments,
             cardSessions,
             audit,

@@ -53,10 +53,12 @@ final class CaptureHold {
       "amount is higher than the value this pre-authorization reserved";
 
   private final AutraPayments payments;
+  private final AutraKeyedExchanges exchanges;
   private final ScenarioEngine scenarios;
 
-  CaptureHold(AutraPayments payments, ScenarioEngine scenarios) {
+  CaptureHold(AutraPayments payments, AutraKeyedExchanges exchanges, ScenarioEngine scenarios) {
     this.payments = payments;
+    this.exchanges = exchanges;
     this.scenarios = scenarios;
   }
 
@@ -241,7 +243,7 @@ final class CaptureHold {
       Instant now,
       boolean stateChanged,
       AutraOperationResult result) {
-    payments.observed(
+    exchanges.observed(
         new KeyedObservation(
             testRunId,
             merchant.accountId(),

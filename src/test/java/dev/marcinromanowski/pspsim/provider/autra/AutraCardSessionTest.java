@@ -39,6 +39,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraCardSessionTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-card-session");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -65,6 +67,7 @@ class AutraCardSessionTest {
         merchants,
         sessions,
         payments,
+        exchanges,
         pixPayments,
         cardSessions,
         audit,

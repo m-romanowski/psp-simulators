@@ -91,6 +91,25 @@ class AutraBoundariesTest {
           .resideInAnyPackage(CHECKOUT + "..", ACQUIRING + "..")
           .allowEmptyShould(true);
 
+  @ArchTest
+  static final ArchRule card_storage_does_not_own_the_exchange_log =
+      noClasses()
+          .that()
+          .haveNameMatching(AUTRA + "\\.(AutraPayments|JdbcAutraPayments)")
+          .should()
+          .dependOnClassesThat()
+          .haveNameMatching(".*(KeyedExchange.*|KeyedObservation|RecordedKeyedRequest)");
+
+  @ArchTest
+  static final ArchRule exchange_storage_does_not_depend_on_cards =
+      noClasses()
+          .that()
+          .haveNameMatching(AUTRA + "\\.(AutraKeyedExchanges|JdbcAutraKeyedExchanges)")
+          .should()
+          .dependOnClassesThat()
+          .haveNameMatching(
+              AUTRA + "\\.(AutraPayments|JdbcAutraPayments|AutraPayment|AutraOrderClaim)");
+
   private static DescribedPredicate<JavaClass> autraOutside(
       Set<String> allowedPackages, Set<String> allowedClasses) {
     return DescribedPredicate.describe(

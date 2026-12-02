@@ -457,7 +457,6 @@ public final class AutraDoubles {
     private final List<AutraPayment> stored = new ArrayList<>();
     private final Set<String> claimedPaymentIds = new LinkedHashSet<>();
     private final Map<String, Claim> orders = new LinkedHashMap<>();
-    private final InMemoryKeyedExchanges exchanged = new InMemoryKeyedExchanges();
     private final List<AutraPaymentEvent> timeline = new ArrayList<>();
     private int claimsToLose;
     private int paymentIdsToRefuse;
@@ -722,6 +721,32 @@ public final class AutraDoubles {
     }
 
     @Override
+    public int clear(TestRunId testRunId) {
+      orders.keySet().removeIf(key -> key.startsWith(testRunId.value() + '\u0000'));
+      claimedPaymentIds.removeIf(claim -> claim.startsWith(testRunId.value() + '\u0000'));
+      List<AutraPayment> doomed =
+          stored.stream().filter(payment -> payment.testRunId().equals(testRunId)).toList();
+      stored.removeAll(doomed);
+      return doomed.size();
+    }
+
+    @Override
+    public int clearAll() {
+      orders.clear();
+      claimedPaymentIds.clear();
+      int size = stored.size();
+      stored.clear();
+      return size;
+    }
+
+    private record Claim(@Nullable String paymentId) {}
+  }
+
+  public static final class Exchanges implements AutraKeyedExchanges {
+
+    private final InMemoryKeyedExchanges exchanged = new InMemoryKeyedExchanges();
+
+    @Override
     public void observed(KeyedObservation observation) {
       exchanged.logOf(AutraKeyMechanisms.MECHANISMS).record(observation);
     }
@@ -736,27 +761,14 @@ public final class AutraDoubles {
     }
 
     @Override
-    public int clear(TestRunId testRunId) {
+    public void clear(TestRunId testRunId) {
       exchanged.clear(testRunId);
-      orders.keySet().removeIf(key -> key.startsWith(testRunId.value() + '\u0000'));
-      claimedPaymentIds.removeIf(claim -> claim.startsWith(testRunId.value() + '\u0000'));
-      List<AutraPayment> doomed =
-          stored.stream().filter(payment -> payment.testRunId().equals(testRunId)).toList();
-      stored.removeAll(doomed);
-      return doomed.size();
     }
 
     @Override
-    public int clearAll() {
+    public void clearAll() {
       exchanged.clearAll();
-      orders.clear();
-      claimedPaymentIds.clear();
-      int size = stored.size();
-      stored.clear();
-      return size;
     }
-
-    private record Claim(@Nullable String paymentId) {}
   }
 
   static final class HeldResponses implements DelayedDeliveries {

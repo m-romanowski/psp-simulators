@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraDeliveryTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-delivery");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -44,7 +46,7 @@ class AutraDeliveryTest {
 
   private AutraApi apiAt(Instant now) {
     return AutraWiring.api(
-        merchants, sessions, payments, audit, RUN, now, new ScenarioEngine(rules));
+        merchants, sessions, payments, exchanges, audit, RUN, now, new ScenarioEngine(rules));
   }
 
   @Test
@@ -186,7 +188,15 @@ class AutraDeliveryTest {
     runs.register(elsewhere);
     AutraApi api =
         AutraWiring.api(
-            merchants, sessions, payments, audit, RUN, NOW, new ScenarioEngine(rules), runs);
+            merchants,
+            sessions,
+            payments,
+            exchanges,
+            audit,
+            RUN,
+            NOW,
+            new ScenarioEngine(rules),
+            runs);
     String token = AutraFlow.bearer(api, ACCOUNT);
     Map<String, List<String>> headers = new LinkedHashMap<>(AutraWire.bearer(token));
     headers.put(TestRunHeader.NAME, List.of(elsewhere.value()));
@@ -494,7 +504,8 @@ class AutraDeliveryTest {
                     DOCUMENT,
                     Map.of(AutraMerchantNotFound.SETTING, AutraMerchantNotFound.FORBIDDEN.name())));
     AutraApi api =
-        AutraWiring.api(only, sessions, payments, audit, RUN, NOW, new ScenarioEngine(rules));
+        AutraWiring.api(
+            only, sessions, payments, exchanges, audit, RUN, NOW, new ScenarioEngine(rules));
     String token = AutraFlow.bearer(api, ACCOUNT);
 
     assertThat(

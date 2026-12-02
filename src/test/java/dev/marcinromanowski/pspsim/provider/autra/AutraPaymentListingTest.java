@@ -26,6 +26,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraPaymentListingTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-listing");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -45,7 +47,7 @@ class AutraPaymentListingTest {
 
   private AutraApi apiFor() {
     merchants.with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, Map.of()));
-    return AutraWiring.api(merchants, sessions, payments, audit, RUN, NOW, scenarios);
+    return AutraWiring.api(merchants, sessions, payments, exchanges, audit, RUN, NOW, scenarios);
   }
 
   private AutraApiResponse list(String... query) {

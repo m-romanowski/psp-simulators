@@ -95,6 +95,7 @@ final class AutraProvider implements SimulatorProvider {
   private final AutraMerchants merchants;
   private final AutraSessions sessions;
   private final AutraPayments payments;
+  private final AutraKeyedExchanges exchanges;
   private final AutraPixCheckout pixCheckout;
   private final AutraCardSessions cardSessions;
   private final AuditTrail audit;
@@ -117,6 +118,7 @@ final class AutraProvider implements SimulatorProvider {
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
+      AutraKeyedExchanges exchanges,
       AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
@@ -137,6 +139,7 @@ final class AutraProvider implements SimulatorProvider {
     this.merchants = merchants;
     this.sessions = sessions;
     this.payments = payments;
+    this.exchanges = exchanges;
     this.pixCheckout = pixCheckout;
     this.cardSessions = cardSessions;
     this.audit = audit;
@@ -271,7 +274,7 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public KeyedExchangePage keyedExchanges(KeyedExchangeQuery query) {
-    return payments.exchanges(query);
+    return exchanges.exchanges(query);
   }
 
   @Override
@@ -298,6 +301,7 @@ final class AutraProvider implements SimulatorProvider {
   public ResetOutcome reset(TestRunId testRunId, ResetScope scope) {
     if (scope == ResetScope.ALL) {
       heldResponses.cancelAll(AutraIdentity.AUTRA);
+      exchanges.clearAll();
       return new ResetOutcome(
           payments.clearAll()
               + pixCheckout.clearAll()
@@ -309,6 +313,7 @@ final class AutraProvider implements SimulatorProvider {
           audit.clearAll(AutraIdentity.AUTRA));
     }
     heldResponses.cancel(AutraIdentity.AUTRA, testRunId);
+    exchanges.clear(testRunId);
     return new ResetOutcome(
         payments.clear(testRunId)
             + pixCheckout.clear(testRunId)

@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraPreAuthorizationTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-pre-authorization");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -49,6 +51,7 @@ class AutraPreAuthorizationTest {
         merchants,
         sessions,
         payments,
+        exchanges,
         new PixCheckoutFixture(),
         cardSessions,
         audit,
@@ -293,7 +296,7 @@ class AutraPreAuthorizationTest {
     assertThat(repeated.httpStatus()).isEqualTo(409);
     assertThat(theCodeIn(repeated)).isEqualTo(AutraErrors.ORDER_ALREADY_PREAUTHORIZED);
     assertThat(payments.all()).hasSize(1);
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .last()
         .satisfies(
             observed -> {
@@ -322,7 +325,7 @@ class AutraPreAuthorizationTest {
     AutraApiResponse response = preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
 
     assertThat(response.httpStatus()).isEqualTo(409);
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .singleElement()
         .satisfies(
             observed ->
@@ -338,14 +341,14 @@ class AutraPreAuthorizationTest {
     preAuthorize(api, schemaBody("500.00", null));
 
     assertThat(payments.all()).hasSize(2);
-    assertThat(payments.observedRequests()).isEmpty();
+    assertThat(exchanges.observedRequests()).isEmpty();
   }
 
   @Test
   void a_reservation_is_recorded_under_its_order_with_the_answer_it_gave_and_the_payment_it_made() {
     preAuthorize(apiFor(Map.of()), schemaBody("500.00", "pedido-abc-123"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .singleElement()
         .satisfies(
             observed -> {
@@ -364,7 +367,7 @@ class AutraPreAuthorizationTest {
 
     preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .singleElement()
         .satisfies(
             observed -> {
@@ -397,7 +400,7 @@ class AutraPreAuthorizationTest {
 
     preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .extracting(RecordedKeyedRequest::verdict)
         .containsExactly(ExchangeVerdict.FIRST_REQUEST, ExchangeVerdict.REPEAT_ADMITTED);
   }

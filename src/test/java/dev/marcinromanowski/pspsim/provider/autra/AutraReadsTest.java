@@ -33,6 +33,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraReadsTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-reads");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String THE_MOMENT_A_LISTING_THAT_NAMES_NO_END_STOPS_BEFORE =
@@ -61,7 +63,7 @@ class AutraReadsTest {
 
   private AutraApi apiFor() {
     merchants.with(merchant);
-    return AutraWiring.api(merchants, sessions, payments, audit, RUN, NOW, scenarios);
+    return AutraWiring.api(merchants, sessions, payments, exchanges, audit, RUN, NOW, scenarios);
   }
 
   private String aSaleOf(String amount, String orderId) {
