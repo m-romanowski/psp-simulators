@@ -8,8 +8,7 @@ import java.util.Locale;
 final class AutraMoments {
 
   private static final DateTimeFormatter AS_AUTRA_WRITES_A_MOMENT =
-      DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT)
-          .withZone(ZoneOffset.UTC);
+      DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT).withZone(ZoneOffset.UTC);
 
   private AutraMoments() {}
 
