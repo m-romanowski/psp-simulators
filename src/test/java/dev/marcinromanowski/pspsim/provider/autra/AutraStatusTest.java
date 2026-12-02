@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
 import org.junit.jupiter.api.Test;
 
 class AutraStatusTest {

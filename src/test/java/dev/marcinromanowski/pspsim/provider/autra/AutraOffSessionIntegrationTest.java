@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.PostgresBackedTest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;

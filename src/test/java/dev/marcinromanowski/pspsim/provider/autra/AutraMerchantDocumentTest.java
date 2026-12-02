@@ -3,6 +3,12 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

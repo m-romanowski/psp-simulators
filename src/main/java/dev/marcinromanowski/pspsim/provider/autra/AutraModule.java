@@ -15,9 +15,12 @@ import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
 import dev.marcinromanowski.pspsim.kernel.transaction.ClaimConstraints;
-import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.AcknowledgementPolicy;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutAccounts;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutCallbackConfiguration;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutSessions;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -52,11 +55,6 @@ public class AutraModule {
         new TransactionTemplate(transactionManager),
         exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraPayments.EXCHANGES),
         exchanges.sequenced());
-  }
-
-  @Bean
-  AutraPixPayments autraPixPayments(JdbcClient jdbc) {
-    return new JdbcAutraPixPayments(jdbc);
   }
 
   @Bean
@@ -134,57 +132,6 @@ public class AutraModule {
   PixCheckoutCallbackConfiguration autraPixCheckoutCallbackConfiguration(
       AutraMerchants merchants, ProviderAccounts accounts) {
     return new AutraPixCheckoutCallbackSettings(merchants, accounts);
-  }
-
-  @Bean
-  AutraPixCheckout autraPixCheckout(
-      PixCheckoutAccounts accounts,
-      PixCheckoutSessions sessions,
-      AutraPixPayments payments,
-      CreatePixCheckout checkout,
-      CompletePixPayment completion,
-      SettlePixPayment settlement,
-      AutraCallbacks callbacks,
-      SimulatorClock clock) {
-    return new AutraPixCheckout(
-        sessions,
-        checkout,
-        new PixCheckoutOrigination(accounts, sessions, checkout, clock),
-        new PixCheckoutReads(payments),
-        payments,
-        completion,
-        settlement,
-        callbacks);
-  }
-
-  @Bean
-  AutraCallbacks autraCallbacks(
-      AutraPixPayments pixPayments,
-      PixCheckoutCallbackConfiguration configuration,
-      WebhookDispatcher dispatcher,
-      IdGenerator ids) {
-    return new AutraCallbacks(pixPayments, configuration, dispatcher, ids);
-  }
-
-  @Bean
-  CreatePixCheckout autraCreatePixCheckout(
-      AutraPixPayments pixPayments,
-      PixCheckoutSessions sessions,
-      IdGenerator ids,
-      ScenarioEngine scenarios) {
-    return new CreatePixCheckout(pixPayments, sessions, ids, scenarios);
-  }
-
-  @Bean
-  CompletePixPayment autraCompletePixPayment(
-      AutraPixPayments pixPayments, AutraCallbacks callbacks, UnitOfWork unitOfWork) {
-    return new CompletePixPayment(pixPayments, callbacks, unitOfWork);
-  }
-
-  @Bean
-  SettlePixPayment autraSettlePixPayment(
-      AutraPixPayments pixPayments, AutraCallbacks callbacks, UnitOfWork unitOfWork) {
-    return new SettlePixPayment(pixPayments, callbacks, unitOfWork);
   }
 
   @Bean

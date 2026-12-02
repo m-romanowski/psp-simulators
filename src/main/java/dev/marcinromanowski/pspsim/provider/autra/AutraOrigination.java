@@ -6,6 +6,12 @@ import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOriginationFields;
 import dev.marcinromanowski.pspsim.kernel.spi.ThePayerStep;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringOriginationFields;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -139,7 +145,7 @@ final class AutraOrigination {
 
   static final ProviderOriginationFields DECLARED =
       new ProviderOriginationFields(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           List.of(
               new DeclaredOrigination(
                   A_HOLD,

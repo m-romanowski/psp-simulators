@@ -8,6 +8,10 @@ import dev.marcinromanowski.pspsim.kernel.spi.DisclosedAccount;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderAccountFields;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderConfigurationRejectedException;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringAccount;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +57,7 @@ record AutraMerchant(
 
   static final ProviderAccountFields ACCOUNT_FIELDS =
       new ProviderAccountFields(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           List.of(
               new ConfigurableField(
                   CLIENT_ID_PROPERTY,

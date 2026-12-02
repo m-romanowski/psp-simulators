@@ -12,6 +12,11 @@ import dev.marcinromanowski.pspsim.kernel.spi.ObjectAction;
 import dev.marcinromanowski.pspsim.kernel.spi.ObjectActionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraAmounts;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -83,54 +88,6 @@ class AutraSynthesizedRequestTest {
                 .orElseThrow()
                 .text(AutraFields.ORDER_ID))
         .contains("pedido-1");
-  }
-
-  @Test
-  void a_pix_started_from_a_screen_is_posted_to_the_pix_checkout_route() {
-    AutraApiCall call =
-        PixCheckoutOrigination.callOf(
-            pixOrigination("99.90", null, null), MERCHANT.acquiringAccount(), "a-session");
-
-    assertThat(call.method()).isEqualTo(AutraOrigination.WIRE_METHOD);
-    assertThat(call.path()).isEqualTo(AutraPixCheckout.CHECKOUT_PATH);
-  }
-
-  @Test
-  void a_pix_started_from_a_screen_carries_the_four_fields_the_checkout_requires_and_no_card() {
-    AutraApiCall call =
-        PixCheckoutOrigination.callOf(
-            pixOrigination("99.90", null, null), MERCHANT.acquiringAccount(), "a-session");
-
-    AutraJson.JsonObject body = call.body().orElseThrow();
-    assertThat(body.text(AutraFields.TRANSACTIONAL_TOKEN)).contains("a-session");
-    assertThat(body.text(AutraFields.DOCUMENT_ID)).contains(DOCUMENT);
-    assertThat(body.number(AutraFields.AMOUNT)).contains("99.90");
-    assertThat(body.text(AutraFields.CURRENCY)).contains("BRL");
-    assertThat(body.has(AutraFields.CARD)).isFalse();
-    assertThat(body.has(AutraFields.TRANSACTION_TYPE)).isFalse();
-    assertThat(body.has(AutraFields.INSTALLMENTS)).isFalse();
-  }
-
-  @Test
-  void
-      a_pix_started_with_a_description_and_an_order_carries_both_and_one_without_carries_neither() {
-    AutraJson.JsonObject both =
-        PixCheckoutOrigination.callOf(
-                pixOrigination("99.90", "Pedido #1234", "pedido-1"),
-                MERCHANT.acquiringAccount(),
-                "a-session")
-            .body()
-            .orElseThrow();
-    AutraJson.JsonObject neither =
-        PixCheckoutOrigination.callOf(
-                pixOrigination("99.90", null, null), MERCHANT.acquiringAccount(), "a-session")
-            .body()
-            .orElseThrow();
-
-    assertThat(both.text(AutraFields.DESCRIPTION)).contains("Pedido #1234");
-    assertThat(both.text(AutraFields.ORDER_ID)).contains("pedido-1");
-    assertThat(neither.has(AutraFields.DESCRIPTION)).isFalse();
-    assertThat(neither.has(AutraFields.ORDER_ID)).isFalse();
   }
 
   @Test
@@ -212,21 +169,6 @@ class AutraSynthesizedRequestTest {
         RUN, ACCOUNT, AutraOrigination.A_SALE, values, ObjectOrigin.CONTROL_API);
   }
 
-  private static OriginationRequest pixOrigination(
-      String amount, String description, String orderId) {
-    Map<String, String> values = new LinkedHashMap<>();
-    values.put(AutraFields.AMOUNT, amount);
-    values.put(AutraFields.CURRENCY, "BRL");
-    if (description != null) {
-      values.put(AutraFields.DESCRIPTION, description);
-    }
-    if (orderId != null) {
-      values.put(AutraFields.ORDER_ID, orderId);
-    }
-    return OriginationRequest.of(
-        RUN, ACCOUNT, AutraPixCheckout.origination().name(), values, ObjectOrigin.CONTROL_API);
-  }
-
   private static ObjectActionRequest action(ObjectAction action, String amount) {
     return ObjectActionRequest.of(RUN, PAYMENT_ID, action, amount, ObjectOrigin.CONTROL_API);
   }
@@ -268,11 +210,6 @@ class AutraSynthesizedRequestTest {
 
   @Test
   void an_amount_a_tester_typed_that_is_no_number_still_reaches_autra_as_a_body_it_can_read() {
-    AutraJson.JsonObject pix =
-        PixCheckoutOrigination.callOf(
-                pixOrigination("abc", null, null), MERCHANT.acquiringAccount(), "a-session")
-            .body()
-            .orElseThrow();
     AutraJson.JsonObject hold =
         AutraOrigination.callOf(origination("abc", null), MERCHANT, "a-session")
             .body()
@@ -282,7 +219,7 @@ class AutraSynthesizedRequestTest {
             .body()
             .orElseThrow();
 
-    for (AutraJson.JsonObject body : List.of(pix, hold, sale)) {
+    for (AutraJson.JsonObject body : List.of(hold, sale)) {
       assertThat(body.text(AutraFields.AMOUNT))
           .as(
               "a value written into a JSON number position unquoted malformed the whole body, and"

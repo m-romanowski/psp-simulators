@@ -1,5 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+
 enum AutraSessionKind {
   CARD {
     @Override

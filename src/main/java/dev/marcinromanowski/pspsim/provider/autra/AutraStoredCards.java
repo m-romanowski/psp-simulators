@@ -22,7 +22,7 @@ final class AutraStoredCards {
         return true;
       }
     }
-    for (PaymentMethodFixture seeded : fixtures.of(AutraApi.AUTRA, testRunId)) {
+    for (PaymentMethodFixture seeded : fixtures.of(AutraIdentity.AUTRA, testRunId)) {
       if (names(
           seeded.providerIds().get(ProviderPaymentMethodFields.TOKEN),
           seeded.providerIds().get(ProviderPaymentMethodFields.PAYMENT_METHOD_ID),

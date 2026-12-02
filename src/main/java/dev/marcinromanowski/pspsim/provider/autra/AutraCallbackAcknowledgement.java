@@ -18,7 +18,7 @@ final class AutraCallbackAcknowledgement implements AcknowledgementPolicy {
 
   @Override
   public ProviderId provider() {
-    return AutraApi.AUTRA;
+    return AutraIdentity.AUTRA;
   }
 
   @Override

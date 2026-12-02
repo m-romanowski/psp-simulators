@@ -13,6 +13,13 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -75,7 +82,7 @@ class AutraDeliveryTest {
   void a_rule_that_holds_the_answer_back_reports_the_delay_on_the_response_it_shaped() {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.INITIALIZE),
@@ -99,7 +106,7 @@ class AutraDeliveryTest {
   void an_answer_a_fault_replaced_the_operation_with_renders_no_provider_body_at_all() {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.INITIALIZE),
@@ -124,7 +131,7 @@ class AutraDeliveryTest {
   void an_answer_that_stops_short_of_its_declared_length_ends_the_connection_it_was_sent_on() {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.INITIALIZE),
@@ -352,7 +359,7 @@ class AutraDeliveryTest {
   void a_rule_that_declines_a_session_is_answered_the_acquiring_envelope_at_422() {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.INITIALIZE),

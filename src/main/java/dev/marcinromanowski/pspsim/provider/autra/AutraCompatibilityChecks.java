@@ -12,6 +12,10 @@ import dev.marcinromanowski.pspsim.kernel.smoke.DeclaredCheck;
 import dev.marcinromanowski.pspsim.kernel.smoke.Observed;
 import dev.marcinromanowski.pspsim.kernel.smoke.VendorSample;
 import dev.marcinromanowski.pspsim.kernel.smoke.VendorSamples;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.LinkedHashMap;
@@ -22,7 +26,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class AutraCompatibilityChecks {
 
-  static final ProviderId AUTRA = AutraApi.AUTRA;
+  static final ProviderId AUTRA = AutraIdentity.AUTRA;
 
   static final String THE_TOKEN_IS_MINTED = "POST /v1/oauth/token";
 

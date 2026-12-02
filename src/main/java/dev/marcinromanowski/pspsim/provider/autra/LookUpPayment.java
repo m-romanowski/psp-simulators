@@ -1,6 +1,12 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAnswers;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIdentifiers;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.util.Optional;
 
 final class LookUpPayment {

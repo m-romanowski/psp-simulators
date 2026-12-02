@@ -39,6 +39,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredPersona;
 import dev.marcinromanowski.pspsim.kernel.spi.DisclosedAccount;
+import dev.marcinromanowski.pspsim.kernel.spi.FollowUp;
 import dev.marcinromanowski.pspsim.kernel.spi.FollowUpRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOffer;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
@@ -90,6 +91,15 @@ import dev.marcinromanowski.pspsim.kernel.webhook.MerchantResponse;
 import dev.marcinromanowski.pspsim.kernel.webhook.RetryPlan;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDelivery;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import dev.marcinromanowski.pspsim.ui.APresetReadsBackInWords;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -140,7 +150,7 @@ class AutraProviderControlTest {
   private final IdGenerator ids = new AutraDoubles.CountingIds();
   private final InMemoryPaymentMethodFixtures fixtures = new InMemoryPaymentMethodFixtures();
   private final AutraDoubles.HeldResponses heldResponses = new AutraDoubles.HeldResponses();
-  private final AutraDoubles.PixPayments pixPayments = new AutraDoubles.PixPayments();
+  private final PixCheckoutFixture pixPayments = new PixCheckoutFixture();
   private final AutraDoubles.CardSessions cardSessions = new AutraDoubles.CardSessions();
   private final AutraDoubles.Accounts accounts = new AutraDoubles.Accounts();
 
@@ -157,13 +167,6 @@ class AutraProviderControlTest {
           List.of(),
           OutsideAnyUnitOfWork.RUNS_AT_ONCE);
 
-  private final AutraCallbacks callbacks =
-      new AutraCallbacks(
-          pixPayments,
-          new AutraPixCheckoutCallbackSettings(merchants, accounts),
-          callbackDeliveries,
-          new AutraDoubles.CountingIds());
-
   private final SimulatorProvider provider =
       new AutraProvider(
           merchants,
@@ -176,7 +179,8 @@ class AutraProviderControlTest {
               ids,
               scenarios,
               AutraDoubles.clockAt(NOW),
-              callbacks,
+              new AutraPixCheckoutCallbackSettings(merchants, accounts),
+              callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,
           audit,
@@ -246,7 +250,7 @@ class AutraProviderControlTest {
 
   @Test
   void this_module_answers_to_the_provider_id_every_other_surface_addresses_it_by() {
-    assertThat(provider.id()).isEqualTo(AutraApi.AUTRA);
+    assertThat(provider.id()).isEqualTo(AutraIdentity.AUTRA);
     assertThat(provider.id().value()).isEqualTo("autra");
   }
 
@@ -255,7 +259,7 @@ class AutraProviderControlTest {
       the_account_form_asks_for_three_credentials_the_publication_settings_and_the_callback_secret() {
     ProviderAccountFields fields = provider.accountFields();
 
-    assertThat(fields.provider()).isEqualTo(AutraApi.AUTRA);
+    assertThat(fields.provider()).isEqualTo(AutraIdentity.AUTRA);
     assertThat(fields.keys())
         .containsExactly(
             AutraMerchant.CLIENT_ID_PROPERTY,
@@ -279,7 +283,7 @@ class AutraProviderControlTest {
   void this_provider_offers_all_three_actions_a_payment_of_this_simulator_can_be_asked_for() {
     ObjectActions actions = provider.objectActions();
 
-    assertThat(actions.provider()).isEqualTo(AutraApi.AUTRA);
+    assertThat(actions.provider()).isEqualTo(AutraIdentity.AUTRA);
     assertThat(actions.offers(ObjectAction.CAPTURE)).isTrue();
     assertThat(actions.offers(ObjectAction.CANCEL)).isTrue();
     assertThat(actions.offers(ObjectAction.REFUND)).isTrue();
@@ -290,7 +294,7 @@ class AutraProviderControlTest {
       the_four_ways_this_provider_starts_an_object_are_the_hold_the_session_the_sale_and_the_pix() {
     ProviderOriginationFields fields = provider.originationFields();
 
-    assertThat(fields.provider()).isEqualTo(AutraApi.AUTRA);
+    assertThat(fields.provider()).isEqualTo(AutraIdentity.AUTRA);
     assertThat(fields.names())
         .containsExactly(
             AutraOrigination.A_HOLD,
@@ -813,7 +817,7 @@ class AutraProviderControlTest {
         .store(
             new PaymentMethodFixture(
                 "fix_1",
-                AutraApi.AUTRA,
+                AutraIdentity.AUTRA,
                 RUN,
                 ACCOUNT,
                 "owner-1",
@@ -824,13 +828,13 @@ class AutraProviderControlTest {
                 null,
                 NOW));
 
-    assertThat(fixtures.of(AutraApi.AUTRA, RUN)).isEmpty();
+    assertThat(fixtures.of(AutraIdentity.AUTRA, RUN)).isEmpty();
   }
 
   private static NewPaymentMethodFixture aSeededCard(
       PaymentMethodKind kind, Map<String, String> providerIds) {
     return new NewPaymentMethodFixture(
-        AutraApi.AUTRA,
+        AutraIdentity.AUTRA,
         RUN,
         ACCOUNT,
         "owner-1",
@@ -849,7 +853,8 @@ class AutraProviderControlTest {
     assertThat(
             ((HostedCompletionOffer.NotOffered) provider.hostedCompletion(RUN, "any"))
                 .whatThisProviderHasInstead())
-        .isEqualTo(CompletePixPayment.ONLY_A_PIX_HAS_A_PAYER_STEP);
+        .contains("provider autra takes every payment of this contract server to server")
+        .contains("This test run holds neither under that id");
   }
 
   @Test
@@ -859,7 +864,7 @@ class AutraProviderControlTest {
 
     assertThatThrownBy(() -> provider.schedule(namingNoPix))
         .isInstanceOf(UnknownProviderObjectException.class)
-        .hasMessage(AutraCallbacks.ONLY_A_PIX_HAS_A_CALLBACK);
+        .hasMessageContaining("this test run holds no provider autra Pix under that id");
   }
 
   @Test
@@ -1115,7 +1120,7 @@ class AutraProviderControlTest {
     assertThat(state.relatedObjects())
         .containsEntry("merchantId", ACCOUNT)
         .containsEntry(AutraFields.DOCUMENT_ID, DOCUMENT)
-        .containsEntry(AutraFields.QR_CODE, CreatePixCheckout.theQrCodeOf(pixId))
+        .containsEntry(AutraFields.QR_CODE, "00020126580014BR.GOV.BCB.PIX01" + pixId)
         .containsEntry(AutraFields.EXPIRES_AT, "2026-09-22T10:05:00Z")
         .containsEntry(AutraFields.ORDER_ID, "pedido-abc-123")
         .containsEntry(AutraFields.DESCRIPTION, "Pedido #1234")
@@ -1224,21 +1229,20 @@ class AutraProviderControlTest {
         ((OriginationOutcome.Originated) originate("100.00", null)).providerObjectId();
     String pixId = originatedPix("99.90", null, null);
 
-    assertThat(provider.hostedCompletion(RUN, pixId))
-        .isEqualTo(
-            new HostedCompletionOffer.OfferedWithoutACard(
-                AutraApi.AUTRA,
-                CompletePixPayment.THE_PAYER_PAYS_IN_THEIR_BANK_APP,
-                CompletePixPayment.THE_PAYER_STEPS));
-    assertThat(provider.hostedCompletion(RUN, paymentId))
-        .isEqualTo(
-            new HostedCompletionOffer.NotOffered(
-                AutraApi.AUTRA, CompletePixPayment.ONLY_A_PIX_HAS_A_PAYER_STEP));
-    assertThat(CompletePixPayment.THE_PAYER_PAYS_IN_THEIR_BANK_APP)
+    HostedCompletionOffer.OfferedWithoutACard offered =
+        (HostedCompletionOffer.OfferedWithoutACard) provider.hostedCompletion(RUN, pixId);
+    assertThat(offered.provider()).isEqualTo(AutraIdentity.AUTRA);
+    assertThat(offered.theStepsItOffers().offers(PayerOutcome.PAID)).isTrue();
+    assertThat(offered.theStepsItOffers().offers(PayerOutcome.ABANDONED)).isTrue();
+    assertThat(offered.theStepsItOffers().offers(PayerOutcome.DECLINED)).isFalse();
+    assertThat(offered.whatThePayerPaysWithInstead())
         .as("the sentence a tester reads beside a Pix is autra's own and not this simulator's")
         .contains("provider autra collects a Pix from the payer's own bank app and never from a")
         .contains("this Pix names no card and a payer step on it names none either");
-    assertThat(CompletePixPayment.ONLY_A_PIX_HAS_A_PAYER_STEP)
+    HostedCompletionOffer.NotOffered absent =
+        (HostedCompletionOffer.NotOffered) provider.hostedCompletion(RUN, paymentId);
+    assertThat(absent.provider()).isEqualTo(AutraIdentity.AUTRA);
+    assertThat(absent.whatThisProviderHasInstead())
         .contains("provider autra takes every payment of this contract server to server")
         .contains("This test run holds neither under that id");
   }
@@ -1265,20 +1269,15 @@ class AutraProviderControlTest {
     List<ScheduledWebhook> jobs =
         provider.schedule(
             new WebhookScheduleRequest(
-                RUN,
-                pixId,
-                AutraPixEvent.PAYOUT.eventType(),
-                null,
-                null,
-                ObjectOrigin.CONTROL_API));
+                RUN, pixId, "acquiring.payout", null, null, ObjectOrigin.CONTROL_API));
 
     assertThat(jobs).hasSize(1);
-    assertThat(callbackDeliveries.of(AutraApi.AUTRA, RUN))
+    assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN))
         .extracting(WebhookDelivery::deliveryId)
         .contains(jobs.get(0).webhookJobId());
-    assertThat(callbackDeliveries.of(AutraApi.AUTRA, RUN))
+    assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN))
         .extracting(WebhookDelivery::eventType)
-        .contains(AutraPixEvent.PAYOUT.eventType());
+        .contains("acquiring.payout");
   }
 
   @Test
@@ -1295,7 +1294,7 @@ class AutraProviderControlTest {
     assertThat(outcome).isInstanceOf(HostedCompletionOutcome.Completed.class);
     assertThat(provider.state(RUN, pixId).orElseThrow().nativeStatus())
         .isEqualTo(AutraStatus.EXPIRED);
-    assertThat(callbackDeliveries.of(AutraApi.AUTRA, RUN)).hasSize(1);
+    assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN)).hasSize(1);
   }
 
   @Test
@@ -1441,7 +1440,7 @@ class AutraProviderControlTest {
         theSessionFactsOf(originatedCardSession(null));
 
     assertThat(session.aPartyIsNamed()).isFalse();
-    assertThat(session.thePartyAsItReads()).isEqualTo(AutraOperations.NO_CUSTOMER);
+    assertThat(session.thePartyAsItReads()).isEqualTo(AutraAcquiringDeclarations.NO_CUSTOMER);
   }
 
   @Test
@@ -1455,9 +1454,7 @@ class AutraProviderControlTest {
         .isEqualTo(AutraPixCheckout.origination().name());
     assertThat(session.createdAt()).isEqualTo(NOW);
     assertThat(session.deadline())
-        .isEqualTo(
-            new HostedSessionFacts.Deadline.ItExpiresAt(
-                NOW.plus(CreatePixCheckout.THE_QR_LIVES_FOR)));
+        .isEqualTo(new HostedSessionFacts.Deadline.ItExpiresAt(NOW.plus(Duration.ofMinutes(5))));
   }
 
   @Test
@@ -1467,7 +1464,7 @@ class AutraProviderControlTest {
         theSessionFactsOf(originatedPix("99.90", null, null));
 
     assertThat(session.aPartyIsNamed()).isFalse();
-    assertThat(session.thePartyAsItReads()).isEqualTo(AutraOperations.NO_CUSTOMER);
+    assertThat(session.thePartyAsItReads()).isEqualTo(AutraAcquiringDeclarations.NO_CUSTOMER);
   }
 
   @Test
@@ -1565,7 +1562,7 @@ class AutraProviderControlTest {
 
     assertThat(outcome).isInstanceOf(HostedCompletionOutcome.Completed.class);
     assertThat(((HostedCompletionOutcome.Completed) outcome).webhookJobIds()).isEmpty();
-    assertThat(callbackDeliveries.of(AutraApi.AUTRA, RUN)).isEmpty();
+    assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN)).isEmpty();
   }
 
   @Test
@@ -1578,7 +1575,7 @@ class AutraProviderControlTest {
 
     assertThatThrownBy(() -> provider.schedule(namingACardSession))
         .isInstanceOf(UnknownProviderObjectException.class)
-        .hasMessage(AutraCallbacks.ONLY_A_PIX_HAS_A_CALLBACK);
+        .hasMessageContaining("this test run holds no provider autra Pix under that id");
   }
 
   @Test
@@ -1599,9 +1596,9 @@ class AutraProviderControlTest {
     assertThat(outcome.clearedAuditRecords())
         .isEqualTo(ONE_AUDIT_RECORD + ONE_DELIVERY_ATTEMPT_RECORD);
     assertThat(payments.all()).extracting(AutraPayment::testRunId).containsExactly(ANOTHER_RUN);
-    assertThat(pixPayments.newestFirst(RUN, null, 10)).isEmpty();
+    assertThat(pixPayments.isEmpty(RUN)).isTrue();
     assertThat(cardSessions.newestFirst(RUN, null, 10)).isEmpty();
-    assertThat(callbackDeliveries.of(AutraApi.AUTRA, RUN)).isEmpty();
+    assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN)).isEmpty();
     assertThat(sessions.all()).isEmpty();
     assertThat(heldResponses.theRunsItWasAskedToCancel()).containsExactly(RUN);
     assertThat(heldResponses.howOftenItWasAskedToCancelEverything()).isZero();
@@ -1626,9 +1623,9 @@ class AutraProviderControlTest {
     assertThat(outcome.clearedAuditRecords())
         .isEqualTo(ONE_AUDIT_RECORD + ONE_DELIVERY_ATTEMPT_RECORD);
     assertThat(payments.all()).isEmpty();
-    assertThat(pixPayments.newestFirst(RUN, null, 10)).isEmpty();
+    assertThat(pixPayments.isEmpty(RUN)).isTrue();
     assertThat(cardSessions.newestFirst(RUN, null, 10)).isEmpty();
-    assertThat(callbackDeliveries.of(AutraApi.AUTRA, RUN)).isEmpty();
+    assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN)).isEmpty();
     assertThat(sessions.all()).isEmpty();
     assertThat(heldResponses.howOftenItWasAskedToCancelEverything()).isOne();
     assertThat(heldResponses.theRunsItWasAskedToCancel()).isEmpty();
@@ -1656,7 +1653,7 @@ class AutraProviderControlTest {
     payments.holding(aReservationOf(ANOTHER_RUN, "660e8400-e29b-41d4-a716-446655440001", null));
     fixtures.seed(
         new NewPaymentMethodFixture(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             ACCOUNT,
             "owner-1",
@@ -1670,7 +1667,7 @@ class AutraProviderControlTest {
         Set.of());
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.CAPTURE),
@@ -1684,7 +1681,7 @@ class AutraProviderControlTest {
         "aud_000000000000000000000001",
         run,
         null,
-        AutraApi.AUTRA,
+        AutraIdentity.AUTRA,
         null,
         ObjectOrigin.PROVIDER_API,
         AuditDirection.INBOUND_REQUEST,
@@ -1741,8 +1738,7 @@ class AutraProviderControlTest {
 
     assertThat(delayed.match().eventType()).isNull();
     assertThat(duplicated.match().eventType()).isNull();
-    assertThat(reordered.match().eventType())
-        .isEqualTo(AutraPixEvent.FINANCIAL_TRANSACTION.eventType());
+    assertThat(reordered.match().eventType()).isEqualTo("acquiring.financial_transaction");
     assertThat(delayed.action())
         .isEqualTo(new ScenarioAction.DeliveryDelayed(AutraPresets.HELD_BACK_BY));
     assertThat(duplicated.action()).isEqualTo(new ScenarioAction.DeliveryDuplicated());
@@ -1803,7 +1799,7 @@ class AutraProviderControlTest {
     configure(configuration(Map.of()));
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.PRE_AUTHORIZATION),
@@ -1824,7 +1820,7 @@ class AutraProviderControlTest {
         ((OriginationOutcome.Originated) originate("500.00", null)).providerObjectId();
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.CAPTURE),
@@ -1968,13 +1964,13 @@ class AutraProviderControlTest {
 
   @Test
   void forgetting_a_fixture_of_this_provider_removes_no_row_because_it_stores_none_of_its_own() {
-    fixtures.clearAll(AutraApi.AUTRA);
+    fixtures.clearAll(AutraIdentity.AUTRA);
 
     provider
         .forgetFixture(
             new PaymentMethodFixture(
                 "fixture-1",
-                AutraApi.AUTRA,
+                AutraIdentity.AUTRA,
                 RUN,
                 ACCOUNT,
                 "owner-1",
@@ -2050,7 +2046,8 @@ class AutraProviderControlTest {
     String cardSession = originatedCardSession(null);
 
     assertThat(provider.followUps(RUN, pixId, NOW))
-        .containsExactly(SettlePixPayment.THE_SETTLEMENT);
+        .extracting(FollowUp::name)
+        .containsExactly("settle");
     assertThat(provider.followUps(RUN, waiting, NOW)).isEmpty();
     assertThat(provider.followUps(RUN, cardSession, NOW)).isEmpty();
   }
@@ -2067,10 +2064,10 @@ class AutraProviderControlTest {
     assertThat(settled.nativeStatus()).isEqualTo(AutraStatus.SETTLED);
     assertThat(settled.normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
     assertThat(jobs).hasSize(1);
-    assertThat(callbackDeliveries.of(AutraApi.AUTRA, RUN))
+    assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN))
         .filteredOn(delivery -> delivery.deliveryId().equals(jobs.get(0).webhookJobId()))
         .extracting(WebhookDelivery::eventType)
-        .containsExactly(AutraPixEvent.PAYOUT.eventType());
+        .containsExactly("acquiring.payout");
     assertThat(provider.followUps(RUN, pixId, NOW)).isEmpty();
   }
 
@@ -2083,7 +2080,7 @@ class AutraProviderControlTest {
     assertThat(provider.followUps(RUN, cardSession, NOW)).isEmpty();
     assertThatThrownBy(() -> provider.followUp(settle, NOW))
         .isInstanceOf(UnknownProviderObjectException.class)
-        .hasMessage(SettlePixPayment.THE_RUN_HOLDS_NO_SUCH_PIX);
+        .hasMessage("this test run holds no provider autra Pix under that id");
   }
 
   private String aPaidPix() {
@@ -2094,8 +2091,7 @@ class AutraProviderControlTest {
   }
 
   private static FollowUpRequest settle(String providerObjectId) {
-    return FollowUpRequest.of(
-        RUN, providerObjectId, SettlePixPayment.SETTLE, ObjectOrigin.CONTROL_API);
+    return FollowUpRequest.of(RUN, providerObjectId, "settle", ObjectOrigin.CONTROL_API);
   }
 
   private String originatedPix(String amount, String description, String orderId) {
@@ -2166,7 +2162,7 @@ class AutraProviderControlTest {
   void the_pairing_autra_publishes_is_its_v1_path_the_token_exchange_and_its_three_credentials() {
     ProviderPairing pairing = provider.pairing();
 
-    assertThat(pairing.provider()).isEqualTo(AutraApi.AUTRA);
+    assertThat(pairing.provider()).isEqualTo(AutraIdentity.AUTRA);
     assertThat(pairing.apiBasePath()).isEqualTo("/v1");
     assertThat(pairing.settings())
         .extracting(PairingSetting::name)
@@ -2191,7 +2187,7 @@ class AutraProviderControlTest {
   void the_personas_autra_publishes_each_seed_the_pair_of_slugs_its_hosted_page_mints() {
     ProviderPersonas published = provider.personas(ids);
 
-    assertThat(published.provider()).isEqualTo(AutraApi.AUTRA);
+    assertThat(published.provider()).isEqualTo(AutraIdentity.AUTRA);
     assertThat(published.theNamesItPublishes())
         .containsExactly(
             "autra-br-card-payer-that-succeeds",

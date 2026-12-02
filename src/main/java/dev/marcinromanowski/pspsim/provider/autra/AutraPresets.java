@@ -9,6 +9,9 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioStory;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeying;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetExpansion;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetRequest;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,7 +53,7 @@ final class AutraPresets {
           + " else, so there is no rule for this one to be written as";
 
   private static final String NO_LOOKUP_ON_THIS_CONTRACT =
-      AutraOperations.NO_PROCESSING_OUTCOME
+      AutraAcquiringDeclarations.NO_PROCESSING_OUTCOME
           + ". The read route this preset polls, GET /v1/acquiring/payments/{paymentId}, is not"
           + " served by this simulator's autra module either";
 
@@ -127,7 +130,7 @@ final class AutraPresets {
       PresetRequest request, @Nullable String eventType, ScenarioAction.OnTheDelivery action) {
     ScenarioMatch narrowing = request.narrowing();
     return new NewScenarioRule(
-        AutraApi.AUTRA,
+        AutraIdentity.AUTRA,
         request.testRunId(),
         request.priority(),
         eventType == null ? narrowing : narrowing.reporting(eventType),
@@ -172,7 +175,7 @@ final class AutraPresets {
       ScenarioAction action,
       @Nullable ScenarioStory story) {
     return new NewScenarioRule(
-        AutraApi.AUTRA,
+        AutraIdentity.AUTRA,
         request.testRunId(),
         request.priority(),
         request.narrowing().naming(operation),

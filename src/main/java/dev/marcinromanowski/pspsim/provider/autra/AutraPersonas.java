@@ -36,7 +36,7 @@ final class AutraPersonas {
 
   static ProviderPersonas of(IdGenerator ids) {
     return new ProviderPersonas(
-        AutraApi.AUTRA,
+        AutraIdentity.AUTRA,
         List.of(
             personaOf(
                 ids,

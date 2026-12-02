@@ -40,7 +40,7 @@ final class TokenizeOnTheHostedPage {
 
   static final PayerSteps THE_PAYER_STEPS =
       new PayerSteps(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           Map.of(
               PayerOutcome.PAID,
               "the payer typed a card on the page and autra tokenized it",
@@ -62,10 +62,10 @@ final class TokenizeOnTheHostedPage {
   HostedCompletionOffer offerOn(AutraCardSession session, Instant now) {
     if (!session.isAwaitingThePayerAt(now)) {
       return new HostedCompletionOffer.NotOffered(
-          AutraApi.AUTRA, session.whyItIsNoLongerWaitingAt(now));
+          AutraIdentity.AUTRA, session.whyItIsNoLongerWaitingAt(now));
     }
     return new HostedCompletionOffer.Offered(
-        AutraApi.AUTRA, theCardsAPayerMayName(session.testRunId()), THE_PAYER_STEPS);
+        AutraIdentity.AUTRA, theCardsAPayerMayName(session.testRunId()), THE_PAYER_STEPS);
   }
 
   HostedCompletionOutcome complete(

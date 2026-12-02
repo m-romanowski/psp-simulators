@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderWireAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ class AutraWireFaultsTest {
     assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.PRE_AUTHORIZATION)).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.CARD_SESSIONS)).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraCardPage.SESSIONS + "abc")).isTrue();
-    assertThat(AutraWireFaults.ROUTES.provider()).isEqualTo(AutraApi.AUTRA);
+    assertThat(AutraWireFaults.ROUTES.provider()).isEqualTo(AutraIdentity.AUTRA);
   }
 
   @Test

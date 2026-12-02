@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.fault.DelayedDeliveries;
 import dev.marcinromanowski.pspsim.kernel.fault.DeliveryAbandonment;
 import dev.marcinromanowski.pspsim.kernel.fault.FaultDelayCeiling;
 import dev.marcinromanowski.pspsim.kernel.fault.HeldDelivery;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -46,7 +47,7 @@ final class AutraHttpResponses {
     DeferredResult<ResponseEntity<byte[]>> held = new DeferredResult<>(deliveryDeadlineMillis);
     HeldDelivery delivery =
         delays.hold(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             response.testRunId(),
             delay,
             () -> held.setResult(written(response)),

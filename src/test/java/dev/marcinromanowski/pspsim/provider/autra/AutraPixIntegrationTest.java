@@ -5,6 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.PostgresBackedTest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -105,7 +109,7 @@ class AutraPixIntegrationTest extends PostgresBackedTest {
     assertThat(created.statusCode()).isEqualTo(200);
     assertThat(created.body()).contains("\"status\":\"" + AutraStatus.PENDING + "\"");
     assertThat(valueIn(created.body(), AutraFields.QR_CODE))
-        .startsWith(CreatePixCheckout.THE_PUBLISHED_QR_PREFIX);
+        .startsWith("00020126580014BR.GOV.BCB.PIX01");
     assertThat(completion).containsEntry("outcome", "PAID");
     assertThat(stateOf(pixId))
         .containsEntry("providerObjectId", pixId)
@@ -159,7 +163,7 @@ class AutraPixIntegrationTest extends PostgresBackedTest {
             anAccessToken(),
             checkout("a-token-that-names-no-session", "99.90", null));
 
-    assertThat(refused.statusCode()).isEqualTo(CreatePixCheckout.FORBIDDEN);
+    assertThat(refused.statusCode()).isEqualTo(403);
     assertThat(refused.body()).contains(AutraErrors.UNAUTHORIZED);
   }
 

@@ -12,6 +12,18 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringScenarios;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAnswers;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraDeclineMessages;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraAmounts;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -136,7 +148,7 @@ final class CaptureHold {
       AutraPayment payment,
       String amount) {
     return new ScenarioRequest(
-        AutraApi.AUTRA,
+        AutraIdentity.AUTRA,
         testRunId,
         AutraStoryKey.ofPayment(payment.paymentId()),
         merchant.accountId(),

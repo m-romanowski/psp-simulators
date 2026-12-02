@@ -228,7 +228,7 @@ class TrailWithholdingConventionTest {
         .isGreaterThan(1000);
     assertThat(TrailWithholdingConvention.theClassesThatDeclareIt(build.modules()))
         .containsExactly(
-            "dev.marcinromanowski.pspsim.provider.autra.AutraFields",
+            "dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardFields",
             "dev.marcinromanowski.pspsim.provider.grow.GrowFields",
             "dev.marcinromanowski.pspsim.provider.stripe.StripeFields",
@@ -354,7 +354,8 @@ class TrailWithholdingConventionTest {
             "read as a string of the run its own <clinit> builds the value it stores into a"
                 + " SENSITIVE_RESPONSE_FIELDS")
         .contains("leaves " + THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE + " name(s)")
-        .contains("dev.marcinromanowski.pspsim.provider.autra.AutraPixEvent FINANCIAL_TRANSACTION");
+        .contains(
+            "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixEvent FINANCIAL_TRANSACTION");
     assertThat(read.get(2)).contains("read 37 withheld response field(s)");
     assertThat(read.get(3)).contains("examined 39 published name(s) that read as an address");
     assertThat(read.get(4)).contains("34 of those address(es) are registered").contains("over 6");
@@ -763,7 +764,7 @@ class TrailWithholdingConventionTest {
                 + " else as well")
         .hasSize(THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE)
         .contains(
-            "dev.marcinromanowski.pspsim.provider.autra.AutraPixEvent FINANCIAL_TRANSACTION",
+            "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixEvent FINANCIAL_TRANSACTION",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardResponse desc",
             "dev.marcinromanowski.pspsim.provider.stripe.StripeError code")
         .allSatisfy(
@@ -1821,7 +1822,7 @@ class TrailWithholdingConventionTest {
         .isGreaterThan(1000);
     assertThat(TrailWithholdingConvention.theClassesThatMintADelivery(deliveries.modules()))
         .containsExactly(
-            "dev.marcinromanowski.pspsim.provider.autra.AutraPixWebhook",
+            "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixWebhook",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardCallback",
             "dev.marcinromanowski.pspsim.provider.grow.GrowCallback",
             "dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering",
@@ -1834,7 +1835,7 @@ class TrailWithholdingConventionTest {
         .containsExactly("dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering");
     assertThat(TrailWithholdingConvention.theClassesThatDeclareTheDelivery(deliveries.modules()))
         .containsExactly(
-            "dev.marcinromanowski.pspsim.provider.autra.AutraFields",
+            "dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardFields",
             "dev.marcinromanowski.pspsim.provider.grow.GrowFields",
             "dev.marcinromanowski.pspsim.provider.stripe.StripeFields",

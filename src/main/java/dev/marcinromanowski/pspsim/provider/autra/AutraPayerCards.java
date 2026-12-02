@@ -55,7 +55,7 @@ final class AutraPayerCards {
     Map<String, AutraPayerCard> byAlias = new LinkedHashMap<>();
     AutraPayerCard published = theCardAutraPrints();
     byAlias.put(published.alias(), published);
-    for (PaymentMethodFixture seeded : fixtures.of(AutraApi.AUTRA, testRunId)) {
+    for (PaymentMethodFixture seeded : fixtures.of(AutraIdentity.AUTRA, testRunId)) {
       cardOf(seeded).ifPresent(card -> byAlias.put(card.alias(), card));
     }
     return List.copyOf(byAlias.values());

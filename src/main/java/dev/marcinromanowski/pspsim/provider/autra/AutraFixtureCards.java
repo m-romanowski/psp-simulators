@@ -44,7 +44,7 @@ final class AutraFixtureCards {
 
   static final ProviderPaymentMethodFields PAYMENT_METHOD_FIELDS =
       new ProviderPaymentMethodFields(
-          AutraApi.AUTRA,
+          AutraIdentity.AUTRA,
           List.of(
               new ConfigurableField(
                   ProviderPaymentMethodFields.TOKEN,

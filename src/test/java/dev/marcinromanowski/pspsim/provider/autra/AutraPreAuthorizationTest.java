@@ -14,6 +14,15 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +49,7 @@ class AutraPreAuthorizationTest {
         merchants,
         sessions,
         payments,
-        new AutraDoubles.PixPayments(),
+        new PixCheckoutFixture(),
         cardSessions,
         audit,
         RUN,
@@ -370,7 +379,7 @@ class AutraPreAuthorizationTest {
     declining();
 
     AutraApiResponse declined = preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
-    rules.clearAll(AutraApi.AUTRA);
+    rules.clearAll(AutraIdentity.AUTRA);
     AutraApiResponse retried = preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
 
     assertThat(declined.httpStatus()).isEqualTo(422);
@@ -384,7 +393,7 @@ class AutraPreAuthorizationTest {
     AutraApi api = apiFor(Map.of());
     declining();
     preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
-    rules.clearAll(AutraApi.AUTRA);
+    rules.clearAll(AutraIdentity.AUTRA);
 
     preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
 
@@ -429,7 +438,7 @@ class AutraPreAuthorizationTest {
     AutraApi api = apiFor(Map.of());
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.PRE_AUTHORIZATION),
@@ -438,7 +447,7 @@ class AutraPreAuthorizationTest {
             null));
 
     AutraApiResponse faulted = preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
-    rules.clearAll(AutraApi.AUTRA);
+    rules.clearAll(AutraIdentity.AUTRA);
     AutraApiResponse retried = preAuthorize(api, schemaBody("500.00", "pedido-abc-123"));
 
     assertThat(faulted.httpStatus()).isEqualTo(502);
@@ -517,7 +526,7 @@ class AutraPreAuthorizationTest {
     AutraApi api = apiFor(Map.of());
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.CAPTURE),
@@ -625,7 +634,7 @@ class AutraPreAuthorizationTest {
   private void declining() {
     rules.add(
         new NewScenarioRule(
-            AutraApi.AUTRA,
+            AutraIdentity.AUTRA,
             RUN,
             10,
             ScenarioMatch.anyRequest().naming(AutraOperations.PRE_AUTHORIZATION),
