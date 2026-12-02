@@ -105,10 +105,10 @@ record AutraPaymentWindow(Instant from, Instant to) {
   }
 
   String fromAsAutraWritesIt() {
-    return CreatePixCheckout.asAutraWritesIt(from);
+    return AutraMoments.asAutraWritesIt(from);
   }
 
   String toAsAutraWritesIt() {
-    return CreatePixCheckout.asAutraWritesIt(to);
+    return AutraMoments.asAutraWritesIt(to);
   }
 }

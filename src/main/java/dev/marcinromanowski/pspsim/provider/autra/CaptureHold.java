@@ -91,12 +91,12 @@ final class CaptureHold {
 
   private static @Nullable AutraOperationResult theBodyRefusalOf(
       AutraJson.JsonObject body, AutraMerchant merchant) {
-    Optional<String> documentId = PreAuthorize.textIn(body, AutraFields.DOCUMENT_ID);
+    Optional<String> documentId = AutraJsonFields.textIn(body, AutraFields.DOCUMENT_ID);
     if (documentId.isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
     }
-    if (PreAuthorize.textIn(body, AutraFields.TRANSACTIONAL_TOKEN).isEmpty()) {
+    if (AutraJsonFields.textIn(body, AutraFields.TRANSACTIONAL_TOKEN).isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
     }

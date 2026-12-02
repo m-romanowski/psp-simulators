@@ -106,7 +106,7 @@ final class ReverseOrRelease {
 
   private static @Nullable AutraOperationResult theBodyRefusalOf(
       AutraJson.JsonObject body, AutraMerchant merchant, boolean schema) {
-    Optional<String> documentId = PreAuthorize.textIn(body, AutraFields.DOCUMENT_ID);
+    Optional<String> documentId = AutraJsonFields.textIn(body, AutraFields.DOCUMENT_ID);
     if (documentId.isEmpty() && schema) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
@@ -115,7 +115,7 @@ final class ReverseOrRelease {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), PreAuthorize.NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
-    if (PreAuthorize.textIn(body, AutraFields.TRANSACTIONAL_TOKEN).isEmpty() && schema) {
+    if (AutraJsonFields.textIn(body, AutraFields.TRANSACTIONAL_TOKEN).isEmpty() && schema) {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
     }
