@@ -51,10 +51,13 @@ public class AutraModule {
   AutraPayments autraPayments(
       JdbcClient jdbc, PlatformTransactionManager transactionManager, KeyedExchangeLogs exchanges) {
     return new JdbcAutraPayments(
-        jdbc,
-        new TransactionTemplate(transactionManager),
-        exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraPayments.EXCHANGES),
-        exchanges.sequenced());
+        jdbc, new TransactionTemplate(transactionManager), exchanges.sequenced());
+  }
+
+  @Bean
+  AutraKeyedExchanges autraKeyedExchanges(JdbcClient jdbc, KeyedExchangeLogs exchanges) {
+    return new JdbcAutraKeyedExchanges(
+        jdbc, exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraKeyedExchanges.EXCHANGES));
   }
 
   @Bean
@@ -101,11 +104,12 @@ public class AutraModule {
   @Bean
   ChargeStoredCard autraChargeStoredCard(
       AutraPayments payments,
+      AutraKeyedExchanges exchanges,
       AutraSessions sessions,
       AutraStoredCards storedCards,
       IdGenerator ids,
       ScenarioEngine scenarios) {
-    return new ChargeStoredCard(payments, sessions, storedCards, ids, scenarios);
+    return new ChargeStoredCard(payments, exchanges, sessions, storedCards, ids, scenarios);
   }
 
   @Bean
@@ -148,21 +152,24 @@ public class AutraModule {
   @Bean
   PreAuthorize autraPreAuthorize(
       AutraPayments payments,
+      AutraKeyedExchanges exchanges,
       AutraSessions sessions,
       AutraStoredCards storedCards,
       IdGenerator ids,
       ScenarioEngine scenarios) {
-    return new PreAuthorize(payments, sessions, storedCards, ids, scenarios);
+    return new PreAuthorize(payments, exchanges, sessions, storedCards, ids, scenarios);
   }
 
   @Bean
-  CaptureHold autraCaptureHold(AutraPayments payments, ScenarioEngine scenarios) {
-    return new CaptureHold(payments, scenarios);
+  CaptureHold autraCaptureHold(
+      AutraPayments payments, AutraKeyedExchanges exchanges, ScenarioEngine scenarios) {
+    return new CaptureHold(payments, exchanges, scenarios);
   }
 
   @Bean
-  ReverseOrRelease autraReverseOrRelease(AutraPayments payments, ScenarioEngine scenarios) {
-    return new ReverseOrRelease(payments, scenarios);
+  ReverseOrRelease autraReverseOrRelease(
+      AutraPayments payments, AutraKeyedExchanges exchanges, ScenarioEngine scenarios) {
+    return new ReverseOrRelease(payments, exchanges, scenarios);
   }
 
   @Bean
@@ -232,6 +239,7 @@ public class AutraModule {
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
+      AutraKeyedExchanges exchanges,
       AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
@@ -253,6 +261,7 @@ public class AutraModule {
         merchants,
         sessions,
         payments,
+        exchanges,
         pixCheckout,
         cardSessions,
         audit,

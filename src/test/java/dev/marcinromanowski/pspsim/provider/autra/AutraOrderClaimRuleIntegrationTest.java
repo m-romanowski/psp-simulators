@@ -49,10 +49,7 @@ class AutraOrderClaimRuleIntegrationTest extends PostgresBackedTest {
   void forgetTheRun() {
     payments =
         new JdbcAutraPayments(
-            jdbc,
-            new TransactionTemplate(transactionManager),
-            exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraPayments.EXCHANGES),
-            exchanges.sequenced());
+            jdbc, new TransactionTemplate(transactionManager), exchanges.sequenced());
     jdbc.sql("delete from autra_payment where test_run_id = ?").param(RUN.value()).update();
   }
 

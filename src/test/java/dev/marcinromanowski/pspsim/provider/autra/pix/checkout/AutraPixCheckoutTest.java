@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraPixCheckoutTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-pix-checkout");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -51,6 +53,7 @@ class AutraPixCheckoutTest {
         merchants,
         sessions,
         payments,
+        exchanges,
         pixFixture,
         audit,
         RUN,
@@ -198,7 +201,7 @@ class AutraPixCheckoutTest {
     checkout(api, body(api, "99.90", ORDER, null));
     checkout(api, body(api, "99.90", ORDER, null));
 
-    assertThat(payments.observedRequests()).isEmpty();
+    assertThat(exchanges.observedRequests()).isEmpty();
   }
 
   @Test

@@ -62,10 +62,13 @@ final class ReverseOrRelease {
       "this payment failed and reserved nothing that could be cancelled";
 
   private final AutraPayments payments;
+  private final AutraKeyedExchanges exchanges;
   private final ScenarioEngine scenarios;
 
-  ReverseOrRelease(AutraPayments payments, ScenarioEngine scenarios) {
+  ReverseOrRelease(
+      AutraPayments payments, AutraKeyedExchanges exchanges, ScenarioEngine scenarios) {
     this.payments = payments;
+    this.exchanges = exchanges;
     this.scenarios = scenarios;
   }
 
@@ -281,7 +284,7 @@ final class ReverseOrRelease {
       Instant now,
       boolean stateChanged,
       AutraOperationResult result) {
-    payments.observed(
+    exchanges.observed(
         new KeyedObservation(
             testRunId,
             merchant.accountId(),

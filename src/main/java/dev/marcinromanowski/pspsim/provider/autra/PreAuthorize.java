@@ -82,6 +82,7 @@ final class PreAuthorize {
       "this orderId already has an active pre-authorization";
 
   private final AutraPayments payments;
+  private final AutraKeyedExchanges exchanges;
   private final AutraSessions sessions;
   private final AutraStoredCards storedCards;
   private final IdGenerator ids;
@@ -89,11 +90,13 @@ final class PreAuthorize {
 
   PreAuthorize(
       AutraPayments payments,
+      AutraKeyedExchanges exchanges,
       AutraSessions sessions,
       AutraStoredCards storedCards,
       IdGenerator ids,
       ScenarioEngine scenarios) {
     this.payments = payments;
+    this.exchanges = exchanges;
     this.sessions = sessions;
     this.storedCards = storedCards;
     this.ids = ids;
@@ -481,7 +484,7 @@ final class PreAuthorize {
     if (orderId == null) {
       return;
     }
-    payments.observed(
+    exchanges.observed(
         new KeyedObservation(
             testRunId,
             merchant.accountId(),

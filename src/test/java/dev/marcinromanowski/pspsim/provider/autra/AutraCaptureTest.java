@@ -27,6 +27,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraCaptureTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-capture");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -42,7 +44,7 @@ class AutraCaptureTest {
 
   private AutraApi apiFor(Map<String, String> configuration) {
     merchants.with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, configuration));
-    return AutraWiring.api(merchants, sessions, payments, audit, RUN, NOW, scenarios);
+    return AutraWiring.api(merchants, sessions, payments, exchanges, audit, RUN, NOW, scenarios);
   }
 
   private String aHoldOf(String amount) {
@@ -125,7 +127,7 @@ class AutraCaptureTest {
     capture(first, captureBody("480.00"));
     capture(second, captureBody("120.00"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .extracting(RecordedKeyedRequest::fingerprint)
         .doesNotHaveDuplicates();
   }
@@ -143,9 +145,9 @@ class AutraCaptureTest {
     capture(first, body);
     capture(second, body);
 
-    assertThat(payments.observedRequests()).hasSize(2);
-    assertThat(payments.observedRequests().get(0).fingerprint())
-        .isEqualTo(payments.observedRequests().get(1).fingerprint());
+    assertThat(exchanges.observedRequests()).hasSize(2);
+    assertThat(exchanges.observedRequests().get(0).fingerprint())
+        .isEqualTo(exchanges.observedRequests().get(1).fingerprint());
   }
 
   @Test
@@ -326,7 +328,7 @@ class AutraCaptureTest {
 
     capture(paymentId, captureBody("480.00"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .singleElement()
         .satisfies(
             observed -> {

@@ -16,8 +16,11 @@ import dev.marcinromanowski.pspsim.kernel.fixture.NewPaymentMethodFixture;
 import dev.marcinromanowski.pspsim.kernel.fixture.PaymentMethodFixture;
 import dev.marcinromanowski.pspsim.kernel.fixture.PaymentMethodFixturePlan;
 import dev.marcinromanowski.pspsim.kernel.fixture.PaymentMethodKind;
+import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -47,6 +50,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedPageContract;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedSessionFacts;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.spi.MatchFact;
 import dev.marcinromanowski.pspsim.kernel.spi.ObjectAction;
 import dev.marcinromanowski.pspsim.kernel.spi.ObjectActionOutcome;
@@ -123,6 +127,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 class AutraProviderControlTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-control");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -172,6 +178,7 @@ class AutraProviderControlTest {
           merchants,
           sessions,
           payments,
+          exchanges,
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -192,6 +199,7 @@ class AutraProviderControlTest {
           new OpenCardSession(cardSessions, ids, scenarios, AutraWiring.PUBLIC_BASE_URL),
           new ChargeStoredCard(
               payments,
+              exchanges,
               sessions,
               new AutraStoredCards(
                   cardSessions, AutraDoubles.fixturesHoldingTheExamplePair(RUN, ANOTHER_RUN)),
@@ -200,13 +208,14 @@ class AutraProviderControlTest {
           new TokenizeOnTheHostedPage(cardSessions, new AutraPayerCards(fixtures), ids),
           new PreAuthorize(
               payments,
+              exchanges,
               sessions,
               new AutraStoredCards(
                   cardSessions, AutraDoubles.fixturesHoldingTheExamplePair(RUN, ANOTHER_RUN)),
               ids,
               scenarios),
-          new CaptureHold(payments, scenarios),
-          new ReverseOrRelease(payments, scenarios),
+          new CaptureHold(payments, exchanges, scenarios),
+          new ReverseOrRelease(payments, exchanges, scenarios),
           new LookUpPayment(payments),
           new ListPayments(payments),
           callbackDeliveries);
@@ -1596,6 +1605,9 @@ class AutraProviderControlTest {
     assertThat(outcome.clearedAuditRecords())
         .isEqualTo(ONE_AUDIT_RECORD + ONE_DELIVERY_ATTEMPT_RECORD);
     assertThat(payments.all()).extracting(AutraPayment::testRunId).containsExactly(ANOTHER_RUN);
+    assertThat(exchanges.observedRequests())
+        .extracting(RecordedKeyedRequest::keyValue)
+        .containsExactly("an-order-elsewhere");
     assertThat(pixPayments.isEmpty(RUN)).isTrue();
     assertThat(cardSessions.newestFirst(RUN, null, 10)).isEmpty();
     assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN)).isEmpty();
@@ -1623,6 +1635,7 @@ class AutraProviderControlTest {
     assertThat(outcome.clearedAuditRecords())
         .isEqualTo(ONE_AUDIT_RECORD + ONE_DELIVERY_ATTEMPT_RECORD);
     assertThat(payments.all()).isEmpty();
+    assertThat(exchanges.observedRequests()).isEmpty();
     assertThat(pixPayments.isEmpty(RUN)).isTrue();
     assertThat(cardSessions.newestFirst(RUN, null, 10)).isEmpty();
     assertThat(callbackDeliveries.of(AutraIdentity.AUTRA, RUN)).isEmpty();
@@ -1634,7 +1647,7 @@ class AutraProviderControlTest {
   private void everythingOneRunCanHold() {
     configure(configuration(Map.of()));
     accounts.callingBack(RUN, ACCOUNT, A_CALLBACK_TARGET);
-    originate("100.00", null);
+    originate("100.00", "an-order-to-reset");
     originate("200.00", null);
     originatePix("10.00", null, null);
     originatePix("20.00", "Pedido #1234", null);
@@ -1651,6 +1664,20 @@ class AutraProviderControlTest {
             ObjectOrigin.CONTROL_API));
     originatedCardSession("Personal Visa");
     payments.holding(aReservationOf(ANOTHER_RUN, "660e8400-e29b-41d4-a716-446655440001", null));
+    exchanges.observed(
+        new KeyedObservation(
+            ANOTHER_RUN,
+            ACCOUNT,
+            AutraKeyMechanisms.ORDER_ID,
+            "an-order-elsewhere",
+            AutraOperations.PRE_AUTHORIZATION,
+            KeyedOutcome.RAN_THE_OPERATION,
+            new FingerprintedRequest("POST", "/v1/acquiring/payments/pre-authorization", Map.of()),
+            null,
+            null,
+            false,
+            null,
+            NOW));
     fixtures.seed(
         new NewPaymentMethodFixture(
             AutraIdentity.AUTRA,

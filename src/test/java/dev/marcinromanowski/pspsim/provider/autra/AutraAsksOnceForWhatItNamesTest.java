@@ -48,6 +48,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraAsksOnceForWhatItNamesTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-asks-once");
 
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
@@ -101,6 +103,7 @@ class AutraAsksOnceForWhatItNamesTest {
           merchants,
           sessions,
           payments,
+          exchanges,
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -121,6 +124,7 @@ class AutraAsksOnceForWhatItNamesTest {
           new OpenCardSession(cardSessions, ids, scenarios, AutraWiring.PUBLIC_BASE_URL),
           new ChargeStoredCard(
               payments,
+              exchanges,
               sessions,
               new AutraStoredCards(cardSessions, AutraDoubles.fixturesHoldingTheExamplePair(RUN)),
               ids,
@@ -128,12 +132,13 @@ class AutraAsksOnceForWhatItNamesTest {
           new TokenizeOnTheHostedPage(cardSessions, new AutraPayerCards(fixtures), ids),
           new PreAuthorize(
               payments,
+              exchanges,
               sessions,
               new AutraStoredCards(cardSessions, AutraDoubles.fixturesHoldingTheExamplePair(RUN)),
               ids,
               scenarios),
-          new CaptureHold(payments, scenarios),
-          new ReverseOrRelease(payments, scenarios),
+          new CaptureHold(payments, exchanges, scenarios),
+          new ReverseOrRelease(payments, exchanges, scenarios),
           new LookUpPayment(payments),
           new ListPayments(payments),
           callbackDeliveries);

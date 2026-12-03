@@ -1,11 +1,8 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
-import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
-import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
-import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Instant;
@@ -51,10 +48,6 @@ interface AutraPayments {
 
   List<ArrivalOf<AutraPayment>> newestFirst(
       TestRunId testRunId, @Nullable ProviderObjectCursor after, int limit);
-
-  void observed(KeyedObservation observation);
-
-  KeyedExchangePage exchanges(KeyedExchangeQuery query);
 
   int clear(TestRunId testRunId);
 

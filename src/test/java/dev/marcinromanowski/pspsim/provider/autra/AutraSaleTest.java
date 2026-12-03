@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraSaleTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-sale");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -53,6 +55,7 @@ class AutraSaleTest {
         merchants,
         sessions,
         payments,
+        exchanges,
         pixPayments,
         cardSessions,
         audit,
@@ -300,7 +303,7 @@ class AutraSaleTest {
 
     sell(api, body("150.00", ORDER));
 
-    RecordedKeyedRequest recorded = payments.observedRequests().get(0);
+    RecordedKeyedRequest recorded = exchanges.observedRequests().get(0);
     assertThat(recorded.stateChanged()).isTrue();
     assertThat(recorded.providerObjectId()).isEqualTo(payments.all().get(0).paymentId());
   }
@@ -501,7 +504,7 @@ class AutraSaleTest {
 
     sell(api, body("150.00", ORDER));
 
-    List<RecordedKeyedRequest> recorded = payments.observedRequests();
+    List<RecordedKeyedRequest> recorded = exchanges.observedRequests();
     assertThat(recorded).hasSize(2);
     assertThat(recorded.get(1).verdict()).isEqualTo(ExchangeVerdict.DUPLICATE_KEY_REFUSAL);
     assertThat(recorded.get(1).providerObjectId()).isEqualTo(original);
@@ -519,7 +522,7 @@ class AutraSaleTest {
 
     assertThat(repeat.httpStatus()).isEqualTo(200);
     assertThat(payments.all()).hasSize(2);
-    assertThat(payments.observedRequests().get(1).verdict())
+    assertThat(exchanges.observedRequests().get(1).verdict())
         .isEqualTo(ExchangeVerdict.REPEAT_ADMITTED);
   }
 
@@ -553,7 +556,7 @@ class AutraSaleTest {
 
     assertThat(second.httpStatus()).isEqualTo(200);
     assertThat(payments.all()).hasSize(2);
-    assertThat(payments.observedRequests()).isEmpty();
+    assertThat(exchanges.observedRequests()).isEmpty();
   }
 
   @Test
@@ -562,7 +565,7 @@ class AutraSaleTest {
 
     sell(api, body("150.00", ORDER));
 
-    RecordedKeyedRequest recorded = payments.observedRequests().get(0);
+    RecordedKeyedRequest recorded = exchanges.observedRequests().get(0);
     assertThat(recorded.verdict()).isEqualTo(ExchangeVerdict.FIRST_REQUEST);
     assertThat(recorded.operation()).isEqualTo(AutraOperations.SALE);
     assertThat(recorded.stateChanged()).isTrue();

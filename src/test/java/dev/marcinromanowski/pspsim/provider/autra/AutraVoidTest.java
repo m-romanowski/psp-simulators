@@ -28,6 +28,8 @@ import org.junit.jupiter.api.Test;
 
 class AutraVoidTest {
 
+  private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+
   private static final TestRunId RUN = TestRunId.of("autra-void");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
   private static final String ACCOUNT = "merchant-1";
@@ -42,7 +44,7 @@ class AutraVoidTest {
 
   private AutraApi apiFor(Map<String, String> configuration) {
     merchants.with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, configuration));
-    return AutraWiring.api(merchants, sessions, payments, audit, RUN, NOW, scenarios);
+    return AutraWiring.api(merchants, sessions, payments, exchanges, audit, RUN, NOW, scenarios);
   }
 
   private String aHoldOf(AutraApi api, String amount) {
@@ -417,10 +419,10 @@ class AutraVoidTest {
 
     reverse(api, paymentId, voidBody("500.00"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .extracting(RecordedKeyedRequest::verdict)
         .containsExactly(ExchangeVerdict.FIRST_REQUEST, ExchangeVerdict.CORRELATED_RETRY);
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .extracting(RecordedKeyedRequest::stateChanged)
         .containsExactly(true, true);
   }
@@ -440,7 +442,7 @@ class AutraVoidTest {
 
     reverse(api, paymentId, voidBody("500.00"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .last()
         .satisfies(
             observed -> {
@@ -471,7 +473,7 @@ class AutraVoidTest {
 
     reverse(api, paymentId, voidBody("500.00"));
 
-    assertThat(payments.observedRequests())
+    assertThat(exchanges.observedRequests())
         .allSatisfy(
             observed -> {
               assertThat(observed.keyName()).isEqualTo(AutraKeyMechanisms.PAYMENT_ID);

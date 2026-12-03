@@ -2,10 +2,6 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
-import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
-import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
-import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
-import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
@@ -14,10 +10,6 @@ import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
 import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
 import dev.marcinromanowski.pspsim.kernel.money.OperationOf;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
-import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
-import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeTable;
-import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchanges;
-import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.spi.SequencedRows;
 import dev.marcinromanowski.pspsim.kernel.spi.SequencedTable;
@@ -40,9 +32,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 final class JdbcAutraPayments implements AutraPayments {
 
-  static final KeyedExchangeTable EXCHANGES =
-      KeyedExchangeTable.underANamedKey("autra_keyed_exchange", "account_id", false);
-
   private static final String APPENDING_AN_EVENT =
       new SequencedTable("autra_payment_event", List.of("test_run_id", "payment_id"))
           .appendingAtTheNextFreeSequence(
@@ -55,17 +44,11 @@ final class JdbcAutraPayments implements AutraPayments {
 
   private final JdbcClient jdbc;
   private final TransactionTemplate transactions;
-  private final KeyedExchangeLog exchanges;
   private final SequencedRows sequenced;
 
-  JdbcAutraPayments(
-      JdbcClient jdbc,
-      TransactionTemplate transactions,
-      KeyedExchangeLog exchanges,
-      SequencedRows sequenced) {
+  JdbcAutraPayments(JdbcClient jdbc, TransactionTemplate transactions, SequencedRows sequenced) {
     this.jdbc = jdbc;
     this.transactions = transactions;
-    this.exchanges = exchanges;
     this.sequenced = sequenced;
   }
 
@@ -438,44 +421,7 @@ final class JdbcAutraPayments implements AutraPayments {
   }
 
   @Override
-  public void observed(KeyedObservation observation) {
-    exchanges.record(observation);
-  }
-
-  @Override
-  public KeyedExchangePage exchanges(KeyedExchangeQuery query) {
-    List<RecordedKeyedRequest> rows =
-        jdbc.sql(
-                """
-                select e.account_id, e.key_name, e.key_value, e.arrival, e.seq, e.operation,
-                       e.fingerprint, e.verdict, e.http_status, e.content_type, e.body,
-                       e.provider_object_id, e.state_changed, e.answer_kept, e.at
-                from autra_keyed_exchange e
-                join (select account_id, key_name, key_value, arrival
-                      from autra_keyed_exchange
-                      where test_run_id = ? and seq = 0 and arrival < ?
-                      order by arrival desc
-                      limit ?) first
-                  on first.account_id = e.account_id
-                 and first.key_name = e.key_name
-                 and first.key_value = e.key_value
-                where e.test_run_id = ?
-                order by first.arrival desc, e.seq
-                """)
-            .param(query.testRunId().value())
-            .param(query.after())
-            .param(query.limit())
-            .param(query.testRunId().value())
-            .query(JdbcAutraPayments::toRecordedRequest)
-            .list();
-    return KeyedExchanges.pageOf(AutraKeyMechanisms.MECHANISMS, query.testRunId(), rows);
-  }
-
-  @Override
   public int clear(TestRunId testRunId) {
-    jdbc.sql("delete from autra_keyed_exchange where test_run_id = ?")
-        .param(testRunId.value())
-        .update();
     jdbc.sql("delete from autra_order_claim where test_run_id = ?")
         .param(testRunId.value())
         .update();
@@ -489,7 +435,6 @@ final class JdbcAutraPayments implements AutraPayments {
 
   @Override
   public int clearAll() {
-    jdbc.sql("delete from autra_keyed_exchange").update();
     jdbc.sql("delete from autra_order_claim").update();
     jdbc.sql("delete from autra_payment_id_claim").update();
     return jdbc.sql("delete from autra_payment").update();
@@ -599,25 +544,5 @@ final class JdbcAutraPayments implements AutraPayments {
         rs.getString("native_status"),
         NormalizedStatus.valueOf(rs.getString("normalized_status")),
         rs.getObject("created_at", OffsetDateTime.class).toInstant());
-  }
-
-  private static RecordedKeyedRequest toRecordedRequest(ResultSet rs, int row) throws SQLException {
-    return new RecordedKeyedRequest(
-        rs.getString("account_id"),
-        rs.getString("key_name"),
-        rs.getString("key_value"),
-        rs.getLong("arrival"),
-        rs.getInt("seq"),
-        ExchangeVerdict.valueOf(rs.getString("verdict")),
-        rs.getString("fingerprint"),
-        rs.getString("operation"),
-        rs.getObject("http_status", Integer.class),
-        rs.getString("content_type"),
-        rs.getString("body"),
-        rs.getString("provider_object_id"),
-        rs.getBoolean("state_changed"),
-        null,
-        rs.getObject("at", OffsetDateTime.class).toInstant(),
-        rs.getBoolean("answer_kept"));
   }
 }
