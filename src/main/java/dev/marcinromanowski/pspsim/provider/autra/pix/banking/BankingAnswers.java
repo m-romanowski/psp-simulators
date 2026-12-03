@@ -1,0 +1,72 @@
+package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
+
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.util.List;
+import java.util.Map;
+
+final class BankingAnswers {
+  private BankingAnswers() {}
+
+  static AutraOperationResult noAccount() {
+    return refused(
+        404,
+        "ACCOUNT_NOT_FOUND",
+        "Account not found.",
+        RefusalSubject.noObjectAnsweredTo("accountId"));
+  }
+
+  static AutraOperationResult badRequest(String message) {
+    return refused(
+        400,
+        "BAD_REQUEST",
+        message,
+        RefusalSubject.noObjectWasNamed("The Pix key request is invalid."));
+  }
+
+  static AutraOperationResult unsupportedType() {
+    return refused(
+        400,
+        "INVALID_KEY_TYPE",
+        "This simulator supports only EVP keys.",
+        RefusalSubject.noObjectWasNamed(
+            "The simulator does not support the requested Pix key type."));
+  }
+
+  static AutraOperationResult unauthenticated() {
+    return AutraOperationResult.failed(
+        RefusalSubject.noObjectWasNamed("The Banking request carries no valid bearer token."),
+        AutraBody.of(
+            401,
+            AutraJson.object(
+                Map.of(
+                    "errors",
+                    AutraJson.array(
+                        List.of(
+                            AutraJson.object(
+                                Map.of(
+                                    "msg",
+                                    AutraJson.text("Invalid or expired bearer token.")))))))));
+  }
+
+  private static AutraOperationResult refused(
+      int status, String code, String message, RefusalSubject subject) {
+    return AutraOperationResult.failed(
+        subject,
+        AutraBody.of(
+            status,
+            AutraJson.object(
+                Map.of(
+                    "errors",
+                    AutraJson.array(
+                        List.of(
+                            AutraJson.object(
+                                Map.of(
+                                    "code",
+                                    AutraJson.text(code),
+                                    "msg",
+                                    AutraJson.text(message)))))))));
+  }
+}

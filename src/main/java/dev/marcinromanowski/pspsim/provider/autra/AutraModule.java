@@ -17,6 +17,8 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
 import dev.marcinromanowski.pspsim.kernel.transaction.ClaimConstraints;
 import dev.marcinromanowski.pspsim.kernel.webhook.AcknowledgementPolicy;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixBankingAccounts;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutAccounts;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutCallbackConfiguration;
@@ -31,6 +33,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Configuration(proxyBeanMethods = false)
 public class AutraModule {
+
+  @Bean
+  PixBankingAccounts autraPixBankingAccounts(AutraMerchants merchants) {
+    return new AutraPixBankingAccounts(merchants);
+  }
 
   @Bean
   AutraMerchants autraMerchants(JdbcClient jdbc) {
@@ -240,6 +247,7 @@ public class AutraModule {
       AutraSessions sessions,
       AutraPayments payments,
       AutraKeyedExchanges exchanges,
+      AutraPixBanking pixBanking,
       AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
@@ -262,6 +270,7 @@ public class AutraModule {
         sessions,
         payments,
         exchanges,
+        pixBanking,
         pixCheckout,
         cardSessions,
         audit,

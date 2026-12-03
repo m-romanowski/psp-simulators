@@ -388,6 +388,15 @@ class SimulatorControlController {
     String path = pathOf(provider, "/config/accounts/" + accountId);
     Map<String, List<String>> asked = ActionFacts.none().and(ACCOUNT_ID, accountId).asRecorded();
     return switch (configurations.forget(module.get(), testRunId, accountId)) {
+      case ConfigurationAdmission.Removal.Refused refused ->
+          refusing(
+              module.get(),
+              TestRunId.theRunARowAboutThisRequestBelongsTo(testRunId, defaultTestRun),
+              DELETE,
+              path,
+              refused.theRefusalItReports(),
+              asked,
+              new ControlError(refused.message()));
       case ConfigurationAdmission.Removal.Rejected rejected ->
           refusing(
               module.get(),

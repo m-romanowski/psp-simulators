@@ -4,7 +4,7 @@
 
 The vendor contract for the Autra acquiring API, and what this simulator answers on each route: OAuth, hosted card sessions, the acquiring session,
 direct sale with a tokenized card, pre-authorization with capture and void, payment lookup, Pix Checkout and acquiring webhooks, plus the simulator's
-Pix Banking account configuration. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não fala com o adquirente — só com a API da
+Pix Banking account configuration and EVP keys. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não fala com o adquirente — só com a API da
 Autra."), and several irregular shapes below are Dock's, passed through.
 
 Each statement names its evidence class (`README.md`, "Evidence Classes"). **No statement rests on a live probe except
@@ -76,13 +76,14 @@ https://dash.readme.com/api/v1/api-registry/1tzdu6xmtm6h0qr ("published schema")
 guide". Autra indexes itself at `llms.txt` and serves each page as markdown with `.md` appended; the pages are not
 publicly indexed by search engines.
 
-Published but out of scope: banking operations, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals, fee simulation, merchant
-listing. `paymentSplit` is an optional field of the sale this simulator does serve.
+Published but out of scope: Banking subscriptions, charges and reversals, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals,
+fee simulation, merchant listing. `paymentSplit` is an optional field of the sale this simulator does serve.
 
 ## Pix Banking Account Configuration
 
 `PUT /__simulator/autra/config` configures an already opened Pix Banking account. The provider is `autra`, with the same OAuth endpoint and
-credentials used by acquiring. Banking operations, onboarding, KYC and device registration are not implemented.
+credentials used by acquiring. Banking supports listing and creating EVP keys. Subscriptions, charges, reversals, onboarding, KYC and device
+registration are not implemented.
 
 | Configuration field        | Requirement                           | Meaning                                                        |
 |----------------------------|---------------------------------------|----------------------------------------------------------------|
@@ -127,6 +128,30 @@ available in the account form.
 The `/v1/banking` namespace returns `404 NOT_FOUND` for unknown routes, `405 METHOD_NOT_ALLOWED` for unsupported methods, and `500 INTERNAL_ERROR` for
 unhandled failures, using `{"errors":[{"code":"...","msg":"..."}]}`. These fallback responses are simulator decisions. `/v1/banking-other` is outside
 this namespace.
+
+## Pix Banking EVP Keys
+
+| Method | Path                                        | Response                 |
+|--------|---------------------------------------------|--------------------------|
+| GET    | `/v1/banking/accounts/{accountId}/pix-keys` | `200`, `{"items":[...]}` |
+| POST   | `/v1/banking/accounts/{accountId}/pix-keys` | `200`, the created key   |
+
+Both routes require an OAuth bearer. `{accountId}` is the configured `bankingAccountUuid`. An unknown or foreign account returns
+`404 ACCOUNT_NOT_FOUND`. The [Banking guide](https://autra.readme.io/reference/banking) specifies these routes and response fields.
+
+POST accepts `{"type":"EVP"}`. Each call creates a new key with `type`, `value`, `status`, `accountId` and `createdAt`.
+`value` is a generated UUID, `status` is `ACTIVE`, and `createdAt` uses the run's clock at microsecond precision. GET initially returns an empty list.
+Keys persist in PostgreSQL and belong to one account in one run.
+
+Simulator limits and error choices:
+
+- Other types, missing type and non-string type return `400 INVALID_KEY_TYPE`.
+- Extra fields, including `value` and `deviceId`, or an unreadable JSON object return `400 BAD_REQUEST`.
+- Missing, invalid or expired bearers return `401` with `{"errors":[{"msg":"Invalid or expired bearer token."}]}`.
+- Key removal and device authorization are not implemented.
+
+Reapplying the same Banking identity preserves keys. Changing or removing that identity, or removing its account, is refused while keys exist. Reset
+the run first. Reset removes its keys, and reset `ALL` removes keys from all runs. Keys do not appear in Payments.
 
 ## Authentication and Transport
 

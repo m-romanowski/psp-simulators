@@ -6,6 +6,8 @@ import java.util.Optional;
 
 interface AutraMerchants {
 
+  List<AutraMerchant> lock(TestRunId testRunId, List<String> accountIds);
+
   void merge(TestRunId testRunId, List<AutraMerchant> configured);
 
   void remove(TestRunId testRunId, String accountId);

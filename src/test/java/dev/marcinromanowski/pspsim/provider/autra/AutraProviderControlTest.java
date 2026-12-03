@@ -3,6 +3,8 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
@@ -100,6 +102,7 @@ import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessa
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
@@ -128,6 +131,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 class AutraProviderControlTest {
 
   private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+  private final AutraPixBanking pixBanking = mock(AutraPixBanking.class);
 
   private static final TestRunId RUN = TestRunId.of("autra-control");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
@@ -179,6 +183,7 @@ class AutraProviderControlTest {
           sessions,
           payments,
           exchanges,
+          pixBanking,
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -263,6 +268,100 @@ class AutraProviderControlTest {
     assertThat(payments.all()).isEmpty();
     assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "paymentId"))
         .isEmpty();
+  }
+
+  @Test
+  void banking_state_keeps_its_identity_across_configuration_updates() {
+    Map<String, String> original =
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID);
+    configure(original);
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+
+    configure(original);
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().banking())
+        .isEqualTo(
+            new AutraBankingIdentity(
+                AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID));
+    for (String field : List.of("bankingAccountUuid", "tenantId")) {
+      Map<String, String> changed = new LinkedHashMap<>(original);
+      changed.put(field, "00000000-0000-0000-0000-000000000001");
+      assertThatThrownBy(
+              () -> provider.parse(configurationOf(new ConfiguredAccount(ACCOUNT, changed))))
+          .isInstanceOf(ProviderConfigurationRejectedException.class)
+          .hasMessageContaining("Reset the test run first");
+    }
+    assertThatThrownBy(
+            () ->
+                configure(
+                    Map.of(
+                        "clientId",
+                        "banking-client",
+                        "clientSecret",
+                        "synthetic-banking-secret",
+                        "documentId",
+                        DOCUMENT)))
+        .isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThatThrownBy(() -> provider.forget(RUN, ACCOUNT))
+        .isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThat(merchants.find(RUN, ACCOUNT)).isPresent();
+  }
+
+  @Test
+  void configuration_and_removal_recheck_banking_state_when_the_plan_is_stored() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+    var configuration =
+        provider.parse(
+            configurationOf(
+                new ConfiguredAccount(
+                    ACCOUNT,
+                    bankingConfiguration(
+                        "banking-client",
+                        "00000000-0000-0000-0000-000000000001",
+                        AutraBankingIdentity.A_TENANT_ID))));
+    var removal = provider.forget(RUN, ACCOUNT);
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+
+    assertThatThrownBy(configuration::store)
+        .isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThatThrownBy(removal::remove).isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().banking().accountUuid())
+        .isEqualTo(AutraBankingIdentity.AN_ACCOUNT_UUID);
+  }
+
+  @Test
+  void a_patch_of_several_accounts_compares_each_banking_identity_with_its_own_locked_account() {
+    ConfiguredAccount first =
+        new ConfiguredAccount(
+            ACCOUNT,
+            bankingConfiguration(
+                "banking-client",
+                AutraBankingIdentity.AN_ACCOUNT_UUID,
+                AutraBankingIdentity.A_TENANT_ID));
+    ConfiguredAccount second =
+        new ConfiguredAccount(
+            "another-merchant",
+            bankingConfiguration(
+                "another-client",
+                "00000000-0000-0000-0000-000000000001",
+                "00000000-0000-0000-0000-000000000002"));
+    ProviderConfiguration configuration = configurationOf(first, second);
+    provider.parse(configuration).store();
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+    when(pixBanking.hasRuntime(RUN, "another-merchant")).thenReturn(true);
+
+    provider.parse(configuration).store();
+
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().banking().accountUuid())
+        .isEqualTo(AutraBankingIdentity.AN_ACCOUNT_UUID);
+    assertThat(merchants.find(RUN, "another-merchant").orElseThrow().banking().accountUuid())
+        .isEqualTo("00000000-0000-0000-0000-000000000001");
   }
 
   @Test
@@ -1765,12 +1864,15 @@ class AutraProviderControlTest {
   @Test
   void a_reset_of_one_run_counts_every_store_it_cleared_and_leaves_another_run_holding_its_own() {
     everythingOneRunCanHold();
+    int bankingKeys = 2;
+    when(pixBanking.clear(RUN)).thenReturn(bankingKeys);
 
     ResetOutcome outcome = provider.reset(RUN, ResetScope.TEST_RUN);
 
     assertThat(outcome.clearedObjects())
         .isEqualTo(
             TWO_PAYMENTS
+                + bankingKeys
                 + THREE_PIX
                 + TWO_CARD_SESSIONS
                 + ONE_DELIVERY
@@ -1794,12 +1896,15 @@ class AutraProviderControlTest {
   @Test
   void a_reset_of_everything_counts_the_payment_of_the_other_run_among_what_it_cleared() {
     everythingOneRunCanHold();
+    int bankingKeys = 3;
+    when(pixBanking.clearAll()).thenReturn(bankingKeys);
 
     ResetOutcome outcome = provider.reset(RUN, ResetScope.ALL);
 
     assertThat(outcome.clearedObjects())
         .isEqualTo(
             TWO_PAYMENTS
+                + bankingKeys
                 + ONE_PAYMENT_ELSEWHERE
                 + THREE_PIX
                 + TWO_CARD_SESSIONS

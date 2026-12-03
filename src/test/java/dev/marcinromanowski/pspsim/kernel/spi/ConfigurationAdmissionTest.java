@@ -36,6 +36,42 @@ import org.junit.jupiter.api.Test;
 
 class ConfigurationAdmissionTest {
 
+  @Test
+  void a_provider_refusal_at_removal_is_reported_without_forgetting_the_account() {
+    ProviderDouble provider = org.mockito.Mockito.spy(new ProviderDouble().reading("userId"));
+    admission().apply(provider, configuring("account-1"));
+    org.mockito.Mockito.doThrow(new ProviderConfigurationRejectedException("Reset the run first."))
+        .when(provider)
+        .forget(RUN, "account-1");
+
+    assertThat(admission().forget(provider, RUN.value(), "account-1"))
+        .isEqualTo(new ConfigurationAdmission.Removal.Refused("Reset the run first."));
+    assertThat(accounts.identitiesOf(ProviderDouble.ID, RUN)).containsExactly("account-1");
+    assertThat(provider.itForgot()).isEmpty();
+  }
+
+  @Test
+  void a_provider_refusal_when_storing_a_validated_configuration_discards_the_unit() {
+    ProviderDouble provider = org.mockito.Mockito.spy(new ProviderDouble().reading("userId"));
+    org.mockito.Mockito.doReturn(
+            new ProviderConfigurationPlan(
+                Set.of("userId"),
+                List.of(),
+                () -> {
+                  throw new ProviderConfigurationRejectedException(
+                      "Banking state was created after validation.");
+                }))
+        .when(provider)
+        .parse(org.mockito.ArgumentMatchers.any());
+
+    assertThat(admission().apply(provider, configuring("account-1")))
+        .isEqualTo(
+            new ConfigurationAdmission.Verdict.Refused(
+                ConfigurationRefusal.of("Banking state was created after validation.")));
+    assertThat(unitsOfWork.endings()).containsExactly(Ending.THREW);
+    assertThat(provider.itStored()).isEmpty();
+  }
+
   private static final TestRunId DEFAULT_RUN = TestRunId.of("default");
 
   private static final TestRunId RUN = TestRunId.of("named-run");
@@ -706,6 +742,8 @@ class ConfigurationAdmissionTest {
         .isEqualTo(ActionVerdict.rejected(subject));
     assertThat(new ConfigurationAdmission.Removal.NotConfigured("absent").theRefusalItReports())
         .isEqualTo(ActionVerdict.notFound(subject));
+    assertThat(new ConfigurationAdmission.Removal.Refused("state exists").theRefusalItReports())
+        .isEqualTo(ActionVerdict.refused(subject));
     assertThat(
             new ConfigurationAdmission.Removal.Removed(RUN, "merchant-1", List.of())
                 .theRefusalItReports())

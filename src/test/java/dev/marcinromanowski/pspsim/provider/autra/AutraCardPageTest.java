@@ -30,6 +30,7 @@ import dev.marcinromanowski.pspsim.kernel.webhook.MerchantResponse;
 import dev.marcinromanowski.pspsim.kernel.webhook.RetryPlan;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
@@ -43,6 +44,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 class AutraCardPageTest {
 
@@ -86,6 +88,7 @@ class AutraCardPageTest {
           sessions,
           payments,
           exchanges,
+          Mockito.mock(AutraPixBanking.class),
           AutraWiring.pixCheckout(
               merchants,
               sessions,

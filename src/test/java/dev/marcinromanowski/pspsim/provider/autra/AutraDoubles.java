@@ -320,6 +320,16 @@ public final class AutraDoubles {
 
   public static final class Merchants implements AutraMerchants {
 
+    @Override
+    public List<AutraMerchant> lock(TestRunId testRunId, List<String> accountIds) {
+      return stored.stream()
+          .filter(
+              merchant ->
+                  merchant.testRunId().equals(testRunId)
+                      && accountIds.contains(merchant.accountId()))
+          .toList();
+    }
+
     private final List<AutraMerchant> stored = new ArrayList<>();
     private int finds;
 

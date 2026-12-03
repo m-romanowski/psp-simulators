@@ -104,6 +104,8 @@ class AutraAsksOnceForWhatItNamesTest {
           sessions,
           payments,
           exchanges,
+          org.mockito.Mockito.mock(
+              dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking.class),
           AutraWiring.pixCheckout(
               merchants,
               sessions,

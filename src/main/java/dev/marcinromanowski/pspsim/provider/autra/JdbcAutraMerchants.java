@@ -28,6 +28,15 @@ final class JdbcAutraMerchants implements AutraMerchants {
   }
 
   @Override
+  public List<AutraMerchant> lock(TestRunId testRunId, List<String> accountIds) {
+    return jdbc.sql(
+            "select * from autra_merchant where test_run_id = ? and account_id = any(?) order by account_id for update")
+        .params(testRunId.value(), accountIds.toArray(String[]::new))
+        .query(JdbcAutraMerchants::toMerchant)
+        .list();
+  }
+
+  @Override
   public void merge(TestRunId testRunId, List<AutraMerchant> configured) {
     jdbc.sql("delete from autra_merchant where test_run_id = ? and account_id = any(?)")
         .params(
