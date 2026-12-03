@@ -52,7 +52,7 @@ final class PixCheckoutReads {
   private static ProviderObjectState stateOfPix(AutraPixPayment pix, Instant now) {
     return new ProviderObjectState(
         ProviderObjectIdentity.of(pix.pixId()),
-        PixCheckoutDeclarations.A_PIX,
+        PixCheckoutDeclarations.A_PIX_CHECKOUT,
         pix.statusAt(now),
         pix.normalizedStatusAt(now),
         pix.amount(),

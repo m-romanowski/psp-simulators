@@ -13,7 +13,7 @@ class TheScreenAFormIsAnsweredOnTest {
 
   private static final String THE_SCREEN_THE_POST_REACHED = "/ui/objects";
 
-  private static final String THE_PIX_SCREEN = "/ui/x/autra/pix";
+  private static final String THE_PIX_SCREEN = "/ui/x/autra/pix-checkout";
 
   private static final String THE_WIZARD = "/ui/objects/new";
 
@@ -158,7 +158,9 @@ class TheScreenAFormIsAnsweredOnTest {
     return new TheScreenAFormIsAnsweredOn(
         new TheRail(
             new ContributedScreens(
-                List.of(new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15))),
+                List.of(
+                    new ContributedScreen(
+                        "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15))),
             new ProviderRegistry(List.of(autra))));
   }
 

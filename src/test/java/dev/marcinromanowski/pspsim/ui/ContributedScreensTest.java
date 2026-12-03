@@ -21,7 +21,7 @@ class ContributedScreensTest {
       <!DOCTYPE html>
       <html xmlns:th="http://www.thymeleaf.org">
         <head>
-          <meta name="tab" content="Pix" />
+          <meta name="tab" content="Pix Checkout" />
           <meta name="group" content="daily-work" />
           <meta name="order" content="15" />
         </head>
@@ -32,22 +32,22 @@ class ContributedScreensTest {
   @Test
   void a_contributed_page_says_what_its_tab_reads_where_it_sits_and_in_what_order() {
     List<ContributedScreen> read =
-        ContributedScreens.readFrom(Map.of("autra/pix.html", A_PIX_PAGE));
+        ContributedScreens.readFrom(Map.of("autra/pix-checkout.html", A_PIX_PAGE));
 
     assertThat(read)
         .singleElement()
         .satisfies(
             screen -> {
               assertThat(screen.provider()).isEqualTo("autra");
-              assertThat(screen.screen()).isEqualTo("pix");
-              assertThat(screen.label()).isEqualTo("Pix");
+              assertThat(screen.screen()).isEqualTo("pix-checkout");
+              assertThat(screen.label()).isEqualTo("Pix Checkout");
               assertThat(screen.group()).isEqualTo(RailGroup.DAILY_WORK);
               assertThat(screen.order()).isEqualTo(15);
-              assertThat(screen.path()).isEqualTo("/ui/x/autra/pix");
-              assertThat(screen.view()).isEqualTo("extensions/autra/pix");
-              assertThat(screen.asAScreenNamesItself()).isEqualTo("x/autra/pix");
+              assertThat(screen.path()).isEqualTo("/ui/x/autra/pix-checkout");
+              assertThat(screen.view()).isEqualTo("extensions/autra/pix-checkout");
+              assertThat(screen.asAScreenNamesItself()).isEqualTo("x/autra/pix-checkout");
               assertThat(screen.file())
-                  .isEqualTo("src/main/resources/templates/extensions/autra/pix.html");
+                  .isEqualTo("src/main/resources/templates/extensions/autra/pix-checkout.html");
             });
   }
 
@@ -69,7 +69,7 @@ class ContributedScreensTest {
               assertThat(screen.screen()).isEqualTo("qr");
               assertThat(screen.label())
                   .as(
-                      "the one page this build ships is pix.html declaring \"Pix\", which is also"
+                      "the example page is pix-checkout.html declaring \"Pix Checkout\", also"
                           + " what its own file name capitalises to, so every other fixture here"
                           + " passes just as well on a label derived from the file name. What a"
                           + " screen is for is the contributor's to say and not this simulator's to"
@@ -80,9 +80,10 @@ class ContributedScreensTest {
 
   @Test
   void a_page_that_names_no_tab_is_refused_by_the_file_it_is_in() {
-    assertThatThrownBy(() -> ContributedScreens.readFrom(Map.of("autra/pix.html", theHeadOf(""))))
+    assertThatThrownBy(
+            () -> ContributedScreens.readFrom(Map.of("autra/pix-checkout.html", theHeadOf(""))))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("extensions/autra/pix.html")
+        .hasMessageContaining("extensions/autra/pix-checkout.html")
         .hasMessageContaining("<meta name=\"tab\"")
         .hasMessageContaining("derives nothing from the name of the file");
   }
@@ -92,9 +93,11 @@ class ContributedScreensTest {
     assertThatThrownBy(
             () ->
                 ContributedScreens.readFrom(
-                    Map.of("autra/pix.html", theHeadOf("<meta name=\"tab\" content=\"Pix\" />"))))
+                    Map.of(
+                        "autra/pix-checkout.html",
+                        theHeadOf("<meta name=\"tab\" content=\"Pix Checkout\" />"))))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("extensions/autra/pix.html")
+        .hasMessageContaining("extensions/autra/pix-checkout.html")
         .hasMessageContaining("<meta name=\"group\"")
         .hasMessageContaining("daily-work, set-up, evidence, take-it-elsewhere");
   }
@@ -105,12 +108,12 @@ class ContributedScreensTest {
             () ->
                 ContributedScreens.readFrom(
                     Map.of(
-                        "autra/pix.html",
+                        "autra/pix-checkout.html",
                         theHeadOf(
-                            "<meta name=\"tab\" content=\"Pix\" />"
+                            "<meta name=\"tab\" content=\"Pix Checkout\" />"
                                 + "<meta name=\"group\" content=\"brazil\" />"))))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("extensions/autra/pix.html")
+        .hasMessageContaining("extensions/autra/pix-checkout.html")
         .hasMessageContaining("content=\"brazil\"")
         .hasMessageContaining("not a list of vendors")
         .hasMessageContaining("daily-work, set-up, evidence, take-it-elsewhere");
@@ -121,7 +124,7 @@ class ContributedScreensTest {
     assertThatThrownBy(
             () ->
                 ContributedScreens.readFrom(
-                    Map.of("autra/pix.html", theHeadOf(aTabInDailyWork("")))))
+                    Map.of("autra/pix-checkout.html", theHeadOf(aTabInDailyWork("")))))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("<meta name=\"order\"")
         .hasMessageContaining("whichever order the classpath happened to hand them over");
@@ -130,7 +133,7 @@ class ContributedScreensTest {
             () ->
                 ContributedScreens.readFrom(
                     Map.of(
-                        "autra/pix.html",
+                        "autra/pix-checkout.html",
                         theHeadOf(aTabInDailyWork("<meta name=\"order\" content=\"soon\" />")))))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("content=\"soon\"")
@@ -150,26 +153,27 @@ class ContributedScreensTest {
     Map<String, String> handedOverBackwards = new LinkedHashMap<>();
     handedOverBackwards.put("zeta/second.html", A_PIX_PAGE);
     handedOverBackwards.put("zeta/first.html", A_PIX_PAGE);
-    handedOverBackwards.put("autra/pix.html", A_PIX_PAGE);
+    handedOverBackwards.put("autra/pix-checkout.html", A_PIX_PAGE);
 
     assertThat(ContributedScreens.readFrom(handedOverBackwards))
         .extracting(ContributedScreen::path)
-        .containsExactly("/ui/x/autra/pix", "/ui/x/zeta/first", "/ui/x/zeta/second");
+        .containsExactly("/ui/x/autra/pix-checkout", "/ui/x/zeta/first", "/ui/x/zeta/second");
   }
 
   @Test
   void a_screen_is_served_from_the_page_that_is_there_and_from_nothing_else() {
     ContributedScreens screens =
-        new ContributedScreens(ContributedScreens.readFrom(Map.of("autra/pix.html", A_PIX_PAGE)));
+        new ContributedScreens(
+            ContributedScreens.readFrom(Map.of("autra/pix-checkout.html", A_PIX_PAGE)));
 
-    assertThat(screens.serving("autra", "pix")).isPresent();
+    assertThat(screens.serving("autra", "pix-checkout")).isPresent();
     assertThat(screens.serving("autra", "../../application")).isEmpty();
-    assertThat(screens.serving("grow", "pix")).isEmpty();
+    assertThat(screens.serving("grow", "pix-checkout")).isEmpty();
     assertThat(screens.of("autra")).hasSize(1);
     assertThat(screens.of("grow")).isEmpty();
     assertThat(screens.theRefusalOfAScreenThisBuildDoesNotServe("autra", "qr"))
         .contains("src/main/resources/templates/extensions/autra/qr.html")
-        .contains("/ui/x/autra/pix");
+        .contains("/ui/x/autra/pix-checkout");
   }
 
   @Test
@@ -233,7 +237,7 @@ class ContributedScreensTest {
   }
 
   private static String aTabInDailyWork(String more) {
-    return "<meta name=\"tab\" content=\"Pix\" /><meta name=\"group\" content=\"daily-work\" />"
+    return "<meta name=\"tab\" content=\"Pix Checkout\" /><meta name=\"group\" content=\"daily-work\" />"
         + more;
   }
 

@@ -1508,7 +1508,7 @@ class AutraProviderControlTest {
 
     assertThat(((ProviderObjectPage.Listed) page).objects())
         .extracting(object -> object.kind().asThisProviderNamesIt())
-        .containsExactly("a hosted card page", "a Pix", "a hold on a card");
+        .containsExactly("a hosted card page", "a Pix Checkout payment", "a hold on a card");
   }
 
   @Test
@@ -2272,7 +2272,8 @@ class AutraProviderControlTest {
             new HostedPageContract.ObjectsAPayerFinishes(
                 List.of(
                     new HostedPageContract.AnObjectItKeepsWaiting("a card session", true),
-                    new HostedPageContract.AnObjectItKeepsWaiting("a Pix", false))));
+                    new HostedPageContract.AnObjectItKeepsWaiting(
+                        "a Pix Checkout payment", false))));
   }
 
   @Test

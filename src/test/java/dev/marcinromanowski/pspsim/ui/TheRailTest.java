@@ -122,9 +122,9 @@ class TheRailTest {
         .as(
             "a tab that named a vendor's screen on every provider's rail would be a list of"
                 + " vendors, which is what the groups are there to stop")
-        .contains("Pix");
-    assertThat(theLabelsOf(rail.of("grow"))).doesNotContain("Pix");
-    assertThat(theLabelsOf(rail.of(null))).doesNotContain("Pix");
+        .contains("Pix Checkout");
+    assertThat(theLabelsOf(rail.of("grow"))).doesNotContain("Pix Checkout");
+    assertThat(theLabelsOf(rail.of(null))).doesNotContain("Pix Checkout");
   }
 
   @Test
@@ -134,7 +134,12 @@ class TheRailTest {
     assertThat(rail.of("autra").get(0).items())
         .extracting(RailDestination::label)
         .containsExactly(
-            "Payments", "Pix", "Start a payment", "Look a payment up", "Webhooks", "Retries");
+            "Payments",
+            "Pix Checkout",
+            "Start a payment",
+            "Look a payment up",
+            "Webhooks",
+            "Retries");
   }
 
   @Test
@@ -170,14 +175,15 @@ class TheRailTest {
     ContributedScreens twoOfThem =
         new ContributedScreens(
             List.of(
-                new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15),
-                new ContributedScreen("autra", "qr", "Pix", RailGroup.EVIDENCE, 15)));
+                new ContributedScreen(
+                    "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15),
+                new ContributedScreen("autra", "qr", "Pix Checkout", RailGroup.EVIDENCE, 15)));
 
     assertThatThrownBy(() -> aRailCarrying(twoOfThem))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("extensions/autra/qr.html")
-        .hasMessageContaining("extensions/autra/pix.html")
-        .hasMessageContaining("already offers a tab reading \"Pix\"");
+        .hasMessageContaining("extensions/autra/pix-checkout.html")
+        .hasMessageContaining("already offers a tab reading \"Pix Checkout\"");
   }
 
   @Test
@@ -185,23 +191,25 @@ class TheRailTest {
     ContributedScreens oneEach =
         new ContributedScreens(
             List.of(
-                new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15),
-                new ContributedScreen("grow", "pix", "Pix", RailGroup.DAILY_WORK, 15)));
+                new ContributedScreen(
+                    "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15),
+                new ContributedScreen(
+                    "grow", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15)));
 
     TheRail rail =
         new TheRail(
             oneEach, new ProviderRegistry(List.of(anAutra(), new ProviderModuleDouble("grow"))));
 
-    assertThat(theLabelsOf(rail.of("autra"))).containsOnlyOnce("Pix");
-    assertThat(theLabelsOf(rail.of("grow"))).containsOnlyOnce("Pix");
+    assertThat(theLabelsOf(rail.of("autra"))).containsOnlyOnce("Pix Checkout");
+    assertThat(theLabelsOf(rail.of("grow"))).containsOnlyOnce("Pix Checkout");
   }
 
   @Test
   void a_form_comes_back_to_a_screen_of_this_simulator_and_to_nowhere_else() {
     TheRail rail = aRailCarrying(aPixScreen());
 
-    assertThat(rail.theScreenToReturnTo("/ui/x/autra/pix", "/ui/objects/new"))
-        .isEqualTo("/ui/x/autra/pix");
+    assertThat(rail.theScreenToReturnTo("/ui/x/autra/pix-checkout", "/ui/objects/new"))
+        .isEqualTo("/ui/x/autra/pix-checkout");
     assertThat(rail.theScreenToReturnTo("/ui/audit", "/ui/objects/new")).isEqualTo("/ui/audit");
     assertThat(rail.theScreenToReturnTo(null, "/ui/objects/new")).isEqualTo("/ui/objects/new");
     assertThat(rail.theScreenToReturnTo("https://elsewhere.example/steal", "/ui/objects/new"))
@@ -217,12 +225,12 @@ class TheRailTest {
   @Test
   void the_navigation_offers_every_screen_this_simulator_carries_and_every_one_contributed() {
     assertThat(TheRail.everyDestinationOnOffer(new ContributedScreens(List.of(aPixScreen()))))
-        .contains("/ui/objects", "/openapi/index.html", "/ui/x/autra/pix")
+        .contains("/ui/objects", "/openapi/index.html", "/ui/x/autra/pix-checkout")
         .hasSize(TheRail.theScreensThisSimulatorCarries().size() + 1);
   }
 
   private static ContributedScreen aPixScreen() {
-    return new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15);
+    return new ContributedScreen("autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15);
   }
 
   private static TheRail aRailCarrying(ContributedScreen... contributed) {

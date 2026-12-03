@@ -16,14 +16,15 @@ import org.springframework.web.servlet.view.RedirectView;
 
 class TheShellOnEveryScreenTest {
 
-  private static final String A_PIX_TAB = "Pix";
+  private static final String A_PIX_TAB = "Pix Checkout";
 
   private final TheShellOnEveryScreen shell =
       new TheShellOnEveryScreen(
           new TheRail(
               new ContributedScreens(
                   List.of(
-                      new ContributedScreen("autra", "pix", A_PIX_TAB, RailGroup.DAILY_WORK, 15))),
+                      new ContributedScreen(
+                          "autra", "pix-checkout", A_PIX_TAB, RailGroup.DAILY_WORK, 15))),
               new ProviderRegistry(List.of(new ProviderModuleDouble("autra")))),
           new ProviderRegistry(List.of(new ProviderModuleDouble("autra"))));
 

@@ -34,7 +34,7 @@ class AutraWireFaultsTest {
         .isFalse();
     assertThat(AutraWireFaults.ROUTES.covers("/api/light/server/1.0/createPaymentProcess"))
         .isFalse();
-    assertThat(AutraWireFaults.ROUTES.covers("/ui/x/autra/pix")).isFalse();
+    assertThat(AutraWireFaults.ROUTES.covers("/ui/x/autra/pix-checkout")).isFalse();
     assertThat(AutraWireFaults.ROUTES.covers("/__simulator/autra/state")).isFalse();
   }
 

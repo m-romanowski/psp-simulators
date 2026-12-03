@@ -32,11 +32,12 @@ class ThePixScreenSaysOnlyWhatItReadTest {
   private static final String A_RUN = "a-run";
 
   private static final String THE_EMPTY_RUN =
-      "This test run holds no Pix of this provider. That is an empty run and not a failed read";
+      "This test run holds no Pix Checkout payment of this provider. That is an empty run and not a failed read";
 
   private static final String THE_READ_THAT_STOPPED_SHORT = "did not reach the end of the run";
 
-  private static final String THE_HEADING_THAT_SPEAKS_FOR_THE_RUN = "The Pix of this test run";
+  private static final String THE_HEADING_THAT_SPEAKS_FOR_THE_RUN =
+      "The Pix Checkout payments of this test run";
 
   private static final int A_HUNDRED_OBJECTS = 100;
 
@@ -89,6 +90,37 @@ class ThePixScreenSaysOnlyWhatItReadTest {
   }
 
   @Test
+  void a_qr_payload_on_another_kind_of_object_does_not_make_it_a_pix_checkout_payment() {
+    ProviderModuleDouble module =
+        aPixAmong(0)
+            .holding(
+                aPaymentNamed(
+                    "banking-charge-with-qr",
+                    "a Pix Banking charge",
+                    theObjectsNamed("qrCode", "a-banking-qr-payload")));
+
+    assertThat(thePixScreenOf(module))
+        .contains(THE_PIX_WAITING)
+        .doesNotContain("banking-charge-with-qr")
+        .doesNotContain("a-banking-qr-payload");
+  }
+
+  @Test
+  void the_kind_selects_a_pix_checkout_payment_even_if_its_qr_payload_is_missing() {
+    ProviderModuleDouble module =
+        new ProviderModuleDouble("autra")
+            .holding(
+                aPaymentNamed(
+                    "checkout-without-qr",
+                    "a Pix Checkout payment",
+                    theObjectsNamed("expiresAt", THE_MOMENT_AUTRA_ANSWERED)));
+
+    assertThat(thePixScreenOf(module))
+        .contains("checkout-without-qr")
+        .doesNotContain(THE_EMPTY_RUN);
+  }
+
+  @Test
   void a_payload_that_still_works_says_when_it_stops_working_and_how_far_off_that_is() {
     String drawn = thePixScreenOf(aPixAmong(0).stillAwaitingThePayerOn(THE_PIX_WAITING));
 
@@ -130,7 +162,7 @@ class ThePixScreenSaysOnlyWhatItReadTest {
 
   private static String thePixScreenOf(ProviderModuleDouble module) {
     Model model = new ConcurrentModel();
-    String view = aPageServing(module).render("autra", "pix", A_RUN, model);
+    String view = aPageServing(module).render("autra", "pix-checkout", A_RUN, model);
     return ScreensThisTestDraws.drawn(view, model, theScreensContributed(), "autra");
   }
 
@@ -145,7 +177,9 @@ class ThePixScreenSaysOnlyWhatItReadTest {
 
   private static ContributedScreens theScreensContributed() {
     return new ContributedScreens(
-        List.of(new ContributedScreen("autra", "pix", "Pix", RailGroup.DAILY_WORK, 15)));
+        List.of(
+            new ContributedScreen(
+                "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15)));
   }
 
   private static SimulatorClock aClockAt(Instant moment) {
@@ -155,24 +189,32 @@ class ThePixScreenSaysOnlyWhatItReadTest {
   private static ProviderModuleDouble aPixAmong(int cardObjects) {
     ProviderModuleDouble module = new ProviderModuleDouble("autra");
     module.holding(
-        new ProviderObjectState(
-            ProviderObjectIdentity.of(THE_PIX_WAITING),
-            new ProviderObjectKind("a Pix", "what this double stands in for"),
-            "PENDING",
-            NormalizedStatus.PROCESSING,
-            Amount.of("99.90"),
-            "BRL",
-            Ledger.empty(),
-            false,
-            false,
-            false,
-            theObjectsNamed("qrCode", "0002010102", "expiresAt", "2026-09-30T10:03:00Z"),
-            ObjectOrigin.PROVIDER_API,
-            NOW));
+        aPaymentNamed(
+            THE_PIX_WAITING,
+            "a Pix Checkout payment",
+            theObjectsNamed("qrCode", "0002010102", "expiresAt", THE_MOMENT_AUTRA_ANSWERED)));
     for (int row = 0; row < cardObjects; row++) {
       module.holding(aCardObjectNumbered(row));
     }
     return module;
+  }
+
+  private static ProviderObjectState aPaymentNamed(
+      String id, String kind, Map<String, String> relatedObjects) {
+    return new ProviderObjectState(
+        ProviderObjectIdentity.of(id),
+        new ProviderObjectKind(kind, "what this double stands in for"),
+        "PENDING",
+        NormalizedStatus.PROCESSING,
+        Amount.of("99.90"),
+        "BRL",
+        Ledger.empty(),
+        false,
+        false,
+        false,
+        relatedObjects,
+        ObjectOrigin.PROVIDER_API,
+        NOW);
   }
 
   private static ProviderModuleDouble holding(int objects) {

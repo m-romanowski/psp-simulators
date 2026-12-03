@@ -21,19 +21,19 @@ final class PixCheckoutDeclarations {
   static final String PIX_CHECKOUT = "POST " + AutraPixCheckout.CHECKOUT_PATH;
 
   static final String THE_PIX =
-      "the Pix the call creates, which provider autra names by the pixId it draws while answering"
+      "the Pix Checkout payment the call creates, which provider autra names by the pixId it draws while answering"
           + " the checkout and which its acquiring webhooks carry in operationData.pixId, the same"
           + " value its correlation table equates with the Pix txid";
 
   static final String THE_PIX_SESSION =
-      "the Pix session this call opens, which provider autra names by the merchant's documentId,"
+      "the Pix Checkout session this call opens, which provider autra names by the merchant's documentId,"
           + " because initialize carries that field and nothing else and the transactionalToken it"
           + " answers with does not exist until the call has been decided";
 
-  static final ProviderObjectKind A_PIX =
+  static final ProviderObjectKind A_PIX_CHECKOUT =
       new ProviderObjectKind(
-          "a Pix",
-          "A Pix is the Brazilian instant transfer a payer pays by copying the payload behind its"
+          "a Pix Checkout payment",
+          "A Pix Checkout payment is an acquiring payment a payer pays by copying the payload behind its"
               + " QR code into their own bank app. No card is involved anywhere in one, and autra"
               + " publishes no status endpoint for one — \"Sem endpoint público de status\", no"
               + " public status endpoint — so what moves one is the payer step and what reports"
@@ -41,7 +41,7 @@ final class PixCheckoutDeclarations {
 
   private static final ThePayerStep THE_PAYER_PAYS_THE_QR_IN_THEIR_BANK_APP =
       new ThePayerStep.NoPageThisSimulatorServes(
-          "Autra publishes no page for a Pix. The payer copies the QR payload into their own bank"
+          "Autra publishes no page for Pix Checkout. The payer copies the QR payload into their own bank"
               + " app, which is not a page anything here could serve, and the payer step on the"
               + " Payments screen stands in for that app.");
 
@@ -79,9 +79,9 @@ final class PixCheckoutDeclarations {
   static final DeclaredOrigination ORIGINATION =
       new DeclaredOrigination(
           PIX_CHECKOUT,
-          "Hand out a Pix payload",
-          "A Pix waiting for its payer, PENDING with a copy-and-paste QR payload and an"
-              + " expiresAt. Autra publishes no status endpoint for a Pix at all — \"Sem"
+          "Start a Pix Checkout payment",
+          "A Pix Checkout payment waiting for its payer, PENDING with a copy-and-paste QR payload and an"
+              + " expiresAt. Autra publishes no status endpoint for Pix Checkout at all — \"Sem"
               + " endpoint publico de status\" — so the payer step on the Payments screen"
               + " is what moves it to AUTHORIZED or EXPIRED, and the callback the merchant"
               + " would receive is what reports it."

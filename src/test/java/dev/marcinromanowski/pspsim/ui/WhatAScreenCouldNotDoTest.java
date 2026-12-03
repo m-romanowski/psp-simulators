@@ -17,7 +17,7 @@ class WhatAScreenCouldNotDoTest {
 
   private static final String A_PROVIDER_ROUTE = "/api/light/server/1.0/createPaymentProcess";
 
-  private static final String A_SCREEN = "/ui/x/autra/pix";
+  private static final String A_SCREEN = "/ui/x/autra/pix-checkout";
 
   private final WhatAScreenCouldNotDo answered = new WhatAScreenCouldNotDo();
 
@@ -51,7 +51,7 @@ class WhatAScreenCouldNotDoTest {
         .containsExactly(
             "IllegalStateException: An error happened during template parsing",
             "IllegalArgumentException: Exception evaluating SpringEL expression:"
-                + " \"objects.theFieldIMeantToType\" (template: \"extensions/autra/pix\" - line 17,"
+                + " \"objects.theFieldIMeantToType\" (template: \"extensions/autra/pix-checkout\" - line 17,"
                 + " col 23)",
             "NoSuchFieldException");
     assertThat(attributes).doesNotContainKey("trace");
@@ -144,14 +144,15 @@ class WhatAScreenCouldNotDoTest {
         .isFalse();
     assertThat(
             WhatAScreenCouldNotDo.aCauseNamesATemplate(
-                List.of("one", "two (template: \"extensions/autra/pix\" - line 17, col 23)")))
+                List.of(
+                    "one", "two (template: \"extensions/autra/pix-checkout\" - line 17, col 23)")))
         .isTrue();
   }
 
   @Test
   void an_address_outside_the_screens_is_never_read_as_one_of_them() {
     assertThat(WhatAScreenCouldNotDo.aScreenWasAskedFor("/ui")).isTrue();
-    assertThat(WhatAScreenCouldNotDo.aScreenWasAskedFor("/ui/x/autra/pix")).isTrue();
+    assertThat(WhatAScreenCouldNotDo.aScreenWasAskedFor("/ui/x/autra/pix-checkout")).isTrue();
     assertThat(WhatAScreenCouldNotDo.aScreenWasAskedFor("/__simulator/grow/reset")).isFalse();
     assertThat(WhatAScreenCouldNotDo.aScreenWasAskedFor(A_PROVIDER_ROUTE)).isFalse();
     assertThat(WhatAScreenCouldNotDo.aScreenWasAskedFor("/ui.css/nope"))
@@ -178,7 +179,7 @@ class WhatAScreenCouldNotDoTest {
         "An error happened during template parsing",
         new IllegalArgumentException(
             "Exception evaluating SpringEL expression: \"objects.theFieldIMeantToType\" (template:"
-                + " \"extensions/autra/pix\" - line 17, col 23)",
+                + " \"extensions/autra/pix-checkout\" - line 17, col 23)",
             new NoSuchFieldException()));
   }
 

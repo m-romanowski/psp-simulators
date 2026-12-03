@@ -39,7 +39,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
 
   private static final String CLIENT_SECRET = "pix-screen-client-secret";
 
-  private static final String THE_PIX_SCREEN = "/ui/x/autra/pix";
+  private static final String THE_PIX_SCREEN = "/ui/x/autra/pix-checkout";
 
   private static final String START = "/ui/objects/start";
 
@@ -55,7 +55,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
 
   private static final String THE_PAYMENTS_SCREEN_ONLY_DRAWS = "Payments of this test run";
 
-  private static final String THE_TAB = "Pix";
+  private static final String THE_TAB = "Pix Checkout";
 
   private static final int A_HUNDRED = 100;
 
@@ -106,7 +106,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
         .as(
             "the refusal quotes the way of starting by its label, and the label named a QR code"
                 + " button that is on no screen a tester can open")
-        .contains("Hand out a Pix payload")
+        .contains("Start a Pix Checkout payment")
         .doesNotContain("QR code");
     assertThat(theTabThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB);
   }
@@ -121,7 +121,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
         .as(
             "both boxes carried required, so a browser would not submit either empty and the two"
                 + " refusals behind them were unreachable by clicking")
-        .contains("Hand out a Pix payload cannot start without")
+        .contains("Start a Pix Checkout payment cannot start without")
         .contains("currency");
     assertThat(screen).contains("value=\"99.90\"");
   }
@@ -181,7 +181,8 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
     assertThat(where(started)).contains(THE_PIX_SCREEN);
     assertThat(follow(started))
         .contains("<div class=\"done\" role=\"status\">")
-        .contains("This payment exists now");
+        .contains("This payment exists now")
+        .contains("a Pix Checkout payment");
   }
 
   @Test
@@ -288,11 +289,13 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
 
   @Test
   void the_pix_screen_names_every_field_it_reads_back_and_says_when_the_payload_stops_working() {
-    aQrCode();
+    String pixId = aQrCode();
 
     String screen = thePixScreen();
 
     assertThat(screen)
+        .contains(pixId)
+        .contains("a Pix Checkout payment")
         .contains("when the payload stops working")
         .contains("what the payer sees in their bank app")
         .containsPattern("in \\d+ (second|minute)");
@@ -300,6 +303,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
         .as("provider-native and normalized terms stand side by side on every screen")
         .contains("PENDING")
         .contains("PROCESSING");
+    assertThat(thePaymentsScreenOf(pixId)).contains(pixId).contains("a Pix Checkout payment");
   }
 
   @Test
@@ -331,7 +335,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
                 + " that did reach one printed a heading about the run over part of it")
         .contains("This screen read " + A_HUNDRED + " object(s)")
         .contains("did not reach the end of the run")
-        .doesNotContain("The Pix of this test run")
+        .doesNotContain("The Pix Checkout payments of this test run")
         .contains(lastHandedOut);
   }
 

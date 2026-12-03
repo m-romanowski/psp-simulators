@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-  <head th:replace="~{fragments :: head('Pix')}">
-    <meta name="tab" content="Pix" />
+  <head th:replace="~{fragments :: head('Pix Checkout')}">
+    <meta name="tab" content="Pix Checkout" />
     <meta name="group" content="daily-work" />
     <meta name="order" content="15" />
   </head>
@@ -13,33 +13,34 @@
       <div th:replace="~{fragments :: choose}"></div>
 
       <section class="panel" th:if="${objects != null}">
-        <h2>Hand out a Pix payload</h2>
+        <h2>Start a Pix Checkout payment</h2>
         <div class="body">
           <p>
-            A Pix is a Brazilian instant transfer. The payer copies a line of text &mdash; the
-            payload a bank app draws as a QR code &mdash; into their own bank app and pays from
-            there, so there is no page to send them to and no card anywhere in it. Autra answers
+            Pix Checkout collects a Brazilian instant transfer for a merchant. The payer copies a
+            line of text &mdash; the payload a bank app draws as a QR code &mdash; into their own
+            bank app and pays from there, so there is no page to send them to and no card anywhere
+            in it. Autra answers
             this call with that payload, which it names
             <span class="id">qrCode</span>, and with the moment it stops working, which it names
             <span class="id">expiresAt</span>. This screen prints the payload as text and draws no
             picture of it.
           </p>
           <p class="note wrap">
-            Autra publishes no way to ask it how a Pix is going &mdash; &quot;Sem endpoint
-            p&uacute;blico de status&quot;, no public status endpoint &mdash; so what moves a Pix
-            here is the payer step further down this screen, and what tells a merchant about it is
-            the callback autra sends.
+            Autra publishes no way to ask it how a Pix Checkout payment is going &mdash; &quot;Sem
+            endpoint p&uacute;blico de status&quot;, no public status endpoint &mdash; so what moves
+            a Pix Checkout payment here is the payer step further down this screen, and what tells
+            a merchant about it is the callback autra sends.
           </p>
           <div class="caution" th:if="${#lists.isEmpty(accounts)}">
-            This test run configures no autra account, and a Pix is collected for a merchant. Add
-            one on the Configuration screen before you start one here.
+            This test run configures no autra account, and a Pix Checkout payment is collected for
+            a merchant. Add one on the Configuration screen before you start one here.
           </div>
           <form class="form" method="post" th:action="@{/ui/objects/start(provider=${provider},testRunId=${testRunId})}"
             th:unless="${#lists.isEmpty(accounts)}">
             <input type="hidden" name="startedAs" value="POST /v1/acquiring/pix/checkout" />
-            <input type="hidden" name="returnTo" value="/ui/x/autra/pix" />
+            <input type="hidden" name="returnTo" value="/ui/x/autra/pix-checkout" />
             <div>
-              <label for="accountId">the merchant this Pix is collected for</label>
+              <label for="accountId">the merchant this Pix Checkout payment is collected for</label>
               <select id="accountId" name="accountId">
                 <option th:each="known : ${accounts}" th:value="${known}" th:text="${known}">
                 </option>
@@ -90,31 +91,33 @@
               </span>
             </div>
             <div class="actions">
-              <button type="submit">Hand out a Pix payload</button>
+              <button type="submit">Start a Pix Checkout payment</button>
             </div>
           </form>
           <details>
             <summary>What this screen sends, and what it does not travel through</summary>
             <p class="note wrap">
-              This form starts a Pix the same way a client application would, on the account picked
-              above, and sends the way of starting as
+              This form starts a Pix Checkout payment the same way a client application would, on
+              the account picked above, and sends the way of starting as
               <span class="id">POST /v1/acquiring/pix/checkout</span>, which is how autra spells it
               on its own wire. The documentId and the acquiring session token autra requires are
               filled in from the account, and the checks autra's own route makes on a client's
-              credential are not made on a Pix an operator started: the audit trail records it as
-              started from this screen and never as one a client sent.
+              credential are not made on a Pix Checkout payment an operator started: the audit
+              trail records it as started from this screen and never as one a client sent.
             </p>
           </details>
         </div>
       </section>
 
       <section class="panel" th:if="${objects != null}">
-        <h2 th:if="${theWholeRunWasRead}">The Pix of this test run</h2>
-        <h2 th:unless="${theWholeRunWasRead}">The Pix this screen reached in this test run</h2>
+        <h2 th:if="${theWholeRunWasRead}">The Pix Checkout payments of this test run</h2>
+        <h2 th:unless="${theWholeRunWasRead}">
+          The Pix Checkout payments this screen reached in this test run
+        </h2>
         <div class="body"
-          th:with="pix=${objects.?[object.relatedObjects.containsKey('qrCode')]}">
+          th:with="pix=${objects.?[object.kind.asThisProviderNamesIt == 'a Pix Checkout payment']}">
           <p class="empty" th:if="${#lists.isEmpty(pix) and theWholeRunWasRead}">
-            This test run holds no Pix of this provider. That is an empty run and not a failed read:
+            This test run holds no Pix Checkout payment of this provider. That is an empty run and not a failed read:
             a hold, a sale and a hosted card page of the same run are on the Payments screen and
             not here.
           </p>
@@ -122,11 +125,12 @@
             <span
               th:text="'This screen read ' + ${#lists.size(objects)} + ' object(s) of this test run'
                 + ' and that read did not reach the end of the run, so what stands below is the'
-                + ' Pix that read reached and not every Pix this run holds.'"
+                + ' Pix Checkout payments that read reached and not every Pix Checkout payment'
+                + ' this run holds.'"
             ></span>
             <span
-              >Reset the test run, or look a Pix up by its id on the Payments screen, where a read
-              is paged.</span
+              >Reset the test run, or look a Pix Checkout payment up by its id on the Payments
+              screen, where a read is paged.</span
             >
           </div>
           <div th:each="row : ${pix}">
@@ -165,7 +169,7 @@
               <dd th:unless="${row.payerStep.offersAPayerStep()}">
                 <span class="id" th:text="${row.object.relatedObjects.get('expiresAt')}"></span>
                 <span class="wrap"
-                  >This Pix takes no payer any more, so the payload stopped working whether or not
+                  >This Pix Checkout payment takes no payer any more, so the payload stopped working whether or not
                   that moment has passed.</span
                 >
               </dd>
@@ -193,7 +197,7 @@
             <div th:if="${row.payerStep.offersAPayerStep()}" class="caution">
               <form class="form" method="post" th:action="@{/ui/objects/complete(provider=${provider},testRunId=${testRunId})}">
                 <input type="hidden" name="providerObjectId" th:value="${row.providerObjectId}" />
-                <input type="hidden" name="returnTo" value="/ui/x/autra/pix" />
+                <input type="hidden" name="returnTo" value="/ui/x/autra/pix-checkout" />
                 <p class="note wrap" th:text="${row.payerStep.theCautionBeforeTakingOne()}"></p>
                 <p class="note wrap" th:unless="${row.payerStep.namesACard()}"
                   th:text="${row.payerStep.whatThePayerPaysWithInstead}"></p>
@@ -233,7 +237,7 @@
               <form class="form" method="post" th:action="@{/ui/objects/follow-up(provider=${provider},testRunId=${testRunId})}">
                 <input type="hidden" name="providerObjectId" th:value="${row.providerObjectId}" />
                 <input type="hidden" name="followUp" th:value="${next.name}" />
-                <input type="hidden" name="returnTo" value="/ui/x/autra/pix" />
+                <input type="hidden" name="returnTo" value="/ui/x/autra/pix-checkout" />
                 <p class="note" th:text="${next.whatItMoves}"></p>
                 <div class="actions">
                   <span class="confirmGroup">
@@ -250,14 +254,14 @@
             </div>
             <p class="note wrap" th:if="${#lists.isEmpty(row.followUps)}">
               Autra offers no follow-up of its own on this one now: it publishes settle on an
-              AUTHORIZED Pix alone, so one still waiting for its payer, one already settled and one
-              past its expiresAt each have none.
+              AUTHORIZED Pix Checkout payment alone, so one still waiting for its payer, one
+              already settled and one past its expiresAt each have none.
             </p>
             <ul class="choices">
               <li>
                 <a
                   th:href="@{/ui/objects(provider=${provider},testRunId=${testRunId},providerObjectId=${row.providerObjectId})}"
-                  >Read everything this simulator holds about this Pix</a
+                  >Read everything this simulator holds about this Pix Checkout payment</a
                 >
               </li>
             </ul>

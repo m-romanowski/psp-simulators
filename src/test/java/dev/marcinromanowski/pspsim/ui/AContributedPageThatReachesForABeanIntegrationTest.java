@@ -21,13 +21,13 @@ class AContributedPageThatReachesForABeanIntegrationTest extends PostgresBackedT
 
   private static final String WHAT_IT_HOLDS_HERE = "a-value-no-contributed-page-may-print";
 
-  private static final String THE_PAGE_THIS_BUILD_SERVES = "extensions/autra/pix.html";
+  private static final String THE_PAGE_THIS_BUILD_SERVES = "extensions/autra/pix-checkout.html";
 
   private static final String THE_MARKUP =
       """
       <!DOCTYPE html>
       <html xmlns:th="http://www.thymeleaf.org">
-        <head th:replace="~{fragments :: head('Pix')}"></head>
+        <head th:replace="~{fragments :: head('Pix Checkout')}"></head>
         <body>
           <div th:replace="~{fragments :: bar}"></div>
           <main>
@@ -63,7 +63,7 @@ class AContributedPageThatReachesForABeanIntegrationTest extends PostgresBackedT
   void a_page_edited_into_reaching_a_bean_prints_nothing_of_the_application_it_asked() {
     ResponseEntity<String> answered =
         http.get()
-            .uri("/ui/x/autra/pix?provider=autra")
+            .uri("/ui/x/autra/pix-checkout?provider=autra")
             .accept(MediaType.TEXT_HTML)
             .retrieve()
             .onStatus(status -> true, (request, response) -> {})
