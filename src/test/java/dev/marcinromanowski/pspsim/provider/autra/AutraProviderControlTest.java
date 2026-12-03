@@ -236,6 +236,179 @@ class AutraProviderControlTest {
     provider.parse(configurationOf(new ConfiguredAccount(ACCOUNT, declared))).store();
   }
 
+  private static Map<String, String> bankingConfiguration(
+      String client, String bank, String tenant) {
+    return Map.of(
+        "clientId", client,
+        "clientSecret", "synthetic-banking-secret",
+        "bankingAccountUuid", bank,
+        "tenantId", tenant);
+  }
+
+  @Test
+  void banking_configuration_creates_no_acquiring_story_witness_or_payment() {
+    var plan =
+        provider.parse(
+            configurationOf(
+                new ConfiguredAccount(
+                    ACCOUNT,
+                    bankingConfiguration(
+                        "banking-client",
+                        AutraBankingIdentity.AN_ACCOUNT_UUID,
+                        AutraBankingIdentity.A_TENANT_ID))));
+
+    assertThat(plan.longestStoryKeysItCouldSpell()).isEmpty();
+    plan.store();
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().documentId()).isNull();
+    assertThat(payments.all()).isEmpty();
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "paymentId"))
+        .isEmpty();
+  }
+
+  @Test
+  void banking_only_accounts_refuse_each_acquiring_origination_before_opening_a_session() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+
+    for (String way : provider.originationFields().names()) {
+      assertThat(
+              provider.originate(
+                  OriginationRequest.of(RUN, ACCOUNT, way, Map.of(), ObjectOrigin.CONTROL_API)))
+          .isInstanceOfSatisfying(
+              OriginationOutcome.RefusedByTheProvider.class,
+              refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
+    }
+    assertThat(
+            provider.read(
+                ReadRequest.of(
+                    RUN,
+                    ACCOUNT,
+                    AutraReads.THE_PAYMENTS_OF_ONE_ESTABLISHMENT,
+                    Map.of(),
+                    ObjectOrigin.CONTROL_API)))
+        .isInstanceOfSatisfying(
+            ReadOutcome.RefusedByTheProvider.class,
+            refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
+    assertThat(sessions.all()).isEmpty();
+    assertThat(payments.all()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(BankingCollision.class)
+  void two_accounts_in_one_patch_cannot_claim_the_same_banking_identity(
+      BankingCollision collision) {
+    assertThatThrownBy(
+            () ->
+                provider.parse(
+                    configurationOf(
+                        new ConfiguredAccount("first", collision.first()),
+                        new ConfiguredAccount("second", collision.second()))))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessageContaining("accounts[1].configuration." + collision.field());
+    assertThat(merchants.all()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(BankingCollision.class)
+  void a_patch_cannot_take_a_banking_identity_from_an_account_it_leaves_in_place(
+      BankingCollision collision) {
+    provider.parse(configurationOf(new ConfiguredAccount("first", collision.first()))).store();
+
+    assertThatThrownBy(
+            () ->
+                provider.parse(
+                    configurationOf(new ConfiguredAccount("second", collision.second()))))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessageContaining("accounts[0].configuration." + collision.field());
+    assertThat(merchants.all()).hasSize(1);
+  }
+
+  @Test
+  void banking_identity_can_be_reassigned_when_both_accounts_are_in_the_patch() {
+    Map<String, String> first = BankingCollision.ACCOUNT.first();
+    Map<String, String> second =
+        bankingConfiguration(
+            "other-client",
+            "00000000-0000-0000-0000-000000000001",
+            "00000000-0000-0000-0000-000000000002");
+    provider
+        .parse(
+            configurationOf(
+                new ConfiguredAccount("first", first), new ConfiguredAccount("second", second)))
+        .store();
+
+    provider
+        .parse(
+            configurationOf(
+                new ConfiguredAccount("first", second), new ConfiguredAccount("second", first)))
+        .store();
+
+    assertThat(merchants.find(RUN, "second").orElseThrow().banking())
+        .isEqualTo(
+            new AutraBankingIdentity(
+                AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID));
+  }
+
+  private enum BankingCollision {
+    ACCOUNT("bankingAccountUuid"),
+    TENANT("tenantId");
+
+    private final String field;
+
+    BankingCollision(String field) {
+      this.field = field;
+    }
+
+    String field() {
+      return field;
+    }
+
+    Map<String, String> first() {
+      return bankingConfiguration(
+          "first-client", AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID);
+    }
+
+    Map<String, String> second() {
+      return bankingConfiguration(
+          "second-client",
+          this == ACCOUNT
+              ? AutraBankingIdentity.AN_ACCOUNT_UUID
+              : "00000000-0000-0000-0000-000000000001",
+          this == TENANT
+              ? AutraBankingIdentity.A_TENANT_ID
+              : "00000000-0000-0000-0000-000000000002");
+    }
+  }
+
+  @Test
+  void checkout_itself_still_refuses_a_control_start_when_its_account_is_absent() {
+    AutraPixCheckout checkout =
+        AutraWiring.pixCheckout(
+            merchants,
+            sessions,
+            pixPayments,
+            ids,
+            scenarios,
+            AutraDoubles.clockAt(NOW),
+            new AutraPixCheckoutCallbackSettings(merchants, accounts),
+            callbackDeliveries,
+            new RecordedUnitsOfWork());
+
+    assertThat(
+            checkout.originate(
+                OriginationRequest.of(
+                    RUN,
+                    ACCOUNT,
+                    AutraPixCheckout.origination().name(),
+                    Map.of(),
+                    ObjectOrigin.CONTROL_API)))
+        .isEqualTo(new OriginationOutcome.NoSuchAccount());
+    assertThat(sessions.all()).isEmpty();
+  }
+
   @Test
   void the_wire_namespaces_and_the_answer_off_them_are_the_ones_this_module_declares() {
     assertThat(provider.wireRoutes()).isEqualTo(AutraWireFaults.ROUTES);
@@ -274,6 +447,8 @@ class AutraProviderControlTest {
             AutraMerchant.CLIENT_ID_PROPERTY,
             AutraMerchant.CLIENT_SECRET_PROPERTY,
             AutraMerchant.DOCUMENT_ID_PROPERTY,
+            AutraBankingIdentity.ACCOUNT_UUID,
+            AutraBankingIdentity.TENANT_ID,
             AutraOauthFailure.SETTING,
             AutraOauthFieldCasing.SETTING,
             AutraRequestShape.PRE_AUTHORIZATION_SETTING,
@@ -2199,11 +2374,14 @@ class AutraProviderControlTest {
             "AUTRA_CLIENT_ID",
             "AUTRA_CLIENT_SECRET",
             "AUTRA_DOCUMENT_ID",
+            "AUTRA_BANKING_ACCOUNT_UUID",
+            "AUTRA_TENANT_ID",
             "SIMULATOR_ACCOUNT_ID",
             "SIMULATOR_TEST_RUN_HEADER",
             "SIMULATOR_TEST_RUN_ID");
     assertThat(pairing.accountFieldsItReads())
-        .containsExactly("clientId", "clientSecret", "documentId");
+        .containsExactly(
+            "clientId", "clientSecret", "documentId", "bankingAccountUuid", "tenantId");
     assertThat(pairing.howARequestNamesItsAccount())
         .contains("/v1/oauth/token?grant_type=client_credentials")
         .contains("Authorization: Basic base64(clientId:clientSecret)")

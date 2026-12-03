@@ -8,12 +8,18 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 final class JdbcAutraMerchants implements AutraMerchants {
 
   static final ClaimConstraints CLAIMS =
-      new ClaimConstraints(Set.of("autra_merchant_by_client_id", "autra_merchant_by_document_id"));
+      new ClaimConstraints(
+          Set.of(
+              "autra_merchant_by_client_id",
+              "autra_merchant_by_document_id",
+              "autra_merchant_by_banking_account",
+              "autra_merchant_by_tenant"));
 
   private final JdbcClient jdbc;
 
@@ -29,14 +35,15 @@ final class JdbcAutraMerchants implements AutraMerchants {
             configured.stream().map(AutraMerchant::accountId).toArray(String[]::new))
         .update();
     for (AutraMerchant merchant : configured) {
+      AutraBankingIdentity banking = merchant.banking();
       jdbc.sql(
               """
               insert into autra_merchant
                   (test_run_id, account_id, client_id, client_secret, document_id, oauth_failure,
                    oauth_field_casing, pre_authorization_shape, void_shape,
                    authorizer_rejected_message, merchant_not_found_status, sale_decline_status,
-                   acquirer_transaction_identifier, webhook_secret)
-              values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   acquirer_transaction_identifier, webhook_secret, banking_account_uuid, tenant_id)
+              values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
               on conflict (test_run_id, account_id) do update set
                   client_id = excluded.client_id,
                   client_secret = excluded.client_secret,
@@ -49,7 +56,9 @@ final class JdbcAutraMerchants implements AutraMerchants {
                   merchant_not_found_status = excluded.merchant_not_found_status,
                   sale_decline_status = excluded.sale_decline_status,
                   acquirer_transaction_identifier = excluded.acquirer_transaction_identifier,
-                  webhook_secret = excluded.webhook_secret
+                  webhook_secret = excluded.webhook_secret,
+                  banking_account_uuid = excluded.banking_account_uuid,
+                  tenant_id = excluded.tenant_id
               """)
           .param(testRunId.value())
           .param(merchant.accountId())
@@ -65,6 +74,8 @@ final class JdbcAutraMerchants implements AutraMerchants {
           .param(merchant.saleDecline().name())
           .param(merchant.acquirerReport().name())
           .param(merchant.webhookSecret())
+          .param(banking == null ? null : banking.accountUuid())
+          .param(banking == null ? null : banking.tenantId())
           .update();
     }
   }
@@ -93,6 +104,23 @@ final class JdbcAutraMerchants implements AutraMerchants {
   }
 
   @Override
+  public Optional<AutraMerchant> ofTheBankingAccount(TestRunId testRunId, String accountUuid) {
+    return jdbc.sql(
+            "select * from autra_merchant where test_run_id = ? and banking_account_uuid = ?")
+        .params(testRunId.value(), accountUuid)
+        .query(JdbcAutraMerchants::toMerchant)
+        .optional();
+  }
+
+  @Override
+  public Optional<AutraMerchant> ofTheTenant(TestRunId testRunId, String tenantId) {
+    return jdbc.sql("select * from autra_merchant where test_run_id = ? and tenant_id = ?")
+        .params(testRunId.value(), tenantId)
+        .query(JdbcAutraMerchants::toMerchant)
+        .optional();
+  }
+
+  @Override
   public List<AutraMerchant> byClientId(String clientId) {
     return jdbc.sql("select * from autra_merchant where client_id = ?")
         .param(clientId)
@@ -115,6 +143,13 @@ final class JdbcAutraMerchants implements AutraMerchants {
         AutraMerchantNotFound.valueOf(rs.getString("merchant_not_found_status")),
         AutraSaleDecline.valueOf(rs.getString("sale_decline_status")),
         AutraAcquirerReport.valueOf(rs.getString("acquirer_transaction_identifier")),
-        rs.getString("webhook_secret"));
+        rs.getString("webhook_secret"),
+        bankingIdentityOf(rs));
+  }
+
+  private static @Nullable AutraBankingIdentity bankingIdentityOf(ResultSet rs)
+      throws SQLException {
+    String account = rs.getString("banking_account_uuid");
+    return account == null ? null : new AutraBankingIdentity(account, rs.getString("tenant_id"));
   }
 }

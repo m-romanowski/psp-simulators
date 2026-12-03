@@ -226,7 +226,7 @@ final class AutraOrigination {
 
   static AutraApiCall cardSessionCallOf(OriginationRequest request, AutraMerchant merchant) {
     Map<String, AutraJson> body = new LinkedHashMap<>();
-    body.put(AutraFields.DOCUMENT_ID, AutraJson.text(merchant.documentId()));
+    body.put(AutraFields.DOCUMENT_ID, AutraJson.text(merchant.acquiringDocumentId()));
     request
         .value(AutraFields.NICKNAME)
         .ifPresent(nickname -> body.put(AutraFields.NICKNAME, AutraJson.text(nickname)));
@@ -242,7 +242,7 @@ final class AutraOrigination {
       OriginationRequest request, AutraMerchant merchant, String transactionalToken) {
     Map<String, AutraJson> body = new LinkedHashMap<>();
     body.put(AutraFields.TRANSACTIONAL_TOKEN, AutraJson.text(transactionalToken));
-    body.put(AutraFields.DOCUMENT_ID, AutraJson.text(merchant.documentId()));
+    body.put(AutraFields.DOCUMENT_ID, AutraJson.text(merchant.acquiringDocumentId()));
     body.put(
         AutraFields.TRANSACTION_TYPE,
         AutraJson.text(request.value(AutraFields.TRANSACTION_TYPE).orElse("")));
@@ -279,7 +279,7 @@ final class AutraOrigination {
       OriginationRequest request, AutraMerchant merchant, String transactionalToken) {
     Map<String, AutraJson> body = new LinkedHashMap<>();
     body.put(AutraFields.TRANSACTIONAL_TOKEN, AutraJson.text(transactionalToken));
-    body.put(AutraFields.DOCUMENT_ID, AutraJson.text(merchant.documentId()));
+    body.put(AutraFields.DOCUMENT_ID, AutraJson.text(merchant.acquiringDocumentId()));
     body.put(AutraFields.TRANSACTION_TYPE, AutraJson.text(AutraFields.CREDIT));
     body.put(
         AutraFields.AMOUNT, AutraJson.numberOrText(request.value(AutraFields.AMOUNT).orElse("0")));

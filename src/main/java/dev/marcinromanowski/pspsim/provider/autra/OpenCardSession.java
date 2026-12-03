@@ -73,7 +73,7 @@ final class OpenCardSession {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
     }
-    if (!merchant.documentId().equals(documentId.get())) {
+    if (!merchant.acquiringDocumentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
@@ -140,7 +140,7 @@ final class OpenCardSession {
               testRunId,
               cardSessionId,
               merchant.accountId(),
-              merchant.documentId(),
+              merchant.acquiringDocumentId(),
               AutraJsonFields.textIn(body, AutraFields.NICKNAME).orElse(null),
               AutraStatus.PENDING,
               pageToken,

@@ -367,7 +367,31 @@ public final class AutraDoubles {
     public Optional<AutraMerchant> ofTheRunHolding(TestRunId testRunId, String documentId) {
       return stored.stream()
           .filter(merchant -> merchant.testRunId().equals(testRunId))
-          .filter(merchant -> merchant.documentId().equals(documentId))
+          .filter(merchant -> documentId.equals(merchant.documentId()))
+          .findFirst();
+    }
+
+    @Override
+    public Optional<AutraMerchant> ofTheBankingAccount(TestRunId testRunId, String accountUuid) {
+      return stored.stream()
+          .filter(merchant -> merchant.testRunId().equals(testRunId))
+          .filter(
+              merchant -> {
+                AutraBankingIdentity identity = merchant.banking();
+                return identity != null && identity.accountUuid().equals(accountUuid);
+              })
+          .findFirst();
+    }
+
+    @Override
+    public Optional<AutraMerchant> ofTheTenant(TestRunId testRunId, String tenantId) {
+      return stored.stream()
+          .filter(merchant -> merchant.testRunId().equals(testRunId))
+          .filter(
+              merchant -> {
+                AutraBankingIdentity identity = merchant.banking();
+                return identity != null && identity.tenantId().equals(tenantId);
+              })
           .findFirst();
     }
 

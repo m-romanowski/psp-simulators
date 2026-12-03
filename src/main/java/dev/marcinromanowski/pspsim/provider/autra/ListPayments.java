@@ -88,7 +88,8 @@ final class ListPayments {
     int page = thePageIn(call).orElse(THE_PAGE_A_CALL_THAT_NAMES_NONE_GETS);
     int limit = theLimitIn(call).orElse(THE_LIMIT_A_CALL_THAT_NAMES_NONE_GETS);
     List<AutraPayment> matched =
-        theMatchesAmong(payments.ofMerchant(testRunId, merchant.documentId()), call, window);
+        theMatchesAmong(
+            payments.ofMerchant(testRunId, merchant.acquiringDocumentId()), call, window);
     long skipped = (long) (page - 1) * limit;
     int from = (int) Math.min(skipped, matched.size());
     int until = (int) Math.min(skipped + limit, matched.size());

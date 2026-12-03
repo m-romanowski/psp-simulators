@@ -13,8 +13,10 @@ final class AutraPairing {
       "an Autra application exchanges its client credentials for a bearer token first —"
           + " POST /v1/oauth/token?grant_type=client_credentials carrying Authorization: Basic"
           + " base64(clientId:clientSecret) — and then sends Authorization: Bearer <accessToken>"
-          + " on every /v1/acquiring route, each of which also carries documentId in its body;"
-          + " provider autra declares clientSecret secret and clientId and documentId plain";
+          + " on acquiring and Banking routes. Acquiring uses documentId; Banking uses the"
+          + " configured bankingAccountUuid and requires no acquiring transactionalToken."
+          + " Each configured credential models a separate tenant in its test run; a Banking-only"
+          + " account needs no documentId. clientSecret is secret and the identifiers are plain";
 
   static final ProviderPairing PAIRING =
       new ProviderPairing(
@@ -35,6 +37,12 @@ final class AutraPairing {
               new PairingSetting(
                   "AUTRA_DOCUMENT_ID",
                   new PairingValue.FromAccountField(AutraMerchant.DOCUMENT_ID_PROPERTY)),
+              new PairingSetting(
+                  "AUTRA_BANKING_ACCOUNT_UUID",
+                  new PairingValue.FromAccountField(AutraBankingIdentity.ACCOUNT_UUID)),
+              new PairingSetting(
+                  "AUTRA_TENANT_ID",
+                  new PairingValue.FromAccountField(AutraBankingIdentity.TENANT_ID)),
               new PairingSetting("SIMULATOR_ACCOUNT_ID", new PairingValue.TheAccountId()),
               new PairingSetting("SIMULATOR_TEST_RUN_HEADER", new PairingValue.TheTestRunHeader()),
               new PairingSetting("SIMULATOR_TEST_RUN_ID", new PairingValue.TheTestRunId())));

@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringAccount;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
@@ -44,6 +45,29 @@ class AutraPixCheckoutPortsTest {
     assertThat(accounts.find(OTHER_RUN, ACCOUNT).orElseThrow().documentId())
         .isEqualTo("11111111111");
     assertThat(accounts.find(RUN, "missing")).isEmpty();
+  }
+
+  @Test
+  void a_banking_only_account_is_not_an_acquiring_account_for_checkout() {
+    AutraDoubles.Merchants merchants =
+        new AutraDoubles.Merchants()
+            .with(
+                AutraMerchant.of(
+                    "accounts[0].configuration.",
+                    RUN,
+                    new ConfiguredAccount(
+                        ACCOUNT,
+                        Map.of(
+                            "clientId",
+                            "banking-client",
+                            "clientSecret",
+                            "synthetic-secret",
+                            "bankingAccountUuid",
+                            AutraBankingIdentity.AN_ACCOUNT_UUID,
+                            "tenantId",
+                            AutraBankingIdentity.A_TENANT_ID))));
+
+    assertThat(new AutraPixCheckoutAccounts(merchants).find(RUN, ACCOUNT)).isEmpty();
   }
 
   @Test

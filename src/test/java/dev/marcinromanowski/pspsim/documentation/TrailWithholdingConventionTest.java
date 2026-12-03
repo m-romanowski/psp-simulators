@@ -108,7 +108,7 @@ class TrailWithholdingConventionTest {
           "worldline hostedTokenizationUrl",
           "worldline partialRedirectUrl");
 
-  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 104;
+  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 105;
 
   private static final String A_PROVIDER_PACKAGE_OF_ITS_OWN =
       "dev.marcinromanowski.pspsim.provider.sixth";
@@ -751,12 +751,12 @@ class TrailWithholdingConventionTest {
                 + " name, each excused in the initializer that stores it")
         .isEqualTo(50);
     assertThat(excused.asTheNameOfAnEnumConstant()).isEqualTo(258);
-    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(738);
+    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(741);
     assertThat(excused.occurrences())
         .as(
             "the denominator of this exclusion, against the %s occurrences read",
             build.constantsRead())
-        .isEqualTo(1046);
+        .isEqualTo(1049);
     assertThat(excused.theNamesOfItsOwnEnumConstantsAndRecordComponentsPublishedAnyway())
         .as(
             "what a class-wide exclusion dropped and this one reads: the names these classes name"
@@ -764,6 +764,7 @@ class TrailWithholdingConventionTest {
                 + " else as well")
         .hasSize(THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE)
         .contains(
+            "dev.marcinromanowski.pspsim.provider.autra.AutraBankingIdentity tenantId",
             "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixEvent FINANCIAL_TRANSACTION",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardResponse desc",
             "dev.marcinromanowski.pspsim.provider.stripe.StripeError code")

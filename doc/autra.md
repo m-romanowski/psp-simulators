@@ -2,10 +2,10 @@
 
 ## What This File Covers
 
-The vendor contract for the Autra acquiring API, and what this simulator answers on each route: OAuth, hosted card
-sessions, the acquiring session, direct sale with a tokenized card, pre-authorization with capture and void, payment
-lookup, Pix Checkout and acquiring webhooks. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não
-fala com o adquirente — só com a API da Autra."), and several irregular shapes below are Dock's, passed through.
+The vendor contract for the Autra acquiring API, and what this simulator answers on each route: OAuth, hosted card sessions, the acquiring session,
+direct sale with a tokenized card, pre-authorization with capture and void, payment lookup, Pix Checkout and acquiring webhooks, plus the simulator's
+Pix Banking account configuration. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não fala com o adquirente — só com a API da
+Autra."), and several irregular shapes below are Dock's, passed through.
 
 Each statement names its evidence class (`README.md`, "Evidence Classes"). **No statement rests on a live probe except
 one** (see "Payment Initialize"): a tenant of either environment is released only "exclusivamente por meio do canal
@@ -76,8 +76,57 @@ https://dash.readme.com/api/v1/api-registry/1tzdu6xmtm6h0qr ("published schema")
 guide". Autra indexes itself at `llms.txt` and serves each page as markdown with `.md` appended; the pages are not
 publicly indexed by search engines.
 
-Published but out of scope: banking, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals, fee
-simulation, merchant listing. `paymentSplit` is an optional field of the sale this simulator does serve.
+Published but out of scope: banking operations, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals, fee simulation, merchant
+listing. `paymentSplit` is an optional field of the sale this simulator does serve.
+
+## Pix Banking Account Configuration
+
+`PUT /__simulator/autra/config` configures an already opened Pix Banking account. The provider is `autra`, with the same OAuth endpoint and
+credentials used by acquiring. Banking operations, onboarding, KYC and device registration are not implemented.
+
+| Configuration field        | Requirement                           | Meaning                                                        |
+|----------------------------|---------------------------------------|----------------------------------------------------------------|
+| `clientId`, `clientSecret` | always required                       | the credential exchanged for a bearer token                    |
+| `documentId`               | required unless Banking is configured | the acquiring merchant's digits-only document                  |
+| `bankingAccountUuid`       | together with `tenantId`              | one already opened Banking account, a canonical lowercase UUID |
+| `tenantId`                 | together with `bankingAccountUuid`    | the Banking tenant identity, a canonical lowercase UUID        |
+
+An account requires acquiring configuration, Banking configuration, or both. A Banking-only account can obtain a bearer. Its acquiring API calls,
+control/UI originations and reads return `404 MERCHANT_NOT_FOUND`. This fixed status is a simulator decision. `autra.merchant-not-found-status`
+applies to document mismatches on accounts configured for acquiring.
+
+```json
+{
+  "testRunId": "banking-e2e",
+  "accounts": [
+    {
+      "accountId": "merchant",
+      "configuration": {
+        "clientId": "synthetic-client",
+        "clientSecret": "synthetic-secret",
+        "bankingAccountUuid": "550e8400-e29b-41d4-a716-446655440000",
+        "tenantId": "016a5e60-651e-471f-9dcb-5a32ad0a53c4"
+      }
+    }
+  ]
+}
+```
+
+Each configured Autra account supports one Banking account and represents a separate tenant within its test run.
+`bankingAccountUuid` and `tenantId` must each be unique within that run. A single configuration request can exchange identities between accounts
+atomically. Conflicting concurrent writes are refused without partial changes.
+
+Different runs may reuse account labels, credentials and Banking identities. Requests with credentials shared by multiple runs require explicit run
+selection, using the standard `X-Simulator-Test-Run-Id` header or a route alias. See [test-run resolution](README.md#test-run-resolution). Clients
+sharing a run and account share its state. Reset clears that run's sessions and execution state, retaining configuration. Removing an account releases
+its identity. Configuration creates no Banking keys, subscriptions or balance.
+
+Pairing exposes `AUTRA_BANKING_ACCOUNT_UUID`, `AUTRA_TENANT_ID` and optional `AUTRA_DOCUMENT_ID` alongside credentials. These fields are also
+available in the account form.
+
+The `/v1/banking` namespace returns `404 NOT_FOUND` for unknown routes, `405 METHOD_NOT_ALLOWED` for unsupported methods, and `500 INTERNAL_ERROR` for
+unhandled failures, using `{"errors":[{"code":"...","msg":"..."}]}`. These fallback responses are simulator decisions. `/v1/banking-other` is outside
+this namespace.
 
 ## Authentication and Transport
 

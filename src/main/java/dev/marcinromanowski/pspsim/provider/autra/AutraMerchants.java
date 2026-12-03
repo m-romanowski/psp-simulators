@@ -14,5 +14,9 @@ interface AutraMerchants {
 
   Optional<AutraMerchant> ofTheRunHolding(TestRunId testRunId, String documentId);
 
+  Optional<AutraMerchant> ofTheBankingAccount(TestRunId testRunId, String accountUuid);
+
+  Optional<AutraMerchant> ofTheTenant(TestRunId testRunId, String tenantId);
+
   List<AutraMerchant> byClientId(String clientId);
 }

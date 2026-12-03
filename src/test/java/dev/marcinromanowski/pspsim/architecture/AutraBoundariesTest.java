@@ -92,6 +92,15 @@ class AutraBoundariesTest {
           .allowEmptyShould(true);
 
   @ArchTest
+  static final ArchRule banking_identity_and_wire_errors_do_not_use_acquiring_or_checkout =
+      noClasses()
+          .that()
+          .haveNameMatching(AUTRA + "\\.(AutraBankingIdentity|AutraBankingWireFaults)")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(CHECKOUT + "..", ACQUIRING + "..");
+
+  @ArchTest
   static final ArchRule card_storage_does_not_own_the_exchange_log =
       noClasses()
           .that()

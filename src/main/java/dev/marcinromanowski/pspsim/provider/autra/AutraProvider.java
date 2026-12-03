@@ -172,6 +172,8 @@ final class AutraProvider implements SimulatorProvider {
     List<StoryKeyWitness> witnesses = new ArrayList<>();
     Set<String> clientIds = new LinkedHashSet<>();
     Set<String> documentIds = new LinkedHashSet<>();
+    Set<String> bankingAccounts = new LinkedHashSet<>();
+    Set<String> tenants = new LinkedHashSet<>();
     Set<String> rewritten = new LinkedHashSet<>();
     for (ConfiguredAccount named : declared) {
       rewritten.add(named.accountId());
@@ -185,19 +187,35 @@ final class AutraProvider implements SimulatorProvider {
                 + AutraMerchant.CLIENT_ID_PROPERTY
                 + " is already configured for another account in this test run");
       }
-      if (!documentIds.add(merchant.documentId())) {
+      String document = merchant.documentId();
+      if (document != null && !documentIds.add(document)) {
         throw new ProviderConfigurationRejectedException(
             property
                 + AutraMerchant.DOCUMENT_ID_PROPERTY
                 + " is already configured for another account in this test run");
       }
       rejectAClientIdAnAccountThisCallLeavesInPlaceHolds(property, merchant, rewritten);
-      rejectADocumentAnAccountThisCallLeavesInPlaceHolds(property, merchant, rewritten);
+      if (document != null) {
+        rejectADocumentAnAccountThisCallLeavesInPlaceHolds(property, merchant, document, rewritten);
+        witnesses.add(
+            new StoryKeyWitness(
+                property + AutraMerchant.DOCUMENT_ID_PROPERTY,
+                AutraStoryKey.theLongestSessionKeyOf(document)));
+      }
+      AutraBankingIdentity banking = merchant.banking();
+      if (banking != null) {
+        rejectADuplicateBankingIdentity(
+            property + AutraBankingIdentity.ACCOUNT_UUID,
+            bankingAccounts.add(banking.accountUuid()),
+            merchants.ofTheBankingAccount(testRunId, banking.accountUuid()),
+            rewritten);
+        rejectADuplicateBankingIdentity(
+            property + AutraBankingIdentity.TENANT_ID,
+            tenants.add(banking.tenantId()),
+            merchants.ofTheTenant(testRunId, banking.tenantId()),
+            rewritten);
+      }
       parsed.add(merchant);
-      witnesses.add(
-          new StoryKeyWitness(
-              property + AutraMerchant.DOCUMENT_ID_PROPERTY,
-              AutraStoryKey.theLongestSessionKeyOf(merchant.documentId())));
     }
     List<AutraMerchant> itWillKeep = List.copyOf(parsed);
     return new ProviderConfigurationPlan(
@@ -219,9 +237,9 @@ final class AutraProvider implements SimulatorProvider {
   }
 
   private void rejectADocumentAnAccountThisCallLeavesInPlaceHolds(
-      String property, AutraMerchant merchant, Set<String> rewritten) {
+      String property, AutraMerchant merchant, String document, Set<String> rewritten) {
     merchants
-        .ofTheRunHolding(merchant.testRunId(), merchant.documentId())
+        .ofTheRunHolding(merchant.testRunId(), document)
         .filter(held -> !rewritten.contains(held.accountId()))
         .ifPresent(
             held -> {
@@ -230,6 +248,18 @@ final class AutraProvider implements SimulatorProvider {
                       + AutraMerchant.DOCUMENT_ID_PROPERTY
                       + " is already configured for another account in this test run");
             });
+  }
+
+  private static void rejectADuplicateBankingIdentity(
+      String property,
+      boolean firstInThisCall,
+      Optional<AutraMerchant> held,
+      Set<String> rewritten) {
+    if (!firstInThisCall
+        || held.filter(merchant -> !rewritten.contains(merchant.accountId())).isPresent()) {
+      throw new ProviderConfigurationRejectedException(
+          property + " is already configured for another account in this test run");
+    }
   }
 
   @Override
@@ -379,13 +409,17 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public OriginationOutcome originate(OriginationRequest request) {
-    if (AutraPixCheckout.origination().name().equals(request.startedAs())) {
-      return pixCheckout.originate(request);
-    }
     TestRunId testRunId = request.testRunId();
     Optional<AutraMerchant> merchant = merchants.find(testRunId, request.accountId());
     if (merchant.isEmpty()) {
       return new OriginationOutcome.NoSuchAccount();
+    }
+    if (merchant.get().documentId() == null) {
+      return new OriginationOutcome.RefusedByTheProvider(
+          AutraAcquiringOutcomes.theWordsOf(AutraMerchantDocument.noAcquiringMerchant()));
+    }
+    if (AutraPixCheckout.origination().name().equals(request.startedAs())) {
+      return pixCheckout.originate(request);
     }
     Instant now = clock.now(testRunId);
     return AutraAcquiringOutcomes.outcomeOf(
@@ -438,6 +472,10 @@ final class AutraProvider implements SimulatorProvider {
     if (merchant.isEmpty()) {
       return new ReadOutcome.NoSuchAccount();
     }
+    if (merchant.get().documentId() == null) {
+      return new ReadOutcome.RefusedByTheProvider(
+          AutraAcquiringOutcomes.theWordsOf(AutraMerchantDocument.noAcquiringMerchant()), null);
+    }
     return AutraReads.theAnswerTo(
         request, merchant.get(), lookUpPayment, listPayments, clock.now(request.testRunId()));
   }
@@ -451,10 +489,11 @@ final class AutraProvider implements SimulatorProvider {
     }
     return merchants
         .find(testRunId, accountId)
+        .filter(merchant -> merchant.documentId() != null)
         .map(
             merchant ->
                 AutraReads.thePaymentsThisTestRunHasAlreadyTaken(
-                    payments.ofMerchant(testRunId, merchant.documentId())))
+                    payments.ofMerchant(testRunId, merchant.acquiringDocumentId())))
         .orElseGet(List::of);
   }
 

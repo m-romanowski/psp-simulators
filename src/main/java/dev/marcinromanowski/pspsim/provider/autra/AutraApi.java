@@ -132,7 +132,13 @@ public final class AutraApi {
   private AutraApiResponse acquiring(
       AutraApiCall call,
       BiFunction<AutraMerchant, AutraCallContext, AutraOperationResult> operation) {
-    return execution.authenticated(call, AutraApi::unauthorized, operation);
+    return execution.authenticated(
+        call,
+        AutraApi::unauthorized,
+        (merchant, at) ->
+            merchant.documentId() == null
+                ? AutraMerchantDocument.noAcquiringMerchant()
+                : operation.apply(merchant, at));
   }
 
   private static AutraOperationResult unauthorized() {

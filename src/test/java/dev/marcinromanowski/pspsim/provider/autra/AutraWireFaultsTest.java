@@ -13,6 +13,8 @@ class AutraWireFaultsTest {
 
   @Test
   void every_address_this_build_serves_for_autra_is_inside_a_namespace_autra_claims() {
+    assertThat(AutraWireFaults.ROUTES.covers("/v1/banking")).isTrue();
+    assertThat(AutraWireFaults.ROUTES.covers("/v1/banking/accounts/anything/pix-keys")).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.OAUTH_TOKEN)).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraPixCheckout.CHECKOUT_PATH)).isTrue();
     assertThat(AutraWireFaults.ROUTES.covers(AutraApiController.PRE_AUTHORIZATION)).isTrue();
@@ -29,6 +31,7 @@ class AutraWireFaultsTest {
                 + " segments its own contract publishes and never /v1 itself")
         .isFalse();
     assertThat(AutraWireFaults.ROUTES.covers("/v1/refunds")).isFalse();
+    assertThat(AutraWireFaults.ROUTES.covers("/v1/banking-other/accounts")).isFalse();
     assertThat(AutraWireFaults.ROUTES.covers("/token/cgi_link"))
         .as("azericard's token gateway only begins like autra's hosted card page")
         .isFalse();
@@ -94,7 +97,8 @@ class AutraWireFaultsTest {
             AutraWireFaults.OAUTH,
             AutraWireFaults.CARD_PAGE,
             AutraCardPage.SESSIONS + "abc",
-            "/v1/acquiringx/payments")) {
+            "/v1/acquiringx/payments",
+            "/v1/banking-other/accounts")) {
       assertThat(AutraWireFaults.theAnswerTo(WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED, address))
           .as(
               "%s is not under autra's acquiring namespace: the token route publishes one error"
@@ -104,5 +108,34 @@ class AutraWireFaultsTest {
           .isInstanceOf(ProviderWireAnswer.NothingThisContractPublishes.class);
     }
     assertThat(AutraWireFaults.underTheAcquiringNamespace(AutraWireFaults.ACQUIRING)).isTrue();
+  }
+
+  @Test
+  void banking_has_its_own_answers_for_unknown_routes_wrong_methods_and_unhandled_failures() {
+    assertBankingAnswer(
+        WireFault.AN_ADDRESS_THIS_PROVIDER_DOES_NOT_SERVE,
+        404,
+        "{\"errors\":[{\"code\":\"NOT_FOUND\",\"msg\":\"This Banking address is not served by this simulator.\"}]}");
+    assertBankingAnswer(
+        WireFault.A_METHOD_THIS_ADDRESS_DOES_NOT_ANSWER,
+        405,
+        "{\"errors\":[{\"code\":\"METHOD_NOT_ALLOWED\",\"msg\":\"This Banking address does not answer this method.\"}]}");
+    assertBankingAnswer(
+        WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED,
+        500,
+        "{\"errors\":[{\"code\":\"INTERNAL_ERROR\",\"msg\":\"Falha interna.\"}]}");
+  }
+
+  private static void assertBankingAnswer(WireFault fault, int status, String body) {
+    for (String address : List.of("/v1/banking", "/v1/banking/accounts/unknown/pix-keys")) {
+      assertThat(AutraWireFaults.theAnswerTo(fault, address))
+          .isInstanceOfSatisfying(
+              ProviderWireAnswer.InThisProvidersOwnWords.class,
+              answer -> {
+                assertThat(answer.httpStatus()).isEqualTo(status);
+                assertThat(answer.contentType()).isEqualTo("application/json");
+                assertThat(new String(answer.body(), StandardCharsets.UTF_8)).isEqualTo(body);
+              });
+    }
   }
 }

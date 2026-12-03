@@ -117,7 +117,7 @@ final class CaptureHold {
     if (body.has(AutraFields.CARD) || body.has(AutraFields.TOKEN_DATA)) {
       return AutraAnswers.refusedRequest(AutraErrors.INVALID_JSON, NO_INSTRUMENT_ON_A_CAPTURE);
     }
-    if (!merchant.documentId().equals(documentId.get())) {
+    if (!merchant.acquiringDocumentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), PreAuthorize.NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
