@@ -89,6 +89,7 @@ class AutraCardPageTest {
           payments,
           exchanges,
           Mockito.mock(AutraPixBanking.class),
+          Mockito.mock(AutraWebhookSigning.class),
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -96,7 +97,7 @@ class AutraCardPageTest {
               ids,
               scenarios,
               testRunId -> now.get(),
-              new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
+              new AutraPixCheckoutCallbackSettings(new AutraDoubles.Accounts()),
               callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,

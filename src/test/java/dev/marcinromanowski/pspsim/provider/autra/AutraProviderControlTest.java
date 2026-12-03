@@ -132,6 +132,7 @@ class AutraProviderControlTest {
 
   private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
   private final AutraPixBanking pixBanking = mock(AutraPixBanking.class);
+  private final AutraWebhookSigning signing = mock(AutraWebhookSigning.class);
 
   private static final TestRunId RUN = TestRunId.of("autra-control");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
@@ -151,7 +152,8 @@ class AutraProviderControlTest {
   private static final int ONE_DELIVERY_ATTEMPT_RECORD = 1;
   private static final String A_CALLBACK_TARGET = "https://merchant.example/autra/acquiring";
 
-  private final AutraDoubles.Merchants merchants = new AutraDoubles.Merchants();
+  private final AutraDoubles.Merchants merchants =
+      org.mockito.Mockito.spy(new AutraDoubles.Merchants());
   private final AutraDoubles.Sessions sessions = new AutraDoubles.Sessions();
   private final AutraDoubles.Payments payments = new AutraDoubles.Payments();
   private final AutraDoubles.Audit audit = new AutraDoubles.Audit();
@@ -184,6 +186,7 @@ class AutraProviderControlTest {
           payments,
           exchanges,
           pixBanking,
+          signing,
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -191,7 +194,7 @@ class AutraProviderControlTest {
               ids,
               scenarios,
               AutraDoubles.clockAt(NOW),
-              new AutraPixCheckoutCallbackSettings(merchants, accounts),
+              new AutraPixCheckoutCallbackSettings(accounts),
               callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,
@@ -268,6 +271,27 @@ class AutraProviderControlTest {
     assertThat(payments.all()).isEmpty();
     assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "paymentId"))
         .isEmpty();
+  }
+
+  @Test
+  void an_active_webhook_secret_prevents_initial_secret_changes_at_parse_and_store() {
+    configure(configuration(Map.of("webhookSecret", "s".repeat(32))));
+    ProviderConfiguration changed =
+        configurationOf(
+            new ConfiguredAccount(ACCOUNT, configuration(Map.of("webhookSecret", "r".repeat(32)))));
+    var stale = provider.parse(changed);
+    when(signing.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+    assertThatThrownBy(() -> provider.parse(changed))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessageContaining(PROPERTY + "webhookSecret");
+    assertThatThrownBy(stale::store).isInstanceOf(ProviderConfigurationRejectedException.class);
+    configure(configuration(Map.of("webhookSecret", "s".repeat(32))));
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().webhookSecret())
+        .isEqualTo("s".repeat(32));
+    when(signing.hasRuntime(RUN, ACCOUNT)).thenReturn(false);
+    provider.parse(changed).store();
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().webhookSecret())
+        .isEqualTo("r".repeat(32));
   }
 
   @Test
@@ -492,7 +516,7 @@ class AutraProviderControlTest {
             ids,
             scenarios,
             AutraDoubles.clockAt(NOW),
-            new AutraPixCheckoutCallbackSettings(merchants, accounts),
+            new AutraPixCheckoutCallbackSettings(accounts),
             callbackDeliveries,
             new RecordedUnitsOfWork());
 
@@ -1868,6 +1892,8 @@ class AutraProviderControlTest {
     when(pixBanking.clear(RUN)).thenReturn(bankingKeys);
 
     ResetOutcome outcome = provider.reset(RUN, ResetScope.TEST_RUN);
+    org.mockito.Mockito.verify(signing).clear(RUN);
+    org.mockito.Mockito.verify(merchants).lockRun(RUN);
 
     assertThat(outcome.clearedObjects())
         .isEqualTo(
@@ -1900,6 +1926,8 @@ class AutraProviderControlTest {
     when(pixBanking.clearAll()).thenReturn(bankingKeys);
 
     ResetOutcome outcome = provider.reset(RUN, ResetScope.ALL);
+    org.mockito.Mockito.verify(signing).clearAll();
+    org.mockito.Mockito.verify(merchants).lockAll();
 
     assertThat(outcome.clearedObjects())
         .isEqualTo(

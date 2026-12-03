@@ -8,6 +8,10 @@ interface AutraMerchants {
 
   List<AutraMerchant> lock(TestRunId testRunId, List<String> accountIds);
 
+  void lockRun(TestRunId run);
+
+  void lockAll();
+
   void merge(TestRunId testRunId, List<AutraMerchant> configured);
 
   void remove(TestRunId testRunId, String accountId);

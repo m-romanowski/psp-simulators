@@ -9,8 +9,6 @@ import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessa
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutAccounts;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutCallbackConfiguration;
-import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -19,7 +17,6 @@ class AutraPixCheckoutPortsTest {
   private static final TestRunId OTHER_RUN = TestRunId.of("autra-pix-checkout-ports-other");
   private static final String ACCOUNT = "merchant-1";
   private static final String DOCUMENT = "25055662000190";
-  private static final String SECRET = "a-synthetic-secret-at-least-thirty-two-characters";
 
   @Test
   void the_account_port_projects_the_current_acquiring_policy_in_the_requested_run() {
@@ -71,8 +68,7 @@ class AutraPixCheckoutPortsTest {
   }
 
   @Test
-  void callbacks_keep_target_order_and_duplicates_for_the_account_and_read_its_current_secret() {
-    AutraDoubles.Merchants merchants = new AutraDoubles.Merchants();
+  void callbacks_keep_target_order_and_duplicates_for_the_account() {
     AutraDoubles.Accounts accounts =
         new AutraDoubles.Accounts()
             .callingBack(RUN, ACCOUNT, "https://merchant.example/first")
@@ -80,8 +76,7 @@ class AutraPixCheckoutPortsTest {
             .callingBack(OTHER_RUN, ACCOUNT, "https://merchant.example/other-run")
             .callingBack(RUN, ACCOUNT, "https://merchant.example/second")
             .callingBack(RUN, ACCOUNT, "https://merchant.example/first");
-    PixCheckoutCallbackConfiguration configuration =
-        new AutraPixCheckoutCallbackSettings(merchants, accounts);
+    PixCheckoutCallbackConfiguration configuration = new AutraPixCheckoutCallbackSettings(accounts);
 
     assertThat(configuration.targetUrls(RUN, ACCOUNT))
         .containsExactly(
@@ -91,16 +86,5 @@ class AutraPixCheckoutPortsTest {
     assertThat(configuration.targetUrls(OTHER_RUN, ACCOUNT))
         .containsExactly("https://merchant.example/other-run");
     assertThat(configuration.targetUrls(RUN, "missing")).isEmpty();
-    assertThat(configuration.signingSecret(RUN, ACCOUNT)).isNull();
-
-    merchants.merge(
-        RUN,
-        List.of(
-            AutraDoubles.merchant(
-                RUN, ACCOUNT, DOCUMENT, Map.of(AutraWebhookSecret.SETTING, SECRET))));
-    assertThat(configuration.signingSecret(RUN, ACCOUNT)).isEqualTo(SECRET);
-    assertThat(configuration.signingSecret(OTHER_RUN, ACCOUNT)).isNull();
-    merchants.merge(RUN, List.of(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT)));
-    assertThat(configuration.signingSecret(RUN, ACCOUNT)).isNull();
   }
 }

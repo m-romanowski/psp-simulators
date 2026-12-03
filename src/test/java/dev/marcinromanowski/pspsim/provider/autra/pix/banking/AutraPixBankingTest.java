@@ -43,11 +43,14 @@ class AutraPixBankingTest {
   private final PixKeys keys = mock(PixKeys.class);
   private final IdGenerator ids = mock(IdGenerator.class);
   private final RecordedUnitsOfWork units = new RecordedUnitsOfWork();
-  private final AutraPixBanking banking = new AutraPixBanking(accounts, keys, ids, units);
+  private final AutraPixBanking banking =
+      new AutraPixBanking(
+          accounts, keys, mock(PixSubscriptions.class), mock(PixBankingSecrets.class), ids, units);
 
   @BeforeEach
   void configureOwnership() {
-    when(accounts.lockedAccountUuid(RUN, ACCOUNT)).thenReturn(Optional.of(BANK));
+    when(accounts.lock(RUN, ACCOUNT))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account(BANK, BANK)));
   }
 
   @Test
@@ -105,9 +108,17 @@ class AutraPixBankingTest {
   @Test
   void reset_clears_the_selected_runs_keys_and_all_reset_clears_the_remaining_runtime() {
     TestRunId other = TestRunId.of("banking-keys-another-unit");
-    when(accounts.lockedAccountUuid(other, ACCOUNT)).thenReturn(Optional.of(BANK));
+    when(accounts.lock(other, ACCOUNT))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account(BANK, BANK)));
     when(ids.hex(32)).thenReturn(HEX);
-    AutraPixBanking withStorage = new AutraPixBanking(accounts, new StoredKeys(), ids, units);
+    AutraPixBanking withStorage =
+        new AutraPixBanking(
+            accounts,
+            new StoredKeys(),
+            mock(PixSubscriptions.class),
+            mock(PixBankingSecrets.class),
+            ids,
+            units);
     AutraCallContext otherContext =
         new AutraCallContext(other, ACCOUNT, NOW, ObjectOrigin.PROVIDER_API);
     withStorage.createKey(call("{\"type\":\"EVP\"}"), BANK, CONTEXT);
@@ -176,7 +187,7 @@ class AutraPixBankingTest {
 
   @Test
   void an_unknown_account_is_refused_before_body_validation() {
-    when(accounts.lockedAccountUuid(RUN, ACCOUNT)).thenReturn(Optional.empty());
+    when(accounts.lock(RUN, ACCOUNT)).thenReturn(Optional.empty());
 
     AutraOperationResult result = banking.createKey(call("{"), BANK, CONTEXT);
 

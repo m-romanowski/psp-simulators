@@ -26,6 +26,14 @@ final class BankingAnswers {
         RefusalSubject.noObjectWasNamed("The Pix key request is invalid."));
   }
 
+  static AutraOperationResult refusedSetup(String code, String message) {
+    return refused(
+        400,
+        code,
+        message,
+        RefusalSubject.noObjectWasNamed("The webhook subscription is invalid."));
+  }
+
   static AutraOperationResult unsupportedType() {
     return refused(
         400,

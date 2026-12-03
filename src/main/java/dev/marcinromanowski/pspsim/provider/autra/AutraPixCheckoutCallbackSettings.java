@@ -6,14 +6,11 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutCallbackConfiguration;
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
 
 final class AutraPixCheckoutCallbackSettings implements PixCheckoutCallbackConfiguration {
-  private final AutraMerchants merchants;
   private final ProviderAccounts accounts;
 
-  AutraPixCheckoutCallbackSettings(AutraMerchants merchants, ProviderAccounts accounts) {
-    this.merchants = merchants;
+  AutraPixCheckoutCallbackSettings(ProviderAccounts accounts) {
     this.accounts = accounts;
   }
 
@@ -26,10 +23,5 @@ final class AutraPixCheckoutCallbackSettings implements PixCheckoutCallbackConfi
       }
     }
     return List.copyOf(urls);
-  }
-
-  @Override
-  public @Nullable String signingSecret(TestRunId run, String accountId) {
-    return merchants.find(run, accountId).map(AutraMerchant::webhookSecret).orElse(null);
   }
 }

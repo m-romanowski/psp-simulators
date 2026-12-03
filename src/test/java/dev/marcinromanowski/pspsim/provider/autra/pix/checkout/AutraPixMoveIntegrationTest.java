@@ -34,7 +34,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import org.jspecify.annotations.Nullable;
@@ -243,8 +242,6 @@ class AutraPixMoveIntegrationTest extends PostgresBackedTest {
             new AutraCallbacks(
                 pixPayments,
                 AutraWiring.callbackConfiguration(
-                    new AutraDoubles.Merchants()
-                        .with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, Map.of())),
                     new AutraDoubles.Accounts()
                         .callingBack(RUN, ACCOUNT, TARGET)
                         .callingBack(RUN, ACCOUNT, TARGET + "/second")),
@@ -278,8 +275,6 @@ class AutraPixMoveIntegrationTest extends PostgresBackedTest {
     return new AutraCallbacks(
         pixPayments,
         AutraWiring.callbackConfiguration(
-            new AutraDoubles.Merchants()
-                .with(AutraDoubles.merchant(RUN, ACCOUNT, DOCUMENT, Map.of())),
             new AutraDoubles.Accounts().callingBack(RUN, ACCOUNT, TARGET)),
         dispatcher,
         new AutraDoubles.CountingIds());

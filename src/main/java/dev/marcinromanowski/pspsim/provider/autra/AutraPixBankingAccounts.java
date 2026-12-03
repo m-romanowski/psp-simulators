@@ -13,10 +13,10 @@ final class AutraPixBankingAccounts implements PixBankingAccounts {
   }
 
   @Override
-  public Optional<String> lockedAccountUuid(TestRunId run, String accountId) {
+  public Optional<Account> lock(TestRunId run, String accountId) {
     return merchants.lock(run, List.of(accountId)).stream()
         .findFirst()
         .map(AutraMerchant::banking)
-        .map(AutraBankingIdentity::accountUuid);
+        .map(identity -> new Account(identity.accountUuid(), identity.tenantId()));
   }
 }

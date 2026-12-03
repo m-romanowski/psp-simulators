@@ -36,14 +36,16 @@ class AutraPixBankingAccountsTest {
                     AutraBankingIdentity.A_TENANT_ID)));
     when(merchants.lock(RUN, List.of(ACCOUNT))).thenReturn(List.of(merchant));
 
-    assertThat(accounts.lockedAccountUuid(RUN, ACCOUNT))
-        .contains(AutraBankingIdentity.AN_ACCOUNT_UUID);
+    assertThat(accounts.lock(RUN, ACCOUNT))
+        .contains(
+            new dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixBankingAccounts.Account(
+                AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID));
     verify(merchants).lock(RUN, List.of(ACCOUNT));
   }
 
   @Test
   void missing_and_acquiring_only_accounts_provide_no_banking_identity() {
-    assertThat(accounts.lockedAccountUuid(RUN, ACCOUNT)).isEmpty();
+    assertThat(accounts.lock(RUN, ACCOUNT)).isEmpty();
     AutraMerchant acquiring =
         AutraMerchant.of(
             "account.",
@@ -59,6 +61,6 @@ class AutraPixBankingAccountsTest {
                     "123")));
     when(merchants.lock(RUN, List.of(ACCOUNT))).thenReturn(List.of(acquiring));
 
-    assertThat(accounts.lockedAccountUuid(RUN, ACCOUNT)).isEmpty();
+    assertThat(accounts.lock(RUN, ACCOUNT)).isEmpty();
   }
 }

@@ -28,7 +28,11 @@ class AutraBoundariesTest {
           "PixCheckoutSessions",
           "PixCheckoutCallbackConfiguration");
   private static final Set<String> BANKING_CONTRACTS =
-      Set.of("AutraPixBanking", "PixBankingAccounts");
+      Set.of(
+          BANKING + ".AutraPixBanking",
+          BANKING + ".PixBankingAccounts",
+          BANKING + ".PixBankingAccounts$Account",
+          BANKING + ".PixBankingSecrets");
 
   @ArchTest
   static final ArchRule banking_uses_only_protocol_within_autra =
@@ -48,7 +52,7 @@ class AutraBoundariesTest {
           .and(
               DescribedPredicate.describe(
                   "are Banking implementation types",
-                  type -> !BANKING_CONTRACTS.contains(type.getSimpleName())))
+                  type -> !BANKING_CONTRACTS.contains(type.getName())))
           .should()
           .notBePublic();
 
@@ -63,7 +67,7 @@ class AutraBoundariesTest {
                   "are Banking implementation types",
                   type ->
                       type.getPackageName().startsWith(BANKING)
-                          && !BANKING_CONTRACTS.contains(type.getSimpleName())));
+                          && !BANKING_CONTRACTS.contains(type.getName())));
 
   @ArchTest
   static final ArchRule protocol_has_no_dependency_on_an_autra_flow =

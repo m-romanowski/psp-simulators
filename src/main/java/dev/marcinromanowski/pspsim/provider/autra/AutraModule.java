@@ -45,6 +45,17 @@ public class AutraModule {
   }
 
   @Bean
+  AutraWebhookSecrets autraWebhookSecrets(JdbcClient jdbc) {
+    return new JdbcAutraWebhookSecrets(jdbc);
+  }
+
+  @Bean
+  AutraWebhookSigning autraWebhookSigning(
+      AutraMerchants merchants, AutraWebhookSecrets secrets, IdGenerator ids) {
+    return new AutraWebhookSigning(merchants, secrets, ids);
+  }
+
+  @Bean
   ClaimConstraints autraMerchantClaims() {
     return JdbcAutraMerchants.CLAIMS;
   }
@@ -141,8 +152,8 @@ public class AutraModule {
 
   @Bean
   PixCheckoutCallbackConfiguration autraPixCheckoutCallbackConfiguration(
-      AutraMerchants merchants, ProviderAccounts accounts) {
-    return new AutraPixCheckoutCallbackSettings(merchants, accounts);
+      ProviderAccounts accounts) {
+    return new AutraPixCheckoutCallbackSettings(accounts);
   }
 
   @Bean
@@ -248,6 +259,7 @@ public class AutraModule {
       AutraPayments payments,
       AutraKeyedExchanges exchanges,
       AutraPixBanking pixBanking,
+      AutraWebhookSigning webhookSigning,
       AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
@@ -271,6 +283,7 @@ public class AutraModule {
         payments,
         exchanges,
         pixBanking,
+        webhookSigning,
         pixCheckout,
         cardSessions,
         audit,

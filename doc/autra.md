@@ -4,7 +4,7 @@
 
 The vendor contract for the Autra acquiring API, and what this simulator answers on each route: OAuth, hosted card sessions, the acquiring session,
 direct sale with a tokenized card, pre-authorization with capture and void, payment lookup, Pix Checkout and acquiring webhooks, plus the simulator's
-Pix Banking account configuration and EVP keys. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não fala com o adquirente — só com a API da
+Pix Banking account configuration, EVP keys and webhook subscriptions. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não fala com o adquirente — só com a API da
 Autra."), and several irregular shapes below are Dock's, passed through.
 
 Each statement names its evidence class (`README.md`, "Evidence Classes"). **No statement rests on a live probe except
@@ -25,7 +25,7 @@ oficial", "após validação do contexto da parceria", with an allow-listed IP, 
 | `GET /v1/acquiring/payments`                           | the establishment's payments in a date window, newest first, page-based, from the wire or the **Look a payment up** screen | `status` takes the seventeen and nothing else; a `to` the call does not name passes the present moment; `INVALID_DOCUMENT` is a shape check and not the CPF/CNPJ check digits |
 | `POST /v1/acquiring/pix/initialize`                    | `{"code": "ACCEPTED", "transactionalToken"}`                                                                | `code` is a constant                                                                                                                                      |
 | `POST /v1/acquiring/pix/checkout`                      | `PENDING` Pix, QR lives 5 minutes; completed through the payer step                                         | `qrCode` is not a valid BR Code; `403` code `UNAUTHORIZED` is an inference; `amount` must be above zero                                                   |
-| acquiring webhooks                                     | `acquiring.financial_transaction` and `acquiring.payout` for Pix, published retry plan                      | unsigned without `webhookSecret`; signed once; no card webhooks                                                                                           |
+| acquiring webhooks                                     | `acquiring.financial_transaction` and `acquiring.payout` for Pix, published retry plan                      | signed per attempt with the current tenant secret, unsigned without one, no card webhooks                                                                                           |
 | `POST /v1/acquiring/tokenize-card`                     | **not served**: its `200` has no schema                                                                     |                                                                                                                                                           |
 
 Account settings that choose between vendor contradictions or supply what the vendor leaves open:
@@ -76,14 +76,14 @@ https://dash.readme.com/api/v1/api-registry/1tzdu6xmtm6h0qr ("published schema")
 guide". Autra indexes itself at `llms.txt` and serves each page as markdown with `.md` appended; the pages are not
 publicly indexed by search engines.
 
-Published but out of scope: Banking subscriptions, charges and reversals, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals,
+Published but out of scope: Banking charges and reversals, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals,
 fee simulation, merchant listing. `paymentSplit` is an optional field of the sale this simulator does serve.
 
 ## Pix Banking Account Configuration
 
 `PUT /__simulator/autra/config` configures an already opened Pix Banking account. The provider is `autra`, with the same OAuth endpoint and
-credentials used by acquiring. Banking supports listing and creating EVP keys. Subscriptions, charges, reversals, onboarding, KYC and device
-registration are not implemented.
+credentials used by acquiring. Banking supports listing and creating EVP keys and registering `pix-payments` webhook subscriptions. Charges,
+reversals, onboarding, KYC and device registration are not implemented.
 
 | Configuration field        | Requirement                           | Meaning                                                        |
 |----------------------------|---------------------------------------|----------------------------------------------------------------|
@@ -152,6 +152,40 @@ Simulator limits and error choices:
 
 Reapplying the same Banking identity preserves keys. Changing or removing that identity, or removing its account, is refused while keys exist. Reset
 the run first. Reset removes its keys, and reset `ALL` removes keys from all runs. Keys do not appear in Payments.
+
+## Pix Banking Webhook Subscription
+
+`PUT /v1/banking/webhooks/{domain}` requires an OAuth bearer and a configured Banking identity. This simulator supports `pix-payments`.
+The [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-domain) and
+[Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) were checked on 2026-12-03.
+
+| Request field | Behavior |
+|---------------|----------|
+| `url` | required HTTPS URL with a host and no user information |
+| `secret` | optional, at least 32 characters. Replaces the shared tenant secret |
+| `eventTypes` | optional string array, defaults to `["*"]`. Empty lists and duplicates are accepted |
+| `enabled` | optional boolean, defaults to `true` |
+| `auth` | omitted or `{"type":"NONE"}` |
+
+Supported filters are `*`, `pix_payment.completed`, `pix_payment.failed`, `pix_payment.rejected`, `pix_payment.error`,
+`pix_payment.received` and `pix_reversal.completed`. The last two follow the inbound flow supplied for this simulator, the PUT schema lists only
+outbound payment events. Banking event delivery is not implemented yet.
+
+The `200` response contains `id`, `tenantId`, `domain`, `url`, `secret`, `eventTypes`, `enabled`, `auth`, `createdAt`, `updatedAt` and
+`_secretShownOnce: true`. Repeated PUT replaces the subscription, retaining `id` and `createdAt`. Timestamps use the run clock at microsecond precision.
+There is one persisted subscription per configured account and run. It does not appear in Payments.
+
+Omitting `secret` reuses the active tenant secret, then the configured `webhookSecret`, or generates 64 hex characters if neither exists.
+The active secret is shared with Checkout. Each delivery attempt signs its unchanged raw body using the current secret. Previous attempt headers
+remain in history. Request and response secrets are redacted in audit.
+
+Reapplying configuration preserves the subscription and active secret. Changing the configured `webhookSecret`, Banking identity, or removing the
+account requires a reset while subscription state exists. Reset clears subscriptions, EVP keys and active secrets, retaining configuration.
+Reset `ALL` applies to every run. The configured `webhookSecret` becomes effective again after reset.
+
+Simulator error choices are `400 INVALID_URL`, `SECRET_TOO_SHORT`, `INVALID_EVENT_TYPE`, `UNSUPPORTED_DOMAIN`, `UNSUPPORTED_AUTH` and `BAD_REQUEST`.
+Extra fields and wrong JSON types are refused. An account without Banking identity returns `404 ACCOUNT_NOT_FOUND`. Bearer failures use the same
+`401` response as the EVP routes. Subscription auth other than NONE, listing and deletion are not implemented.
 
 ## Authentication and Transport
 
@@ -1245,7 +1279,7 @@ Simulator (Pix only; deliveries appear on the **Webhooks** screen):
   of that event on an `EXPIRED` Pix is honoured,
 - `acquiring.payout` is queued by `settle`; `payload.status` is the Pix's stored status. SEND of `acquiring.payout`
   is a resend: `SETTLED` only; `AUTHORIZED` is `422` naming `settle`,
-- **unsigned when `webhookSecret` is not set**; otherwise signed once at queueing, not re-signed per retry,
+- each attempt is signed with the current tenant secret, including retries of queued events. Without a secret, Checkout callbacks are unsigned,
 - no card webhooks: the one card example carries `slugMerchant`, `payerName`, `payerDocument`, `payerEmail`, which no
   request here supplies.
 

@@ -319,6 +319,11 @@ public final class AutraDoubles {
   }
 
   public static final class Merchants implements AutraMerchants {
+    @Override
+    public void lockRun(TestRunId run) {}
+
+    @Override
+    public void lockAll() {}
 
     @Override
     public List<AutraMerchant> lock(TestRunId testRunId, List<String> accountIds) {

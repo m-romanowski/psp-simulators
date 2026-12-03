@@ -193,7 +193,7 @@ The keys each provider reads (values listed default first):
 | `autra`     | `autra.merchant-not-found-status`       | `NOT_FOUND`, `FORBIDDEN` or `UNPROCESSABLE`                                                             |
 | `autra`     | `autra.sale-decline-status`             | `TWO_HUNDRED_WITH_ERRORS` or `UNPROCESSABLE_WITH_ERRORS`                                                |
 | `autra`     | `autra.acquirer-transaction-identifier` | `REPORTED` or `NOT_REPORTED`: whether the acquirer names the transaction `trackingNumber` and `nsu` carry |
-| `autra`     | `webhookSecret`                         | optional, at least 32 characters. Absent means unsigned callbacks                                       |
+| `autra`     | `webhookSecret`                         | optional initial tenant secret, at least 32 characters. Banking subscription PUT can rotate it                                       |
 | `stripe`    | `secretKey`                             | required, `sk_test_...`, at most 255, unique in the run. The only thing a request carries its account on |
 | `stripe`    | `captureWindow`                         | required, ISO-8601 duration, at least one microsecond, at most 365 days. No default                     |
 | `stripe`    | `refundStatus`                          | `succeeded`, `pending`, `requires_action`, `failed` or `canceled`: where a refund comes to rest         |

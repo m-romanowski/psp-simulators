@@ -17,14 +17,25 @@ import java.util.function.Supplier;
 
 public final class AutraPixBanking {
   public static final String PIX_KEYS_PATH = "/v1/banking/accounts/{accountId}/pix-keys";
+  public static final String WEBHOOK_PATH = "/v1/banking/webhooks/{domain}";
   private static final int KEY_ATTEMPTS = 5;
 
   private final PixBankingAccounts accounts;
   private final PixKeys keys;
+  private final PixSubscriptions subscriptions;
+  private final PutPixSubscription putSubscription;
   private final IdGenerator ids;
   private final UnitOfWork units;
 
-  AutraPixBanking(PixBankingAccounts accounts, PixKeys keys, IdGenerator ids, UnitOfWork units) {
+  AutraPixBanking(
+      PixBankingAccounts accounts,
+      PixKeys keys,
+      PixSubscriptions subscriptions,
+      PixBankingSecrets secrets,
+      IdGenerator ids,
+      UnitOfWork units) {
+    this.subscriptions = subscriptions;
+    this.putSubscription = new PutPixSubscription(subscriptions, secrets, ids);
     this.accounts = accounts;
     this.keys = keys;
     this.ids = ids;
@@ -64,8 +75,8 @@ public final class AutraPixBanking {
         result -> true,
         () ->
             accounts
-                    .lockedAccountUuid(context.testRunId(), context.accountId())
-                    .filter(accountUuid::equals)
+                    .lock(context.testRunId(), context.accountId())
+                    .filter(account -> account.accountUuid().equals(accountUuid))
                     .isEmpty()
                 ? BankingAnswers.noAccount()
                 : operation.get());
@@ -98,15 +109,33 @@ public final class AutraPixBanking {
         "No unused EVP key could be generated in " + KEY_ATTEMPTS + " attempts.");
   }
 
+  public AutraOperationResult putSubscription(
+      AutraApiCall call, String domain, AutraCallContext context) {
+    return units.keepingOnly(
+        result -> true,
+        () -> {
+          Optional<PixBankingAccounts.Account> account =
+              accounts.lock(context.testRunId(), context.accountId());
+          if (account.isEmpty()) {
+            return BankingAnswers.noAccount();
+          }
+          if (!"pix-payments".equals(domain)) {
+            return BankingAnswers.refusedSetup(
+                "UNSUPPORTED_DOMAIN", "This simulator supports only the pix-payments domain.");
+          }
+          return putSubscription.handle(call, account.get(), context);
+        });
+  }
+
   public boolean hasRuntime(TestRunId run, String accountId) {
-    return keys.hasKeys(run, accountId);
+    return keys.hasKeys(run, accountId) || subscriptions.find(run, accountId).isPresent();
   }
 
   public int clear(TestRunId run) {
-    return keys.clear(run);
+    return keys.clear(run) + subscriptions.clear(run);
   }
 
   public int clearAll() {
-    return keys.clearAll();
+    return keys.clearAll() + subscriptions.clearAll();
   }
 }

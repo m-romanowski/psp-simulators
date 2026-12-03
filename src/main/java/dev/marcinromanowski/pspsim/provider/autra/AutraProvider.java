@@ -115,6 +115,7 @@ final class AutraProvider implements SimulatorProvider {
   private final ListPayments listPayments;
   private final WebhookDispatcher callbackDeliveries;
   private final AutraPixBanking pixBanking;
+  private final AutraWebhookSigning webhookSigning;
 
   AutraProvider(
       AutraMerchants merchants,
@@ -122,6 +123,7 @@ final class AutraProvider implements SimulatorProvider {
       AutraPayments payments,
       AutraKeyedExchanges exchanges,
       AutraPixBanking pixBanking,
+      AutraWebhookSigning webhookSigning,
       AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
@@ -145,6 +147,7 @@ final class AutraProvider implements SimulatorProvider {
     this.exchanges = exchanges;
     this.pixCheckout = pixCheckout;
     this.pixBanking = pixBanking;
+    this.webhookSigning = webhookSigning;
     this.cardSessions = cardSessions;
     this.audit = audit;
     this.fixtures = fixtures;
@@ -185,7 +188,7 @@ final class AutraProvider implements SimulatorProvider {
     for (int index = 0; index < declared.size(); index++) {
       String property = AccountProperty.prefixOf(index);
       AutraMerchant merchant = AutraMerchant.of(property, testRunId, declared.get(index));
-      rejectBankingIdentityChange(
+      rejectRuntimeConfigurationChange(
           merchant, merchants.find(testRunId, merchant.accountId()), property);
       if (!clientIds.add(merchant.clientId())) {
         throw new ProviderConfigurationRejectedException(
@@ -232,7 +235,7 @@ final class AutraProvider implements SimulatorProvider {
               merchants.lock(testRunId, itWillKeep.stream().map(AutraMerchant::accountId).toList());
           for (int index = 0; index < itWillKeep.size(); index++) {
             AutraMerchant requested = itWillKeep.get(index);
-            rejectBankingIdentityChange(
+            rejectRuntimeConfigurationChange(
                 requested,
                 locked.stream()
                     .filter(held -> held.accountId().equals(requested.accountId()))
@@ -243,8 +246,15 @@ final class AutraProvider implements SimulatorProvider {
         });
   }
 
-  private void rejectBankingIdentityChange(
+  private void rejectRuntimeConfigurationChange(
       AutraMerchant requested, Optional<AutraMerchant> held, String property) {
+    if (held.isPresent()
+        && !java.util.Objects.equals(held.get().webhookSecret(), requested.webhookSecret())
+        && webhookSigning.hasRuntime(requested.testRunId(), requested.accountId())) {
+      throw new ProviderConfigurationRejectedException(
+          property
+              + "webhookSecret cannot change while the account has an active webhook secret. Reset the test run first.");
+    }
     if (held.isPresent() && !java.util.Objects.equals(held.get().banking(), requested.banking())) {
       rejectBankingRuntime(
           requested.testRunId(),
@@ -373,6 +383,8 @@ final class AutraProvider implements SimulatorProvider {
   @Override
   public ResetOutcome reset(TestRunId testRunId, ResetScope scope) {
     if (scope == ResetScope.ALL) {
+      merchants.lockAll();
+      webhookSigning.clearAll();
       heldResponses.cancelAll(AutraIdentity.AUTRA);
       exchanges.clearAll();
       return new ResetOutcome(
@@ -386,6 +398,8 @@ final class AutraProvider implements SimulatorProvider {
               + scenarios.clearAll(AutraIdentity.AUTRA),
           audit.clearAll(AutraIdentity.AUTRA));
     }
+    merchants.lockRun(testRunId);
+    webhookSigning.clear(testRunId);
     heldResponses.cancel(AutraIdentity.AUTRA, testRunId);
     exchanges.clear(testRunId);
     return new ResetOutcome(

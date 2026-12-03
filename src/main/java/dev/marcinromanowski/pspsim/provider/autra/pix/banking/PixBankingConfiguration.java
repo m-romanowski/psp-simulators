@@ -14,8 +14,18 @@ class PixBankingConfiguration {
   }
 
   @Bean
+  PixSubscriptions autraBankingPixSubscriptions(JdbcClient jdbc) {
+    return new JdbcPixSubscriptions(jdbc);
+  }
+
+  @Bean
   AutraPixBanking autraPixBanking(
-      PixBankingAccounts accounts, PixKeys keys, IdGenerator ids, UnitOfWork units) {
-    return new AutraPixBanking(accounts, keys, ids, units);
+      PixBankingAccounts accounts,
+      PixKeys keys,
+      PixSubscriptions subscriptions,
+      PixBankingSecrets secrets,
+      IdGenerator ids,
+      UnitOfWork units) {
+    return new AutraPixBanking(accounts, keys, subscriptions, secrets, ids, units);
   }
 }

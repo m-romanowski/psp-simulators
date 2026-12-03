@@ -4,5 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.Optional;
 
 public interface PixBankingAccounts {
-  Optional<String> lockedAccountUuid(TestRunId run, String accountId);
+  record Account(String accountUuid, String tenantId) {}
+
+  Optional<Account> lock(TestRunId run, String accountId);
 }

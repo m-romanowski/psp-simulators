@@ -98,13 +98,7 @@ final class AutraCallbacks {
       return List.of();
     }
     String eventId = reuseEventId == null ? AutraIdentifiers.uuidOf(ids) : reuseEventId;
-    WebhookPayload payload =
-        AutraPixWebhook.of(
-            event,
-            pix,
-            eventId,
-            configuration.signingSecret(pix.testRunId(), pix.accountId()),
-            now);
+    WebhookPayload payload = AutraPixWebhook.of(event, pix, eventId, now);
     List<ScheduledWebhook> jobs = new ArrayList<>();
     for (String target : targets) {
       for (WebhookDelivery delivery :

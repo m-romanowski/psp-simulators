@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -19,6 +20,16 @@ class AutraPixBankingApiController {
     this.execution = execution;
     this.banking = banking;
     this.responses = responses;
+  }
+
+  @PutMapping(AutraPixBanking.WEBHOOK_PATH)
+  Object putSubscription(@PathVariable String domain, HttpServletRequest request) {
+    AutraApiCall call = AutraWireRequest.callOf(request);
+    return responses.delivered(
+        execution.authenticated(
+            call,
+            AutraPixBanking::unauthenticated,
+            (merchant, context) -> banking.putSubscription(call, domain, context)));
   }
 
   @GetMapping(AutraPixBanking.PIX_KEYS_PATH)

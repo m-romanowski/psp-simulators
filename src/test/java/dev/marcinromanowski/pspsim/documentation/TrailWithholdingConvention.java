@@ -191,6 +191,14 @@ public final class TrailWithholdingConvention {
                   + " value is this simulator's base address; it names no object and reaches a"
                   + " trail row under no field"),
           new AnAddressInTheClear(
+              "autra",
+              "INVALID_URL",
+              "the subscription validation error code, not an address or credential"),
+          new AnAddressInTheClear(
+              "autra",
+              "url",
+              "the callback destination supplied by the subscription caller and echoed in its response, with no simulator signing material"),
+          new AnAddressInTheClear(
               "azericard",
               "AZERICARD_GATEWAY_URL",
               "the name of the pairing setting a tester copies into their own application, whose"

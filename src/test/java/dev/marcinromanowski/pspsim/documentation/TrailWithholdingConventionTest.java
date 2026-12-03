@@ -69,7 +69,9 @@ class TrailWithholdingConventionTest {
   private static final List<String> THE_ADDRESSES_THIS_BUILD_PUBLISHES =
       List.of(
           "autra AUTRA_BASE_URL",
+          "autra INVALID_URL",
           "autra hostedCardUrl",
+          "autra url",
           "azericard AZERICARD_GATEWAY_URL",
           "azericard MERCH_URL",
           "grow GROW_BASE_URL",
@@ -108,7 +110,7 @@ class TrailWithholdingConventionTest {
           "worldline hostedTokenizationUrl",
           "worldline partialRedirectUrl");
 
-  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 107;
+  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 114;
 
   private static final String A_PROVIDER_PACKAGE_OF_ITS_OWN =
       "dev.marcinromanowski.pspsim.provider.sixth";
@@ -236,7 +238,7 @@ class TrailWithholdingConventionTest {
             "dev.marcinromanowski.pspsim.provider.worldline.WorldlineFields");
     assertThat(TrailWithholdingConvention.howManyFieldsAreWithheld(build.modules()))
         .as("the second denominator: the fields these declarations name between them")
-        .isEqualTo(37);
+        .isEqualTo(38);
     assertThat(TrailWithholdingConvention.verdictOn(COMPILED_MAIN).offences())
         .as("the build under test keeps the rule this gate enforces")
         .isEmpty();
@@ -246,7 +248,7 @@ class TrailWithholdingConventionTest {
   void the_fields_each_module_withholds_are_read_out_of_its_own_compiled_declaration() {
     assertThat(theModuleOf("autra").theFieldsItWithholds())
         .containsExactlyInAnyOrder(
-            "transactionalToken", "accessToken", "access_token", "hostedCardUrl");
+            "secret", "transactionalToken", "accessToken", "access_token", "hostedCardUrl");
     assertThat(theModuleOf("grow").theFieldsItWithholds())
         .containsExactlyInAnyOrder(
             "data.processToken",
@@ -321,10 +323,10 @@ class TrailWithholdingConventionTest {
             "the fourth denominator: the names the floor was compared against, named one by one"
                 + " so a sweep that stopped matching could not pass as a clean tree")
         .containsExactlyElementsOf(THE_ADDRESSES_THIS_BUILD_PUBLISHES);
-    assertThat(TrailWithholdingConvention.howManyAddressShapedNames(build.modules())).isEqualTo(39);
+    assertThat(TrailWithholdingConvention.howManyAddressShapedNames(build.modules())).isEqualTo(41);
     assertThat(TrailWithholdingConvention.THE_ADDRESSES_A_MODULE_MAY_ANSWER_IN_THE_CLEAR)
         .as("the registry is the whole of what any module answers in the clear")
-        .hasSize(34)
+        .hasSize(36)
         .allSatisfy(admitted -> assertThat(admitted.why()).isNotBlank());
     assertThat(TrailWithholdingConvention.theModulesThatRegisterAnAddress())
         .containsExactlyElementsOf(THE_MODULES_THIS_SIMULATOR_SERVES);
@@ -356,9 +358,9 @@ class TrailWithholdingConventionTest {
         .contains("leaves " + THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE + " name(s)")
         .contains(
             "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixEvent FINANCIAL_TRANSACTION");
-    assertThat(read.get(2)).contains("read 37 withheld response field(s)");
-    assertThat(read.get(3)).contains("examined 39 published name(s) that read as an address");
-    assertThat(read.get(4)).contains("34 of those address(es) are registered").contains("over 6");
+    assertThat(read.get(2)).contains("read 38 withheld response field(s)");
+    assertThat(read.get(3)).contains("examined 41 published name(s) that read as an address");
+    assertThat(read.get(4)).contains("36 of those address(es) are registered").contains("over 6");
     assertThat(read.get(5))
         .as("the response declaration of stripe is the one this build hands to no whole-key reader")
         .contains("stripe matches not a whole key")
@@ -405,7 +407,7 @@ class TrailWithholdingConventionTest {
         .contains("withholding 13 delivered field(s)");
     assertThat(read.get(10))
         .contains(
-            "[dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering] mint one out of a body");
+            "[dev.marcinromanowski.pspsim.provider.autra.AutraWebhookSigning, dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering] mint one out of a body");
     assertThat(read.get(11))
         .contains(
             "2 module(s) deliver a body registered as holding nothing to withhold: [autra,"
@@ -588,9 +590,9 @@ class TrailWithholdingConventionTest {
 
     assertThat(TrailWithholdingConvention.theRegistrationsNoModuleUses(List.of(module)))
         .as(
-            "a build holding grow alone, publishing no address, leaves all 34 addresses and the"
+            "a build holding grow alone, publishing no address, leaves all 36 addresses and the"
                 + " one page registered against nothing")
-        .hasSize(35)
+        .hasSize(37)
         .anySatisfy(
             offence ->
                 assertThat(offence)
@@ -747,16 +749,16 @@ class TrailWithholdingConventionTest {
 
     assertThat(excused.asAnEntryOfItsOwnDeclaration())
         .as(
-            "the 37 response entries and the 13 delivered entries the declarations of this build"
+            "the 38 response entries and the 13 delivered entries the declarations of this build"
                 + " name, each excused in the initializer that stores it")
-        .isEqualTo(50);
+        .isEqualTo(51);
     assertThat(excused.asTheNameOfAnEnumConstant()).isEqualTo(258);
-    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(744);
+    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(750);
     assertThat(excused.occurrences())
         .as(
             "the denominator of this exclusion, against the %s occurrences read",
             build.constantsRead())
-        .isEqualTo(1052);
+        .isEqualTo(1059);
     assertThat(excused.theNamesOfItsOwnEnumConstantsAndRecordComponentsPublishedAnyway())
         .as(
             "what a class-wide exclusion dropped and this one reads: the names these classes name"
@@ -768,16 +770,12 @@ class TrailWithholdingConventionTest {
             "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixEvent FINANCIAL_TRANSACTION",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardResponse desc",
             "dev.marcinromanowski.pspsim.provider.stripe.StripeError code")
-        .allSatisfy(
+        .filteredOn(
             named ->
-                assertThat(
-                        TrailWithholdingDeclarations.anAddressIsNamed(
-                            named.substring(named.indexOf(' ') + 1)))
-                    .as(
-                        "%s is read against the floor now that it is no longer dropped class-wide,"
-                            + " and no name this exclusion was hiding reads as an address",
-                        named)
-                    .isFalse());
+                TrailWithholdingDeclarations.anAddressIsNamed(
+                    named.substring(named.indexOf(' ') + 1)))
+        .containsExactly(
+            "dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixSubscription url");
   }
 
   @Test
@@ -1823,6 +1821,7 @@ class TrailWithholdingConventionTest {
         .isGreaterThan(1000);
     assertThat(TrailWithholdingConvention.theClassesThatMintADelivery(deliveries.modules()))
         .containsExactly(
+            "dev.marcinromanowski.pspsim.provider.autra.AutraWebhookSigning",
             "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixWebhook",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardCallback",
             "dev.marcinromanowski.pspsim.provider.grow.GrowCallback",
@@ -1832,8 +1831,10 @@ class TrailWithholdingConventionTest {
     assertThat(
             TrailWithholdingConvention.theClassesThatCarryForwardABodyAlreadyWithheld(
                 deliveries.modules()))
-        .as("the one class that mints a delivery out of a body another class already withheld")
-        .containsExactly("dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering");
+        .as("the classes that mint a delivery out of a body another class already withheld")
+        .containsExactly(
+            "dev.marcinromanowski.pspsim.provider.autra.AutraWebhookSigning",
+            "dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering");
     assertThat(TrailWithholdingConvention.theClassesThatDeclareTheDelivery(deliveries.modules()))
         .containsExactly(
             "dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields",

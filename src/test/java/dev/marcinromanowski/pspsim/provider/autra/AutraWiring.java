@@ -169,7 +169,7 @@ public final class AutraWiring {
             ids,
             scenarios,
             AutraDoubles.clockAt(now),
-            new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
+            new AutraPixCheckoutCallbackSettings(new AutraDoubles.Accounts()),
             dispatcher(audit, now),
             new RecordedUnitsOfWork()),
         new LookUpPayment(payments),
@@ -207,8 +207,8 @@ public final class AutraWiring {
   }
 
   public static PixCheckoutCallbackConfiguration callbackConfiguration(
-      AutraDoubles.Merchants merchants, AutraDoubles.Accounts accounts) {
-    return new AutraPixCheckoutCallbackSettings(merchants, accounts);
+      AutraDoubles.Accounts accounts) {
+    return new AutraPixCheckoutCallbackSettings(accounts);
   }
 
   public static AcknowledgementPolicy callbackAcknowledgement() {
