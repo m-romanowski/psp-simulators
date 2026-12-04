@@ -13,6 +13,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
@@ -56,7 +57,9 @@ class PutPixSubscriptionTest {
           mock(KeyedExchangeLog.class),
           "http://simulator.test",
           mock(PixChargePage.class),
-          new ScenarioEngine(new InMemoryScenarioRules()));
+          new ScenarioEngine(new InMemoryScenarioRules()),
+          mock(PixReceipts.class),
+          mock(WebhookDispatcher.class));
 
   @BeforeEach
   void owner() {

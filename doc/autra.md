@@ -168,13 +168,14 @@ profile:
 - POST requires the configured `accountUuid`, an active EVP `pixKey`, a positive JSON number `amount` in BRL and an ASCII alphanumeric
   `idempotencyKey` of 26 to 35 characters. `txId` equals that key.
 - `expirationSeconds` is a positive integer, defaulting to 86400. Unsupported timestamps return `400 INVALID_EXPIRATION`. Extra fields are refused.
-- The initial state is `ACTIVE`. At `now >= expiresAt`, GET reports `EXPIRED`. Timestamps use the run clock at microsecond precision.
+- The initial state is `ACTIVE`. At `now >= expiresAt`, GET reports `EXPIRED` for an unpaid charge. Paid charges remain `COMPLETED`. Timestamps use
+  the run clock at microsecond precision.
 - The key belongs to a run, simulator account, Banking account and POST immediate operation. Equal validated data returns the original response bytes.
   Decimal spellings and an explicit default expiration are equivalent. Different data returns `409 IDEMPOTENCY_CONFLICT`. Concurrent calls wait for
   the account transaction.
 - `qrCode` is a persisted simulator webview URL under `/autra/pix-banking/pay`, containing `testRunId` and the complete charge address. Rendering it
   as a QR and opening the scanned URL displays that charge. It is not a payable Pix BR Code. The webview displays amount, state, reference and expiry.
-  Payment completion is not implemented yet.
+  Its Pay button completes the payment.
 - The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
   same field on Pix Checkout. Provider API responses retain it.
 - Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. Native ids
@@ -182,8 +183,8 @@ profile:
 - Reset clears charges and their history. Runtime charges prevent changing the Banking identity or removing the account. Configuration remains.
 
 Input failures return `400 BAD_REQUEST`, `INVALID_AMOUNT`, `INVALID_PIX_KEY`, `INVALID_EXPIRATION` or `INVALID_IDEMPOTENCY_KEY`. An unowned request
-account returns `404 ACCOUNT_NOT_FOUND`. These error choices, immediate activation and the replay policy are simulator decisions. Balance, receipts,
-payment webhooks, reversals, control/UI charge creation and Banking scenarios are not implemented.
+account returns `404 ACCOUNT_NOT_FOUND`. These error choices, immediate activation and the replay policy are simulator decisions. Reversals are not
+implemented yet.
 
 ### Control, UI and scenarios
 
@@ -198,7 +199,33 @@ account as `merchantId`, amount and BRL currency. GET also carries the canonical
 Validation and ownership precede the scenario decision. A payload conflict returns 409 before a scenario runs. An answer before the operation creates
 no charge or key claim. A fault after creation preserves the charge and the original response for replay. Keyed history retains the transport fault,
 audit records the delivered response. FLOW stories use a stable fingerprint of the run, simulator account, Banking account and idempotency key, shared
-across POST and GET.
+across charge POST, GET and payer POST.
+
+## Pix Banking Received Payments
+
+The charge QR opens a payer webview. Its Pay button and the shared control/UI payer completion record the same payment. Only PAID is offered. An
+unpaid charge expires at expiresAt. Leaving the page changes no state. Payment at or after expiresAt is refused.
+
+Payment creates one immutable receipt, completes the charge, credits its full amount to the Banking balance and saves a pix_payment.received event.
+These writes and eligible webhook jobs commit together. Repeated PAID returns the existing completion without another credit or automatic delivery.
+GET returns COMPLETED after payment, including after expiry. Replaying charge creation still returns its original ACTIVE response.
+
+Balances start at 0 BRL and are scoped by run, simulator account and Banking account UUID. GET
+`/__simulator/autra/accounts/{accountId}/balance?testRunId=...` returns accountId, accountReference, currency and balance. accountReference is the
+Banking account UUID. The Banking screen shows the same balance. Reset removes receipts, events and balances. The charge ledger records one CAPTURE
+for the received amount. Refunds are not implemented yet.
+
+The simulator uses a synthetic payer, name Simulator Payer, document 00000000000, bank 00000000, branch 0001 and account 00000001. The receipt
+snapshots those values, endToEnd, paidAt and eventId. endToEnd is a synthetic 32-character identifier. eventId is a UUID v7 generated from the run
+clock and IdGenerator. paidAt and occurredAt use the payment time. The saved event bytes are retained for retry and redelivery.
+
+Payment queues a webhook only for an enabled pix-payments subscription whose eventTypes contain * or pix_payment.received. Without one, payment and
+its event still persist. Registering a subscription later does not backfill events. Explicit scheduling on a paid charge delivers its saved event to
+the current matching subscription, with the original eventId and payload. A different reuseEventId is refused. Retry uses the job's saved target and
+the current tenant signing secret. A delivery failure leaves the payment completed. The event audit redacts payer details.
+
+POST /autra/pix-banking/pay supports request scenarios, including an error before payment and a disrupted response after commit. A caller can retry
+payment or read the charge to recover its state. Webhook delivery scenarios support drop, delay and duplicate without another credit.
 
 ## Pix Banking Webhook Subscription
 
@@ -206,17 +233,17 @@ across POST and GET.
 The [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-domain) and
 [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) were checked on 2026-12-03.
 
-| Request field | Behavior |
-|---------------|----------|
-| `url` | required HTTPS URL with a host and no user information |
-| `secret` | optional, at least 32 characters. Replaces the shared tenant secret |
-| `eventTypes` | optional string array, defaults to `["*"]`. Empty lists and duplicates are accepted |
-| `enabled` | optional boolean, defaults to `true` |
-| `auth` | omitted or `{"type":"NONE"}` |
+| Request field | Behavior                                                                            |
+|---------------|-------------------------------------------------------------------------------------|
+| `url`         | required HTTPS URL with a host and no user information                              |
+| `secret`      | optional, at least 32 characters. Replaces the shared tenant secret                 |
+| `eventTypes`  | optional string array, defaults to `["*"]`. Empty lists and duplicates are accepted |
+| `enabled`     | optional boolean, defaults to `true`                                                |
+| `auth`        | omitted or `{"type":"NONE"}`                                                        |
 
 Supported filters are `*`, `pix_payment.completed`, `pix_payment.failed`, `pix_payment.rejected`, `pix_payment.error`,
 `pix_payment.received` and `pix_reversal.completed`. The last two follow the inbound flow supplied for this simulator, the PUT schema lists only
-outbound payment events. Banking event delivery is not implemented yet.
+outbound payment events. Incoming Banking payment delivery uses the subscription described below.
 
 The `200` response contains `id`, `tenantId`, `domain`, `url`, `secret`, `eventTypes`, `enabled`, `auth`, `createdAt`, `updatedAt` and
 `_secretShownOnce: true`. Repeated PUT replaces the subscription, retaining `id` and `createdAt`. Timestamps use the run clock at microsecond precision.

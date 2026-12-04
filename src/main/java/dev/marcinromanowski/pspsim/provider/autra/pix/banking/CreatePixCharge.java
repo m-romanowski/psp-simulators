@@ -158,7 +158,8 @@ final class CreatePixCharge {
               qr,
               fingerprint,
               "",
-              context.origin());
+              context.origin(),
+              null);
       AutraBody response = AutraBody.of(200, charge.jsonAt(created));
       PixCharge stored = charge.withOriginalResponse(response.text());
       if (charges.insert(stored)) {

@@ -6,6 +6,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
+import dev.marcinromanowski.pspsim.kernel.fault.RenderedResponse;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -16,6 +17,7 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -117,5 +119,54 @@ class AutraApiExecutionTest {
             });
     assertThat(audit.all().getLast().sanitizedBody()).isEqualTo(refusal.fields());
     assertThat(audit.all().getLast().refusal()).isEqualTo(AutraRefusals.theCredentialWasRefused());
+  }
+
+  @Test
+  void payer_delivery_audits_the_operation_and_serves_the_rendered_page() {
+    var result =
+        AutraOperationResult.succeeded(
+            "banking-charge",
+            AutraBody.of(
+                200,
+                AutraJson.object(
+                    Map.of(
+                        "status",
+                        AutraJson.text("COMPLETED"),
+                        "qrCode",
+                        AutraJson.text("synthetic-qr")))));
+    byte[] page = "payer page".getBytes(StandardCharsets.UTF_8);
+    var response =
+        execution.payer(
+            AutraWire.call("/autra/pix-banking/pay", Map.of(), ""),
+            RUN,
+            ACCOUNT,
+            () -> {
+              assertThat(audit.all())
+                  .extracting(AuditRecord::direction)
+                  .containsExactly(AuditDirection.INBOUND_REQUEST);
+              return result;
+            },
+            completed -> {
+              assertThat(completed).isSameAs(result);
+              return new RenderedResponse(200, "text/html; charset=utf-8", page);
+            });
+    assertThat(response.testRunId()).isEqualTo(RUN);
+    assertThat(response.providerObjectId()).isEqualTo("banking-charge");
+    assertThat(response.httpStatus()).isEqualTo(200);
+    assertThat(response.contentType()).isEqualTo("text/html; charset=utf-8");
+    assertThat(response.body()).isEqualTo(page);
+    assertThat(response.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(audit.all())
+        .hasSize(2)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.accountId()).isEqualTo(ACCOUNT);
+              assertThat(row.createdAt()).isEqualTo(NOW);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+              assertThat(row.path()).isEqualTo("/autra/pix-banking/pay");
+            });
+    assertThat(audit.all().getLast().sanitizedBody())
+        .containsEntry("qrCode", List.of("[redacted]"));
   }
 }

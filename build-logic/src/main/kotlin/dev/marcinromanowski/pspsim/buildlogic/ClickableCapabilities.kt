@@ -7,6 +7,11 @@ object ClickableCapabilities {
     val screensThatOfferAControlCapability =
         listOf(
             Triple(
+                "GET " + controlRoutePrefix + "/accounts/{accountId}/balance",
+                "GET /ui/x/{provider}/{screen}",
+                "dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider#accountBalance",
+            ),
+            Triple(
                 "GET " + controlRoutePrefix + "/address",
                 "GET /ui/pairing",
                 "dev.marcinromanowski.pspsim.kernel.spi.ProviderPairing#providerBaseUrlWithin",

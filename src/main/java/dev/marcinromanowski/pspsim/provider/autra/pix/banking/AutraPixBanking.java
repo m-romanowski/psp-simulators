@@ -1,22 +1,34 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
+import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.FailureCodes;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOffer;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedPageContract;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
+import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.PlacedProviderObject;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
+import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.UnknownProviderObjectException;
+import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
@@ -40,6 +52,8 @@ public final class AutraPixBanking {
   public static final String PAYER_PATH = "/autra/pix-banking/pay";
   private static final int KEY_ATTEMPTS = 5;
 
+  private final PixReceipts receipts;
+  private final ReceivePixCharge receive;
   private final PixCharges charges;
   private final PixChargePage payerPage;
   private final PixChargeScenarios scenarios;
@@ -62,7 +76,11 @@ public final class AutraPixBanking {
       KeyedExchangeLog log,
       String publicBaseUrl,
       PixChargePage payerPage,
-      ScenarioEngine scenarios) {
+      ScenarioEngine scenarios,
+      PixReceipts receipts,
+      WebhookDispatcher dispatcher) {
+    this.receipts = receipts;
+    this.receive = new ReceivePixCharge(receipts, subscriptions, dispatcher, ids);
     this.charges = charges;
     this.payerPage = payerPage;
     this.scenarios = new PixChargeScenarios(scenarios, log);
@@ -239,6 +257,136 @@ public final class AutraPixBanking {
                     .orElseGet(BankingAnswers::noAccount)));
   }
 
+  public static HostedPageContract.AnObjectItKeepsWaiting payerObject() {
+    return new HostedPageContract.AnObjectItKeepsWaiting("a Pix Banking charge", false);
+  }
+
+  public HostedCompletionOffer hostedCompletion(TestRunId run, String address, Instant now) {
+    return PixChargeAddress.decoded(address)
+        .flatMap(decoded -> charges.at(run, decoded))
+        .map(charge -> ReceivePixCharge.offer(charge, now))
+        .orElseGet(
+            () ->
+                new HostedCompletionOffer.NotOffered(
+                    ReceivePixCharge.PROVIDER,
+                    "This run holds no Pix Banking charge under that control address."));
+  }
+
+  public HostedCompletionOutcome complete(HostedCompletionRequest request, Instant now) {
+    return units.keepingOnly(
+        HostedCompletionOutcome.Completed.class::isInstance,
+        () ->
+            PixChargeAddress.decoded(request.providerObjectId())
+                .flatMap(
+                    address ->
+                        accounts
+                            .lock(request.testRunId(), address.owner())
+                            .filter(account -> account.accountUuid().equals(address.account()))
+                            .flatMap(
+                                account ->
+                                    charges
+                                        .at(request.testRunId(), address)
+                                        .map(
+                                            charge ->
+                                                receive.complete(request, charge, account, now))))
+                .orElseGet(HostedCompletionOutcome.NoSuchObject::new));
+  }
+
+  public AutraOperationResult pay(AutraApiCall call, TestRunId run, String value, Instant now) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            PixChargeAddress.decoded(value)
+                .flatMap(
+                    address ->
+                        accounts
+                            .lock(run, address.owner())
+                            .filter(account -> account.accountUuid().equals(address.account()))
+                            .flatMap(
+                                account ->
+                                    charges
+                                        .at(run, address)
+                                        .map(
+                                            charge -> {
+                                              if (charge.receipt() == null
+                                                  && !charge.payableAt(now)) {
+                                                return BankingAnswers.chargeRefused(
+                                                    409,
+                                                    "CHARGE_EXPIRED",
+                                                    ReceivePixCharge.EXPIRED,
+                                                    RefusalSubject.theObject(value));
+                                              }
+                                              var context =
+                                                  new AutraCallContext(
+                                                      run,
+                                                      address.owner(),
+                                                      now,
+                                                      ObjectOrigin.PROVIDER_API);
+                                              return scenarios.decide(
+                                                  call,
+                                                  context,
+                                                  address.account(),
+                                                  charge.txId(),
+                                                  charge.amount(),
+                                                  value,
+                                                  PixBankingDeclarations.PAY,
+                                                  () -> {
+                                                    receive.complete(
+                                                        new HostedCompletionRequest(
+                                                            run,
+                                                            value,
+                                                            PayerOutcome.PAID,
+                                                            null,
+                                                            ObjectOrigin.PROVIDER_API),
+                                                        charge,
+                                                        account,
+                                                        now);
+                                                    return AutraOperationResult.succeeded(
+                                                        value,
+                                                        AutraBody.of(
+                                                            200,
+                                                            charges
+                                                                .at(run, address)
+                                                                .orElseThrow()
+                                                                .jsonAt(now)));
+                                                  });
+                                            })))
+                .orElseGet(BankingAnswers::noCharge));
+  }
+
+  public List<ScheduledWebhook> schedule(WebhookScheduleRequest request) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            PixChargeAddress.decoded(request.providerObjectId())
+                .flatMap(
+                    address ->
+                        accounts
+                            .lock(request.testRunId(), address.owner())
+                            .filter(account -> account.accountUuid().equals(address.account()))
+                            .flatMap(account -> charges.at(request.testRunId(), address)))
+                .map(charge -> receive.schedule(request, charge))
+                .orElseThrow(
+                    () ->
+                        new UnknownProviderObjectException(
+                            "This run holds no Pix Banking charge under that control address.")));
+  }
+
+  public Optional<AccountBalance> balance(TestRunId run, String accountId) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            accounts
+                .lock(run, accountId)
+                .map(
+                    account ->
+                        new AccountBalance(
+                            accountId,
+                            account.accountUuid(),
+                            "BRL",
+                            receipts.balance(run, accountId, account.accountUuid()))));
+  }
+
   public String missingPayerPage() {
     return payerPage.missing();
   }
@@ -251,6 +399,10 @@ public final class AutraPixBanking {
     return PixChargeAddress.decoded(address)
         .flatMap(decoded -> charges.at(run, decoded))
         .map(charge -> payerPage.rendered(charge, now));
+  }
+
+  public String ownerOf(String value) {
+    return PixChargeAddress.decoded(value).map(PixChargeAddress::owner).orElse("");
   }
 
   public static boolean ownsAddress(String value) {
@@ -297,10 +449,10 @@ public final class AutraPixBanking {
   }
 
   public int clear(TestRunId run) {
-    return keys.clear(run) + subscriptions.clear(run) + charges.clear(run);
+    return receipts.clear(run) + keys.clear(run) + subscriptions.clear(run) + charges.clear(run);
   }
 
   public int clearAll() {
-    return keys.clearAll() + subscriptions.clearAll() + charges.clearAll();
+    return receipts.clearAll() + keys.clearAll() + subscriptions.clearAll() + charges.clearAll();
   }
 }

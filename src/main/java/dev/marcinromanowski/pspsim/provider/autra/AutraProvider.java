@@ -20,6 +20,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckJson;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountProperty;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
@@ -569,11 +570,15 @@ final class AutraProvider implements SimulatorProvider {
     return new HostedPageContract.ObjectsAPayerFinishes(
         List.of(
             new HostedPageContract.AnObjectItKeepsWaiting("a card session", true),
-            AutraPixCheckout.payerObject()));
+            AutraPixCheckout.payerObject(),
+            AutraPixBanking.payerObject()));
   }
 
   @Override
   public HostedCompletionOffer hostedCompletion(TestRunId testRunId, String providerObjectId) {
+    if (AutraPixBanking.ownsAddress(providerObjectId)) {
+      return pixBanking.hostedCompletion(testRunId, providerObjectId, clock.now(testRunId));
+    }
     Instant now = clock.now(testRunId);
     Optional<AutraCardSession> session = cardSessions.findById(testRunId, providerObjectId);
     return session.isPresent()
@@ -583,6 +588,9 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public HostedCompletionOutcome complete(HostedCompletionRequest request) {
+    if (AutraPixBanking.ownsAddress(request.providerObjectId())) {
+      return pixBanking.complete(request, clock.now(request.testRunId()));
+    }
     TestRunId testRunId = request.testRunId();
     Instant now = clock.now(testRunId);
     Optional<AutraCardSession> session =
@@ -680,12 +688,20 @@ final class AutraProvider implements SimulatorProvider {
   }
 
   @Override
+  public Optional<AccountBalance> accountBalance(TestRunId testRunId, String accountId) {
+    return pixBanking.balance(testRunId, accountId);
+  }
+
+  @Override
   public Optional<DisclosedAccount> disclosureOf(TestRunId testRunId, String accountId) {
     return merchants.find(testRunId, accountId).map(AutraMerchant::disclosure);
   }
 
   @Override
   public List<ScheduledWebhook> schedule(WebhookScheduleRequest request) {
+    if (AutraPixBanking.ownsAddress(request.providerObjectId())) {
+      return pixBanking.schedule(request);
+    }
     return pixCheckout.schedule(request, clock.now(request.testRunId()));
   }
 

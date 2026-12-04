@@ -1576,6 +1576,28 @@ class SimulatorControlController {
     };
   }
 
+  @GetMapping("/accounts/{accountId}/balance")
+  ResponseEntity<Object> accountBalance(
+      @PathVariable String provider,
+      @PathVariable String accountId,
+      @RequestParam(required = false) @Nullable String testRunId) {
+    Optional<SimulatorProvider> module = providers.find(provider);
+    if (module.isEmpty()) {
+      return notFound();
+    }
+    TestRunId run;
+    try {
+      run = TestRunId.declaredOr(testRunId, defaultTestRun);
+    } catch (IllegalArgumentException rejected) {
+      return badRequest(rejected);
+    }
+    return module
+        .get()
+        .accountBalance(run, accountId)
+        .<ResponseEntity<Object>>map(ResponseEntity::ok)
+        .orElseGet(() -> notFound("This run has no modeled balance for that account."));
+  }
+
   @PostMapping("/hosted/{providerObjectId}/complete")
   ResponseEntity<Object> completeHostedPage(
       @PathVariable String provider,

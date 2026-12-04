@@ -4,8 +4,10 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,6 +15,11 @@ import org.thymeleaf.spring6.SpringTemplateEngine;
 
 @Configuration(proxyBeanMethods = false)
 class PixBankingConfiguration {
+  @Bean
+  PixReceipts autraBankingPixReceipts(JdbcClient jdbc) {
+    return new JdbcPixReceipts(jdbc);
+  }
+
   @Bean
   PixCharges autraBankingPixCharges(JdbcClient jdbc) {
     return new JdbcPixCharges(jdbc);
@@ -40,7 +47,10 @@ class PixBankingConfiguration {
       @Qualifier("autraKeyedExchangeLog") KeyedExchangeLog log,
       @Value("${simulator.public-base-url}") String publicBaseUrl,
       SpringTemplateEngine templates,
-      ScenarioEngine scenarios) {
+      ApplicationContext application,
+      ScenarioEngine scenarios,
+      PixReceipts receipts,
+      WebhookDispatcher dispatcher) {
     return new AutraPixBanking(
         accounts,
         keys,
@@ -51,7 +61,9 @@ class PixBankingConfiguration {
         charges,
         log,
         publicBaseUrl,
-        new PixChargePage(templates),
-        scenarios);
+        new PixChargePage(templates, application),
+        scenarios,
+        receipts,
+        dispatcher);
   }
 }

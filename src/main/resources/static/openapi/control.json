@@ -11,6 +11,66 @@
     }
   ],
   "paths": {
+    "/__simulator/{provider}/accounts/{accountId}/balance": {
+      "get": {
+        "operationId": "accountBalance",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "testRunId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "the body this route answers on success, generated from dev.marcinromanowski.pspsim.kernel.spi.AccountBalance as this build compiled it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountBalance"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "every refusal of this API carries a message, and a refusal naming the properties it refused carries those too",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ControlError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ControlRefusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/__simulator/{provider}/address": {
       "get": {
         "operationId": "address",
@@ -2507,6 +2567,30 @@
         "required": [
           "value",
           "whatItMeans"
+        ],
+        "additionalProperties": false
+      },
+      "AccountBalance": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "accountReference": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "accountId",
+          "accountReference",
+          "currency",
+          "balance"
         ],
         "additionalProperties": false
       },

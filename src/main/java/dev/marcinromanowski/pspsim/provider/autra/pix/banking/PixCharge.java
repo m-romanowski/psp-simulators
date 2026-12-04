@@ -4,6 +4,8 @@ import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
+import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
+import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedSessionFacts;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectIdentity;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
@@ -13,7 +15,9 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 record PixCharge(
     TestRunId run,
@@ -27,7 +31,8 @@ record PixCharge(
     String qrCode,
     String fingerprint,
     String originalResponse,
-    ObjectOrigin origin) {
+    ObjectOrigin origin,
+    @Nullable PixReceipt receipt) {
   private static final ProviderObjectKind KIND =
       new ProviderObjectKind(
           "a Pix Banking charge",
@@ -46,11 +51,33 @@ record PixCharge(
         qrCode,
         fingerprint,
         response,
-        origin);
+        origin,
+        receipt);
   }
 
   String statusAt(Instant now) {
-    return now.isBefore(expiresAt) ? "ACTIVE" : "EXPIRED";
+    return receipt != null ? "COMPLETED" : now.isBefore(expiresAt) ? "ACTIVE" : "EXPIRED";
+  }
+
+  PixCharge received(PixReceipt payment) {
+    return new PixCharge(
+        run,
+        address,
+        txId,
+        pixKey,
+        amount,
+        expirationSeconds,
+        createdAt,
+        expiresAt,
+        qrCode,
+        fingerprint,
+        originalResponse,
+        origin,
+        payment);
+  }
+
+  boolean payableAt(Instant now) {
+    return receipt == null && now.isBefore(expiresAt);
   }
 
   AutraJson.JsonObject jsonAt(Instant now) {
@@ -79,6 +106,11 @@ record PixCharge(
     related.put("chargeId", address.id());
     related.put("txId", txId);
     related.put("expiresAt", expiresAt.toString());
+    if (receipt != null) {
+      related.put("endToEnd", receipt.endToEnd());
+      related.put("paidAt", receipt.paidAt().toString());
+      related.put("eventId", receipt.eventId());
+    }
     return related;
   }
 
@@ -87,16 +119,36 @@ record PixCharge(
         ProviderObjectIdentity.of(address.encoded()),
         KIND,
         statusAt(now),
-        now.isBefore(expiresAt) ? NormalizedStatus.PROCESSING : NormalizedStatus.FAILED,
+        receipt != null
+            ? NormalizedStatus.SUCCEEDED
+            : now.isBefore(expiresAt) ? NormalizedStatus.PROCESSING : NormalizedStatus.FAILED,
         Amount.of(amount.toString()),
         "BRL",
-        Ledger.empty(),
+        receipt == null
+            ? Ledger.empty()
+            : new Ledger(
+                List.of(
+                    new MonetaryOperation(
+                        1,
+                        OperationKind.CAPTURE,
+                        Amount.of(amount.toString()),
+                        null,
+                        null,
+                        "RECEIVED",
+                        NormalizedStatus.SUCCEEDED,
+                        receipt.paidAt()))),
         false,
         false,
         false,
         relatedObjects(),
         origin,
-        now.isBefore(expiresAt) ? createdAt : expiresAt,
-        new HostedSessionFacts.NotAnObjectAPayerFinishes());
+        receipt != null ? receipt.paidAt() : now.isBefore(expiresAt) ? createdAt : expiresAt,
+        new HostedSessionFacts.AnObjectAPayerFinishes(
+            address.owner(),
+            new HostedSessionFacts.Party.NoPartyThisProviderPublishes(
+                "A Pix Banking charge does not collect payer identity before payment."),
+            PixBankingDeclarations.CREATE,
+            createdAt,
+            new HostedSessionFacts.Deadline.ItExpiresAt(expiresAt)));
   }
 }

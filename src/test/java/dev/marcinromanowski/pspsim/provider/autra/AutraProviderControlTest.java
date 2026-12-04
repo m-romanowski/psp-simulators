@@ -40,6 +40,7 @@ import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractExpectation;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.AnsweredRow;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
@@ -63,6 +64,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PairingSetting;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.PayerSteps;
 import dev.marcinromanowski.pspsim.kernel.spi.PersonaFixture;
 import dev.marcinromanowski.pspsim.kernel.spi.PlacedProviderObject;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetExpansion;
@@ -115,6 +117,7 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import dev.marcinromanowski.pspsim.ui.APresetReadsBackInWords;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -292,6 +295,31 @@ class AutraProviderControlTest {
     when(pixBanking.placeOf(RUN, address)).thenReturn(Optional.of(cursor));
     assertThat(provider.objects(new ProviderObjectQuery(RUN, address, 2)))
         .isInstanceOf(ProviderObjectPage.Listed.class);
+  }
+
+  @Test
+  void banking_completion_balance_and_delivery_route_through_the_banking_facade() {
+    String address = "pix-banking:charge:b3duZXI:YmFuaw:bmF0aXZl";
+    var offer =
+        new HostedCompletionOffer.NotOffered(AutraIdentity.AUTRA, "This charge has expired.");
+    when(pixBanking.hostedCompletion(RUN, address, NOW)).thenReturn(offer);
+    assertThat(provider.hostedCompletion(RUN, address)).isSameAs(offer);
+    var request =
+        new HostedCompletionRequest(RUN, address, PayerOutcome.PAID, null, ObjectOrigin.UI);
+    var completed =
+        new HostedCompletionOutcome.Completed(address, null, PayerOutcome.PAID, List.of("job"));
+    when(pixBanking.complete(request, NOW)).thenReturn(completed);
+    assertThat(provider.complete(request)).isSameAs(completed);
+    var scheduling =
+        new WebhookScheduleRequest(
+            RUN, address, "pix_payment.received", "event", Duration.ofSeconds(1), ObjectOrigin.UI);
+    var jobs = List.of(new ScheduledWebhook("job", "event"));
+    when(pixBanking.schedule(scheduling)).thenReturn(jobs);
+    assertThat(provider.schedule(scheduling)).isEqualTo(jobs);
+    var balance = new AccountBalance(ACCOUNT, "bank", "BRL", new BigDecimal("20"));
+    when(pixBanking.balance(RUN, ACCOUNT)).thenReturn(Optional.of(balance));
+    assertThat(provider.accountBalance(RUN, ACCOUNT)).contains(balance);
+    assertThat(provider.accountBalance(ANOTHER_RUN, ACCOUNT)).isEmpty();
   }
 
   @Test
@@ -1090,7 +1118,8 @@ class AutraProviderControlTest {
             AutraPixCheckout.initializeOperation().name(),
             AutraPixCheckout.origination().name(),
             AutraPixBanking.origination().name(),
-            "GET " + AutraPixBanking.CHARGE_PATH);
+            "GET " + AutraPixBanking.CHARGE_PATH,
+            "POST " + AutraPixBanking.PAYER_PATH);
     assertThat(AutraPixCheckout.operations())
         .extracting(ProviderOperation::name)
         .containsExactly("POST /v1/acquiring/pix/initialize", "POST /v1/acquiring/pix/checkout");
@@ -2678,27 +2707,70 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void declares_both_objects_a_payer_finishes_and_which_of_them_a_payer_names_a_card_on() {
+  void declares_the_three_objects_a_payer_finishes_and_which_collect_a_card() {
     assertThat(provider.hostedPages())
         .isEqualTo(
             new HostedPageContract.ObjectsAPayerFinishes(
                 List.of(
                     new HostedPageContract.AnObjectItKeepsWaiting("a card session", true),
-                    new HostedPageContract.AnObjectItKeepsWaiting(
-                        "a Pix Checkout payment", false))));
+                    new HostedPageContract.AnObjectItKeepsWaiting("a Pix Checkout payment", false),
+                    AutraPixBanking.payerObject())));
   }
 
   @Test
-  void publishes_the_facts_of_both_objects_its_declaration_promises_and_of_no_payment_besides() {
+  void publishes_the_facts_of_the_three_objects_its_declaration_promises() {
     configure(configuration(Map.of()));
     String aPayment =
         ((OriginationOutcome.Originated) originate("500.00", null)).providerObjectId();
+
+    String banking = "pix-banking:charge:b3duZXI:YmFuaw:bmF0aXZl";
+    var state =
+        new ProviderObjectState(
+            ProviderObjectIdentity.of(banking),
+            new ProviderObjectKind("a Pix Banking charge", "An immediate Pix charge."),
+            "ACTIVE",
+            NormalizedStatus.PROCESSING,
+            Amount.of("20"),
+            "BRL",
+            Ledger.empty(),
+            false,
+            false,
+            false,
+            new LinkedHashMap<>(),
+            ObjectOrigin.PROVIDER_API,
+            NOW,
+            new HostedSessionFacts.AnObjectAPayerFinishes(
+                ACCOUNT,
+                new HostedSessionFacts.Party.NoPartyThisProviderPublishes(
+                    "A charge collects no payer identity."),
+                AutraPixBanking.origination().name(),
+                NOW,
+                new HostedSessionFacts.Deadline.ItExpiresAt(NOW.plusSeconds(60))));
+    when(pixBanking.state(RUN, banking, NOW)).thenReturn(Optional.of(state));
+    when(pixBanking.hostedCompletion(RUN, banking, NOW))
+        .thenReturn(
+            new HostedCompletionOffer.OfferedWithoutACard(
+                AutraIdentity.AUTRA,
+                "Pays with Pix.",
+                new PayerSteps(
+                    AutraIdentity.AUTRA,
+                    Map.of(PayerOutcome.PAID, "payer paid"),
+                    Map.of(
+                        PayerOutcome.DECLINED,
+                        "No declined state.",
+                        PayerOutcome.ABANDONED,
+                        "Unpaid charges expire."),
+                    "Credits one incoming Pix payment.")));
 
     assertThat(
             TheObjectsADeclarationPromises.of(
                 provider,
                 RUN,
-                List.of(originatedCardSession(null), originatedPix("99.90", null, null), aPayment)))
+                List.of(
+                    originatedCardSession(null),
+                    originatedPix("99.90", null, null),
+                    aPayment,
+                    banking)))
         .isInstanceOf(
             TheObjectsADeclarationPromises.Agreement.TheDeclarationAndTheObjectsAgree.class);
   }

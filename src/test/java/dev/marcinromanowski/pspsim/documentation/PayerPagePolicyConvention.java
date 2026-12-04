@@ -43,6 +43,10 @@ public final class PayerPagePolicyConvention {
   public static final List<AFurtherDirective> THE_FURTHER_DIRECTIVES_A_PAGE_MAY_NAME =
       List.of(
           new AFurtherDirective(
+              "dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixChargePage",
+              "form-action 'self'",
+              "The Pix Banking payer page posts payment to its own simulator origin."),
+          new AFurtherDirective(
               "dev.marcinromanowski.pspsim.provider.autra.AutraCardPage",
               "form-action 'self'",
               "its forms post to this origin and are answered with a document, never a redirect"

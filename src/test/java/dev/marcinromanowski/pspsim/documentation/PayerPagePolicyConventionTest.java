@@ -95,7 +95,7 @@ class PayerPagePolicyConventionTest {
     assertThat(read).hasSize(5);
     assertThat(read.get(0)).contains("examined the 13 that render an HTML document");
     assertThat(read.get(1)).contains("read 13 policies").contains("10 of which carry their own");
-    assertThat(read.get(2)).contains("15 directive(s) beyond that floor are registered, over 10");
+    assertThat(read.get(2)).contains("16 directive(s) beyond that floor are registered, over 11");
     assertThat(read.get(3)).contains("[autra, azericard, grow, tranzila, worldline]");
     assertThat(read.get(4)).contains(PayerPageDeclarations.THE_CLASS_THAT_OWNS_THE_DECLARATION);
   }
@@ -104,7 +104,7 @@ class PayerPagePolicyConventionTest {
   void every_directive_beyond_the_floor_is_registered_against_one_page_with_its_reason() {
     assertThat(PayerPagePolicyConvention.THE_FURTHER_DIRECTIVES_A_PAGE_MAY_NAME)
         .as("the registry is the whole of what any payer page may name beyond the floor")
-        .hasSize(15)
+        .hasSize(16)
         .allSatisfy(admitted -> assertThat(admitted.why()).isNotBlank())
         .extracting(AFurtherDirective::directive)
         .containsOnly(
@@ -119,6 +119,7 @@ class PayerPagePolicyConventionTest {
     assertThat(PayerPagePolicyConvention.thePagesThatRegisterADirective())
         .containsExactly(
             "dev.marcinromanowski.pspsim.provider.autra.AutraCardPage",
+            "dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixChargePage",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardErrorPage",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardPayerPage",
             "dev.marcinromanowski.pspsim.provider.tranzila.TranzilaChallengeAnsweredPage",

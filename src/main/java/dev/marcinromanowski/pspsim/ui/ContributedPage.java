@@ -11,6 +11,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -86,7 +87,14 @@ public final class ContributedPage {
     ARead read = theObjectsOfTheRun(chosen, module, run, now, typed);
     model.addAttribute("provider", chosen.provider());
     model.addAttribute("testRunId", run.value());
-    model.addAttribute("accounts", accounts.identitiesOf(module.id(), run));
+    List<String> configuredAccounts = accounts.identitiesOf(module.id(), run);
+    model.addAttribute("accounts", configuredAccounts);
+    model.addAttribute(
+        "accountBalances",
+        configuredAccounts.stream()
+            .map(account -> module.accountBalance(run, account))
+            .flatMap(Optional::stream)
+            .toList());
     model.addAttribute("now", now);
     model.addAttribute(A_MOMENT_IN_WORDS, new AMomentInWords(now));
     model.addAttribute("objects", read.rows());

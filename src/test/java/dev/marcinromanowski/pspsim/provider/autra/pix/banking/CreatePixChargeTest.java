@@ -25,6 +25,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderKeyMechanisms;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import java.time.Instant;
@@ -79,7 +80,9 @@ class CreatePixChargeTest {
           log,
           "https://simulator.example",
           mock(PixChargePage.class),
-          new ScenarioEngine(new InMemoryScenarioRules()));
+          new ScenarioEngine(new InMemoryScenarioRules()),
+          mock(PixReceipts.class),
+          mock(WebhookDispatcher.class));
   private final CreatePixCharge create =
       new CreatePixCharge(
           charges,

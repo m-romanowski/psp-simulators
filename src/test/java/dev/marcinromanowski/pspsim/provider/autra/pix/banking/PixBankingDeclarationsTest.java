@@ -14,7 +14,9 @@ class PixBankingDeclarationsTest {
     assertThat(AutraPixBanking.operations())
         .extracting(ProviderOperation::name)
         .containsExactly(
-            "POST /v1/banking/pix/charges/immediate", "GET /v1/banking/pix/charges/{id}");
+            "POST /v1/banking/pix/charges/immediate",
+            "GET /v1/banking/pix/charges/{id}",
+            "POST /autra/pix-banking/pay");
     assertThat(AutraPixBanking.scenarioFailureCodes()).isNotNull();
     assertThat(AutraPixBanking.scenarioFailureCodes().admits("AUTHORIZER_REJECTED")).isFalse();
   }

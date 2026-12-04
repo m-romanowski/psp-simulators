@@ -11,6 +11,14 @@
       <div th:replace="~{fragments :: refusal}"></div>
       <div th:replace="~{fragments :: done}"></div>
       <div th:replace="~{fragments :: choose}"></div>
+      <section class="panel" th:if="${accountBalances != null}">
+        <h2>Banking balances</h2>
+        <div class="body" th:each="balance : ${accountBalances}">
+          <span th:text="${balance.accountId}"></span>,
+          <span th:text="${balance.accountReference}"></span>,
+          <span th:text="${balance.balance}"></span> <span th:text="${balance.currency}"></span>
+        </div>
+      </section>
       <section class="panel" th:if="${objects != null}">
         <h2>Start a Pix Banking charge</h2>
         <div class="body">
@@ -62,6 +70,10 @@
               <dt>txId</dt><dd class="id" th:text="${row.object.relatedObjects.get('txId')}"></dd>
               <dt>Status</dt><dd class="id" th:text="${row.object.nativeStatus}"></dd>
               <dt>Amount</dt><dd><span th:text="${row.object.amount.value}"></span> BRL</dd>
+              <dt th:if="${row.object.relatedObjects.containsKey('endToEnd')}">endToEnd</dt>
+              <dd th:if="${row.object.relatedObjects.containsKey('endToEnd')}" th:text="${row.object.relatedObjects.get('endToEnd')}"></dd>
+              <dt th:if="${row.object.relatedObjects.containsKey('paidAt')}">Paid at</dt>
+              <dd th:if="${row.object.relatedObjects.containsKey('paidAt')}" th:text="${row.object.relatedObjects.get('paidAt')}"></dd>
               <dt>Expires at</dt><dd class="id" th:text="${row.object.relatedObjects.get('expiresAt')}"></dd>
             </dl>
             <a th:href="@{/ui/objects(provider=${provider},testRunId=${testRunId},providerObjectId=${row.providerObjectId})}">Inspect this charge</a>

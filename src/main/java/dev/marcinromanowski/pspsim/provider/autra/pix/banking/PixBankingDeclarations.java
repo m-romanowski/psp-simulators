@@ -21,6 +21,7 @@ import java.util.Set;
 
 final class PixBankingDeclarations {
   static final String CREATE = "POST " + AutraPixBanking.IMMEDIATE_PATH;
+  static final String PAY = "POST " + AutraPixBanking.PAYER_PATH;
   static final String GET = "GET " + AutraPixBanking.CHARGE_PATH;
   private static final String FLOW =
       "The Pix Banking charge scoped by simulator account, banking account and idempotencyKey.";
@@ -37,6 +38,15 @@ final class PixBankingDeclarations {
               StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
           new ProviderOperation(
               GET,
+              Set.of(
+                  MatchFact.MERCHANT_ID,
+                  MatchFact.PROVIDER_OBJECT_ID,
+                  MatchFact.AMOUNT,
+                  MatchFact.CURRENCY),
+              FLOW,
+              StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
+          new ProviderOperation(
+              PAY,
               Set.of(
                   MatchFact.MERCHANT_ID,
                   MatchFact.PROVIDER_OBJECT_ID,

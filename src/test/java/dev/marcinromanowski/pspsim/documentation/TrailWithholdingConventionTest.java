@@ -110,7 +110,7 @@ class TrailWithholdingConventionTest {
           "worldline hostedTokenizationUrl",
           "worldline partialRedirectUrl");
 
-  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 126;
+  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 128;
 
   private static final String A_PROVIDER_PACKAGE_OF_ITS_OWN =
       "dev.marcinromanowski.pspsim.provider.sixth";
@@ -409,14 +409,13 @@ class TrailWithholdingConventionTest {
         .contains(
             "5 of the 6 provider module(s) mint a delivery: [autra, azericard, grow, stripe,"
                 + " tranzila]")
-        .contains("withholding 13 delivered field(s)");
+        .contains("withholding 19 delivered field(s)");
     assertThat(read.get(10))
         .contains(
             "[dev.marcinromanowski.pspsim.provider.autra.AutraWebhookSigning, dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering] mint one out of a body");
     assertThat(read.get(11))
         .contains(
-            "2 module(s) deliver a body registered as holding nothing to withhold: [autra,"
-                + " azericard]")
+            "1 module(s) deliver a body registered as holding nothing to withhold: [azericard]")
         .contains("3 field(s) are recorded as delivered in the clear:")
         .contains("[autra userDocument, azericard TOKEN, azericard P_SIGN]");
   }
@@ -754,16 +753,16 @@ class TrailWithholdingConventionTest {
 
     assertThat(excused.asAnEntryOfItsOwnDeclaration())
         .as(
-            "the 39 response entries and the 13 delivered entries the declarations of this build"
+            "the 39 response entries and the 19 delivered entries the declarations of this build"
                 + " name, each excused in the initializer that stores it")
-        .isEqualTo(52);
+        .isEqualTo(58);
     assertThat(excused.asTheNameOfAnEnumConstant()).isEqualTo(258);
-    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(759);
+    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(765);
     assertThat(excused.occurrences())
         .as(
             "the denominator of this exclusion, against the %s occurrences read",
             build.constantsRead())
-        .isEqualTo(1069);
+        .isEqualTo(1081);
     assertThat(excused.theNamesOfItsOwnEnumConstantsAndRecordComponentsPublishedAnyway())
         .as(
             "what a class-wide exclusion dropped and this one reads: the names these classes name"
@@ -1119,7 +1118,7 @@ class TrailWithholdingConventionTest {
 
   private static final List<ADeliveringModule> THE_MODULES_REGISTRATIONS_ARE_WRITTEN_AGAINST =
       List.of(
-          minting("autra", List.of("a.AutraFields"), List.of()),
+          minting("autra", List.of("a.AutraFields"), List.of("counterpartyName")),
           minting("azericard", List.of("a.AzericardFields"), List.of()));
 
   private static final List<String> THE_MODULES_THAT_MINT_A_DELIVERY =
@@ -1170,7 +1169,7 @@ class TrailWithholdingConventionTest {
   private static List<ADeliveringModule> theModulesWithAzericardDeclaring(
       List<String> withheld, List<String> redactors) {
     return List.of(
-        minting("autra", List.of("a.AutraFields"), List.of()),
+        minting("autra", List.of("a.AutraFields"), List.of("counterpartyName")),
         deliveringAndCompared(
             "azericard",
             List.of("a.AzericardFields"),
@@ -1827,6 +1826,7 @@ class TrailWithholdingConventionTest {
     assertThat(TrailWithholdingConvention.theClassesThatMintADelivery(deliveries.modules()))
         .containsExactly(
             "dev.marcinromanowski.pspsim.provider.autra.AutraWebhookSigning",
+            "dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixReceivedEvent",
             "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixWebhook",
             "dev.marcinromanowski.pspsim.provider.azericard.AzericardCallback",
             "dev.marcinromanowski.pspsim.provider.grow.GrowCallback",
@@ -1849,7 +1849,7 @@ class TrailWithholdingConventionTest {
             "dev.marcinromanowski.pspsim.provider.tranzila.TranzilaFields");
     assertThat(TrailWithholdingConvention.howManyDeliveredFieldsAreWithheld(deliveries.modules()))
         .as("the second denominator: the fields these declarations name between them")
-        .isEqualTo(13);
+        .isEqualTo(19);
     assertThat(deliveries.theClassesThatKeepADeliveryRow())
         .containsExactly("dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher");
     assertThat(deliveries.theMethodsThatKeepADeliveryRow())
@@ -1895,8 +1895,13 @@ class TrailWithholdingConventionTest {
     assertThat(theDeliveryOf("stripe").theFieldsItWithholds())
         .containsExactly("data.object.client_secret");
     assertThat(theDeliveryOf("autra").theFieldsItWithholds())
-        .as("registered as a body that holds nothing this build withholds")
-        .isEmpty();
+        .containsExactlyInAnyOrder(
+            "counterpartyName",
+            "operationData.payer.name",
+            "operationData.payer.document",
+            "operationData.payer.bank",
+            "operationData.payer.branch",
+            "operationData.payer.account");
     assertThat(theDeliveryOf("tranzila").theFieldsItWithholds())
         .containsExactlyInAnyOrder(
             "TranzilaTK",
@@ -2085,12 +2090,12 @@ class TrailWithholdingConventionTest {
             TrailWithholdingConvention.theDeliveryRegistrationsNoModuleUses(
                 List.of(
                     delivering(
-                        "autra",
-                        List.of("a.AutraFields"),
+                        "azericard",
+                        List.of("a.AzericardFields"),
                         List.of(),
-                        List.of("a.AutraRendering"),
+                        List.of("a.AzericardRendering"),
                         List.of(),
-                        List.of("a.AutraRendering")))))
+                        List.of("a.AzericardRendering")))))
         .as("so the registration of a module that now only carries a body forward stands alone")
         .anySatisfy(
             offence -> assertThat(offence).contains("composes the body of no delivery at all"));
@@ -2099,7 +2104,7 @@ class TrailWithholdingConventionTest {
   @Test
   void a_module_withholding_nothing_from_a_body_it_mints_is_registered_or_refused() {
     ADeliveringModule withholdingNothing = minting("sixth", List.of("a.SixthFields"), List.of());
-    ADeliveringModule autra = minting("autra", List.of("a.AutraFields"), List.of());
+    ADeliveringModule azericard = minting("azericard", List.of("a.AzericardFields"), List.of());
 
     assertThat(TrailWithholdingConvention.theOffenceOfTheDeliveryOf(withholdingNothing))
         .singleElement()
@@ -2107,10 +2112,10 @@ class TrailWithholdingConventionTest {
         .contains("provider sixth composes the body of a delivery in [a.SixthCallback]")
         .contains("withholds no field at all")
         .contains("the registration is the decision");
-    assertThat(TrailWithholdingConvention.theOffenceOfTheDeliveryOf(autra))
-        .as("autra is registered, with the reason every field of that body is readable here")
+    assertThat(TrailWithholdingConvention.theOffenceOfTheDeliveryOf(azericard))
+        .as("azericard is registered, with the reason every field of that body is readable here")
         .isEmpty();
-    assertThat(TrailWithholdingConvention.registeredAsDeliveringNothingToWithhold("autra"))
+    assertThat(TrailWithholdingConvention.registeredAsDeliveringNothingToWithhold("azericard"))
         .isTrue();
     assertThat(TrailWithholdingConvention.registeredAsDeliveringNothingToWithhold("grow"))
         .isFalse();
@@ -2139,20 +2144,21 @@ class TrailWithholdingConventionTest {
   void a_registration_of_a_module_that_now_withholds_a_delivered_field_stands_for_no_decision() {
     assertThat(
             TrailWithholdingConvention.theDeliveryRegistrationsNoModuleUses(
-                List.of(minting("autra", List.of("a.AutraFields"), List.of("userDocument")))))
+                List.of(
+                    minting("azericard", List.of("a.AzericardFields"), List.of("userDocument")))))
         .anySatisfy(
             offence ->
                 assertThat(offence)
                     .contains(
-                        "provider autra is registered as delivering a body that holds nothing to"
+                        "provider azericard is registered as delivering a body that holds nothing to"
                             + " withhold")
                     .contains("stands for a decision nobody is making"));
     assertThat(
             TrailWithholdingConvention.theDeliveryRegistrationsNoModuleUses(
                 List.of(
                     delivering(
-                        "autra",
-                        List.of("a.AutraFields"),
+                        "azericard",
+                        List.of("a.AzericardFields"),
                         List.of(),
                         List.of(),
                         List.of(),
@@ -2164,7 +2170,7 @@ class TrailWithholdingConventionTest {
             TrailWithholdingConvention.theDeliveryRegistrationsNoModuleUses(
                 THE_MODULES_REGISTRATIONS_ARE_WRITTEN_AGAINST))
         .as(
-            "the registered case: both modules every registration is written against, each"
+            "the registered case: the module the remaining registration is written against,"
                 + " delivering and withholding what its registration says")
         .isEmpty();
   }
@@ -2227,10 +2233,10 @@ class TrailWithholdingConventionTest {
         .extracting(AFieldDeliveredInTheClear::named)
         .containsExactly("userDocument", "TOKEN", "P_SIGN");
     assertThat(TrailWithholdingConvention.THE_DELIVERIES_WHOSE_BODY_HOLDS_NOTHING_TO_WITHHOLD)
-        .hasSize(2)
+        .hasSize(1)
         .allSatisfy(registered -> assertThat(registered.why()).isNotBlank())
         .extracting(ADeliveryWithNothingToWithhold::provider)
-        .containsExactly("autra", "azericard");
+        .containsExactly("azericard");
   }
 
   @Test

@@ -6,6 +6,8 @@ object ControlApi {
 
     val openApiControlAnswers =
         mapOf(
+            "GET " + controlRoutePrefix + "/accounts/{accountId}/balance" to
+                ("OBJECT" to "dev.marcinromanowski.pspsim.kernel.spi.AccountBalance"),
             "POST " + controlRoutePrefix + "/reset" to
                 ("OBJECT" to "dev.marcinromanowski.pspsim.control.ControlPayloads\$ResetResponse"),
             "PUT " + controlRoutePrefix + "/config" to

@@ -116,18 +116,6 @@ public final class TrailWithholdingConvention {
       THE_DELIVERIES_WHOSE_BODY_HOLDS_NOTHING_TO_WITHHOLD =
           List.of(
               new ADeliveryWithNothingToWithhold(
-                  "autra",
-                  "the Pix event provider autra publishes carries no field this build withholds in"
-                      + " any direction: an event id and type, the moment it occurred, the Pix id"
-                      + " and order id, the operation's subject and product type, the slug and"
-                      + " muid of a financial transaction, the payoutId a payout keys that same"
-                      + " slug under, a status, an amount, a currency and a settlement date, and"
-                      + " userDocument,"
-                      + " which is recorded below as delivered in the clear. The response"
-                      + " direction of this module withholds a transactional token, two spellings"
-                      + " of an access token and the address of the hosted card page, and this"
-                      + " body carries none of the four"),
-              new ADeliveryWithNothingToWithhold(
                   "azericard",
                   "the callback azericard posts to a merchant's own endpoint carries the amount,"
                       + " the currency, the ORDER, the ACTION and RC the gateway answered, the"

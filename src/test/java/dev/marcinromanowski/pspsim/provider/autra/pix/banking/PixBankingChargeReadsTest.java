@@ -1,6 +1,9 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,18 +14,31 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOffer;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
+import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
+import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.UnknownProviderObjectException;
+import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
+import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDelivery;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.ui.ATemplateReadsOnlyItsModel;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticApplicationContext;
 import org.thymeleaf.spring6.SpringTemplateEngine;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
@@ -43,23 +59,30 @@ class PixBankingChargeReadsTest {
           "https://simulator.example/qr",
           "fp",
           "{}",
-          ObjectOrigin.PROVIDER_API);
+          ObjectOrigin.PROVIDER_API,
+          null);
   private final PixBankingAccounts accounts = mock(PixBankingAccounts.class);
   private final PixCharges charges = mock(PixCharges.class);
+  private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
+  private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);
+  private final PixReceipts receipts = mock(PixReceipts.class);
+  private final IdGenerator ids = mock(IdGenerator.class);
   private final RecordedUnitsOfWork units = new RecordedUnitsOfWork();
   private final AutraPixBanking banking =
       new AutraPixBanking(
           accounts,
           mock(PixKeys.class),
-          mock(PixSubscriptions.class),
+          subscriptions,
           mock(PixBankingSecrets.class),
-          mock(IdGenerator.class),
+          ids,
           units,
           charges,
           mock(KeyedExchangeLog.class),
           "https://simulator.example",
-          new PixChargePage(payerTemplates()),
-          new ScenarioEngine(new InMemoryScenarioRules()));
+          new PixChargePage(payerTemplates(), new StaticApplicationContext()),
+          new ScenarioEngine(new InMemoryScenarioRules()),
+          receipts,
+          dispatcher);
 
   @Test
   void creation_without_a_banking_identity_refuses_without_entering_the_operation() {
@@ -189,7 +212,8 @@ class PixBankingChargeReadsTest {
             CHARGE.qrCode(),
             CHARGE.fingerprint(),
             CHARGE.originalResponse(),
-            CHARGE.origin());
+            CHARGE.origin(),
+            null);
     when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(charge));
     assertThat(banking.payerPage(RUN, ADDRESS.encoded(), NOW))
         .get()
@@ -209,12 +233,168 @@ class PixBankingChargeReadsTest {
     assertThat(banking.clearAll()).isEqualTo(3);
   }
 
+  @Test
+  void balance_uses_the_locked_banking_identity_and_reset_clears_the_account_state() {
+    assertThat(banking.balance(RUN, "owner")).isEmpty();
+    when(accounts.lock(RUN, "owner"))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
+    when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("7.50"));
+    assertThat(banking.balance(RUN, "owner"))
+        .get()
+        .satisfies(
+            balance -> {
+              assertThat(balance.accountId()).isEqualTo("owner");
+              assertThat(balance.accountReference()).isEqualTo("bank");
+              assertThat(balance.currency()).isEqualTo("BRL");
+              assertThat(balance.balance()).isEqualByComparingTo("7.50");
+            });
+    assertThat(units.endings())
+        .containsExactly(RecordedUnitsOfWork.Ending.KEPT, RecordedUnitsOfWork.Ending.KEPT);
+    when(receipts.clear(RUN)).thenReturn(2);
+    when(receipts.clearAll()).thenReturn(3);
+    assertThat(banking.clear(RUN)).isEqualTo(2);
+    assertThat(banking.clearAll()).isEqualTo(3);
+    assertThat(AutraPixBanking.payerObject().asThisProviderNamesIt())
+        .isEqualTo("a Pix Banking charge");
+    assertThat(AutraPixBanking.payerObject().aPayerNamesACardOnIt()).isFalse();
+  }
+
+  @Test
+  void completion_checks_the_entire_address_and_bank_identity_under_the_account_lock() {
+    var request =
+        new HostedCompletionRequest(
+            RUN, ADDRESS.encoded(), PayerOutcome.PAID, null, ObjectOrigin.UI);
+    assertThat(banking.complete(request, NOW))
+        .isInstanceOf(HostedCompletionOutcome.NoSuchObject.class);
+    when(accounts.lock(RUN, "owner"))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account("other", "tenant")));
+    assertThat(banking.complete(request, NOW))
+        .isInstanceOf(HostedCompletionOutcome.NoSuchObject.class);
+    when(accounts.lock(RUN, "owner"))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
+    when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
+    assertThat(banking.hostedCompletion(RUN, ADDRESS.encoded(), NOW))
+        .isInstanceOf(HostedCompletionOffer.OfferedWithoutACard.class);
+    assertThat(banking.hostedCompletion(RUN, "native", NOW))
+        .isInstanceOf(HostedCompletionOffer.NotOffered.class);
+    assertThat(banking.ownerOf(ADDRESS.encoded())).isEqualTo("owner");
+    assertThat(banking.ownerOf("native")).isEmpty();
+    assertThat(banking.complete(request, NOW.plusSeconds(60)))
+        .isInstanceOf(HostedCompletionOutcome.RefusedByTheProvider.class);
+    assertThat(units.endings()).containsOnly(RecordedUnitsOfWork.Ending.DISCARDED);
+    assertThatThrownBy(
+            () ->
+                banking.schedule(
+                    new WebhookScheduleRequest(RUN, "missing", null, null, null, ObjectOrigin.UI)))
+        .isInstanceOf(UnknownProviderObjectException.class);
+    assertThatThrownBy(
+            () ->
+                banking.schedule(
+                    new WebhookScheduleRequest(
+                        RUN, ADDRESS.encoded(), null, null, null, ObjectOrigin.UI)))
+        .isInstanceOf(WebhookNotSchedulableException.class);
+  }
+
+  @Test
+  void payer_post_and_shared_completion_use_one_received_payment() {
+    when(accounts.lock(RUN, "owner"))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
+    when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
+    when(ids.hex(20)).thenReturn("0".repeat(20));
+    when(ids.hex(11)).thenReturn("1".repeat(11));
+    doAnswer(
+            invocation -> {
+              when(charges.at(RUN, ADDRESS))
+                  .thenReturn(Optional.of(CHARGE.received(invocation.getArgument(1))));
+              return null;
+            })
+        .when(receipts)
+        .record(any(), any(), any());
+    var call = AutraApiCall.of("POST", AutraPixBanking.PAYER_PATH, Map.of(), Map.of(), "");
+    assertThat(banking.pay(call, RUN, "native", NOW).body().httpStatus()).isEqualTo(404);
+    assertThat(banking.pay(call, RUN, ADDRESS.encoded(), NOW.plusSeconds(60)).body().text())
+        .contains("CHARGE_EXPIRED");
+    assertThat(banking.pay(call, RUN, ADDRESS.encoded(), NOW).body().fields())
+        .containsEntry("status", List.of("COMPLETED"));
+    assertThat(banking.pay(call, RUN, ADDRESS.encoded(), NOW.plusSeconds(60)).body().fields())
+        .containsEntry("status", List.of("COMPLETED"));
+    assertThat(
+            banking.complete(
+                new HostedCompletionRequest(
+                    RUN, ADDRESS.encoded(), PayerOutcome.PAID, null, ObjectOrigin.CONTROL_API),
+                NOW))
+        .isEqualTo(
+            new HostedCompletionOutcome.Completed(
+                ADDRESS.encoded(), null, PayerOutcome.PAID, List.of()));
+    assertThat(units.endings()).containsOnly(RecordedUnitsOfWork.Ending.KEPT);
+  }
+
+  @Test
+  void explicit_schedule_commits_a_new_delivery_of_the_saved_received_event() {
+    when(accounts.lock(RUN, "owner"))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
+    when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
+    var receipt =
+        new PixReceipt(
+            "end",
+            NOW,
+            "event",
+            "tenant",
+            AutraJson.object(Map.of("name", AutraJson.text("Payer"))),
+            ObjectOrigin.UI);
+    when(receipts.event(RUN, ADDRESS))
+        .thenReturn(Optional.of(PixReceivedEvent.of(CHARGE, receipt)));
+    when(subscriptions.find(RUN, "owner"))
+        .thenReturn(
+            Optional.of(
+                new PixSubscription(
+                    "sub",
+                    "tenant",
+                    "https://merchant.example/callback",
+                    List.of("*"),
+                    true,
+                    NOW,
+                    NOW)));
+    var job = mock(WebhookDelivery.class);
+    when(job.deliveryId()).thenReturn("job");
+    when(job.eventId()).thenReturn("event");
+    when(dispatcher.schedule(any())).thenReturn(List.of(job));
+    assertThat(
+            banking.schedule(
+                new WebhookScheduleRequest(
+                    RUN, ADDRESS.encoded(), null, "event", null, ObjectOrigin.UI)))
+        .containsExactly(new ScheduledWebhook("job", "event"));
+    assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.KEPT);
+  }
+
+  @Test
+  void a_charge_is_not_completed_paid_or_delivered_under_a_different_locked_bank_identity() {
+    when(accounts.lock(RUN, "owner"))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account("different-bank", "tenant")));
+    when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
+    assertThat(
+            banking.complete(
+                new HostedCompletionRequest(
+                    RUN, ADDRESS.encoded(), PayerOutcome.PAID, null, ObjectOrigin.UI),
+                NOW))
+        .isInstanceOf(HostedCompletionOutcome.NoSuchObject.class);
+    var call = AutraApiCall.of("POST", AutraPixBanking.PAYER_PATH, Map.of(), Map.of(), "");
+    assertThat(banking.pay(call, RUN, ADDRESS.encoded(), NOW).body().httpStatus()).isEqualTo(404);
+    assertThatThrownBy(
+            () ->
+                banking.schedule(
+                    new WebhookScheduleRequest(
+                        RUN, ADDRESS.encoded(), null, null, null, ObjectOrigin.UI)))
+        .isInstanceOf(UnknownProviderObjectException.class);
+  }
+
   private static SpringTemplateEngine payerTemplates() {
     var resolver = new ClassLoaderTemplateResolver();
     resolver.setPrefix("templates/");
     resolver.setCharacterEncoding("UTF-8");
     var engine = new SpringTemplateEngine();
     engine.setTemplateResolver(resolver);
+    engine.setDialect(ATemplateReadsOnlyItsModel.asTheDialectOfTheEngine());
     return engine;
   }
 }

@@ -206,5 +206,12 @@ public final class AutraFields {
           HOSTED_CARD_URL,
           QR_CODE);
 
-  public static final Set<String> SENSITIVE_DELIVERY_FIELDS = Set.of();
+  public static final Set<String> SENSITIVE_DELIVERY_FIELDS =
+      Set.of(
+          COUNTERPARTY_NAME,
+          "operationData.payer.name",
+          "operationData.payer.document",
+          "operationData.payer.bank",
+          "operationData.payer.branch",
+          "operationData.payer.account");
 }

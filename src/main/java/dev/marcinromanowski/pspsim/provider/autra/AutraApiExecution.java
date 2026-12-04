@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -76,7 +77,7 @@ final class AutraApiExecution {
     recordInbound(call, resolution, account, now);
     AutraOperationResult result =
         issueAccessToken.handle(call, resolution.testRunId(), candidate, now);
-    return delivered(call, resolution, account, now, result);
+    return delivered(call, resolution, account, now, result, renderedBody(result.body()));
   }
 
   AutraApiResponse authenticated(
@@ -104,7 +105,7 @@ final class AutraApiExecution {
                     merchant.get().accountId(),
                     now,
                     ObjectOrigin.PROVIDER_API));
-    return delivered(call, resolution, account, now, result);
+    return delivered(call, resolution, account, now, result, renderedBody(result.body()));
   }
 
   private Optional<AutraAccessToken> theBearerOf(AutraApiCall call) {
@@ -114,26 +115,43 @@ final class AutraApiExecution {
         .flatMap(sessions::accessToken);
   }
 
+  AutraApiResponse payer(
+      AutraApiCall call,
+      TestRunId run,
+      String accountId,
+      Supplier<AutraOperationResult> operation,
+      Function<AutraOperationResult, RenderedResponse> page) {
+    var resolution = new TestRunResolution(run, TestRunResolutionRule.OBJECT_CORRELATION);
+    Instant now = clock.now(run);
+    recordInbound(call, resolution, accountId, now);
+    AutraOperationResult result = operation.get();
+    return delivered(call, resolution, accountId, now, result, page.apply(result));
+  }
+
+  static RenderedResponse renderedBody(AutraBody body) {
+    return new RenderedResponse(
+        body.httpStatus(), String.valueOf(body.contentType()), body.bytes());
+  }
+
   private AutraApiResponse delivered(
       AutraApiCall call,
       TestRunResolution resolution,
       @Nullable String accountId,
       Instant now,
-      AutraOperationResult result) {
-    FaultedDelivery delivery = deliveryOf(result);
+      AutraOperationResult result,
+      RenderedResponse rendered) {
+    FaultedDelivery delivery = deliveryOf(result, rendered);
     recordOutbound(call, resolution, accountId, now, result, delivery);
     return new AutraApiResponse(
         resolution.testRunId(), delivery, result.outcome(), result.providerObjectId());
   }
 
-  private static FaultedDelivery deliveryOf(AutraOperationResult result) {
+  private static FaultedDelivery deliveryOf(
+      AutraOperationResult result, RenderedResponse rendered) {
     FaultedDelivery insteadOfTheOperation = result.insteadOfTheOperation();
     if (insteadOfTheOperation != null) {
       return insteadOfTheOperation;
     }
-    AutraBody body = result.body();
-    RenderedResponse rendered =
-        new RenderedResponse(body.httpStatus(), String.valueOf(body.contentType()), body.bytes());
     TransportFault fault = result.fault();
     return fault == null ? rendered.asDelivered() : fault.applyTo(rendered);
   }

@@ -13,5 +13,10 @@
   <dt>Reference</dt><dd th:text="${reference}"></dd>
   <dt>Expires at</dt><dd th:text="${expiresAt}"></dd>
 </dl>
+<form th:if="${payable}" method="post" th:action="${action}">
+  <input type="hidden" name="testRunId" th:attr="value=${run}">
+  <input type="hidden" name="charge" th:attr="value=${charge}">
+  <button type="submit">Pay this Pix</button>
+</form>
 </body>
 </html>

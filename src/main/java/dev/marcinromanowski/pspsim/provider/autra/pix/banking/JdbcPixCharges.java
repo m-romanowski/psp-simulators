@@ -15,6 +15,8 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 final class JdbcPixCharges implements PixCharges {
+  private static final String WITH_RECEIPT =
+      "select c.*, r.end_to_end, r.paid_at, r.event_id, r.tenant_id, r.payer, r.receipt_origin from autra_banking_pix_charge c left join autra_banking_pix_receipt r using (test_run_id, control_id) ";
   private final JdbcClient jdbc;
 
   JdbcPixCharges(JdbcClient jdbc) {
@@ -24,7 +26,8 @@ final class JdbcPixCharges implements PixCharges {
   @Override
   public Optional<PixCharge> underKey(TestRunId run, String owner, String account, String txId) {
     return jdbc.sql(
-            "select * from autra_banking_pix_charge where test_run_id = ? and account_id = ? and banking_account_uuid = ? and tx_id = ?")
+            WITH_RECEIPT
+                + "where c.test_run_id = ? and account_id = ? and banking_account_uuid = ? and tx_id = ?")
         .params(run.value(), owner, account, txId)
         .query(JdbcPixCharges::charge)
         .optional();
@@ -33,7 +36,8 @@ final class JdbcPixCharges implements PixCharges {
   @Override
   public Optional<PixCharge> byVendorId(TestRunId run, String owner, String account, String id) {
     return jdbc.sql(
-            "select * from autra_banking_pix_charge where test_run_id = ? and account_id = ? and banking_account_uuid = ? and (id = ? or tx_id = ?)")
+            WITH_RECEIPT
+                + "where c.test_run_id = ? and account_id = ? and banking_account_uuid = ? and (id = ? or tx_id = ?)")
         .params(run.value(), owner, account, id, id)
         .query(JdbcPixCharges::charge)
         .optional();
@@ -42,7 +46,8 @@ final class JdbcPixCharges implements PixCharges {
   @Override
   public Optional<PixCharge> at(TestRunId run, PixChargeAddress address) {
     return jdbc.sql(
-            "select * from autra_banking_pix_charge where test_run_id = ? and account_id = ? and banking_account_uuid = ? and id = ?")
+            WITH_RECEIPT
+                + "where c.test_run_id = ? and account_id = ? and banking_account_uuid = ? and id = ?")
         .params(run.value(), address.owner(), address.account(), address.id())
         .query(JdbcPixCharges::charge)
         .optional();
@@ -82,7 +87,7 @@ final class JdbcPixCharges implements PixCharges {
   public List<ArrivalOf<PixCharge>> newestFirst(
       TestRunId run, @Nullable ProviderObjectCursor after, int limit) {
     return jdbc.sql(
-            "select * from autra_banking_pix_charge where test_run_id = ? and arrival < ? order by arrival desc limit ?")
+            WITH_RECEIPT + "where c.test_run_id = ? and arrival < ? order by arrival desc limit ?")
         .params(run.value(), ProviderObjectCursor.walkingBackFrom(after), limit)
         .query((rs, row) -> new ArrivalOf<>(rs.getLong("arrival"), charge(rs, row)))
         .list();
@@ -91,7 +96,8 @@ final class JdbcPixCharges implements PixCharges {
   @Override
   public List<PixCharge> atAll(TestRunId run, List<PixChargeAddress> addresses) {
     return jdbc.sql(
-            "select * from autra_banking_pix_charge where test_run_id = ? and control_id = any(?) order by arrival desc")
+            WITH_RECEIPT
+                + "where c.test_run_id = ? and c.control_id = any(?) order by arrival desc")
         .params(
             run.value(), addresses.stream().map(PixChargeAddress::encoded).toArray(String[]::new))
         .query(JdbcPixCharges::charge)
@@ -142,6 +148,7 @@ final class JdbcPixCharges implements PixCharges {
         rs.getString("qr_code"),
         rs.getString("fingerprint"),
         rs.getString("original_response"),
-        ObjectOrigin.valueOf(rs.getString("origin")));
+        ObjectOrigin.valueOf(rs.getString("origin")),
+        JdbcPixReceipts.receipt(rs));
   }
 }

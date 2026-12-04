@@ -72,6 +72,10 @@ public interface SimulatorProvider {
 
   List<ScheduledWebhook> schedule(WebhookScheduleRequest request);
 
+  default Optional<AccountBalance> accountBalance(TestRunId testRunId, String accountId) {
+    return Optional.empty();
+  }
+
   default List<ProviderObjectState> states(TestRunId testRunId, List<String> providerObjectIds) {
     return TheOrderOneAnswerIsIn.theObjectsAskedFor(
         providerObjectIds, theObjectsItHoldsUnder(testRunId, providerObjectIds));
