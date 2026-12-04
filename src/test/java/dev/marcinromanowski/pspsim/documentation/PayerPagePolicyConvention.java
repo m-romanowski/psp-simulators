@@ -153,13 +153,12 @@ public final class PayerPagePolicyConvention {
             + " "
             + verdict.offences().size()
             + " place(s) break it, each named above. A page is found by the HTML document it"
-            + " renders, read out of the compiled string constants of the class that builds it, so"
-            + " a provider added later widens this gate by serving a page rather than by an edit here."
-            + " Two shapes are missed on purpose: a document assembled so that no single constant"
-            + " opens it, and a page rendered from a Thymeleaf template rather than built in Java,"
-            + " which is how this UI's own screens are written and which no payer page is. The"
-            + " second is why a provider that declares a payer page and renders no such document"
-            + " is an offence of its own. That a policy reaches a browser at all is not read here"
+            + " renders, read out of compiled string constants and HTML templates named by those"
+            + " constants under resources/templates. A provider added later widens this gate by"
+            + " serving a page rather than by an edit here. A document assembled so that no single"
+            + " constant opens it and templates selected without a literal HTML resource name are"
+            + " not discovered. A provider that declares a payer page and renders no discovered"
+            + " document is an offence of its own. That a policy reaches a browser is not read here"
             + " and cannot be: each page's answer carries it, and a unit test of that answer is"
             + " what the mutation gate scores.");
   }

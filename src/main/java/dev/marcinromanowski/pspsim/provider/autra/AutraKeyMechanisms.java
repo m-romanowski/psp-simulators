@@ -6,6 +6,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderKeyMechanisms;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.util.List;
 import java.util.Map;
@@ -73,17 +74,11 @@ final class AutraKeyMechanisms {
               + " anywhere on the capture or the void that refuses a call for a claim another"
               + " request is still holding");
 
-  private static final String NO_IDEMPOTENCY_KEY =
-      "provider autra publishes no idempotency header and nothing anywhere in this contract that"
-          + " replays a stored answer. orderId is a duplicate check whose repeat is refused: a"
-          + " client that retries a pre-authorization after a lost response is answered 409"
-          + " ORDER_ALREADY_PREAUTHORIZED, and that body \"carries no payment identity\", so it"
-          + " tells the caller that a hold exists and never which one";
-
   static final ProviderKeyMechanisms MECHANISMS =
       new ProviderKeyMechanisms(
           AutraIdentity.AUTRA,
           List.of(
+              AutraPixBanking.chargeKey(),
               new DeclaredKey(
                   ORDER_ID,
                   KeyRole.DUPLICATE_DETECTION_KEY,
@@ -96,7 +91,7 @@ final class AutraKeyMechanisms {
                   KeyCarriage.PATH_SEGMENT,
                   SCOPED_BY_THE_PAYMENT,
                   THE_PAYMENT_IS_NEVER_CLAIMED)),
-          Map.of(KeyRole.TRUE_IDEMPOTENCY_KEY, NO_IDEMPOTENCY_KEY),
+          Map.of(),
           answered -> Redaction.redact(answered, AutraFields.SENSITIVE_RESPONSE_FIELDS));
 
   private AutraKeyMechanisms() {}

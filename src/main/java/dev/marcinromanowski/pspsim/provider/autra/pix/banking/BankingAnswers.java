@@ -34,6 +34,16 @@ final class BankingAnswers {
         RefusalSubject.noObjectWasNamed("The webhook subscription is invalid."));
   }
 
+  static AutraOperationResult chargeRefused(
+      int status, String code, String message, RefusalSubject subject) {
+    return refused(status, code, message, subject);
+  }
+
+  static AutraOperationResult noCharge() {
+    return refused(
+        404, "CHARGE_NOT_FOUND", "Charge not found.", RefusalSubject.noObjectAnsweredTo("id"));
+  }
+
   static AutraOperationResult unsupportedType() {
     return refused(
         400,

@@ -10,6 +10,7 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.settings.ProviderSettings;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLogs;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -73,9 +74,14 @@ public class AutraModule {
   }
 
   @Bean
-  AutraKeyedExchanges autraKeyedExchanges(JdbcClient jdbc, KeyedExchangeLogs exchanges) {
-    return new JdbcAutraKeyedExchanges(
-        jdbc, exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraKeyedExchanges.EXCHANGES));
+  KeyedExchangeLog autraKeyedExchangeLog(KeyedExchangeLogs exchanges) {
+    return exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraKeyedExchanges.EXCHANGES);
+  }
+
+  @Bean
+  AutraKeyedExchanges autraKeyedExchanges(
+      JdbcClient jdbc, @Qualifier("autraKeyedExchangeLog") KeyedExchangeLog log) {
+    return new JdbcAutraKeyedExchanges(jdbc, log);
   }
 
   @Bean

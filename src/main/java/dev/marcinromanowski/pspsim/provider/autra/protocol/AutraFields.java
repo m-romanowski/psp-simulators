@@ -198,7 +198,13 @@ public final class AutraFields {
           CARD + ".expirationDate");
 
   public static final Set<String> SENSITIVE_RESPONSE_FIELDS =
-      Set.of("secret", TRANSACTIONAL_TOKEN, ACCESS_TOKEN, ACCESS_TOKEN_SNAKE, HOSTED_CARD_URL);
+      Set.of(
+          "secret",
+          TRANSACTIONAL_TOKEN,
+          ACCESS_TOKEN,
+          ACCESS_TOKEN_SNAKE,
+          HOSTED_CARD_URL,
+          QR_CODE);
 
   public static final Set<String> SENSITIVE_DELIVERY_FIELDS = Set.of();
 }

@@ -82,6 +82,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -249,13 +250,13 @@ final class AutraProvider implements SimulatorProvider {
   private void rejectRuntimeConfigurationChange(
       AutraMerchant requested, Optional<AutraMerchant> held, String property) {
     if (held.isPresent()
-        && !java.util.Objects.equals(held.get().webhookSecret(), requested.webhookSecret())
+        && !Objects.equals(held.get().webhookSecret(), requested.webhookSecret())
         && webhookSigning.hasRuntime(requested.testRunId(), requested.accountId())) {
       throw new ProviderConfigurationRejectedException(
           property
               + "webhookSecret cannot change while the account has an active webhook secret. Reset the test run first.");
     }
-    if (held.isPresent() && !java.util.Objects.equals(held.get().banking(), requested.banking())) {
+    if (held.isPresent() && !Objects.equals(held.get().banking(), requested.banking())) {
       rejectBankingRuntime(
           requested.testRunId(),
           requested.accountId(),
@@ -416,6 +417,9 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public Optional<ProviderObjectState> state(TestRunId testRunId, String providerObjectId) {
+    if (AutraPixBanking.ownsAddress(providerObjectId)) {
+      return pixBanking.state(testRunId, providerObjectId, clock.now(testRunId));
+    }
     Optional<ProviderObjectState> card =
         payments.findById(testRunId, providerObjectId).map(this::stateOf);
     if (card.isPresent()) {
@@ -437,6 +441,7 @@ final class AutraProvider implements SimulatorProvider {
     List<ProviderObjectState> held = new ArrayList<>(theCardPaymentsAmong(testRunId, asked));
     Instant now = clock.now(testRunId);
     held.addAll(pixCheckout.states(testRunId, asked, now));
+    held.addAll(pixBanking.states(testRunId, asked, now));
     for (AutraCardSession session : cardSessions.allById(testRunId, asked)) {
       held.add(stateOfCardSession(session, now));
     }
@@ -635,6 +640,7 @@ final class AutraProvider implements SimulatorProvider {
           payments
               .placeOf(testRunId, cursor)
               .or(() -> pixCheckout.placeOf(testRunId, cursor))
+              .or(() -> pixBanking.placeOf(testRunId, cursor))
               .or(() -> cardSessions.placeOf(testRunId, cursor))
               .orElse(null);
       if (after == null) {
@@ -658,6 +664,7 @@ final class AutraProvider implements SimulatorProvider {
                   payment, AutraPaymentTimelines.theTimelineOf(timelines, payment.paymentId()))));
     }
     placed.addAll(pixCheckout.newestFirst(testRunId, after, query.limit(), now));
+    placed.addAll(pixBanking.newestFirst(testRunId, after, query.limit(), now));
     for (ArrivalOf<AutraCardSession> arrived :
         cardSessions.newestFirst(testRunId, after, query.limit())) {
       AutraCardSession session = arrived.row();

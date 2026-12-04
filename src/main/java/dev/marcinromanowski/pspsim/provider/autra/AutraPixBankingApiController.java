@@ -22,6 +22,25 @@ class AutraPixBankingApiController {
     this.responses = responses;
   }
 
+  @PostMapping(AutraPixBanking.IMMEDIATE_PATH)
+  Object createCharge(HttpServletRequest request) {
+    AutraApiCall call = AutraWireRequest.callOf(request);
+    return responses.delivered(
+        execution.authenticated(
+            call,
+            AutraPixBanking::unauthenticated,
+            (merchant, context) -> banking.createCharge(call, context)));
+  }
+
+  @GetMapping(AutraPixBanking.CHARGE_PATH)
+  Object getCharge(@PathVariable String id, HttpServletRequest request) {
+    return responses.delivered(
+        execution.authenticated(
+            AutraWireRequest.callOf(request),
+            AutraPixBanking::unauthenticated,
+            (merchant, context) -> banking.getCharge(id, context)));
+  }
+
   @PutMapping(AutraPixBanking.WEBHOOK_PATH)
   Object putSubscription(@PathVariable String domain, HttpServletRequest request) {
     AutraApiCall call = AutraWireRequest.callOf(request);

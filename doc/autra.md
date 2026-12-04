@@ -76,14 +76,14 @@ https://dash.readme.com/api/v1/api-registry/1tzdu6xmtm6h0qr ("published schema")
 guide". Autra indexes itself at `llms.txt` and serves each page as markdown with `.md` appended; the pages are not
 publicly indexed by search engines.
 
-Published but out of scope: Banking charges and reversals, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals,
-fee simulation, merchant listing. `paymentSplit` is an optional field of the sale this simulator does serve.
+Published but out of scope: Banking reversals, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals, fee simulation, merchant
+listing. `paymentSplit` is an optional field of the sale this simulator does serve.
 
 ## Pix Banking Account Configuration
 
 `PUT /__simulator/autra/config` configures an already opened Pix Banking account. The provider is `autra`, with the same OAuth endpoint and
-credentials used by acquiring. Banking supports listing and creating EVP keys and registering `pix-payments` webhook subscriptions. Charges,
-reversals, onboarding, KYC and device registration are not implemented.
+credentials used by acquiring. Banking supports EVP keys, `pix-payments` webhook subscriptions and immediate charges. Reversals, onboarding, KYC and
+device registration are not implemented.
 
 | Configuration field        | Requirement                           | Meaning                                                        |
 |----------------------------|---------------------------------------|----------------------------------------------------------------|
@@ -152,6 +152,38 @@ Simulator limits and error choices:
 
 Reapplying the same Banking identity preserves keys. Changing or removing that identity, or removing its account, is refused while keys exist. Reset
 the run first. Reset removes its keys, and reset `ALL` removes keys from all runs. Keys do not appear in Payments.
+
+## Pix Banking Immediate Charges
+
+| Method | Path                                | Response                                       |
+|--------|-------------------------------------|------------------------------------------------|
+| POST   | `/v1/banking/pix/charges/immediate` | `200`, the created charge or original response |
+| GET    | `/v1/banking/pix/charges/{id}`      | `200`, the current charge by native id or txId |
+
+Both routes use OAuth and standard test-run resolution. A missing or foreign charge returns `404 CHARGE_NOT_FOUND`.
+The [POST reference](https://autra.readme.io/reference/post_v1-banking-pix-charges-immediate) and
+[GET reference](https://autra.readme.io/reference/get_v1-banking-pix-charges-id) describe the public routes. The simulator uses this integration
+profile:
+
+- POST requires the configured `accountUuid`, an active EVP `pixKey`, a positive JSON number `amount` in BRL and an ASCII alphanumeric
+  `idempotencyKey` of 26 to 35 characters. `txId` equals that key.
+- `expirationSeconds` is a positive integer, defaulting to 86400. Unsupported timestamps return `400 INVALID_EXPIRATION`. Extra fields are refused.
+- The initial state is `ACTIVE`. At `now >= expiresAt`, GET reports `EXPIRED`. Timestamps use the run clock at microsecond precision.
+- The key belongs to a run, simulator account, Banking account and POST immediate operation. Equal validated data returns the original response bytes.
+  Decimal spellings and an explicit default expiration are equivalent. Different data returns `409 IDEMPOTENCY_CONFLICT`. Concurrent calls wait for
+  the account transaction.
+- `qrCode` is a persisted simulator webview URL under `/autra/pix-banking/pay`, containing `testRunId` and the complete charge address. Rendering it
+  as a QR and opening the scanned URL displays that charge. It is not a payable Pix BR Code. The webview displays amount, state, reference and expiry.
+  Payment completion is not implemented yet.
+- The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
+  same field on Pix Checkout. Provider API responses retain it.
+- Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. Native ids
+  and txIds are not control aliases. QR links retain the test run and full address.
+- Reset clears charges and their history. Runtime charges prevent changing the Banking identity or removing the account. Configuration remains.
+
+Input failures return `400 BAD_REQUEST`, `INVALID_AMOUNT`, `INVALID_PIX_KEY`, `INVALID_EXPIRATION` or `INVALID_IDEMPOTENCY_KEY`. An unowned request
+account returns `404 ACCOUNT_NOT_FOUND`. These error choices, immediate activation and the replay policy are simulator decisions. Balance, receipts,
+payment webhooks, reversals, control/UI charge creation and Banking scenarios are not implemented.
 
 ## Pix Banking Webhook Subscription
 
@@ -1351,13 +1383,14 @@ payment, not of the rendering, which is why no representation can contradict ano
 
 ## Idempotency
 
-No idempotency header. State-derived from the body field `orderId`, with a different policy on each endpoint:
+Pix Banking immediate charges use the `idempotencyKey` request field and the replay policy described above. Acquiring has no idempotency header. Its
+`orderId` policy differs by endpoint:
 
-| Endpoint          | Published rule                                                                                                                                                                                                                  | Conflict                                  | Simulator                                                                                     |
-|-------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|-----------------------------------------------------------------------------------------------|
-| sale              | "Se um pagamento com o mesmo `orderId` já estiver `ACCEPTED` ou `CAPTURED`, retorna `409` sem criar um novo débito."                                                                                                            | `409 ORDER_ALREADY_APPROVED`, "this orderId already has an approved payment" | no claim; refuses only once an `ACCEPTED` or `CAPTURED` payment holds the `orderId` |
-| pre-authorization | "com escopo por merchant (`documentId`) dentro do seu tenant"; "A ordem é reivindicada **antes** da chamada ao adquirente"; "Tentativas que terminaram em falha (`FAILED`/`ERROR`/`EXPIRED`) liberam o `orderId` para reuso"; "**Sem `orderId`** (ausente ou vazio) a idempotência fica desligada" | `409 ORDER_ALREADY_PREAUTHORIZED`         | claims before the acquirer; a failure releases the key                                        |
-| Pix Checkout      | "Não é tecnicamente uma chave de idempotência (a API não bloqueia 2 Pix com mesmo `orderId` hoje)"; "**Bloqueie duplo-clique no botão 'Pagar'** no front"                                                                        | none                                      | two checkouts give two `pixId`s; no keyed exchange recorded                                   |
+| Endpoint          | Published rule                                                                                                                                                                                                                                                                                     | Conflict                                                                     | Simulator                                                                           |
+|-------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| sale              | "Se um pagamento com o mesmo `orderId` já estiver `ACCEPTED` ou `CAPTURED`, retorna `409` sem criar um novo débito."                                                                                                                                                                               | `409 ORDER_ALREADY_APPROVED`, "this orderId already has an approved payment" | no claim; refuses only once an `ACCEPTED` or `CAPTURED` payment holds the `orderId` |
+| pre-authorization | "com escopo por merchant (`documentId`) dentro do seu tenant"; "A ordem é reivindicada **antes** da chamada ao adquirente"; "Tentativas que terminaram em falha (`FAILED`/`ERROR`/`EXPIRED`) liberam o `orderId` para reuso"; "**Sem `orderId`** (ausente ou vazio) a idempotência fica desligada" | `409 ORDER_ALREADY_PREAUTHORIZED`                                            | claims before the acquirer; a failure releases the key                              |
+| Pix Checkout      | "Não é tecnicamente uma chave de idempotência (a API não bloqueia 2 Pix com mesmo `orderId` hoje)"; "**Bloqueie duplo-clique no botão 'Pagar'** no front"                                                                                                                                          | none                                                                         | two checkouts give two `pixId`s; no keyed exchange recorded                         |
 
 Consequences of the sale's rule: a declined sale leaves the `orderId` free; two concurrent sales are both charged; an
 `orderId` held by a **live reservation is refused**, because a reservation answers `ACCEPTED` and the rule names that

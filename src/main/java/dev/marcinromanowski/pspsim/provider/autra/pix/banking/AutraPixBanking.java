@@ -1,6 +1,14 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
+import dev.marcinromanowski.pspsim.kernel.spi.PlacedProviderObject;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
@@ -9,17 +17,26 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIdentifiers;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
 
 public final class AutraPixBanking {
   public static final String PIX_KEYS_PATH = "/v1/banking/accounts/{accountId}/pix-keys";
   public static final String WEBHOOK_PATH = "/v1/banking/webhooks/{domain}";
+  public static final String IMMEDIATE_PATH = "/v1/banking/pix/charges/immediate";
+  public static final String CHARGE_PATH = "/v1/banking/pix/charges/{id}";
+  public static final String PAYER_PATH = "/autra/pix-banking/pay";
   private static final int KEY_ATTEMPTS = 5;
 
+  private final PixCharges charges;
+  private final PixChargePage payerPage;
+  private final CreatePixCharge createCharge;
   private final PixBankingAccounts accounts;
   private final PixKeys keys;
   private final PixSubscriptions subscriptions;
@@ -33,7 +50,14 @@ public final class AutraPixBanking {
       PixSubscriptions subscriptions,
       PixBankingSecrets secrets,
       IdGenerator ids,
-      UnitOfWork units) {
+      UnitOfWork units,
+      PixCharges charges,
+      KeyedExchangeLog log,
+      String publicBaseUrl,
+      PixChargePage payerPage) {
+    this.charges = charges;
+    this.payerPage = payerPage;
+    this.createCharge = new CreatePixCharge(charges, keys, log, ids, publicBaseUrl);
     this.subscriptions = subscriptions;
     this.putSubscription = new PutPixSubscription(subscriptions, secrets, ids);
     this.accounts = accounts;
@@ -127,15 +151,106 @@ public final class AutraPixBanking {
         });
   }
 
+  public static DeclaredKey chargeKey() {
+    return new DeclaredKey(
+        CreatePixCharge.KEY,
+        KeyRole.TRUE_IDEMPOTENCY_KEY,
+        KeyCarriage.REQUEST_FIELD,
+        "The test run, simulator account, accountUuid and POST immediate operation. This simulator replays the original response, and answers 409 IDEMPOTENCY_CONFLICT for different validated data.",
+        new KeyClaim.ClaimedBeforeTheOperationRuns(
+            "A concurrent request waits for the account transaction, then receives the original answer or a payload conflict."));
+  }
+
+  public AutraOperationResult createCharge(AutraApiCall call, AutraCallContext context) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            accounts
+                .lock(context.testRunId(), context.accountId())
+                .map(account -> createCharge.handle(call, account, context))
+                .orElseGet(BankingAnswers::noAccount));
+  }
+
+  public AutraOperationResult getCharge(String id, AutraCallContext context) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            accounts
+                .lock(context.testRunId(), context.accountId())
+                .flatMap(
+                    account ->
+                        charges.byVendorId(
+                            context.testRunId(), context.accountId(), account.accountUuid(), id))
+                .map(
+                    charge ->
+                        AutraOperationResult.succeeded(
+                            charge.address().encoded(),
+                            AutraBody.of(200, charge.jsonAt(context.now()))))
+                .orElseGet(BankingAnswers::noCharge));
+  }
+
+  public String missingPayerPage() {
+    return payerPage.missing();
+  }
+
+  public static Map<String, String> payerHeaders() {
+    return PixChargePage.HEADERS;
+  }
+
+  public Optional<String> payerPage(TestRunId run, String address, Instant now) {
+    return PixChargeAddress.decoded(address)
+        .flatMap(decoded -> charges.at(run, decoded))
+        .map(charge -> payerPage.rendered(charge, now));
+  }
+
+  public static boolean ownsAddress(String value) {
+    return value.startsWith(PixChargeAddress.SPACE);
+  }
+
+  public Optional<ProviderObjectState> state(TestRunId run, String address, Instant now) {
+    return PixChargeAddress.decoded(address)
+        .flatMap(decoded -> charges.at(run, decoded))
+        .map(charge -> charge.stateAt(now));
+  }
+
+  public List<ProviderObjectState> states(TestRunId run, List<String> addresses, Instant now) {
+    return charges
+        .atAll(
+            run,
+            addresses.stream().map(PixChargeAddress::decoded).flatMap(Optional::stream).toList())
+        .stream()
+        .map(charge -> charge.stateAt(now))
+        .toList();
+  }
+
+  public Optional<ProviderObjectCursor> placeOf(TestRunId run, String address) {
+    return PixChargeAddress.decoded(address)
+        .flatMap(decoded -> charges.arrival(run, decoded))
+        .map(arrival -> new ProviderObjectCursor(arrival, address));
+  }
+
+  public List<PlacedProviderObject> newestFirst(
+      TestRunId run, @Nullable ProviderObjectCursor after, int limit, Instant now) {
+    return charges.newestFirst(run, after, limit).stream()
+        .map(
+            arrived ->
+                new PlacedProviderObject(
+                    new ProviderObjectCursor(arrived.arrival(), arrived.row().address().encoded()),
+                    arrived.row().stateAt(now)))
+        .toList();
+  }
+
   public boolean hasRuntime(TestRunId run, String accountId) {
-    return keys.hasKeys(run, accountId) || subscriptions.find(run, accountId).isPresent();
+    return keys.hasKeys(run, accountId)
+        || subscriptions.find(run, accountId).isPresent()
+        || charges.hasCharges(run, accountId);
   }
 
   public int clear(TestRunId run) {
-    return keys.clear(run) + subscriptions.clear(run);
+    return keys.clear(run) + subscriptions.clear(run) + charges.clear(run);
   }
 
   public int clearAll() {
-    return keys.clearAll() + subscriptions.clearAll();
+    return keys.clearAll() + subscriptions.clearAll() + charges.clearAll();
   }
 }

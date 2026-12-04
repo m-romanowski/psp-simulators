@@ -110,7 +110,7 @@ class TrailWithholdingConventionTest {
           "worldline hostedTokenizationUrl",
           "worldline partialRedirectUrl");
 
-  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 114;
+  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 126;
 
   private static final String A_PROVIDER_PACKAGE_OF_ITS_OWN =
       "dev.marcinromanowski.pspsim.provider.sixth";
@@ -238,7 +238,7 @@ class TrailWithholdingConventionTest {
             "dev.marcinromanowski.pspsim.provider.worldline.WorldlineFields");
     assertThat(TrailWithholdingConvention.howManyFieldsAreWithheld(build.modules()))
         .as("the second denominator: the fields these declarations name between them")
-        .isEqualTo(38);
+        .isEqualTo(39);
     assertThat(TrailWithholdingConvention.verdictOn(COMPILED_MAIN).offences())
         .as("the build under test keeps the rule this gate enforces")
         .isEmpty();
@@ -248,7 +248,12 @@ class TrailWithholdingConventionTest {
   void the_fields_each_module_withholds_are_read_out_of_its_own_compiled_declaration() {
     assertThat(theModuleOf("autra").theFieldsItWithholds())
         .containsExactlyInAnyOrder(
-            "secret", "transactionalToken", "accessToken", "access_token", "hostedCardUrl");
+            "secret",
+            "transactionalToken",
+            "accessToken",
+            "access_token",
+            "hostedCardUrl",
+            "qrCode");
     assertThat(theModuleOf("grow").theFieldsItWithholds())
         .containsExactlyInAnyOrder(
             "data.processToken",
@@ -358,7 +363,7 @@ class TrailWithholdingConventionTest {
         .contains("leaves " + THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE + " name(s)")
         .contains(
             "dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixEvent FINANCIAL_TRANSACTION");
-    assertThat(read.get(2)).contains("read 38 withheld response field(s)");
+    assertThat(read.get(2)).contains("read 39 withheld response field(s)");
     assertThat(read.get(3)).contains("examined 41 published name(s) that read as an address");
     assertThat(read.get(4)).contains("36 of those address(es) are registered").contains("over 6");
     assertThat(read.get(5))
@@ -749,16 +754,16 @@ class TrailWithholdingConventionTest {
 
     assertThat(excused.asAnEntryOfItsOwnDeclaration())
         .as(
-            "the 38 response entries and the 13 delivered entries the declarations of this build"
+            "the 39 response entries and the 13 delivered entries the declarations of this build"
                 + " name, each excused in the initializer that stores it")
-        .isEqualTo(51);
+        .isEqualTo(52);
     assertThat(excused.asTheNameOfAnEnumConstant()).isEqualTo(258);
-    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(750);
+    assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(759);
     assertThat(excused.occurrences())
         .as(
             "the denominator of this exclusion, against the %s occurrences read",
             build.constantsRead())
-        .isEqualTo(1059);
+        .isEqualTo(1069);
     assertThat(excused.theNamesOfItsOwnEnumConstantsAndRecordComponentsPublishedAnyway())
         .as(
             "what a class-wide exclusion dropped and this one reads: the names these classes name"

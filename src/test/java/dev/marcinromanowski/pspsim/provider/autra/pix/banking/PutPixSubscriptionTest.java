@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
@@ -42,7 +43,17 @@ class PutPixSubscriptionTest {
   private final IdGenerator ids = mock(IdGenerator.class);
   private final RecordedUnitsOfWork units = new RecordedUnitsOfWork();
   private final AutraPixBanking banking =
-      new AutraPixBanking(accounts, keys, subscriptions, secrets, ids, units);
+      new AutraPixBanking(
+          accounts,
+          keys,
+          subscriptions,
+          secrets,
+          ids,
+          units,
+          mock(PixCharges.class),
+          mock(KeyedExchangeLog.class),
+          "http://simulator.test",
+          mock(PixChargePage.class));
 
   @BeforeEach
   void owner() {

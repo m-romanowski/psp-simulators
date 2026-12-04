@@ -18,6 +18,7 @@ class PayerPagePolicyConventionTest {
   private static final List<String> THE_PAGES_THIS_SIMULATOR_RENDERS =
       List.of(
           "dev.marcinromanowski.pspsim.provider.autra.AutraCardPage",
+          "dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixChargePage",
           "dev.marcinromanowski.pspsim.provider.azericard.AzericardErrorPage",
           "dev.marcinromanowski.pspsim.provider.azericard.AzericardPayerPage",
           "dev.marcinromanowski.pspsim.provider.grow.GrowHostedPage",
@@ -37,7 +38,7 @@ class PayerPagePolicyConventionTest {
   private static final String A_STYLED_DOCUMENT = "<!DOCTYPE html><html lang=\"en\"><style>";
 
   @Test
-  void the_compiled_build_renders_twelve_pages_and_every_one_of_them_declares_a_policy() {
+  void the_compiled_build_renders_thirteen_pages_and_every_one_of_them_declares_a_policy() {
     List<APage> pages = PayerPageDeclarations.inTheBuild(COMPILED_MAIN);
 
     assertThat(PayerPagePolicyConvention.theNamesOf(pages))
@@ -45,14 +46,12 @@ class PayerPagePolicyConventionTest {
             "the denominator of this gate: a sweep that matched nothing would pass forever, so"
                 + " the pages it examined are named one by one")
         .containsExactlyElementsOf(THE_PAGES_THIS_SIMULATOR_RENDERS);
-    assertThat(pages).hasSize(12);
+    assertThat(pages).hasSize(13);
     assertThat(PayerPagePolicyConvention.howManyPolicies(pages))
         .as("one policy read out of each page, and no page declaring two of them")
-        .isEqualTo(12);
+        .isEqualTo(13);
     assertThat(PayerPagePolicyConvention.howManyCarryTheirOwnStyle(pages))
-        .as(
-            "every page but azericard's error page and the hidden frame tranzila's hosted fields"
-                + " charge from carries its own style")
+        .as("the existing ten pages carry their own style, the Banking charge page carries none")
         .isEqualTo(10);
     assertThat(PayerPagePolicyConvention.theProvidersOf(pages))
         .containsExactly("autra", "azericard", "grow", "tranzila", "worldline");
@@ -67,12 +66,35 @@ class PayerPagePolicyConventionTest {
   }
 
   @Test
+  void resource_backed_pages_are_examined_with_the_policy_of_their_renderer() {
+    List<String> constants =
+        List.of(
+            "payer/autra/pix-banking-charge.html",
+            "payer/autra/pix-banking-charge-missing.html",
+            "payer/missing.html",
+            THE_FLOOR);
+    List<String> read = PayerPageDeclarations.withHtmlTemplates(constants);
+    assertThat(read).hasSize(constants.size() + 2).containsAll(constants);
+    assertThat(read.stream().filter(PayerPageDeclarations::opensAnHtmlDocument))
+        .hasSize(2)
+        .anySatisfy(html -> assertThat(html).contains("th:text"))
+        .anySatisfy(html -> assertThat(html).contains("Charge not found"));
+    assertThat(PayerPageDeclarations.inTheBuild(COMPILED_MAIN))
+        .filteredOn(page -> page.renderedBy().endsWith(".PixChargePage"))
+        .singleElement()
+        .satisfies(
+            page ->
+                assertThat(page.constants())
+                    .containsAll(read.subList(constants.size(), read.size())));
+  }
+
+  @Test
   void the_read_lines_name_the_pages_the_policies_the_registrations_and_the_providers() {
     List<String> read = PayerPagePolicyConvention.verdictOn(COMPILED_MAIN).read();
 
     assertThat(read).hasSize(5);
-    assertThat(read.get(0)).contains("examined the 12 that render an HTML document");
-    assertThat(read.get(1)).contains("read 12 policies").contains("10 of which carry their own");
+    assertThat(read.get(0)).contains("examined the 13 that render an HTML document");
+    assertThat(read.get(1)).contains("read 13 policies").contains("10 of which carry their own");
     assertThat(read.get(2)).contains("15 directive(s) beyond that floor are registered, over 10");
     assertThat(read.get(3)).contains("[autra, azericard, grow, tranzila, worldline]");
     assertThat(read.get(4)).contains(PayerPageDeclarations.THE_CLASS_THAT_OWNS_THE_DECLARATION);

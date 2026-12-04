@@ -11,6 +11,40 @@
     }
   ],
   "paths": {
+    "/autra/pix-banking/pay": {
+      "get": {
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "testRunId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "charge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      }
+    },
     "/tokenize/sessions/{hostedCardSessionId}": {
       "get": {
         "operationId": "open",
@@ -409,6 +443,57 @@
             }
           },
           "required": true
+        }
+      }
+    },
+    "/v1/banking/pix/charges/immediate": {
+      "post": {
+        "operationId": "createCharge",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "content": {
+            "*/*": {
+              "schema": { }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/v1/banking/pix/charges/{id}": {
+      "get": {
+        "operationId": "getCharge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
         }
       }
     },

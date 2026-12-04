@@ -64,12 +64,16 @@ import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PairingSetting;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.PersonaFixture;
+import dev.marcinromanowski.pspsim.kernel.spi.PlacedProviderObject;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetExpansion;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderAccountFields;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderConfiguration;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderConfigurationRejectedException;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderFixtureRejectedException;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectIdentity;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectPage;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
@@ -120,6 +124,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -252,6 +257,41 @@ class AutraProviderControlTest {
         "clientSecret", "synthetic-banking-secret",
         "bankingAccountUuid", bank,
         "tenantId", tenant);
+  }
+
+  @Test
+  void banking_addresses_are_read_and_paged_as_banking_objects() {
+    String address = "pix-banking:charge:b3duZXI:YmFuaw:bmF0aXZl";
+    ProviderObjectState state =
+        new ProviderObjectState(
+            ProviderObjectIdentity.of(address),
+            new ProviderObjectKind("a Pix Banking charge", "An immediate Pix charge."),
+            "ACTIVE",
+            NormalizedStatus.PROCESSING,
+            Amount.of("20"),
+            "BRL",
+            Ledger.empty(),
+            false,
+            false,
+            false,
+            new LinkedHashMap<>(),
+            ObjectOrigin.PROVIDER_API,
+            NOW,
+            new HostedSessionFacts.NotAnObjectAPayerFinishes());
+    when(pixBanking.state(RUN, address, NOW)).thenReturn(Optional.of(state));
+    assertThat(provider.state(RUN, address)).contains(state);
+    when(pixBanking.states(RUN, List.of(address), NOW)).thenReturn(List.of(state));
+    assertThat(provider.theObjectsItHoldsUnder(RUN, List.of(address))).containsExactly(state);
+    ProviderObjectCursor cursor = new ProviderObjectCursor(100L, address);
+    when(pixBanking.newestFirst(RUN, null, 2, NOW))
+        .thenReturn(List.of(new PlacedProviderObject(cursor, state)));
+    assertThat(
+            ((ProviderObjectPage.Listed) provider.objects(new ProviderObjectQuery(RUN, null, 2)))
+                .objects())
+        .containsExactly(state);
+    when(pixBanking.placeOf(RUN, address)).thenReturn(Optional.of(cursor));
+    assertThat(provider.objects(new ProviderObjectQuery(RUN, address, 2)))
+        .isInstanceOf(ProviderObjectPage.Listed.class);
   }
 
   @Test
@@ -1001,10 +1041,13 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void this_provider_declares_that_it_publishes_no_true_idempotency_key() {
-    assertThat(provider.keyMechanisms().has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isFalse();
-    assertThat(provider.keyMechanisms().theAbsenceOf(KeyRole.TRUE_IDEMPOTENCY_KEY))
-        .contains("publishes no idempotency header");
+  void banking_declares_true_idempotency_while_acquiring_retains_its_own_key_roles() {
+    assertThat(provider.keyMechanisms().has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isTrue();
+    assertThat(provider.keyMechanisms().roleOf("idempotencyKey"))
+        .isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(provider.keyMechanisms().roleOf(AutraFields.ORDER_ID))
+        .isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
+    assertThat(provider.keyMechanisms().claimOf("idempotencyKey").canBeHeld()).isTrue();
   }
 
   @Test

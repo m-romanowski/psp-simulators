@@ -13,6 +13,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
@@ -45,7 +46,16 @@ class AutraPixBankingTest {
   private final RecordedUnitsOfWork units = new RecordedUnitsOfWork();
   private final AutraPixBanking banking =
       new AutraPixBanking(
-          accounts, keys, mock(PixSubscriptions.class), mock(PixBankingSecrets.class), ids, units);
+          accounts,
+          keys,
+          mock(PixSubscriptions.class),
+          mock(PixBankingSecrets.class),
+          ids,
+          units,
+          mock(PixCharges.class),
+          mock(KeyedExchangeLog.class),
+          "http://simulator.test",
+          mock(PixChargePage.class));
 
   @BeforeEach
   void configureOwnership() {
@@ -118,7 +128,11 @@ class AutraPixBankingTest {
             mock(PixSubscriptions.class),
             mock(PixBankingSecrets.class),
             ids,
-            units);
+            units,
+            mock(PixCharges.class),
+            mock(KeyedExchangeLog.class),
+            "http://simulator.test",
+            mock(PixChargePage.class));
     AutraCallContext otherContext =
         new AutraCallContext(other, ACCOUNT, NOW, ObjectOrigin.PROVIDER_API);
     withStorage.createKey(call("{\"type\":\"EVP\"}"), BANK, CONTEXT);
