@@ -22,6 +22,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
@@ -1978,6 +1979,7 @@ class AutraProviderControlTest {
             ACCOUNT,
             AutraKeyMechanisms.ORDER_ID,
             "an-order-elsewhere",
+            KeyedScope.NONE,
             AutraOperations.PRE_AUTHORIZATION,
             KeyedOutcome.RAN_THE_OPERATION,
             new FingerprintedRequest("POST", "/v1/acquiring/payments/pre-authorization", Map.of()),

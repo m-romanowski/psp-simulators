@@ -19,6 +19,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchange;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -61,6 +62,51 @@ class TimelineScreenTest {
   private static final String PROCESS = "prc_1";
   private static final String RENAMED = "txn_2";
   private static final String CHARGE_PATH = "/Api/Api/Payment/CreatePaymentProcess";
+
+  @Test
+  void the_same_wire_key_in_different_scopes_reports_every_distinct_object() {
+    KeyedExchange first = scopedExchange("immediate", CHARGE, 9L);
+    KeyedExchange second = scopedExchange("reversal", RENAMED, 8L);
+    KeyedExchangePage page =
+        new KeyedExchangePage(List.of(first, second, scopedExchange("other-account", CHARGE, 7L)));
+
+    assertThat(TimelineScreen.subjectOf("same-key", null, List.of(), List.of(), page))
+        .isEqualTo(
+            new TimelineScreen.Subject.Ambiguous(
+                List.of(
+                    new TimelineScreen.Candidate(CHARGE, "Idempotency-Key"),
+                    new TimelineScreen.Candidate(RENAMED, "Idempotency-Key"))));
+  }
+
+  @Test
+  void scopes_that_name_the_same_object_still_resolve_to_one_timeline() {
+    KeyedExchangePage page =
+        new KeyedExchangePage(
+            List.of(
+                scopedExchange("immediate", CHARGE, 9L),
+                scopedExchange("reversal", CHARGE, 8L),
+                scopedExchange("no-object", null, 7L)));
+
+    assertThat(TimelineScreen.subjectOf("same-key", null, List.of(), List.of(), page))
+        .isEqualTo(
+            new TimelineScreen.Subject.Resolved(
+                CHARGE, TimelineScreen.Found.KEYED_REQUEST, "Idempotency-Key"));
+  }
+
+  private static KeyedExchange scopedExchange(
+      String operation, @Nullable String object, long arrival) {
+    KeyedExchange original = anExchangeUnder("Idempotency-Key", "same-key", object, arrival);
+    return new KeyedExchange(
+        original.provider(),
+        original.testRunId(),
+        original.accountId(),
+        original.keyName(),
+        original.role(),
+        original.keyValue(),
+        new KeyedScope(Map.of("operation", operation)),
+        original.arrival(),
+        original.requests());
+  }
 
   @Test
   void a_blank_key_is_the_same_as_none_so_the_screen_asks_rather_than_reporting_nothing_found() {
@@ -972,6 +1018,7 @@ class TimelineScreenTest {
         keyName,
         KeyRole.DUPLICATE_DETECTION_KEY,
         keyValue,
+        KeyedScope.NONE,
         arrival,
         List.of(
             new KeyedRequest(

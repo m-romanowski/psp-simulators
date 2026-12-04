@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -290,6 +291,7 @@ final class ReverseOrRelease {
             merchant.accountId(),
             AutraKeyMechanisms.PAYMENT_ID,
             payment.paymentId(),
+            KeyedScope.NONE,
             AutraOperations.VOID,
             KeyedOutcome.RAN_THE_OPERATION,
             new FingerprintedRequest(

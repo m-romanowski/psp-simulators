@@ -7,6 +7,7 @@ import dev.marcinromanowski.pspsim.PostgresBackedTest;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -101,6 +102,7 @@ class TranzilaUnitOfWorkIntegrationTest extends PostgresBackedTest {
         "account-1",
         TranzilaDcDisableKey.keyNameOf(TranzilaTxnType.DEBIT, null),
         "order-1",
+        KeyedScope.NONE,
         "debit",
         KeyedOutcome.RAN_THE_OPERATION,
         new FingerprintedRequest("POST", "debit", Map.of()),

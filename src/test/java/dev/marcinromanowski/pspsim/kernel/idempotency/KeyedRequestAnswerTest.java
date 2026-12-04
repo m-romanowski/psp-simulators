@@ -45,6 +45,7 @@ class KeyedRequestAnswerTest {
             "a",
             "k",
             "v",
+            KeyedScope.NONE,
             1L,
             0,
             ExchangeVerdict.FIRST_REQUEST,
@@ -65,6 +66,7 @@ class KeyedRequestAnswerTest {
                     "a",
                     "k",
                     "v",
+                    KeyedScope.NONE,
                     1L,
                     0,
                     ExchangeVerdict.FIRST_REQUEST,
@@ -76,7 +78,8 @@ class KeyedRequestAnswerTest {
                     null,
                     false,
                     null,
-                    AT)
+                    AT,
+                    true)
                 .answerKept())
         .isTrue();
   }

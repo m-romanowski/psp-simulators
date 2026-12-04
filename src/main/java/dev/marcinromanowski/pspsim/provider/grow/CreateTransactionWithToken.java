@@ -5,6 +5,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -281,6 +282,7 @@ final class CreateTransactionWithToken {
             account.accountId(),
             keyName,
             keyValue,
+            KeyedScope.NONE,
             GrowOperations.CREATE_TRANSACTION_WITH_TOKEN,
             outcome,
             new FingerprintedRequest(

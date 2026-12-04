@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.azericard;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -337,6 +338,7 @@ final class Authorize {
             terminal.accountId(),
             AzericardKeyMechanisms.ORDER,
             AzericardOrderTrace.exchangeKeyOf(message.order(), traceDay),
+            KeyedScope.NONE,
             message.operationName(),
             outcome,
             message.fingerprinted(),

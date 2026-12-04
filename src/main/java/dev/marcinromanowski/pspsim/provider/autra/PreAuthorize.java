@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -491,6 +492,7 @@ final class PreAuthorize {
             merchant.accountId(),
             AutraKeyMechanisms.ORDER_ID,
             orderId,
+            KeyedScope.NONE,
             AutraOperations.PRE_AUTHORIZATION,
             outcome,
             new FingerprintedRequest(

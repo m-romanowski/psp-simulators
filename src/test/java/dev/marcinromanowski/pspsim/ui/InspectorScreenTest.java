@@ -13,6 +13,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchange;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
 import dev.marcinromanowski.pspsim.kernel.spi.AKindOfObjectATestNames;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
@@ -77,6 +78,34 @@ class InspectorScreenTest {
               KeyRole.CORRELATION_KEY,
               "this contract correlates nothing"),
           answered -> answered);
+
+  @Test
+  void scope_dimensions_are_shown_separately_from_the_wire_key() {
+    KeyedExchange original = anExchange();
+    KeyedScope scope = new KeyedScope(Map.of("operation", "immediate", "accountUuid", "a"));
+    KeyedExchange scoped =
+        new KeyedExchange(
+            original.provider(),
+            original.testRunId(),
+            original.accountId(),
+            original.keyName(),
+            original.role(),
+            original.keyValue(),
+            scope,
+            original.arrival(),
+            original.requests());
+
+    InspectorScreen.View view =
+        InspectorScreen.of(RUN.value(), MECHANISMS, aPageOf(scoped), 50, List.of());
+
+    assertThat(view.rows())
+        .singleElement()
+        .satisfies(
+            row -> {
+              assertThat(row.keyValue()).isEqualTo(original.keyValue());
+              assertThat(row.scope()).containsExactlyEntriesOf(scope.dimensions());
+            });
+  }
 
   @Test
   void the_screen_prints_what_a_repeat_does_beside_every_key_the_provider_declares() {
@@ -413,6 +442,7 @@ class InspectorScreenTest {
         UNIQUE,
         KeyRole.DUPLICATE_DETECTION_KEY,
         "9004",
+        KeyedScope.NONE,
         6L,
         List.of(
             new KeyedRequest(
@@ -449,6 +479,7 @@ class InspectorScreenTest {
         REPLAYED_KEY,
         KeyRole.TRUE_IDEMPOTENCY_KEY,
         "9003",
+        KeyedScope.NONE,
         9L,
         List.of(
             new KeyedRequest(
@@ -485,6 +516,7 @@ class InspectorScreenTest {
         UNIQUE,
         KeyRole.DUPLICATE_DETECTION_KEY,
         "9002",
+        KeyedScope.NONE,
         8L,
         List.of(
             new KeyedRequest(
@@ -610,7 +642,8 @@ class InspectorScreenTest {
   }
 
   private static KeyedExchange underOneKey(String keyName, KeyRole role, KeyedRequest... requests) {
-    return new KeyedExchange(GROW, RUN, MERCHANT, keyName, role, "9009", 12L, List.of(requests));
+    return new KeyedExchange(
+        GROW, RUN, MERCHANT, keyName, role, "9009", KeyedScope.NONE, 12L, List.of(requests));
   }
 
   private static KeyedRequest aRequest(int sequence, ExchangeVerdict verdict) {
@@ -640,6 +673,7 @@ class InspectorScreenTest {
         UNIQUE,
         KeyRole.DUPLICATE_DETECTION_KEY,
         "9001",
+        KeyedScope.NONE,
         7L,
         List.of(
             new KeyedRequest(
@@ -739,6 +773,7 @@ class InspectorScreenTest {
         REPLAYED_KEY,
         KeyRole.TRUE_IDEMPOTENCY_KEY,
         "k-1",
+        KeyedScope.NONE,
         9L,
         List.of(
             new KeyedRequest(
@@ -817,6 +852,7 @@ class InspectorScreenTest {
         REPLAYED_KEY,
         KeyRole.TRUE_IDEMPOTENCY_KEY,
         "k-2",
+        KeyedScope.NONE,
         10L,
         List.of(refusedWhileHeld(0, NOON), refusedWhileHeld(1, NOON.plus(Duration.ofSeconds(1)))));
   }

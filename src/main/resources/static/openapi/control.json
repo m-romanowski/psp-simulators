@@ -4388,6 +4388,12 @@
           "keyValue": {
             "type": "string"
           },
+          "scope": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "operation": {
             "type": "string"
           },
@@ -4428,6 +4434,7 @@
           "role",
           "roleMeans",
           "keyValue",
+          "scope",
           "operation",
           "requestFingerprint",
           "firstRequestAt",

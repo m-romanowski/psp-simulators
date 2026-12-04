@@ -6,6 +6,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDecision;
@@ -304,6 +305,7 @@ final class CreateTransaction {
             asked.accountId(),
             keyName,
             keyValue,
+            KeyedScope.NONE,
             asked.request().type().wire(),
             outcome,
             new FingerprintedRequest(

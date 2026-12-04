@@ -2,12 +2,15 @@ package dev.marcinromanowski.pspsim.kernel.spi;
 
 import dev.marcinromanowski.pspsim.kernel.fault.AppliedFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
+import java.sql.Types;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.SqlParameterValue;
 
-public record KeyedExchangeTable(SequencedTable table, boolean namesTheKey, boolean keepsTheFault) {
+public record KeyedExchangeTable(
+    SequencedTable table, boolean namesTheKey, boolean keepsTheFault, boolean keepsScope) {
 
   public static final String TEST_RUN = "test_run_id";
 
@@ -33,7 +36,17 @@ public record KeyedExchangeTable(SequencedTable table, boolean namesTheKey, bool
     return new KeyedExchangeTable(
         new SequencedTable(name, List.of(TEST_RUN, accountColumn, KEY_NAME, KEY_VALUE)),
         true,
-        keepsTheFault);
+        keepsTheFault,
+        false);
+  }
+
+  public static KeyedExchangeTable underAScopedNamedKey(
+      String name, String accountColumn, boolean keepsTheFault) {
+    return new KeyedExchangeTable(
+        new SequencedTable(name, List.of(TEST_RUN, accountColumn, KEY_NAME, KEY_VALUE, "scope")),
+        true,
+        keepsTheFault,
+        true);
   }
 
   public static KeyedExchangeTable underItsOnlyKey(
@@ -41,7 +54,8 @@ public record KeyedExchangeTable(SequencedTable table, boolean namesTheKey, bool
     return new KeyedExchangeTable(
         new SequencedTable(name, List.of(TEST_RUN, accountColumn, keyColumn)),
         false,
-        keepsTheFault);
+        keepsTheFault,
+        false);
   }
 
   public String insert() {
@@ -89,6 +103,11 @@ public record KeyedExchangeTable(SequencedTable table, boolean namesTheKey, bool
       key.add(row.keyName());
     }
     key.add(row.keyValue());
+    if (keepsScope) {
+      key.add(new SqlParameterValue(Types.OTHER, StoredKeyedScope.encoded(row.scope())));
+    } else if (!row.scope().dimensions().isEmpty()) {
+      throw new IllegalArgumentException("table " + table.name() + " does not store key scopes");
+    }
     return key;
   }
 }

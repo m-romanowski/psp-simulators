@@ -5,6 +5,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -482,6 +483,7 @@ final class ChargeStoredCard {
             merchant.accountId(),
             AutraKeyMechanisms.ORDER_ID,
             orderId,
+            KeyedScope.NONE,
             AutraOperations.SALE,
             outcome,
             new FingerprintedRequest(

@@ -32,6 +32,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchange;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -121,6 +122,7 @@ class ControlViewsTest {
             RUN, aDuplicateCheckingProvider(), new KeyedExchangePage(List.of(aRefusedRepeat())), 1);
 
     KeyedExchangeView exchange = answered.exchanges().get(0);
+    assertThat(exchange.scope()).containsExactlyEntriesOf(Map.of("operation", "immediate"));
     assertThat(exchange.cursor()).isEqualTo("9");
     assertThat(exchange.keyName()).isEqualTo(UNIQUE_IDENTIFIER);
     assertThat(exchange.role()).isEqualTo("duplicate-detection key");
@@ -167,6 +169,7 @@ class ControlViewsTest {
         UNIQUE_IDENTIFIER,
         KeyRole.DUPLICATE_DETECTION_KEY,
         "9001",
+        new KeyedScope(Map.of("operation", "immediate")),
         9L,
         List.of(
             new KeyedRequest(

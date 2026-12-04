@@ -8,6 +8,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeTable;
@@ -216,6 +217,7 @@ final class JdbcStripeIdempotencyKeys implements StripeIdempotencyKeys {
         rs.getString("account_id"),
         StripeKeyMechanisms.IDEMPOTENCY_KEY,
         rs.getString("idempotency_key"),
+        KeyedScope.NONE,
         rs.getLong("arrival"),
         rs.getInt("seq"),
         ExchangeVerdict.valueOf(rs.getString("verdict")),

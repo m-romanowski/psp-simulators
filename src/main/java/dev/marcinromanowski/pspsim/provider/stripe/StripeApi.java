@@ -17,6 +17,7 @@ import dev.marcinromanowski.pspsim.kernel.fault.RenderedResponse;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
@@ -846,6 +847,7 @@ public final class StripeApi {
             account.accountId(),
             StripeKeyMechanisms.IDEMPOTENCY_KEY,
             key,
+            KeyedScope.NONE,
             operationName,
             KeyedOutcome.REPLAYED,
             request,
@@ -877,6 +879,7 @@ public final class StripeApi {
             account.accountId(),
             StripeKeyMechanisms.IDEMPOTENCY_KEY,
             key,
+            KeyedScope.NONE,
             operationName,
             outcome,
             request,
@@ -933,6 +936,7 @@ public final class StripeApi {
                     account.accountId(),
                     StripeKeyMechanisms.IDEMPOTENCY_KEY,
                     key,
+                    KeyedScope.NONE,
                     operationName,
                     KeyedOutcome.RAN_THE_OPERATION,
                     request,

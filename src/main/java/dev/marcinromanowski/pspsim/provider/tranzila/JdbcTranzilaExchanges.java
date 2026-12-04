@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.tranzila;
 import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeTable;
@@ -79,6 +80,7 @@ final class JdbcTranzilaExchanges implements TranzilaExchanges {
         rs.getString("account_id"),
         rs.getString("key_name"),
         rs.getString("key_value"),
+        KeyedScope.NONE,
         rs.getLong("arrival"),
         rs.getInt("seq"),
         ExchangeVerdict.valueOf(rs.getString("verdict")),

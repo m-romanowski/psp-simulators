@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
@@ -255,6 +256,7 @@ final class CompleteThreeDSecure {
             key.accountId(),
             key.exchangeKeyName(),
             key.dcDisable(),
+            KeyedScope.NONE,
             challenge.type().wire(),
             KeyedOutcome.REFUSED_AS_A_DUPLICATE,
             new FingerprintedRequest(
@@ -300,6 +302,7 @@ final class CompleteThreeDSecure {
             terminal.accountId(),
             TranzilaThreeDSecureAnswers.TRACK_ID,
             trackId,
+            KeyedScope.NONE,
             OPERATION,
             outcome,
             new FingerprintedRequest(method, OPERATION, sent),

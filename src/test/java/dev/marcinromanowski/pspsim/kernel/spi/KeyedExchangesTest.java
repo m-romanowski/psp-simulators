@@ -10,6 +10,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchange;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Duration;
@@ -47,6 +48,48 @@ class KeyedExchangesTest {
                   TestKeyClaims.NEVER_HELD)),
           Map.of(KeyRole.TRUE_IDEMPOTENCY_KEY, "provider grow replays nothing"),
           answered -> answered);
+
+  @Test
+  void the_same_wire_key_groups_independently_for_each_named_scope() {
+    KeyedScope immediate = new KeyedScope(Map.of("operation", "immediate", "accountUuid", "a"));
+    KeyedScope reversal = new KeyedScope(Map.of("operation", "reversal", "accountUuid", "a"));
+    KeyedScope otherAccount = new KeyedScope(Map.of("operation", "immediate", "accountUuid", "b"));
+    List<RecordedKeyedRequest> recorded = new java.util.ArrayList<>();
+    long arrival = 0;
+    for (KeyedScope scope : List.of(KeyedScope.NONE, immediate, reversal, otherAccount)) {
+      recorded.add(
+          new RecordedKeyedRequest(
+              MERCHANT,
+              UNIQUE,
+              "same-key",
+              scope,
+              ++arrival,
+              0,
+              ExchangeVerdict.FIRST_REQUEST,
+              "fp",
+              CHARGE,
+              200,
+              "application/json",
+              "{}",
+              "object",
+              true,
+              null,
+              NOON,
+              true));
+    }
+
+    KeyedExchangePage page = KeyedExchanges.pageOf(MECHANISMS, RUN, recorded);
+
+    assertThat(page.exchanges())
+        .extracting(KeyedExchange::scope)
+        .containsExactly(otherAccount, reversal, immediate, KeyedScope.NONE);
+    assertThat(page.exchanges())
+        .allSatisfy(
+            exchange -> {
+              assertThat(exchange.keyValue()).isEqualTo("same-key");
+              assertThat(exchange.requests()).hasSize(1);
+            });
+  }
 
   @Test
   void every_request_under_one_key_value_is_gathered_into_the_one_row_a_tester_reads() {
@@ -322,6 +365,7 @@ class KeyedExchangesTest {
         accountId,
         keyName,
         keyValue,
+        KeyedScope.NONE,
         arrival,
         sequence,
         verdict,
@@ -333,6 +377,7 @@ class KeyedExchangesTest {
         null,
         false,
         null,
-        NOON.plus(Duration.ofSeconds(arrival)));
+        NOON.plus(Duration.ofSeconds(arrival)),
+        true);
   }
 }
