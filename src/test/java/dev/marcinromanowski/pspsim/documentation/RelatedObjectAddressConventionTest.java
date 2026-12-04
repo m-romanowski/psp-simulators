@@ -521,7 +521,7 @@ class RelatedObjectAddressConventionTest {
         .containsExactlyInAnyOrderEntriesOf(
             Map.of(
                 "autra",
-                List.of("/tokenize/sessions/{hostedCardSessionId}"),
+                List.of("/autra/pix-banking/pay", "/tokenize/sessions/{hostedCardSessionId}"),
                 "azericard",
                 List.of("/azericard/payer"),
                 "grow",

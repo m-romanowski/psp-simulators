@@ -478,6 +478,9 @@ final class AutraProvider implements SimulatorProvider {
     if (merchant.isEmpty()) {
       return new OriginationOutcome.NoSuchAccount();
     }
+    if (AutraPixBanking.origination().name().equals(request.startedAs())) {
+      return pixBanking.originate(request, clock.now(testRunId));
+    }
     if (merchant.get().documentId() == null) {
       return new OriginationOutcome.RefusedByTheProvider(
           AutraAcquiringOutcomes.theWordsOf(AutraMerchantDocument.noAcquiringMerchant()));

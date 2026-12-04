@@ -17,18 +17,25 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
+import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderKeyMechanisms;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class CreatePixChargeTest {
@@ -71,9 +78,78 @@ class CreatePixChargeTest {
           charges,
           log,
           "https://simulator.example",
-          mock(PixChargePage.class));
+          mock(PixChargePage.class),
+          new ScenarioEngine(new InMemoryScenarioRules()));
   private final CreatePixCharge create =
-      new CreatePixCharge(charges, keys, log, ids, "https://simulator.example");
+      new CreatePixCharge(
+          charges,
+          keys,
+          log,
+          ids,
+          "https://simulator.example",
+          new PixChargeScenarios(new ScenarioEngine(new InMemoryScenarioRules()), log));
+
+  @Test
+  void control_origination_without_banking_identity_is_refused() {
+    when(accounts.lock(RUN, "owner")).thenReturn(Optional.empty());
+    var result =
+        banking.originate(
+            OriginationRequest.of(
+                RUN,
+                "owner",
+                AutraPixBanking.origination().name(),
+                Map.of(),
+                ObjectOrigin.CONTROL_API),
+            NOW);
+    assertThat(result)
+        .isInstanceOfSatisfying(
+            OriginationOutcome.RefusedByTheProvider.class,
+            refused -> assertThat(refused.inItsOwnWords()).contains("404", "ACCOUNT_NOT_FOUND"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"60", ""})
+  void control_origination_commits_the_configured_identity_and_replays_its_original_charge(
+      String expiration) {
+    var values = new LinkedHashMap<String, String>();
+    values.put("pixKey", "pix-key");
+    values.put("amount", "20.00");
+    values.put("idempotencyKey", KEY);
+    if (!expiration.isEmpty()) {
+      values.put("expirationSeconds", expiration);
+    }
+    var request =
+        OriginationRequest.of(
+            RUN, "owner", AutraPixBanking.origination().name(), values, ObjectOrigin.UI);
+    var first = banking.originate(request, NOW);
+    var captured = ArgumentCaptor.forClass(PixCharge.class);
+    verify(charges).insert(captured.capture());
+    var charge = captured.getValue();
+    assertThat(charge.address())
+        .isEqualTo(new PixChargeAddress("owner", "bank", "00112233-4455-6677-8899-aabbccddeeff"));
+    assertThat(charge.pixKey()).isEqualTo("pix-key");
+    assertThat(charge.txId()).isEqualTo(KEY);
+    assertThat(charge.amount()).isEqualByComparingTo("20");
+    assertThat(charge.origin()).isEqualTo(ObjectOrigin.UI);
+    assertThat(charge.expiresAt())
+        .isEqualTo(charge.createdAt().plusSeconds(expiration.isEmpty() ? 86400 : 60));
+    assertThat(first)
+        .isEqualTo(
+            new OriginationOutcome.Originated(
+                charge.address().encoded(),
+                AutraPixBanking.origination().whatItLeavesBehind(),
+                null));
+    when(charges.underKey(RUN, "owner", "bank", KEY)).thenReturn(Optional.of(charge));
+    var repeated =
+        banking.originate(
+            OriginationRequest.of(
+                RUN, "owner", request.startedAs(), values, ObjectOrigin.CONTROL_API),
+            NOW.plusSeconds(86401));
+    assertThat(repeated).isEqualTo(first);
+    verify(charges).insert(any());
+    assertThat(units.endings())
+        .containsExactly(RecordedUnitsOfWork.Ending.KEPT, RecordedUnitsOfWork.Ending.KEPT);
+  }
 
   @BeforeEach
   void activeKey() {

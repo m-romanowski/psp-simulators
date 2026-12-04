@@ -231,6 +231,17 @@ class NoWorkingPayerAddressOnAScreenTest {
   }
 
   @Test
+  void a_banking_qr_webview_address_is_refused_on_an_operator_screen() {
+    assertThatThrownBy(
+            () ->
+                NoWorkingPayerAddressOnAScreen.refuseAnAddressOfAPayerPageOn(
+                    AN_AUTRA_SCREEN,
+                    "<a href='https://simulator.example/autra/pix-banking/pay?testRunId=r&amp;charge=c'>Pay</a>"))
+        .isInstanceOf(AssertionError.class)
+        .hasMessageContaining("/autra/pix-banking/pay");
+  }
+
+  @Test
   void every_provider_of_this_build_stands_in_one_register_or_the_other() {
     assertThat(NoWorkingPayerAddressOnAScreen.THE_PAGES_EACH_PROVIDER_SERVES.keySet())
         .as(
@@ -242,7 +253,7 @@ class NoWorkingPayerAddressOnAScreenTest {
     assertThat(NoWorkingPayerAddressOnAScreen.THE_PAGES_EACH_PROVIDER_SERVES.values())
         .allSatisfy(routes -> assertThat(routes).isNotEmpty())
         .flatExtracting(List::copyOf)
-        .hasSize(5);
+        .hasSize(6);
   }
 
   @Test

@@ -13,6 +13,8 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
@@ -55,7 +57,8 @@ class AutraPixBankingTest {
           mock(PixCharges.class),
           mock(KeyedExchangeLog.class),
           "http://simulator.test",
-          mock(PixChargePage.class));
+          mock(PixChargePage.class),
+          new ScenarioEngine(new InMemoryScenarioRules()));
 
   @BeforeEach
   void configureOwnership() {
@@ -132,7 +135,8 @@ class AutraPixBankingTest {
             mock(PixCharges.class),
             mock(KeyedExchangeLog.class),
             "http://simulator.test",
-            mock(PixChargePage.class));
+            mock(PixChargePage.class),
+            new ScenarioEngine(new InMemoryScenarioRules()));
     AutraCallContext otherContext =
         new AutraCallContext(other, ACCOUNT, NOW, ObjectOrigin.PROVIDER_API);
     withStorage.createKey(call("{\"type\":\"EVP\"}"), BANK, CONTEXT);

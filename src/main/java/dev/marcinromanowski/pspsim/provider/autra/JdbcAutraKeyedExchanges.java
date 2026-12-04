@@ -1,5 +1,8 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
+import dev.marcinromanowski.pspsim.kernel.fault.AppliedFault;
+import dev.marcinromanowski.pspsim.kernel.fault.FaultPlacement;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFaultKind;
 import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
@@ -19,7 +22,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 final class JdbcAutraKeyedExchanges implements AutraKeyedExchanges {
 
   static final KeyedExchangeTable EXCHANGES =
-      KeyedExchangeTable.underAScopedNamedKey("autra_keyed_exchange", "account_id", false);
+      KeyedExchangeTable.underAScopedNamedKey("autra_keyed_exchange", "account_id", true);
 
   private final JdbcClient jdbc;
   private final KeyedExchangeLog exchanges;
@@ -41,7 +44,7 @@ final class JdbcAutraKeyedExchanges implements AutraKeyedExchanges {
                 """
                 select e.account_id, e.key_name, e.key_value, e.scope, e.arrival, e.seq, e.operation,
                        e.fingerprint, e.verdict, e.http_status, e.content_type, e.body,
-                       e.provider_object_id, e.state_changed, e.answer_kept, e.at
+                       e.provider_object_id, e.state_changed, e.answer_kept, e.fault_kind, e.fault_placement, e.at
                 from autra_keyed_exchange e
                 join (select account_id, key_name, key_value, scope, arrival
                       from autra_keyed_exchange
@@ -77,6 +80,7 @@ final class JdbcAutraKeyedExchanges implements AutraKeyedExchanges {
   }
 
   private static RecordedKeyedRequest toRecordedRequest(ResultSet rs, int row) throws SQLException {
+    String faultKind = rs.getString("fault_kind");
     return new RecordedKeyedRequest(
         rs.getString("account_id"),
         rs.getString("key_name"),
@@ -92,7 +96,11 @@ final class JdbcAutraKeyedExchanges implements AutraKeyedExchanges {
         rs.getString("body"),
         rs.getString("provider_object_id"),
         rs.getBoolean("state_changed"),
-        null,
+        faultKind == null
+            ? null
+            : new AppliedFault(
+                TransportFaultKind.valueOf(faultKind),
+                FaultPlacement.valueOf(rs.getString("fault_placement"))),
         rs.getObject("at", OffsetDateTime.class).toInstant(),
         rs.getBoolean("answer_kept"));
   }

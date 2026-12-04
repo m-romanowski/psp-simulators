@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
@@ -53,7 +55,8 @@ class PutPixSubscriptionTest {
           mock(PixCharges.class),
           mock(KeyedExchangeLog.class),
           "http://simulator.test",
-          mock(PixChargePage.class));
+          mock(PixChargePage.class),
+          new ScenarioEngine(new InMemoryScenarioRules()));
 
   @BeforeEach
   void owner() {

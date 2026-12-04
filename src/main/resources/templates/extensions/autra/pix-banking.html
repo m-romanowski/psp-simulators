@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <head th:replace="~{fragments :: head('Pix Banking')}">
+    <meta name="tab" content="Pix Banking" />
+    <meta name="group" content="daily-work" />
+    <meta name="order" content="16" />
+  </head>
+  <body>
+    <div th:replace="~{fragments :: bar}"></div>
+    <main>
+      <div th:replace="~{fragments :: refusal}"></div>
+      <div th:replace="~{fragments :: done}"></div>
+      <div th:replace="~{fragments :: choose}"></div>
+      <section class="panel" th:if="${objects != null}">
+        <h2>Start a Pix Banking charge</h2>
+        <div class="body">
+          <p>Creates an immediate charge in BRL on the selected banking account. Register an EVP key through the Banking API before creating a charge.</p>
+          <p class="empty" th:if="${#lists.isEmpty(accounts)}">Configure an Autra banking account on the Configuration screen.</p>
+          <form class="form" method="post" th:unless="${#lists.isEmpty(accounts)}"
+            th:action="@{/ui/objects/start(provider=${provider},testRunId=${testRunId})}">
+            <input type="hidden" name="startedAs" value="POST /v1/banking/pix/charges/immediate" />
+            <input type="hidden" name="returnTo" value="/ui/x/autra/pix-banking" />
+            <div>
+              <label for="accountId">Banking account</label>
+              <select id="accountId" name="accountId">
+                <option th:each="known : ${accounts}" th:value="${known}" th:text="${known}"></option>
+              </select>
+            </div>
+            <div>
+              <label for="pixKey">Active EVP key</label>
+              <input id="pixKey" type="text" name="field.pixKey" th:value="${typed.valueOf('pixKey')}" />
+            </div>
+            <div>
+              <label for="amount">Amount in BRL</label>
+              <input id="amount" type="text" name="field.amount" placeholder="20.00" th:value="${typed.valueOf('amount')}" />
+            </div>
+            <div>
+              <label for="idempotencyKey">Idempotency key</label>
+              <input id="idempotencyKey" type="text" name="field.idempotencyKey" placeholder="ABCDEFGHIJKLMNOPQRSTUVWXYZ" th:value="${typed.valueOf('idempotencyKey')}" />
+              <span class="note">26 to 35 ASCII letters and digits. Reuse the key to replay the original charge. Different data under the same key returns IDEMPOTENCY_CONFLICT.</span>
+            </div>
+            <div>
+              <label for="expirationSeconds">Expires after, in seconds</label>
+              <input id="expirationSeconds" type="text" name="field.expirationSeconds" placeholder="86400" th:value="${typed.valueOf('expirationSeconds')}" />
+              <span class="note">Defaults to 86400 seconds.</span>
+            </div>
+            <div class="actions"><button type="submit">Start a Pix Banking charge</button></div>
+          </form>
+        </div>
+      </section>
+      <section class="panel" th:if="${objects != null}">
+        <h2>Pix Banking charges</h2>
+        <div class="body" th:with="charges=${objects.?[object.kind.asThisProviderNamesIt == 'a Pix Banking charge']}">
+          <p class="empty" th:if="${#lists.isEmpty(charges) and theWholeRunWasRead}">This test run holds no Pix Banking charge.</p>
+          <p class="caution" th:unless="${theWholeRunWasRead}">This list contains the charges reached by this screen's bounded read. Use the Payments screen to page through all objects.</p>
+          <div th:each="row : ${charges}">
+            <h3 class="id" th:text="${row.providerObjectId}"></h3>
+            <dl class="pairs">
+              <dt>Account</dt><dd th:text="${row.object.relatedObjects.get('accountId')}"></dd>
+              <dt>Banking account UUID</dt><dd class="id" th:text="${row.object.relatedObjects.get('accountUuid')}"></dd>
+              <dt>Charge ID</dt><dd class="id" th:text="${row.object.relatedObjects.get('chargeId')}"></dd>
+              <dt>txId</dt><dd class="id" th:text="${row.object.relatedObjects.get('txId')}"></dd>
+              <dt>Status</dt><dd class="id" th:text="${row.object.nativeStatus}"></dd>
+              <dt>Amount</dt><dd><span th:text="${row.object.amount.value}"></span> BRL</dd>
+              <dt>Expires at</dt><dd class="id" th:text="${row.object.relatedObjects.get('expiresAt')}"></dd>
+            </dl>
+            <a th:href="@{/ui/objects(provider=${provider},testRunId=${testRunId},providerObjectId=${row.providerObjectId})}">Inspect this charge</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

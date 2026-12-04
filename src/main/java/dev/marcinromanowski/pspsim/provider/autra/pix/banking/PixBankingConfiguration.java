@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -38,7 +39,8 @@ class PixBankingConfiguration {
       PixCharges charges,
       @Qualifier("autraKeyedExchangeLog") KeyedExchangeLog log,
       @Value("${simulator.public-base-url}") String publicBaseUrl,
-      SpringTemplateEngine templates) {
+      SpringTemplateEngine templates,
+      ScenarioEngine scenarios) {
     return new AutraPixBanking(
         accounts,
         keys,
@@ -49,6 +51,7 @@ class PixBankingConfiguration {
         charges,
         log,
         publicBaseUrl,
-        new PixChargePage(templates));
+        new PixChargePage(templates),
+        scenarios);
   }
 }

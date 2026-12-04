@@ -2,13 +2,19 @@ package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
+import dev.marcinromanowski.pspsim.kernel.spi.FailureCodes;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
+import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PlacedProviderObject;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
@@ -36,6 +42,7 @@ public final class AutraPixBanking {
 
   private final PixCharges charges;
   private final PixChargePage payerPage;
+  private final PixChargeScenarios scenarios;
   private final CreatePixCharge createCharge;
   private final PixBankingAccounts accounts;
   private final PixKeys keys;
@@ -54,10 +61,12 @@ public final class AutraPixBanking {
       PixCharges charges,
       KeyedExchangeLog log,
       String publicBaseUrl,
-      PixChargePage payerPage) {
+      PixChargePage payerPage,
+      ScenarioEngine scenarios) {
     this.charges = charges;
     this.payerPage = payerPage;
-    this.createCharge = new CreatePixCharge(charges, keys, log, ids, publicBaseUrl);
+    this.scenarios = new PixChargeScenarios(scenarios, log);
+    this.createCharge = new CreatePixCharge(charges, keys, log, ids, publicBaseUrl, this.scenarios);
     this.subscriptions = subscriptions;
     this.putSubscription = new PutPixSubscription(subscriptions, secrets, ids);
     this.accounts = accounts;
@@ -171,7 +180,7 @@ public final class AutraPixBanking {
                 .orElseGet(BankingAnswers::noAccount));
   }
 
-  public AutraOperationResult getCharge(String id, AutraCallContext context) {
+  public AutraOperationResult getCharge(AutraApiCall call, String id, AutraCallContext context) {
     return units.keepingOnly(
         result -> true,
         () ->
@@ -183,10 +192,51 @@ public final class AutraPixBanking {
                             context.testRunId(), context.accountId(), account.accountUuid(), id))
                 .map(
                     charge ->
-                        AutraOperationResult.succeeded(
+                        scenarios.decide(
+                            call,
+                            context,
+                            charge.address().account(),
+                            charge.txId(),
+                            charge.amount(),
                             charge.address().encoded(),
-                            AutraBody.of(200, charge.jsonAt(context.now()))))
+                            PixBankingDeclarations.GET,
+                            () ->
+                                AutraOperationResult.succeeded(
+                                    charge.address().encoded(),
+                                    AutraBody.of(200, charge.jsonAt(context.now())))))
                 .orElseGet(BankingAnswers::noCharge));
+  }
+
+  public static DeclaredOrigination origination() {
+    return PixBankingDeclarations.ORIGINATION;
+  }
+
+  public static List<ProviderOperation> operations() {
+    return PixBankingDeclarations.OPERATIONS;
+  }
+
+  public static FailureCodes scenarioFailureCodes() {
+    return PixBankingDeclarations.CODES;
+  }
+
+  public OriginationOutcome originate(OriginationRequest request, Instant now) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            PixBankingDeclarations.outcomeOf(
+                accounts
+                    .lock(request.testRunId(), request.accountId())
+                    .map(
+                        account ->
+                            createCharge.handle(
+                                PixBankingDeclarations.callOf(request, account),
+                                account,
+                                new AutraCallContext(
+                                    request.testRunId(),
+                                    request.accountId(),
+                                    now,
+                                    request.askedBy())))
+                    .orElseGet(BankingAnswers::noAccount)));
   }
 
   public String missingPayerPage() {

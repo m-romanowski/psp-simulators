@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
@@ -56,7 +58,8 @@ class PixBankingChargeReadsTest {
           charges,
           mock(KeyedExchangeLog.class),
           "https://simulator.example",
-          new PixChargePage(payerTemplates()));
+          new PixChargePage(payerTemplates()),
+          new ScenarioEngine(new InMemoryScenarioRules()));
 
   @Test
   void creation_without_a_banking_identity_refuses_without_entering_the_operation() {
@@ -70,12 +73,32 @@ class PixBankingChargeReadsTest {
   void get_reads_only_the_authenticated_banking_account_and_returns_current_state() {
     var context =
         new AutraCallContext(RUN, "owner", NOW.plusSeconds(60), ObjectOrigin.PROVIDER_API);
-    assertThat(banking.getCharge("native", context).body().text()).contains("CHARGE_NOT_FOUND");
+    assertThat(
+            banking
+                .getCharge(
+                    AutraApiCall.of("GET", AutraPixBanking.CHARGE_PATH, Map.of(), Map.of(), ""),
+                    "native",
+                    context)
+                .body()
+                .text())
+        .contains("CHARGE_NOT_FOUND");
     when(accounts.lock(RUN, "owner"))
         .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
-    assertThat(banking.getCharge("missing", context).body().httpStatus()).isEqualTo(404);
+    assertThat(
+            banking
+                .getCharge(
+                    AutraApiCall.of("GET", AutraPixBanking.CHARGE_PATH, Map.of(), Map.of(), ""),
+                    "missing",
+                    context)
+                .body()
+                .httpStatus())
+        .isEqualTo(404);
     when(charges.byVendorId(RUN, "owner", "bank", "native")).thenReturn(Optional.of(CHARGE));
-    var result = banking.getCharge("native", context);
+    var result =
+        banking.getCharge(
+            AutraApiCall.of("GET", AutraPixBanking.CHARGE_PATH, Map.of(), Map.of(), ""),
+            "native",
+            context);
     assertThat(result.body().fields()).containsEntry("status", List.of("EXPIRED"));
     assertThat(result.providerObjectId()).isEqualTo(ADDRESS.encoded());
     assertThat(units.endings())

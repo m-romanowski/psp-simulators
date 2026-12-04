@@ -430,6 +430,27 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void banking_origination_is_routed_before_the_acquiring_document_requirement() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+    var request =
+        OriginationRequest.of(
+            RUN,
+            ACCOUNT,
+            AutraPixBanking.origination().name(),
+            Map.of("pixKey", "key", "amount", "20", "idempotencyKey", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+            ObjectOrigin.CONTROL_API);
+    var started = new OriginationOutcome.Originated("canonical-banking", "An ACTIVE charge.");
+    when(pixBanking.originate(request, NOW)).thenReturn(started);
+    assertThat(provider.originate(request)).isEqualTo(started);
+    assertThat(provider.originationFields().wayNamed(request.startedAs()).orElseThrow().keys())
+        .containsExactly("pixKey", "amount", "idempotencyKey", "expirationSeconds");
+  }
+
+  @Test
   void banking_only_accounts_refuse_each_acquiring_origination_before_opening_a_session() {
     configure(
         bankingConfiguration(
@@ -437,7 +458,10 @@ class AutraProviderControlTest {
             AutraBankingIdentity.AN_ACCOUNT_UUID,
             AutraBankingIdentity.A_TENANT_ID));
 
-    for (String way : provider.originationFields().names()) {
+    for (String way :
+        provider.originationFields().names().stream()
+            .filter(name -> !name.equals(AutraPixBanking.origination().name()))
+            .toList()) {
       assertThat(
               provider.originate(
                   OriginationRequest.of(RUN, ACCOUNT, way, Map.of(), ObjectOrigin.CONTROL_API)))
@@ -638,8 +662,7 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void
-      the_four_ways_this_provider_starts_an_object_are_the_hold_the_session_the_sale_and_the_pix() {
+  void the_provider_declares_cards_pix_checkout_and_pix_banking_separately() {
     ProviderOriginationFields fields = provider.originationFields();
 
     assertThat(fields.provider()).isEqualTo(AutraIdentity.AUTRA);
@@ -648,7 +671,8 @@ class AutraProviderControlTest {
             AutraOrigination.A_HOLD,
             AutraOrigination.A_CARD_SESSION,
             AutraOrigination.A_SALE,
-            AutraPixCheckout.origination().name());
+            AutraPixCheckout.origination().name(),
+            AutraPixBanking.origination().name());
     assertThat(fields.wayNamed(AutraOrigination.A_HOLD).orElseThrow().keys())
         .containsExactly(
             AutraFields.AMOUNT,
@@ -674,7 +698,10 @@ class AutraProviderControlTest {
             AutraFields.ORDER_ID);
     assertThat(fields.fieldsItFillsInItself())
         .containsOnlyKeys(
-            AutraFields.DOCUMENT_ID, AutraFields.TRANSACTIONAL_TOKEN, AutraFields.CARD);
+            AutraFields.DOCUMENT_ID,
+            AutraFields.TRANSACTIONAL_TOKEN,
+            AutraFields.CARD,
+            "accountUuid");
   }
 
   @Test
@@ -1051,7 +1078,7 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void the_vocabulary_exposes_the_eight_acquiring_operations_and_carries_no_customer() {
+  void the_vocabulary_separates_acquiring_checkout_and_banking_operations() {
     assertThat(provider.vocabulary().operationNames())
         .containsExactly(
             AutraOperations.CARD_SESSION,
@@ -1061,7 +1088,9 @@ class AutraProviderControlTest {
             AutraOperations.CAPTURE,
             AutraOperations.VOID,
             AutraPixCheckout.initializeOperation().name(),
-            AutraPixCheckout.origination().name());
+            AutraPixCheckout.origination().name(),
+            AutraPixBanking.origination().name(),
+            "GET " + AutraPixBanking.CHARGE_PATH);
     assertThat(AutraPixCheckout.operations())
         .extracting(ProviderOperation::name)
         .containsExactly("POST /v1/acquiring/pix/initialize", "POST /v1/acquiring/pix/checkout");
@@ -1802,7 +1831,7 @@ class AutraProviderControlTest {
 
     assertThat(session.theAccountItBelongsTo()).isEqualTo(ACCOUNT);
     assertThat(session.theOperationItWasStartedFor())
-        .isEqualTo(AutraPixCheckout.origination().name());
+        .isEqualTo(AutraPixCheckout.origination().name(), AutraPixBanking.origination().name());
     assertThat(session.createdAt()).isEqualTo(NOW);
     assertThat(session.deadline())
         .isEqualTo(new HostedSessionFacts.Deadline.ItExpiresAt(NOW.plus(Duration.ofMinutes(5))));

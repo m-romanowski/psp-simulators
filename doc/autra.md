@@ -185,6 +185,21 @@ Input failures return `400 BAD_REQUEST`, `INVALID_AMOUNT`, `INVALID_PIX_KEY`, `I
 account returns `404 ACCOUNT_NOT_FOUND`. These error choices, immediate activation and the replay policy are simulator decisions. Balance, receipts,
 payment webhooks, reversals, control/UI charge creation and Banking scenarios are not implemented.
 
+### Control, UI and scenarios
+
+`POST /__simulator/autra/originations` accepts `startedAs=POST /v1/banking/pix/charges/immediate`. Fields are `pixKey`, `amount`, `idempotencyKey` and
+optional `expirationSeconds`. The selected simulator account supplies `accountUuid`. Banking-only accounts can start a charge without an acquiring
+session. The Pix Banking screen at `/ui/x/autra/pix-banking` creates charges and lists their status, account, amount, reference and expiry.
+
+Scenarios support `POST /v1/banking/pix/charges/immediate` and `GET /v1/banking/pix/charges/{id}`. Both support fixed success and transport faults.
+Business failures follow validation, acquiring decline codes and processing scenarios are rejected on these operations. Matching uses the simulator
+account as `merchantId`, amount and BRL currency. GET also carries the canonical control `providerObjectId`.
+
+Validation and ownership precede the scenario decision. A payload conflict returns 409 before a scenario runs. An answer before the operation creates
+no charge or key claim. A fault after creation preserves the charge and the original response for replay. Keyed history retains the transport fault,
+audit records the delivered response. FLOW stories use a stable fingerprint of the run, simulator account, Banking account and idempotency key, shared
+across POST and GET.
+
 ## Pix Banking Webhook Subscription
 
 `PUT /v1/banking/webhooks/{domain}` requires an OAuth bearer and a configured Banking identity. This simulator supports `pix-payments`.

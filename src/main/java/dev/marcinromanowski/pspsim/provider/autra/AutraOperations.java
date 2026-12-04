@@ -8,7 +8,10 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderVocabulary;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,7 +49,7 @@ final class AutraOperations {
 
   private static List<ProviderOperation> operations() {
     List<ProviderOperation> operations =
-        new java.util.ArrayList<>(
+        new ArrayList<>(
             List.of(
                 new ProviderOperation(
                     CARD_SESSION,
@@ -93,6 +96,7 @@ final class AutraOperations {
                     THE_PAYMENT,
                     StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE)));
     operations.addAll(AutraPixCheckout.operations());
+    operations.addAll(AutraPixBanking.operations());
     return List.copyOf(operations);
   }
 
@@ -102,5 +106,19 @@ final class AutraOperations {
           operations(),
           Map.of(MatchFact.CUSTOMER_ID, AutraAcquiringDeclarations.NO_CUSTOMER),
           new FailureCodes(AutraErrors.theCodesAScenarioMayName(), AutraErrors.DECLINE_CODES),
-          ProcessingStates.noneOfThem(AutraAcquiringDeclarations.NO_PROCESSING_OUTCOME));
+          ProcessingStates.noneOfThem(AutraAcquiringDeclarations.NO_PROCESSING_OUTCOME),
+          operationCodes());
+
+  private static Map<String, FailureCodes> operationCodes() {
+    Map<String, FailureCodes> codes = new LinkedHashMap<>();
+    FailureCodes acquiring =
+        new FailureCodes(AutraErrors.theCodesAScenarioMayName(), AutraErrors.DECLINE_CODES);
+    for (ProviderOperation operation : operations()) {
+      codes.put(operation.name(), acquiring);
+    }
+    for (ProviderOperation operation : AutraPixBanking.operations()) {
+      codes.put(operation.name(), AutraPixBanking.scenarioFailureCodes());
+    }
+    return Map.copyOf(codes);
+  }
 }

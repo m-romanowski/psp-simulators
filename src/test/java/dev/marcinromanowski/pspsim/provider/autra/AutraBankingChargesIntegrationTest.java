@@ -3,15 +3,29 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.PostgresBackedTest;
+import dev.marcinromanowski.pspsim.journey.NoWorkingPayerAddressOnAScreen;
+import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.clock.FixedTimes;
+import dev.marcinromanowski.pspsim.kernel.fault.FaultPlacement;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFaultKind;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
+import dev.marcinromanowski.pspsim.kernel.scenario.NewScenarioRule;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioStory;
+import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeying;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectPage;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -29,6 +43,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.RestClient;
 
 class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
@@ -44,6 +59,7 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
   @Autowired private JdbcClient jdbc;
   @Autowired private AutraProvider provider;
   @Autowired private FixedTimes clock;
+  @Autowired private ScenarioRules scenarios;
   private RestClient http;
   private String bearer;
   private String pixKey;
@@ -315,6 +331,217 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
 
   private static String address(String owner, String account, String id) {
     return "pix-banking:charge:" + encoded(owner) + ":" + encoded(account) + ":" + encoded(id);
+  }
+
+  @Test
+  void control_and_ui_create_banking_charges_without_an_acquiring_merchant() {
+    var created =
+        http.post()
+            .uri(
+                builder ->
+                    builder
+                        .path("/__simulator/autra/originations")
+                        .queryParam("testRunId", RUN.value())
+                        .queryParam("accountId", "owner")
+                        .queryParam("startedAs", "POST " + PATH)
+                        .queryParam(
+                            "field",
+                            "pixKey=" + pixKey,
+                            "amount=20",
+                            "idempotencyKey=" + KEY,
+                            "expirationSeconds=60")
+                        .build())
+            .retrieve()
+            .toEntity(String.class);
+    assertThat(created.getStatusCode().value()).isEqualTo(201);
+    String address =
+        AutraJsonReader.objectIn(String.valueOf(created.getBody()))
+            .orElseThrow()
+            .text("providerObjectId")
+            .orElseThrow();
+    assertThat(provider.state(RUN, address))
+        .get()
+        .satisfies(
+            state -> {
+              assertThat(state.origin()).isEqualTo(ObjectOrigin.CONTROL_API);
+              assertThat(state.relatedObjects())
+                  .containsEntry("accountUuid", BANK)
+                  .containsEntry("expiresAt", NOW.plusSeconds(60).toString());
+            });
+    assertThat(post(body("20", "60", KEY)).getBody())
+        .isEqualTo(request(HttpMethod.GET, GET + KEY, RUN, bearer, "").getBody());
+    String screen =
+        http.get()
+            .uri("/ui/x/autra/pix-banking?provider=autra&testRunId=" + RUN.value())
+            .retrieve()
+            .body(String.class);
+    assertThat(screen)
+        .contains("Start a Pix Banking charge", address, "field.pixKey", "field.idempotencyKey")
+        .doesNotContain("/autra/pix-banking/pay");
+    NoWorkingPayerAddressOnAScreen.refuseAnAddressOfAPayerPageOn(
+        "/ui/x/autra/pix-banking?provider=autra&testRunId=" + RUN.value(), screen);
+    var form = new LinkedMultiValueMap<String, String>();
+    form.add("provider", "autra");
+    form.add("testRunId", RUN.value());
+    form.add("accountId", "owner");
+    form.add("startedAs", "POST " + PATH);
+    form.add("returnTo", "/ui/x/autra/pix-banking");
+    form.add("field.pixKey", pixKey);
+    form.add("field.amount", "30");
+    form.add("field.idempotencyKey", "ZBCDEFGHIJKLMNOPQRSTUVWXYZ");
+    http.post()
+        .uri("/ui/objects/start")
+        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+        .body(form)
+        .retrieve()
+        .toBodilessEntity();
+    var ui = object(request(HttpMethod.GET, GET + "ZBCDEFGHIJKLMNOPQRSTUVWXYZ", RUN, bearer, ""));
+    assertThat(provider.state(RUN, address("owner", BANK, ui.text("id").orElseThrow())))
+        .get()
+        .satisfies(state -> assertThat(state.origin()).isEqualTo(ObjectOrigin.UI));
+    assertThat(count(RUN, "autra_banking_pix_charge")).isEqualTo(2);
+    assertThat(count(RUN, "autra_acquiring_session")).isZero();
+  }
+
+  @Test
+  void a_response_lost_after_creation_can_be_recovered_by_get_and_original_replay() {
+    var rule =
+        scenarios.add(
+            new NewScenarioRule(
+                AutraIdentity.AUTRA,
+                RUN,
+                10,
+                ScenarioMatch.anyRequest().naming("POST " + PATH),
+                new ScenarioAction.TransportFaultAlways(new TransportFault.ServerError(502)),
+                null));
+    assertThat(post(body("20", "60", KEY)).getStatusCode().value()).isEqualTo(502);
+    assertThat(provider.keyedExchanges(new KeyedExchangeQuery(RUN, Long.MAX_VALUE, 10)).exchanges())
+        .singleElement()
+        .satisfies(
+            exchange ->
+                assertThat(exchange.requests())
+                    .singleElement()
+                    .satisfies(
+                        attempt -> {
+                          assertThat(attempt.transportFault().kind())
+                              .isEqualTo(TransportFaultKind.SERVER_ERROR);
+                          assertThat(attempt.transportFault().placement())
+                              .isEqualTo(FaultPlacement.AFTER_THE_OPERATION);
+                        }));
+    assertThat(count(RUN, "autra_banking_pix_charge")).isEqualTo(1);
+    assertThat(post(body("20", "60", KEY)).getStatusCode().value()).isEqualTo(502);
+    var found = request(HttpMethod.GET, GET + KEY, RUN, bearer, "");
+    assertThat(object(found).text("status")).contains("ACTIVE");
+    scenarios.remove(AutraIdentity.AUTRA, RUN, rule.scenarioId());
+    clock.pin(RUN, NOW.plusSeconds(60));
+    assertThat(post(body("20.00", "60", KEY)).getBody()).isEqualTo(found.getBody());
+    assertThat(object(request(HttpMethod.GET, GET + KEY, RUN, bearer, "")).text("status"))
+        .contains("EXPIRED");
+    assertThat(
+            jdbc.sql(
+                    "select fault_kind from autra_keyed_exchange where test_run_id = ? order by arrival limit 1")
+                .param(RUN.value())
+                .query(String.class)
+                .single())
+        .isEqualTo("SERVER_ERROR");
+    assertThat(count(RUN, "autra_banking_pix_charge")).isEqualTo(1);
+  }
+
+  @Test
+  void a_flow_story_survives_preemption_and_spans_creation_and_reads() {
+    var before =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + PATH),
+            new ScenarioAction.TransportFaultInsteadOfOperation(
+                new TransportFault.ServerError(503)),
+            new ScenarioStory(
+                "banking-story", StoryKeying.FLOW, ScenarioStory.INITIAL_STATE, "retry"));
+    scenarios.add(before);
+    scenarios.add(
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            before.match(),
+            new ScenarioAction.FixedSuccess(),
+            new ScenarioStory("banking-story", StoryKeying.FLOW, "retry", "created")));
+    scenarios.add(
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("GET " + AutraPixBanking.CHARGE_PATH),
+            new ScenarioAction.TransportFaultAlways(new TransportFault.ServerError(502)),
+            new ScenarioStory("banking-story", StoryKeying.FLOW, "created", "read")));
+    assertThat(post(body("0", "60", KEY)).getStatusCode().value()).isEqualTo(400);
+    assertThat(post(body("20", "60", KEY)).getStatusCode().value()).isEqualTo(503);
+    assertThat(count(RUN, "autra_banking_pix_charge")).isZero();
+    assertThat(count(RUN, "autra_keyed_exchange")).isZero();
+    assertThat(post(body("20", "60", "ZBCDEFGHIJKLMNOPQRSTUVWXYZ")).getStatusCode().value())
+        .isEqualTo(503);
+    object(post(body("20", "60", KEY)));
+    scenarios.add(
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            100,
+            ScenarioMatch.anyRequest().naming("POST " + PATH),
+            new ScenarioAction.TransportFaultInsteadOfOperation(
+                new TransportFault.ServerError(503)),
+            null));
+    assertThat(post(body("21", "60", KEY)).getStatusCode().value()).isEqualTo(409);
+    assertThat(post(body("20", "60", KEY)).getStatusCode().value()).isEqualTo(503);
+    assertThat(request(HttpMethod.GET, GET + KEY, RUN, bearer, "").getStatusCode().value())
+        .isEqualTo(502);
+    object(request(HttpMethod.GET, GET + KEY, RUN, bearer, ""));
+    assertThat(count(RUN, "autra_banking_pix_charge")).isEqualTo(1);
+  }
+
+  @Test
+  void banking_scenarios_reject_acquiring_codes_and_processing_but_preserve_acquiring() {
+    for (var operation : AutraPixBanking.operations()) {
+      var rule =
+          new NewScenarioRule(
+              AutraIdentity.AUTRA,
+              RUN,
+              10,
+              ScenarioMatch.anyRequest().naming(operation.name()),
+              new ScenarioAction.TerminalFailure("AUTHORIZER_REJECTED"),
+              null);
+      assertThat(provider.vocabulary().refusals(rule)).isNotEmpty();
+      assertThat(provider.vocabulary().theCodesOf(operation.name()).admits("AUTHORIZER_REJECTED"))
+          .isFalse();
+    }
+    var old =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming(AutraOperations.PRE_AUTHORIZATION),
+            new ScenarioAction.TerminalFailure("AUTHORIZER_REJECTED"),
+            null);
+    assertThat(provider.vocabulary().refusals(old)).isEmpty();
+    var processing =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + PATH),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), "AUTHORIZER_REJECTED"),
+            null);
+    assertThat(provider.vocabulary().refusals(processing)).isNotEmpty();
+    scenarios.add(
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            100,
+            ScenarioMatch.anyRequest(),
+            new ScenarioAction.TerminalFailure("AUTHORIZER_REJECTED"),
+            null));
+    object(post(body("20", "60", KEY)));
   }
 
   private static String encoded(String part) {

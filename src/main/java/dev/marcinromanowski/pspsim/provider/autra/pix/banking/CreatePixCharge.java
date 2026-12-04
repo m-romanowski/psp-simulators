@@ -1,6 +1,9 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
+import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
+import dev.marcinromanowski.pspsim.kernel.fault.AppliedFault;
+import dev.marcinromanowski.pspsim.kernel.fault.FaultPlacement;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
@@ -22,14 +25,21 @@ final class CreatePixCharge {
   static final String OPERATION = "POST " + AutraPixBanking.IMMEDIATE_PATH;
   static final String KEY = "idempotencyKey";
   private final PixCharges charges;
+  private final PixChargeScenarios scenarios;
   private final PixKeys keys;
   private final KeyedExchangeLog log;
   private final IdGenerator ids;
   private final String baseUrl;
 
   CreatePixCharge(
-      PixCharges charges, PixKeys keys, KeyedExchangeLog log, IdGenerator ids, String baseUrl) {
+      PixCharges charges,
+      PixKeys keys,
+      KeyedExchangeLog log,
+      IdGenerator ids,
+      String baseUrl,
+      PixChargeScenarios scenarios) {
     this.charges = charges;
+    this.scenarios = scenarios;
     this.keys = keys;
     this.log = log;
     this.ids = ids;
@@ -92,12 +102,37 @@ final class CreatePixCharge {
             false);
         return conflict;
       }
-      AutraOperationResult replay =
-          AutraOperationResult.succeeded(
-              charge.address().encoded(), AutraBody.restored(200, charge.originalResponse()));
-      recorded(context, request, KeyedOutcome.REPLAYED, charge.address().encoded(), replay, false);
-      return replay;
     }
+    AutraOperationResult result =
+        scenarios.decide(
+            call,
+            context,
+            request.accountUuid(),
+            request.idempotencyKey(),
+            request.amount(),
+            null,
+            OPERATION,
+            () ->
+                held.map(
+                        charge ->
+                            AutraOperationResult.succeeded(
+                                charge.address().encoded(),
+                                AutraBody.restored(200, charge.originalResponse())))
+                    .orElseGet(() -> created(request, fingerprint, context)));
+    if (result.outcome() == ProviderOutcome.SUCCESS) {
+      recorded(
+          context,
+          request,
+          held.isPresent() ? KeyedOutcome.REPLAYED : KeyedOutcome.RAN_THE_OPERATION,
+          String.valueOf(result.providerObjectId()),
+          result,
+          held.isEmpty());
+    }
+    return result;
+  }
+
+  private AutraOperationResult created(
+      ImmediateChargeRequest request, String fingerprint, AutraCallContext context) {
     Instant created = context.now().truncatedTo(ChronoUnit.MICROS);
     for (int attempt = 0; attempt < 5; attempt++) {
       PixChargeAddress address =
@@ -127,9 +162,7 @@ final class CreatePixCharge {
       AutraBody response = AutraBody.of(200, charge.jsonAt(created));
       PixCharge stored = charge.withOriginalResponse(response.text());
       if (charges.insert(stored)) {
-        AutraOperationResult first = AutraOperationResult.succeeded(address.encoded(), response);
-        recorded(context, request, KeyedOutcome.RAN_THE_OPERATION, address.encoded(), first, true);
-        return first;
+        return AutraOperationResult.succeeded(address.encoded(), response);
       }
     }
     throw new IllegalStateException("No unused charge UUID could be generated in 5 attempts.");
@@ -155,7 +188,9 @@ final class CreatePixCharge {
             result.body().asAKeyedAnswer(),
             object,
             changed,
-            null,
+            result.fault() == null
+                ? null
+                : new AppliedFault(result.fault().kind(), FaultPlacement.AFTER_THE_OPERATION),
             context.now()));
   }
 }

@@ -34,11 +34,12 @@ class AutraPixBankingApiController {
 
   @GetMapping(AutraPixBanking.CHARGE_PATH)
   Object getCharge(@PathVariable String id, HttpServletRequest request) {
+    AutraApiCall call = AutraWireRequest.callOf(request);
     return responses.delivered(
         execution.authenticated(
-            AutraWireRequest.callOf(request),
+            call,
             AutraPixBanking::unauthenticated,
-            (merchant, context) -> banking.getCharge(id, context)));
+            (merchant, context) -> banking.getCharge(call, id, context)));
   }
 
   @PutMapping(AutraPixBanking.WEBHOOK_PATH)
