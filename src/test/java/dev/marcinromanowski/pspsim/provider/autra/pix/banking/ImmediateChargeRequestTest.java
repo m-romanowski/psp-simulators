@@ -24,13 +24,22 @@ class ImmediateChargeRequestTest {
     assertThat(implicit.fingerprinted()).isEqualTo(explicit.fingerprinted());
     assertThat(implicit.expirationSeconds()).isEqualTo(86400);
     assertThat(implicit.amount()).isEqualByComparingTo("20");
-    assertThat(parse(VALID.replace("20.00", "1e100000")).amount().toString())
-        .isEqualTo("1E+100000");
   }
 
   @ParameterizedTest
-  @CsvSource({"20.00,20.00", "100,100", "20.5,20.5", "0.10,0.10"})
-  void the_amount_keeps_the_form_the_client_sent_it_in(String sent, String kept) {
+  @CsvSource({
+    "20.00,20.00",
+    "100,100",
+    "20.5,20.5",
+    "0.10,0.10",
+    "0.01,0.01",
+    "9999999999.99,9999999999.99",
+    "1e2,100",
+    "1e9,1000000000",
+    "2000e-2,20.00",
+    "2.0E1,20"
+  })
+  void the_amount_keeps_its_decimal_places_and_reads_without_an_exponent(String sent, String kept) {
     assertThat(parse(VALID.replace("20.00", sent)).amount().toString()).isEqualTo(kept);
   }
 
@@ -42,6 +51,12 @@ class ImmediateChargeRequestTest {
     "amount,null,INVALID_AMOUNT",
     "amount,1e2147483649,INVALID_AMOUNT",
     "amount,100e2147483647,INVALID_AMOUNT",
+    "amount,1e100000,INVALID_AMOUNT",
+    "amount,1e-20000,INVALID_AMOUNT",
+    "amount,0.001,INVALID_AMOUNT",
+    "amount,20.000,INVALID_AMOUNT",
+    "amount,10000000000,INVALID_AMOUNT",
+    "amount,1e10,INVALID_AMOUNT",
     "expirationSeconds,0,INVALID_EXPIRATION",
     "expirationSeconds,-1,INVALID_EXPIRATION",
     "expirationSeconds,0.5,INVALID_EXPIRATION",

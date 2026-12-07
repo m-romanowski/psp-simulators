@@ -71,7 +71,8 @@ final class PixBankingDeclarations {
                   "amount",
                   "amount in BRL",
                   true,
-                  "A positive decimal amount in BRL units.",
+                  "A positive decimal amount in BRL units, with at most 10 integer digits and 2"
+                      + " decimal places.",
                   "20.00"),
               AFieldATesterFillsIn.typed(
                   "idempotencyKey",

@@ -544,6 +544,22 @@ class AutraBankingReceiptsIntegrationTest extends PostgresBackedTest {
     assertThat(count(OTHER, "autra_banking_pix_received_event")).isEqualTo(1);
   }
 
+  @Test
+  void an_amount_at_the_upper_bound_is_paid_into_the_balance_and_the_ledger() {
+    var created = object(post(body("9999999999.99", "60", KEY)));
+    String address = address("owner", BANK, created.text("id").orElseThrow());
+
+    assertThat(pay(theQrOf(created)).getStatusCode().value()).isEqualTo(200);
+
+    assertBalance(RUN, "owner", "9999999999.99");
+    assertThat(provider.state(RUN, address).orElseThrow().ledger().operations()).hasSize(1);
+  }
+
+  private String theQrOf(AutraJson.JsonObject created) {
+    URI qr = URI.create(created.text("qrCode").orElseThrow());
+    return "http://localhost:" + port + qr.getRawPath() + "?" + qr.getRawQuery();
+  }
+
   private void assertBalance(TestRunId run, String owner, String expected) {
     var response = object(balance(run, owner));
     assertThat(new BigDecimal(response.number("balance").orElseThrow()))

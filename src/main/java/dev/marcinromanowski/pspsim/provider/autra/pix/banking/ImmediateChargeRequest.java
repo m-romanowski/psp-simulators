@@ -21,6 +21,10 @@ record ImmediateChargeRequest(
   private static final Set<String> FIELDS =
       Set.of("accountUuid", "pixKey", "amount", "expirationSeconds", "idempotencyKey");
 
+  private static final int MOST_DECIMAL_PLACES = 2;
+
+  private static final long MOST_INTEGER_DIGITS = 10;
+
   static ImmediateChargeRequest parsed(AutraJson.JsonObject body, Instant now) {
     if (!FIELDS.containsAll(body.members().keySet())) {
       throw new ChargeInputRejected(
@@ -39,13 +43,19 @@ record ImmediateChargeRequest(
     BigDecimal amount;
     String comparedAmount;
     try {
-      amount = new BigDecimal(body.number("amount").orElse(""));
-      if (amount.signum() <= 0) {
-        throw new NumberFormatException("Amount must be positive.");
+      BigDecimal sent = new BigDecimal(body.number("amount").orElse(""));
+      if (sent.signum() <= 0
+          || sent.scale() > MOST_DECIMAL_PLACES
+          || (long) sent.precision() - sent.scale() > MOST_INTEGER_DIGITS) {
+        throw new NumberFormatException("Amount is outside the BRL shape.");
       }
-      comparedAmount = amount.stripTrailingZeros().toString();
-    } catch (NumberFormatException | ArithmeticException invalidAmount) {
-      throw new ChargeInputRejected("INVALID_AMOUNT", "amount must be a positive JSON number.");
+      amount = sent.setScale(Math.max(sent.scale(), 0));
+      comparedAmount = amount.stripTrailingZeros().toPlainString();
+    } catch (NumberFormatException invalidAmount) {
+      throw new ChargeInputRejected(
+          "INVALID_AMOUNT",
+          "amount must be a positive JSON number with at most 10 integer digits and 2 decimal"
+              + " places.");
     }
     long expiration;
     try {
