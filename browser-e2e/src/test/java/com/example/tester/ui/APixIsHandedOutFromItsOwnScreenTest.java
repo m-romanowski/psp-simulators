@@ -143,7 +143,7 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
         .contains("What one of these is, in the words of autra:")
         .contains(
             "A Pix Checkout payment is an acquiring payment a payer pays by copying the payload")
-        .doesNotContain("A Pix waiting for its payer");
+        .doesNotContain("A Pix Checkout payment waiting for its payer");
 
     theBrowserSawNothingGoWrong();
     setup().forgetTheTestRunAndItsAccount(AUTRA, testRunId(), MERCHANT);
