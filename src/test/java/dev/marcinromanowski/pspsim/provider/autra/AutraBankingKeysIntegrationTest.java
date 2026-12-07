@@ -13,6 +13,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
+import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -211,11 +212,31 @@ class AutraBankingKeysIntegrationTest extends PostgresBackedTest {
         "[]",
         "{\"type\":\"CPF\"}",
         "{\"type\":\"EVP\",\"deviceId\":\"device\"}",
-        "{\"type\":\"EVP\",\"value\":\"chosen\"}"
+        "{\"type\":\"EVP\",\"value\":\"chosen\"}",
+        "{\"type\":\"EV\\u0000P\"}"
       })
   void refused_key_requests_leave_no_runtime(String body) {
     assertThat(request(HttpMethod.POST, BANK, RUN, token(RUN), body).getStatusCode().value())
         .isEqualTo(400);
+    assertThat(countKeys(RUN)).isZero();
+  }
+
+  @Test
+  void a_nul_character_in_the_account_path_is_refused_before_postgresql_sees_it() {
+    String bearer = token(RUN);
+    for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.POST)) {
+      ResponseEntity<String> refused =
+          http.method(method)
+              .uri(URI.create("http://localhost:" + port + "/v1/banking/accounts/a%00b/pix-keys"))
+              .header(TestRunHeader.NAME, RUN.value())
+              .headers(headers -> headers.setBearerAuth(bearer))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(EVP)
+              .retrieve()
+              .onStatus(status -> true, (sent, received) -> {})
+              .toEntity(String.class);
+      assertThat(refused.getStatusCode().value()).as(method.name()).isEqualTo(400);
+    }
     assertThat(countKeys(RUN)).isZero();
   }
 

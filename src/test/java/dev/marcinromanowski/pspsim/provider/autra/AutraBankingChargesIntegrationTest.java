@@ -55,6 +55,8 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
   private static final String KEY = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   private static final String PATH = "/v1/banking/pix/charges/immediate";
   private static final String GET = "/v1/banking/pix/charges/";
+  private static final String PAYER = "/autra/pix-banking/pay";
+  private static final char NUL = 0;
   @LocalServerPort private int port;
   @Autowired private JdbcClient jdbc;
   @Autowired private AutraProvider provider;
@@ -290,6 +292,50 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
                 .getStatusCode()
                 .value())
         .isEqualTo(401);
+  }
+
+  @Test
+  void a_nul_character_in_charge_text_is_refused_before_postgresql_sees_it() {
+    String nul = "a\\u0000b";
+    String valid = body("20", "1800", KEY);
+    assertRefused(post(valid.replace(BANK, nul)), 404, "ACCOUNT_NOT_FOUND");
+    assertRefused(post(valid.replace(pixKey, nul)), 400, "INVALID_PIX_KEY");
+    assertRefused(post(valid.replace(KEY, nul)), 400, "INVALID_IDEMPOTENCY_KEY");
+    assertThat(exchanged(HttpMethod.GET, GET + "a%00b").getStatusCode().value()).isEqualTo(400);
+    assertThat(count(RUN, "autra_banking_pix_charge")).isZero();
+  }
+
+  @Test
+  void a_payer_address_with_a_nul_segment_names_no_charge() {
+    String id = object(post(body("20", "1800", KEY))).text("id").orElseThrow();
+    for (String address :
+        List.of(
+            address("own" + NUL + "er", BANK, id),
+            address("owner", BANK + NUL, id),
+            address("owner", BANK, id + NUL))) {
+      String query = "?testRunId=" + RUN.value() + "&charge=" + address;
+      assertThat(exchanged(HttpMethod.GET, PAYER + query).getStatusCode().value())
+          .as(address)
+          .isEqualTo(404);
+      assertRefused(exchanged(HttpMethod.POST, PAYER + query), 404, "CHARGE_NOT_FOUND");
+    }
+    assertThat(object(request(HttpMethod.GET, GET + id, RUN, bearer, "")).text("status"))
+        .contains("ACTIVE");
+  }
+
+  private static void assertRefused(ResponseEntity<String> refused, int status, String code) {
+    assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(status);
+    assertThat(refused.getBody()).contains(code);
+  }
+
+  private ResponseEntity<String> exchanged(HttpMethod method, String path) {
+    return http.method(method)
+        .uri(URI.create("http://localhost:" + port + path))
+        .header(TestRunHeader.NAME, RUN.value())
+        .headers(headers -> headers.setBearerAuth(bearer))
+        .retrieve()
+        .onStatus(status -> true, (sent, received) -> {})
+        .toEntity(String.class);
   }
 
   @Test

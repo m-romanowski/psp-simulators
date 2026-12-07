@@ -181,8 +181,8 @@ profile:
   Its Pay button completes the payment.
 - The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
   same field on Pix Checkout. Provider API responses retain it.
-- Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. Native ids
-  and txIds are not control aliases. QR links retain the test run and full address.
+- Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. A
+  segment containing NUL names no charge. Native ids and txIds are not control aliases. QR links retain the test run and full address.
 - Reset clears charges and their history. Runtime charges prevent changing the Banking identity or removing the account. Configuration remains.
 
 Input failures return `400 BAD_REQUEST`, `INVALID_AMOUNT`, `INVALID_PIX_KEY`, `INVALID_EXPIRATION` or `INVALID_IDEMPOTENCY_KEY`. An unowned request
@@ -400,7 +400,7 @@ The [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-do
 | Request field | Behavior                                                                            |
 |---------------|-------------------------------------------------------------------------------------|
 | `url`         | required HTTP or HTTPS URL with a host and no user information                      |
-| `secret`      | optional, at least 32 characters. Replaces the shared tenant secret                 |
+| `secret`      | optional, at least 32 characters, no NUL. Replaces the shared tenant secret         |
 | `eventTypes`  | optional string array, defaults to `["*"]`. Empty lists and duplicates are accepted |
 | `enabled`     | optional boolean, defaults to `true`                                                |
 | `auth`        | omitted or `{"type":"NONE"}`                                                        |
@@ -424,8 +424,9 @@ account requires a reset while subscription state exists. Reset clears subscript
 Reset `ALL` applies to every run. The configured `webhookSecret` becomes effective again after reset.
 
 Simulator error choices are `400 INVALID_URL`, `SECRET_TOO_SHORT`, `INVALID_EVENT_TYPE`, `UNSUPPORTED_DOMAIN`, `UNSUPPORTED_AUTH` and `BAD_REQUEST`.
-Extra fields and wrong JSON types are refused. An account without Banking identity returns `404 ACCOUNT_NOT_FOUND`. Bearer failures use the same
-`401` response as the EVP routes. Subscription auth other than NONE, listing and deletion are not implemented.
+Extra fields and wrong JSON types are refused. A NUL character in `secret` returns `400 BAD_REQUEST`, PostgreSQL text cannot hold NUL. An
+account without Banking identity returns `404 ACCOUNT_NOT_FOUND`. Bearer failures use the same `401` response as the EVP routes. Subscription
+auth other than NONE, listing and deletion are not implemented.
 
 ## Authentication and Transport
 

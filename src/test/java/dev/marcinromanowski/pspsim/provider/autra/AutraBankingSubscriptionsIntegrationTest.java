@@ -59,6 +59,7 @@ class AutraBankingSubscriptionsIntegrationTest extends PostgresBackedTest {
   private static final String SEED = "s".repeat(32);
   private static final String ROTATED = "r".repeat(32);
   private static final String TARGET = "https://merchant.example/callback";
+  private static final char NUL = 0;
 
   @LocalServerPort private int port;
   @Autowired private JdbcClient jdbc;
@@ -358,6 +359,30 @@ class AutraBankingSubscriptionsIntegrationTest extends PostgresBackedTest {
               String snapshot = record.toString();
               assertThat(snapshot).doesNotContain(SEED, ROTATED, "synthetic-private-value");
             });
+  }
+
+  @Test
+  void a_nul_character_in_subscription_text_is_refused_before_postgresql_sees_it() {
+    String bearer = token(RUN);
+    subscribe(RUN, bearer, Map.of("url", TARGET, "secret", SEED));
+    Map<Map<String, Object>, String> refusals =
+        Map.of(
+            Map.of("url", TARGET, "secret", SEED + NUL),
+            "BAD_REQUEST",
+            Map.of("url", "https://merchant.example/a" + NUL + "b"),
+            "INVALID_URL",
+            Map.of("url", TARGET + "?a=" + NUL),
+            "INVALID_URL",
+            Map.of("url", TARGET, "eventTypes", List.of("a" + NUL + "b")),
+            "INVALID_EVENT_TYPE");
+    refusals.forEach(
+        (body, code) -> {
+          ResponseEntity<String> refused = put(RUN, bearer, "pix-payments", body);
+          assertThat(refused.getStatusCode().value()).as(code).isEqualTo(400);
+          assertThat(refused.getBody()).as(code).contains(code);
+        });
+    assertThat(active(RUN)).isEqualTo(SEED);
+    assertThat(target(RUN)).isEqualTo(TARGET);
   }
 
   @Test

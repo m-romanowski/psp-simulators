@@ -50,8 +50,8 @@ final class PixBankingAddresses {
             .onUnmappableCharacter(CodingErrorAction.REPORT)
             .decode(ByteBuffer.wrap(Base64.getUrlDecoder().decode(part)))
             .toString();
-    if (value.isEmpty()) {
-      throw new IllegalArgumentException("An address segment cannot be empty.");
+    if (value.isEmpty() || !StorableText.admits(value)) {
+      throw new IllegalArgumentException("An address segment must be non-empty and free of NUL.");
     }
     return value;
   }

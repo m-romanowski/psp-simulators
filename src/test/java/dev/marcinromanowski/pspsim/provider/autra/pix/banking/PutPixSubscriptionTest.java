@@ -191,6 +191,8 @@ class PutPixSubscriptionTest {
       {"url":"https://merchant.example","secret":null} | BAD_REQUEST
       {"url":"https://merchant.example","secret":12} | BAD_REQUEST
       {"url":"https://merchant.example","secret":"sssssssssssssssssssssssssssssss"} | SECRET_TOO_SHORT
+      {"url":"https://merchant.example","secret":"ssssssssssssssssssssssssssssssss\\u0000"} | BAD_REQUEST
+      {"url":"https://merchant.example/a\\u0000b"} | INVALID_URL
       {"url":"https://merchant.example","eventTypes":null} | INVALID_EVENT_TYPE
       {"url":"https://merchant.example","eventTypes":"*"} | INVALID_EVENT_TYPE
       {"url":"https://merchant.example","eventTypes":[null]} | INVALID_EVENT_TYPE

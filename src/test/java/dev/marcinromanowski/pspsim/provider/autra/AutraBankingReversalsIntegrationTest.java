@@ -20,7 +20,11 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.net.Socket;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -516,8 +520,32 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
         reverse(valid.replace("}", ",\"idempotencyKey\":\"" + nul + "\"}"));
     assertThat(key.getStatusCode().value()).isEqualTo(400);
     assertThat(key.getBody()).contains("INVALID_IDEMPOTENCY_KEY");
+    ResponseEntity<String> account = reverse(valid.replace(BANK, nul));
+    assertThat(account.getStatusCode().value()).isEqualTo(404);
+    assertThat(account.getBody()).contains("ACCOUNT_NOT_FOUND");
+    assertThat(rawlyReversedWithKey(valid, "a" + (char) 0 + "b")).startsWith("HTTP/1.1 400");
     assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
     assertBalance("20");
+  }
+
+  @Test
+  void a_nul_character_in_a_reversal_read_is_refused_before_postgresql_sees_it() {
+    Paid paid = paid("20");
+    String id = object(reverse(byBusinessKey(paid, "1", "REFUND"))).text("id").orElseThrow();
+    assertThat(exchanged(REVERSALS + "/a%00b").getStatusCode().value()).isEqualTo(400);
+    ResponseEntity<String> foreign = exchanged(REVERSALS + "/" + id + "?accountUuid=a%00b");
+    assertThat(foreign.getStatusCode().value()).isEqualTo(404);
+    assertThat(foreign.getBody()).contains("REVERSAL_NOT_FOUND");
+    ResponseEntity<String> unowned = exchanged(REVERSALS + "?accountUuid=a%00b");
+    assertThat(unowned.getStatusCode().value()).isEqualTo(404);
+    assertThat(unowned.getBody()).contains("ACCOUNT_NOT_FOUND");
+    for (String filter : List.of("status", "reason", "from", "to")) {
+      ResponseEntity<String> refused =
+          exchanged(REVERSALS + "?accountUuid=" + BANK + "&" + filter + "=a%00b");
+      assertThat(refused.getStatusCode().value()).as(filter).isEqualTo(400);
+      assertThat(refused.getBody()).as(filter).contains("BAD_REQUEST");
+    }
+    assertThat(ids(exchanged(REVERSALS + "?accountUuid=" + BANK))).containsExactly(id);
   }
 
   @Test
@@ -690,6 +718,43 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
         .retrieve()
         .onStatus(status -> true, (sent, received) -> {})
         .toEntity(String.class);
+  }
+
+  private ResponseEntity<String> exchanged(String path) {
+    return http.get()
+        .uri(URI.create("http://localhost:" + port + path))
+        .header(TestRunHeader.NAME, RUN.value())
+        .headers(headers -> headers.setBearerAuth(bearer))
+        .retrieve()
+        .onStatus(status -> true, (sent, received) -> {})
+        .toEntity(String.class);
+  }
+
+  private String rawlyReversedWithKey(String body, String key) {
+    byte[] payload = body.getBytes(StandardCharsets.UTF_8);
+    String head =
+        "POST "
+            + REVERSALS
+            + " HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n"
+            + TestRunHeader.NAME
+            + ": "
+            + RUN.value()
+            + "\r\nAuthorization: Bearer "
+            + bearer
+            + "\r\nIdempotency-Key: "
+            + key
+            + "\r\nContent-Type: application/json\r\nContent-Length: "
+            + payload.length
+            + "\r\n\r\n";
+    try (Socket socket = new Socket("localhost", port)) {
+      socket.setSoTimeout(30_000);
+      socket.getOutputStream().write(head.getBytes(StandardCharsets.UTF_8));
+      socket.getOutputStream().write(payload);
+      socket.getOutputStream().flush();
+      return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+    } catch (IOException unreachable) {
+      throw new UncheckedIOException(unreachable);
+    }
   }
 
   private ResponseEntity<String> get(String path) {

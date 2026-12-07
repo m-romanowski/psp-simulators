@@ -27,4 +27,16 @@ class PixChargeAddressTest {
       assertThat(PixChargeAddress.decoded(invalid)).as(invalid).isEmpty();
     }
   }
+
+  @Test
+  void an_address_with_a_nul_in_any_segment_is_no_address() {
+    String nul = "a" + (char) 0 + "b";
+    for (PixChargeAddress unstorable :
+        List.of(
+            new PixChargeAddress(nul, "b", "abc"),
+            new PixChargeAddress("a", nul, "abc"),
+            new PixChargeAddress("a", "b", nul))) {
+      assertThat(PixChargeAddress.decoded(unstorable.encoded())).as(unstorable.encoded()).isEmpty();
+    }
+  }
 }

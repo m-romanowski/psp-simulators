@@ -75,9 +75,9 @@ final class PutPixSubscription {
       return BankingAnswers.refusedSetup("INVALID_URL", "A valid HTTP or HTTPS URL is required.");
     }
     if (body.has("secret")) {
-      Optional<String> secret = body.text("secret");
+      Optional<String> secret = body.text("secret").filter(StorableText::admits);
       if (secret.isEmpty()) {
-        return BankingAnswers.badRequest("secret must be a string.");
+        return BankingAnswers.badRequest("secret must be a string without NUL characters.");
       }
       String value = secret.get();
       if (value.codePointCount(0, value.length()) < 32) {

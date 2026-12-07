@@ -72,7 +72,7 @@ record PixReversalRequest(
         references.put(
             reference,
             body.text(reference)
-                .filter(value -> !value.isBlank() && storable(value))
+                .filter(value -> !value.isBlank() && StorableText.admits(value))
                 .orElseThrow(
                     () ->
                         new BankingInputRejected(
@@ -88,7 +88,7 @@ record PixReversalRequest(
     if (body.has("description")) {
       description =
           body.text("description")
-              .filter(PixReversalRequest::storable)
+              .filter(StorableText::admits)
               .orElseThrow(
                   () ->
                       new BankingInputRejected(
@@ -120,7 +120,7 @@ record PixReversalRequest(
     }
     String key = sent.getFirst();
     if (key.isBlank()
-        || !storable(key)
+        || !StorableText.admits(key)
         || key.codePointCount(0, key.length()) > LONGEST_KEY
         || sent.stream().anyMatch(other -> !other.equals(key))) {
       throw new BankingInputRejected(
@@ -130,10 +130,6 @@ record PixReversalRequest(
               + " field.");
     }
     return key;
-  }
-
-  private static boolean storable(String value) {
-    return value.indexOf('\u0000') < 0;
   }
 
   Optional<String> reference(String name) {
