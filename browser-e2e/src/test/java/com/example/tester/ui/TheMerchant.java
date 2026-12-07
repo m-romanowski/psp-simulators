@@ -186,6 +186,28 @@ public final class TheMerchant implements AutoCloseable {
             + " callbacks for anything else");
   }
 
+  public String theCallbackCarrying(String text, Duration within) {
+    Instant deadline = Instant.now().plus(within);
+    while (Instant.now().isBefore(deadline)) {
+      for (String callback : callbacks) {
+        if (callback.contains(text)) {
+          return callback;
+        }
+      }
+      waitForTheNextAttempt();
+    }
+    throw new IllegalStateException(
+        "the shop's endpoint at "
+            + whereCallbacksGo()
+            + " was sent no callback carrying "
+            + text
+            + " within "
+            + within
+            + "; it holds "
+            + callbacks.size()
+            + " callbacks for anything else");
+  }
+
   private static Map<String, String> fieldsOf(String urlencoded) {
     Map<String, String> fields = new LinkedHashMap<>();
     for (String pair : urlencoded.split("&", -1)) {

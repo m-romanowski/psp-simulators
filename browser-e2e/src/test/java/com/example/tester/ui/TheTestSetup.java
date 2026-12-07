@@ -74,6 +74,30 @@ public final class TheTestSetup {
             + "\"}}]}");
   }
 
+  public void configureAPixBankingAccount(
+      String testRunId,
+      String accountId,
+      String clientId,
+      String clientSecret,
+      String bankingAccountUuid,
+      String tenantId) {
+    configure(
+        "autra",
+        "{\"testRunId\":\""
+            + testRunId
+            + "\",\"accounts\":[{\"accountId\":\""
+            + accountId
+            + "\",\"configuration\":{\"clientId\":\""
+            + clientId
+            + "\",\"clientSecret\":\""
+            + clientSecret
+            + "\",\"bankingAccountUuid\":\""
+            + bankingAccountUuid
+            + "\",\"tenantId\":\""
+            + tenantId
+            + "\"}}]}");
+  }
+
   public void configureAnAzericardTerminal(
       String testRunId,
       String accountId,

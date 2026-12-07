@@ -228,6 +228,45 @@ public final class NotThroughTheBrowser {
             .build());
   }
 
+  public String anActivePixKey(String testRunId, String accessToken, String accountUuid) {
+    return autraCall(
+        "value",
+        testRunId,
+        accessToken,
+        "/v1/banking/accounts/" + accountUuid + "/pix-keys",
+        "{\"type\":\"EVP\"}");
+  }
+
+  public String thePixPaymentsSubscriptionAutraSaves(
+      String testRunId, String accessToken, String url) {
+    return theBodyAutraAnswered(
+        HttpRequest.newBuilder(URI.create(baseUrl + "/v1/banking/webhooks/pix-payments"))
+            .header(TEST_RUN_HEADER, testRunId)
+            .header("Content-Type", JSON)
+            .header("Authorization", "Bearer " + accessToken)
+            .PUT(
+                HttpRequest.BodyPublishers.ofString(
+                    "{\"url\":\"" + url + "\",\"eventTypes\":[\"*\"]}", StandardCharsets.UTF_8)));
+  }
+
+  public String theImmediatePixChargeAutraCreates(
+      String testRunId, String accessToken, String body) {
+    return theBodyAutraAnswered(
+        HttpRequest.newBuilder(URI.create(baseUrl + "/v1/banking/pix/charges/immediate"))
+            .header(TEST_RUN_HEADER, testRunId)
+            .header("Content-Type", JSON)
+            .header("Authorization", "Bearer " + accessToken)
+            .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)));
+  }
+
+  public String thePixChargeAutraReads(String testRunId, String accessToken, String id) {
+    return theBodyAutraAnswered(
+        HttpRequest.newBuilder(URI.create(baseUrl + "/v1/banking/pix/charges/" + id))
+            .header(TEST_RUN_HEADER, testRunId)
+            .header("Authorization", "Bearer " + accessToken)
+            .GET());
+  }
+
   public static String theTextFieldIn(String json, String field) {
     Matcher named =
         Pattern.compile("\"" + Pattern.quote(field) + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);
@@ -249,6 +288,10 @@ public final class NotThroughTheBrowser {
   }
 
   private String theFieldAutraAnswered(String field, HttpRequest.Builder request) {
+    return theTextFieldIn(theBodyAutraAnswered(request), field);
+  }
+
+  private String theBodyAutraAnswered(HttpRequest.Builder request) {
     HttpResponse<String> answer = send(request.build());
     if (answer.statusCode() != 200) {
       throw new IllegalStateException(
@@ -259,7 +302,7 @@ public final class NotThroughTheBrowser {
               + ": "
               + answer.body());
     }
-    return theTextFieldIn(answer.body(), field);
+    return answer.body();
   }
 
   public static Map<String, String> form(String... pairs) {
