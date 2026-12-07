@@ -39,9 +39,10 @@ An address no contributed file answers is a 404 (`UnknownContributedScreenExcept
 serve. The route matches against the discovered list and opens no file by the name in the URL, so no path in the URL
 reaches a file the contributors did not put there.
 
-## The three declarations
+## The declarations
 
-`ContributedScreens` reads three `<meta>` names: `tab`, `group`, `order`. All three are required and none has a default.
+`ContributedScreens` reads the `<meta>` names `tab`, `group`, `order` and `switch`. The first three are required and
+none has a default. `switch` is declared only on a shared tab.
 
 | Declaration | What it is | Refused at startup when |
 | --- | --- | --- |
@@ -79,6 +80,15 @@ screen chooses where among them it sits. A group holding no tab is not drawn at 
 
 A contributed tab is offered on its own provider's navigation and on no other (`TheRail`).
 
+## A tab shared by several screens
+
+Screens of one provider whose `tab` reads alike share one tab. The tab opens the one with the lowest `order` and is
+marked on each of them. Each declares `<meta name="switch" content="...">`, the label it has in the switch, and draws
+`fragments :: sharedTab`, which lists every screen under the tab. `ContributedScreens` refuses at startup a shared tab
+whose screens spell the `tab` differently, declare different groups or the same `order`, miss a `switch`, or draw no
+`sharedTab`, and a `switch` on a tab no other screen shares. `TheRail` refuses a `switch` that reads like a core tab,
+a tab of the same provider, or another `switch` of that provider.
+
 ## The tab label
 
 `TheRail` refuses at startup a label that reads like a tab the navigation already offers, comparing labels stripped and
@@ -86,17 +96,16 @@ lower-cased, because a tester reading two tabs of one name cannot tell which scr
 both. It applies to:
 
 - the core tabs, whatever group they are in. The list is `TheRail.theScreensThisSimulatorCarries`.
-- another contributed tab of the same provider, whatever group it is in.
 
 Two providers may contribute the same label, because no tester sees both rails at once.
 
-A screen's own page titles itself with the label the navigation reads
+A screen's own page titles itself with the `tab` it declares
 (`TheTitleOfAScreenIsItsLabelInTheRailTest`), and words on any screen that send a tester to another one spell that
 screen's label in the navigation's own case: the phrase `<name> screen` in any template or Java source of this
 repository is refused unless `<name>` is the label that screen is reached by
 (`AScreenIsMentionedByItsLabelInTheRailTest`). The name the code knows a screen by is refused there too, so
 `/ui/pairing` is "the Connect my app screen" and never "the Pairing screen", and a contributed page is named by the
-`tab` it declares and never by its file name. Both the core tabs and every
+`switch` it declares, or by its `tab` when it declares none, a shared tab by its `tab`, and never by a file name. Both the core tabs and every
 contributed tab are in that sweep. Two spellings of one place are two places to a tester who cannot read the code.
 
 The sweep finds its own trees: every directory named `src` in this repository, outside what git ignores and what this
@@ -124,6 +133,7 @@ Always present:
 | `provider` | `String` | the folder name, re-stated as the provider id once a run is named |
 | `testRunId` | `String` | may be null; non-null once a run is named |
 | `theScreenIsOneProvidersOwn` | `Boolean` | always true, which is why the shell offers a link away instead of a provider picker. A contributed page draws no provider picker of its own. |
+| `sharedTab` | `List<ScreenUnderASharedTab>` | the screens under its tab, in `order`, each with `label`, `path` and `current`. Empty unless the tab is shared. |
 | `rail` | `List<RailGroupOnScreen>` | from `TheShellOnEveryScreen` |
 
 Then exactly one of two branches:
@@ -153,7 +163,7 @@ and `done` are absent.
 ## Fragments
 
 `templates/fragments.html` defines: `head(title)`, `bar`, `refusal`, `done`, `fieldLabel(field)`, `whatItIsFor(field)`,
-`whatAFormRequires(required, has, secrets)`, `status(badge)`, `choose`, `fields(title, fields)`,
+`whatAFormRequires(required, has, secrets)`, `status(badge)`, `choose`, `sharedTab`, `fields(title, fields)`,
 `whatThatIdNames(objects)`, `personalData`.
 
 There is no separate shell, rail or topbar fragment. `bar` is all of the chrome: the `div.shell`, the topbar with the

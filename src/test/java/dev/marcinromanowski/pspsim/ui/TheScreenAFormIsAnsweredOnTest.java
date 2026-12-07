@@ -160,7 +160,7 @@ class TheScreenAFormIsAnsweredOnTest {
             new ContributedScreens(
                 List.of(
                     new ContributedScreen(
-                        "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15))),
+                        "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null))),
             new ProviderRegistry(List.of(autra))));
   }
 

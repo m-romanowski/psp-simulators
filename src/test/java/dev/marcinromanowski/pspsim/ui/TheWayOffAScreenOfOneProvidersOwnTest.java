@@ -61,7 +61,7 @@ class TheWayOffAScreenOfOneProvidersOwnTest {
     return new ContributedScreens(
         List.of(
             new ContributedScreen(
-                "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15)));
+                "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null)));
   }
 
   private static SimulatorClock aClockAt(Instant moment) {

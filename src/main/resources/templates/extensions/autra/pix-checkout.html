@@ -1,13 +1,15 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-  <head th:replace="~{fragments :: head('Pix Checkout')}">
-    <meta name="tab" content="Pix Checkout" />
+  <head th:replace="~{fragments :: head('Pix')}">
+    <meta name="tab" content="Pix" />
+    <meta name="switch" content="Pix Checkout" />
     <meta name="group" content="daily-work" />
     <meta name="order" content="15" />
   </head>
   <body>
     <div th:replace="~{fragments :: bar}"></div>
     <main>
+      <nav th:replace="~{fragments :: sharedTab}"></nav>
       <div th:replace="~{fragments :: refusal}"></div>
       <div th:replace="~{fragments :: done}"></div>
       <div th:replace="~{fragments :: choose}"></div>

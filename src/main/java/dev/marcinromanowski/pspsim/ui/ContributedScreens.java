@@ -5,13 +5,16 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.jspecify.annotations.Nullable;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Component;
@@ -30,6 +33,13 @@ public final class ContributedScreens {
   static final String GROUP = "group";
 
   static final String ORDER = "order";
+
+  static final String SWITCH = "switch";
+
+  static final String THE_SHARED_TAB_FRAGMENT = "fragments :: sharedTab";
+
+  private static final Pattern DRAWS_THE_SHARED_TAB =
+      Pattern.compile("~\\{\\s*fragments\\s*::\\s*sharedTab\\s*}");
 
   private static final Pattern A_META_TAG =
       Pattern.compile("<meta\\b[^>]*>", Pattern.CASE_INSENSITIVE);
@@ -78,6 +88,32 @@ public final class ContributedScreens {
     return Optional.empty();
   }
 
+  public List<ScreenUnderASharedTab> sharingTheTabOf(ContributedScreen served) {
+    List<ContributedScreen> sharing = theScreensUnderTheTabOf(served, screens);
+    if (sharing.size() < 2) {
+      return List.of();
+    }
+    List<ScreenUnderASharedTab> under = new ArrayList<>();
+    for (ContributedScreen screen : sharing) {
+      under.add(
+          new ScreenUnderASharedTab(
+              Objects.requireNonNull(screen.switchLabel()), screen.path(), screen.equals(served)));
+    }
+    return List.copyOf(under);
+  }
+
+  static List<ContributedScreen> theScreensUnderTheTabOf(
+      ContributedScreen served, List<ContributedScreen> screens) {
+    List<ContributedScreen> sharing = new ArrayList<>();
+    for (ContributedScreen screen : screens) {
+      if (screen.theTabItSharesWith().equals(served.theTabItSharesWith())) {
+        sharing.add(screen);
+      }
+    }
+    sharing.sort(Comparator.comparingInt(ContributedScreen::order));
+    return List.copyOf(sharing);
+  }
+
   public String theRefusalOfAScreenThisBuildDoesNotServe(String provider, String screen) {
     List<String> served = new ArrayList<>();
     for (ContributedScreen contributed : screens) {
@@ -105,7 +141,100 @@ public final class ContributedScreens {
           int byProvider = one.provider().compareTo(other.provider());
           return byProvider == 0 ? one.screen().compareTo(other.screen()) : byProvider;
         });
+    for (ContributedScreen screen : read) {
+      refuseATabSharedInAWayATesterCouldNotFollow(
+          screen, theScreensUnderTheTabOf(screen, read), markupByFile);
+    }
     return List.copyOf(read);
+  }
+
+  private static void refuseATabSharedInAWayATesterCouldNotFollow(
+      ContributedScreen screen, List<ContributedScreen> sharing, Map<String, String> markupByFile) {
+    if (sharing.size() < 2) {
+      if (screen.switchLabel() != null) {
+        throw new IllegalStateException(
+            screen.file()
+                + " declares <meta name=\""
+                + SWITCH
+                + "\">, and no other screen of "
+                + screen.provider()
+                + " shares its tab \""
+                + screen.label()
+                + "\", so there is nothing to switch to. Declare it only on screens that share one"
+                + " tab.");
+      }
+      return;
+    }
+    for (ContributedScreen one : sharing) {
+      if (one.switchLabel() == null) {
+        throw new IllegalStateException(
+            one.file()
+                + " shares the tab \""
+                + one.label()
+                + "\" with another screen of "
+                + one.provider()
+                + " and declares no <meta name=\""
+                + SWITCH
+                + "\" content=\"...\">, so a tester on that tab could not tell this screen from"
+                + " the other one.");
+      }
+    }
+    for (ContributedScreen other : sharing) {
+      if (other.equals(screen)) {
+        continue;
+      }
+      if (!other.label().equals(screen.label())) {
+        throw new IllegalStateException(
+            screen.file()
+                + " and "
+                + other.file()
+                + " share one tab and spell it \""
+                + screen.label()
+                + "\" and \""
+                + other.label()
+                + "\", so one of them titles itself with a name the navigation does not print.");
+      }
+      if (other.group() != screen.group()) {
+        throw new IllegalStateException(
+            screen.file()
+                + " and "
+                + other.file()
+                + " share the tab \""
+                + screen.label()
+                + "\" and declare different groups, and one tab sits in one group.");
+      }
+      if (other.order() == screen.order()) {
+        throw new IllegalStateException(
+            screen.file()
+                + " and "
+                + other.file()
+                + " share the tab \""
+                + screen.label()
+                + "\" with the same order, so nothing decides which of them the tab opens.");
+      }
+      if (ContributedScreen.asARailIsRead(Objects.requireNonNull(other.switchLabel()))
+          .equals(ContributedScreen.asARailIsRead(Objects.requireNonNull(screen.switchLabel())))) {
+        throw new IllegalStateException(
+            screen.file()
+                + " and "
+                + other.file()
+                + " share the tab \""
+                + screen.label()
+                + "\" and switch between screens of one name, \""
+                + screen.switchLabel()
+                + "\".");
+      }
+    }
+    String markup = markupByFile.get(screen.provider() + "/" + screen.screen() + A_PAGE);
+    if (markup == null || !DRAWS_THE_SHARED_TAB.matcher(markup).find()) {
+      throw new IllegalStateException(
+          screen.file()
+              + " shares the tab \""
+              + screen.label()
+              + "\" and draws no "
+              + THE_SHARED_TAB_FRAGMENT
+              + ", so a tester who opens it has no way to the other screens of that tab.");
+    }
   }
 
   private static ContributedScreen oneOf(String file, String markup) {
@@ -123,7 +252,13 @@ public final class ContributedScreens {
         screen,
         theLabelOf(file, declared),
         theGroupOf(file, declared),
-        theOrderOf(file, declared));
+        theOrderOf(file, declared),
+        theSwitchLabelOf(declared));
+  }
+
+  private static @Nullable String theSwitchLabelOf(Map<String, String> declared) {
+    String label = declared.getOrDefault(SWITCH, "").strip();
+    return label.isEmpty() ? null : label;
   }
 
   private static String theLabelOf(String file, Map<String, String> declared) {

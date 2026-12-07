@@ -7,6 +7,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class TheRailTest {
 
@@ -21,7 +23,7 @@ class TheRailTest {
               + " | "
               + destination.path()
               + " | "
-              + destination.screen());
+              + destination.opens());
     }
 
     assertThat(asItReads)
@@ -83,10 +85,10 @@ class TheRailTest {
   void a_group_puts_a_tab_where_its_order_says_and_settles_a_tie_by_its_label() {
     List<RailDestination> outOfOrder =
         List.of(
-            new RailDestination(RailGroup.EVIDENCE, "Second", "/ui/b", "b", 20, true),
-            new RailDestination(RailGroup.DAILY_WORK, "Only", "/ui/a", "a", 10, true),
-            new RailDestination(RailGroup.EVIDENCE, "Zebra", "/ui/z", "z", 10, true),
-            new RailDestination(RailGroup.EVIDENCE, "Apple", "/ui/x", "x", 10, true));
+            new RailDestination(RailGroup.EVIDENCE, "Second", "/ui/b", List.of("b"), 20, true),
+            new RailDestination(RailGroup.DAILY_WORK, "Only", "/ui/a", List.of("a"), 10, true),
+            new RailDestination(RailGroup.EVIDENCE, "Zebra", "/ui/z", List.of("z"), 10, true),
+            new RailDestination(RailGroup.EVIDENCE, "Apple", "/ui/x", List.of("x"), 10, true));
 
     List<RailGroupOnScreen> groups = TheRail.grouped(outOfOrder);
 
@@ -146,7 +148,7 @@ class TheRailTest {
   void a_screen_contributed_for_a_provider_this_build_does_not_carry_is_refused_by_its_file() {
     ContributedScreens forAProviderNobodyHas =
         new ContributedScreens(
-            List.of(new ContributedScreen("blik", "code", "BLIK", RailGroup.DAILY_WORK, 15)));
+            List.of(new ContributedScreen("blik", "code", "BLIK", RailGroup.DAILY_WORK, 15, null)));
 
     assertThatThrownBy(
             () -> new TheRail(forAProviderNobodyHas, new ProviderRegistry(List.of(anAutra()))))
@@ -159,7 +161,9 @@ class TheRailTest {
   void a_contributed_tab_that_reads_like_a_tab_of_this_simulator_is_refused_by_its_file() {
     ContributedScreens impersonatingTheCoreTab =
         new ContributedScreens(
-            List.of(new ContributedScreen("autra", "mine", " payments ", RailGroup.DAILY_WORK, 5)));
+            List.of(
+                new ContributedScreen(
+                    "autra", "mine", " payments ", RailGroup.DAILY_WORK, 5, null)));
 
     assertThatThrownBy(() -> aRailCarrying(impersonatingTheCoreTab))
         .isInstanceOf(IllegalStateException.class)
@@ -171,19 +175,39 @@ class TheRailTest {
   }
 
   @Test
-  void two_contributed_tabs_of_one_provider_that_read_alike_are_refused_by_the_second_file() {
-    ContributedScreens twoOfThem =
-        new ContributedScreens(
+  void screens_of_one_provider_sharing_a_tab_are_one_tab_that_opens_the_first_and_marks_each() {
+    List<RailDestination> tabs =
+        TheRail.everyTab(
             List.of(
                 new ContributedScreen(
-                    "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15),
-                new ContributedScreen("autra", "qr", "Pix Checkout", RailGroup.EVIDENCE, 15)));
+                    "autra", "pix-banking", "Pix", RailGroup.DAILY_WORK, 16, "Pix Banking"),
+                new ContributedScreen(
+                    "autra", "pix-checkout", "Pix", RailGroup.DAILY_WORK, 15, "Pix Checkout"),
+                new ContributedScreen(
+                    "autra", "read-back", "Read back", RailGroup.DAILY_WORK, 16, null)),
+            "autra");
 
-    assertThatThrownBy(() -> aRailCarrying(twoOfThem))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("extensions/autra/qr.html")
-        .hasMessageContaining("extensions/autra/pix-checkout.html")
-        .hasMessageContaining("already offers a tab reading \"Pix Checkout\"");
+    List<RailDestination> contributed =
+        tabs.subList(TheRail.theScreensThisSimulatorCarries().size(), tabs.size());
+    assertThat(contributed)
+        .containsExactly(
+            new RailDestination(
+                RailGroup.DAILY_WORK,
+                "Pix",
+                "/ui/x/autra/pix-checkout",
+                List.of("x/autra/pix-checkout", "x/autra/pix-banking"),
+                15,
+                true),
+            new RailDestination(
+                RailGroup.DAILY_WORK,
+                "Read back",
+                "/ui/x/autra/read-back",
+                List.of("x/autra/read-back"),
+                16,
+                true));
+    assertThat(contributed.getFirst().isCurrentOn("x/autra/pix-banking")).isTrue();
+    assertThat(contributed.getFirst().isCurrentOn("x/autra/read-back")).isFalse();
+    assertThat(contributed.getFirst().isCurrentOn(null)).isFalse();
   }
 
   @Test
@@ -192,9 +216,9 @@ class TheRailTest {
         new ContributedScreens(
             List.of(
                 new ContributedScreen(
-                    "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15),
+                    "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null),
                 new ContributedScreen(
-                    "grow", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15)));
+                    "grow", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null)));
 
     TheRail rail =
         new TheRail(
@@ -230,7 +254,56 @@ class TheRailTest {
   }
 
   private static ContributedScreen aPixScreen() {
-    return new ContributedScreen("autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15);
+    return new ContributedScreen(
+        "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+      payments     | the tab "Payments"
+      Read back    | the tab "Read back" of src/main/resources/templates/extensions/autra/read-back.html
+      pix          | the tab "Pix" of src/main/resources/templates/extensions/autra/pix-checkout.html
+      PIX CHECKOUT | the switch "PIX CHECKOUT" of src/main/resources/templates/extensions/autra/pix-banking.html
+      """)
+  void a_switch_that_reads_like_another_name_on_the_providers_screens_is_refused(
+      String switchLabel, String theOther) {
+    ContributedScreens screens =
+        new ContributedScreens(
+            List.of(
+                new ContributedScreen(
+                    "autra", "pix-checkout", "Pix", RailGroup.DAILY_WORK, 15, "Pix Checkout"),
+                new ContributedScreen(
+                    "autra", "pix-banking", "Pix", RailGroup.DAILY_WORK, 16, switchLabel),
+                new ContributedScreen(
+                    "autra", "read-back", "Read back", RailGroup.DAILY_WORK, 16, null)));
+
+    assertThatThrownBy(() -> aRailCarrying(screens))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("src/main/resources/templates/extensions/autra/pix-banking.html")
+        .hasMessageContaining("reads like " + theOther + ".");
+  }
+
+  @Test
+  void a_switch_may_read_like_a_tab_of_another_provider() {
+    ContributedScreens screens =
+        new ContributedScreens(
+            List.of(
+                new ContributedScreen(
+                    "autra", "pix-checkout", "Pix", RailGroup.DAILY_WORK, 15, "Pix Checkout"),
+                new ContributedScreen(
+                    "autra", "pix-banking", "Pix", RailGroup.DAILY_WORK, 16, "Pix Banking"),
+                new ContributedScreen(
+                    "grow", "banking", "Pix Banking", RailGroup.DAILY_WORK, 16, null)));
+
+    assertThat(
+            new TheRail(
+                    screens,
+                    new ProviderRegistry(List.of(anAutra(), new ProviderModuleDouble("grow"))))
+                .of("autra"))
+        .isNotEmpty();
   }
 
   private static TheRail aRailCarrying(ContributedScreen... contributed) {

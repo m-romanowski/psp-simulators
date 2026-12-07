@@ -55,7 +55,8 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
 
   private static final String THE_PAYMENTS_SCREEN_ONLY_DRAWS = "Payments of this test run";
 
-  private static final String THE_TAB = "Pix Checkout";
+  private static final List<String> THE_TAB_AND_THE_SCREEN_UNDER_IT =
+      List.of("Pix", "Pix Checkout");
 
   private static final int A_HUNDRED = 100;
 
@@ -108,7 +109,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
                 + " button that is on no screen a tester can open")
         .contains("Start a Pix Checkout payment")
         .doesNotContain("QR code");
-    assertThat(theTabThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB);
+    assertThat(whatThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB_AND_THE_SCREEN_UNDER_IT);
   }
 
   @Test
@@ -201,7 +202,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
     assertThat(where(refused)).contains(THE_PIX_SCREEN);
     String screen = follow(refused);
     assertThat(screen).contains("tick confirm").doesNotContain(THE_PAYMENTS_SCREEN_ONLY_DRAWS);
-    assertThat(theTabThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB);
+    assertThat(whatThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB_AND_THE_SCREEN_UNDER_IT);
     assertThat(stateOf(pixId).get("nativeStatus")).isEqualTo("PENDING");
   }
 
@@ -223,7 +224,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
     assertThat(screen)
         .contains("tick confirm before a follow-up")
         .doesNotContain(THE_PAYMENTS_SCREEN_ONLY_DRAWS);
-    assertThat(theTabThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB);
+    assertThat(whatThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB_AND_THE_SCREEN_UNDER_IT);
     assertThat(stateOf(pixId).get("nativeStatus")).isEqualTo("AUTHORIZED");
   }
 
@@ -246,7 +247,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
     assertThat(screen)
         .contains("tick confirm before moving money")
         .doesNotContain(THE_PAYMENTS_SCREEN_ONLY_DRAWS);
-    assertThat(theTabThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB);
+    assertThat(whatThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB_AND_THE_SCREEN_UNDER_IT);
     assertThat(stateOf(pixId).get("nativeStatus")).isEqualTo("AUTHORIZED");
   }
 
@@ -268,7 +269,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
     assertThat(screen)
         .contains("tick confirm before sending a callback")
         .doesNotContain(THE_PAYMENTS_SCREEN_ONLY_DRAWS);
-    assertThat(theTabThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB);
+    assertThat(whatThisScreenMarksAsItsOwn(screen)).isEqualTo(THE_TAB_AND_THE_SCREEN_UNDER_IT);
   }
 
   @Test
@@ -396,9 +397,13 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
     return List.copyOf(ticked);
   }
 
-  private static String theTabThisScreenMarksAsItsOwn(String markup) {
+  private static List<String> whatThisScreenMarksAsItsOwn(String markup) {
     Matcher current = THE_TAB_A_READER_IS_ON.matcher(markup);
-    return current.find() ? current.group(1).strip() : "";
+    List<String> marked = new ArrayList<>();
+    while (current.find()) {
+      marked.add(current.group(1).strip());
+    }
+    return List.copyOf(marked);
   }
 
   private String thePaymentsScreenOf(String providerObjectId) {

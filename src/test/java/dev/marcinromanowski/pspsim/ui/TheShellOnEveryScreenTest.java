@@ -24,7 +24,7 @@ class TheShellOnEveryScreenTest {
               new ContributedScreens(
                   List.of(
                       new ContributedScreen(
-                          "autra", "pix-checkout", A_PIX_TAB, RailGroup.DAILY_WORK, 15))),
+                          "autra", "pix-checkout", A_PIX_TAB, RailGroup.DAILY_WORK, 15, null))),
               new ProviderRegistry(List.of(new ProviderModuleDouble("autra")))),
           new ProviderRegistry(List.of(new ProviderModuleDouble("autra"))));
 

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -26,6 +25,7 @@ public final class TheRail {
     this.contributed = contributed;
     refuseAScreenContributedForAProviderThisBuildDoesNotCarry(contributed, providers);
     refuseATabATesterCouldNotTellFromAnother(contributed);
+    refuseASwitchATesterCouldNotTellFromAnotherName(contributed);
   }
 
   public List<RailGroupOnScreen> of(@Nullable String provider) {
@@ -66,12 +66,33 @@ public final class TheRail {
   static List<RailDestination> everyTab(
       List<ContributedScreen> contributed, @Nullable String provider) {
     List<RailDestination> tabs = new ArrayList<>(theScreensThisSimulatorCarries());
+    Map<String, List<ContributedScreen>> byTab = new LinkedHashMap<>();
     for (ContributedScreen screen : contributed) {
       if (screen.provider().equals(provider)) {
-        tabs.add(screen.asATab());
+        byTab.computeIfAbsent(screen.theTabItSharesWith(), tab -> new ArrayList<>()).add(screen);
       }
     }
+    for (List<ContributedScreen> sharing : byTab.values()) {
+      tabs.add(theTabOf(sharing));
+    }
     return List.copyOf(tabs);
+  }
+
+  private static RailDestination theTabOf(List<ContributedScreen> sharing) {
+    List<ContributedScreen> inOrder = new ArrayList<>(sharing);
+    inOrder.sort(Comparator.comparingInt(ContributedScreen::order));
+    ContributedScreen opened = inOrder.getFirst();
+    List<String> screens = new ArrayList<>();
+    for (ContributedScreen screen : inOrder) {
+      screens.add(screen.asAScreenNamesItself());
+    }
+    return new RailDestination(
+        opened.group(),
+        opened.label(),
+        opened.path(),
+        screens,
+        opened.order(),
+        THE_SELECTION_TRAVELS_WITH_IT);
   }
 
   private static void refuseAScreenContributedForAProviderThisBuildDoesNotCarry(
@@ -96,7 +117,6 @@ public final class TheRail {
     for (RailDestination destination : theScreensThisSimulatorCarries()) {
       carried.put(asARailIsRead(destination.label()), destination);
     }
-    Map<String, ContributedScreen> offered = new LinkedHashMap<>();
     for (ContributedScreen screen : contributed.all()) {
       RailDestination itAlreadyCarries = carried.get(asARailIsRead(screen.label()));
       if (itAlreadyCarries != null) {
@@ -109,17 +129,54 @@ public final class TheRail {
                     + ", which opens "
                     + itAlreadyCarries.path()));
       }
-      ContributedScreen anotherOfTheSameProvider =
-          offered.put(screen.provider() + "/" + asARailIsRead(screen.label()), screen);
-      if (anotherOfTheSameProvider != null) {
-        throw new IllegalStateException(
-            theRefusalOfATabThatReadsLike(
-                screen,
-                anotherOfTheSameProvider.label()
-                    + "\", declared by "
-                    + anotherOfTheSameProvider.file()));
+    }
+  }
+
+  private static void refuseASwitchATesterCouldNotTellFromAnotherName(
+      ContributedScreens contributed) {
+    for (ContributedScreen screen : contributed.all()) {
+      String switchLabel = screen.switchLabel();
+      if (switchLabel == null) {
+        continue;
+      }
+      String read = asARailIsRead(switchLabel);
+      for (RailDestination destination : theScreensThisSimulatorCarries()) {
+        if (asARailIsRead(destination.label()).equals(read)) {
+          throw new IllegalStateException(
+              theRefusalOfASwitchThatReadsLike(screen, "the tab \"" + destination.label() + "\""));
+        }
+      }
+      for (ContributedScreen other : contributed.all()) {
+        if (!other.provider().equals(screen.provider())) {
+          continue;
+        }
+        if (asARailIsRead(other.label()).equals(read)) {
+          throw new IllegalStateException(
+              theRefusalOfASwitchThatReadsLike(
+                  screen, "the tab \"" + other.label() + "\" of " + other.file()));
+        }
+        String otherSwitch = other.switchLabel();
+        if (!other.equals(screen)
+            && otherSwitch != null
+            && asARailIsRead(otherSwitch).equals(read)) {
+          throw new IllegalStateException(
+              theRefusalOfASwitchThatReadsLike(
+                  screen, "the switch \"" + otherSwitch + "\" of " + other.file()));
+        }
       }
     }
+  }
+
+  private static String theRefusalOfASwitchThatReadsLike(
+      ContributedScreen screen, String theOther) {
+    return screen.file()
+        + " declares <meta name=\""
+        + ContributedScreens.SWITCH
+        + "\" content=\""
+        + screen.switchLabel()
+        + "\">, which reads like "
+        + theOther
+        + ". A tester reading two links of one name cannot tell which screen either one opens.";
   }
 
   private static String theRefusalOfATabThatReadsLike(ContributedScreen screen, String theOther) {
@@ -139,7 +196,7 @@ public final class TheRail {
   }
 
   private static String asARailIsRead(String label) {
-    return label.strip().toLowerCase(Locale.ROOT);
+    return ContributedScreen.asARailIsRead(label);
   }
 
   static List<RailGroupOnScreen> grouped(List<RailDestination> destinations) {
@@ -184,28 +241,33 @@ public final class TheRail {
             RailGroup.TAKE_IT_ELSEWHERE,
             "API",
             "/openapi/index.html",
-            "",
+            List.of(""),
             50,
             IT_IS_THE_SAME_PAGE_FOR_EVERY_PROVIDER));
   }
 
   private static RailDestination daily(int order, String label, String path, String screen) {
     return new RailDestination(
-        RailGroup.DAILY_WORK, label, path, screen, order, THE_SELECTION_TRAVELS_WITH_IT);
+        RailGroup.DAILY_WORK, label, path, List.of(screen), order, THE_SELECTION_TRAVELS_WITH_IT);
   }
 
   private static RailDestination setUp(int order, String label, String path, String screen) {
     return new RailDestination(
-        RailGroup.SET_UP, label, path, screen, order, THE_SELECTION_TRAVELS_WITH_IT);
+        RailGroup.SET_UP, label, path, List.of(screen), order, THE_SELECTION_TRAVELS_WITH_IT);
   }
 
   private static RailDestination evidence(int order, String label, String path, String screen) {
     return new RailDestination(
-        RailGroup.EVIDENCE, label, path, screen, order, THE_SELECTION_TRAVELS_WITH_IT);
+        RailGroup.EVIDENCE, label, path, List.of(screen), order, THE_SELECTION_TRAVELS_WITH_IT);
   }
 
   private static RailDestination elsewhere(int order, String label, String path, String screen) {
     return new RailDestination(
-        RailGroup.TAKE_IT_ELSEWHERE, label, path, screen, order, THE_SELECTION_TRAVELS_WITH_IT);
+        RailGroup.TAKE_IT_ELSEWHERE,
+        label,
+        path,
+        List.of(screen),
+        order,
+        THE_SELECTION_TRAVELS_WITH_IT);
   }
 }

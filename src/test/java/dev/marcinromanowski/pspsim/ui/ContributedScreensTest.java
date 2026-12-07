@@ -10,9 +10,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.Timeout.ThreadMode;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ContributedScreensTest {
 
@@ -151,7 +154,7 @@ class ContributedScreensTest {
   @Test
   void the_pages_are_read_in_an_order_the_classpath_does_not_decide() {
     Map<String, String> handedOverBackwards = new LinkedHashMap<>();
-    handedOverBackwards.put("zeta/second.html", A_PIX_PAGE);
+    handedOverBackwards.put("zeta/second.html", A_PIX_PAGE.replace("Pix Checkout", "Second"));
     handedOverBackwards.put("zeta/first.html", A_PIX_PAGE);
     handedOverBackwards.put("autra/pix-checkout.html", A_PIX_PAGE);
 
@@ -243,5 +246,151 @@ class ContributedScreensTest {
 
   private static String theHeadOf(String metas) {
     return "<html><head>" + metas + "</head><body></body></html>";
+  }
+
+  @Test
+  void screens_sharing_a_tab_switch_between_each_other_in_their_order() {
+    ContributedScreens read =
+        new ContributedScreens(
+            ContributedScreens.readFrom(
+                Map.of(
+                    "autra/pix-banking.html",
+                    aPageUnderTheTab("Pix", "Pix Banking", "daily-work", 16, true),
+                    "autra/pix-checkout.html",
+                    aPageUnderTheTab("Pix", "Pix Checkout", "daily-work", 15, true),
+                    "autra/read-back.html",
+                    aPageUnderTheTab("Read back", null, "daily-work", 16, false))));
+
+    ContributedScreen banking = read.serving("autra", "pix-banking").orElseThrow();
+    assertThat(read.sharingTheTabOf(banking))
+        .containsExactly(
+            new ScreenUnderASharedTab("Pix Checkout", "/ui/x/autra/pix-checkout", false),
+            new ScreenUnderASharedTab("Pix Banking", "/ui/x/autra/pix-banking", true));
+    assertThat(read.sharingTheTabOf(read.serving("autra", "read-back").orElseThrow())).isEmpty();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      nullValues = "none",
+      textBlock =
+          """
+      none        | daily-work | 16 | true  | declares no <meta name="switch"
+      Pix Banking | evidence   | 16 | true  | declare different groups
+      Pix Banking | daily-work | 15 | true  | with the same order
+      pix checkout| daily-work | 16 | true  | switch between screens of one name
+      Pix Banking | daily-work | 16 | false | draws no fragments :: sharedTab
+      """)
+  void a_tab_shared_in_a_way_a_tester_could_not_follow_is_refused(
+      @Nullable String switchLabel, String group, int order, boolean drawsTheSwitch, String why) {
+    Map<String, String> pages = new LinkedHashMap<>();
+    pages.put(
+        "autra/pix-checkout.html", aPageUnderTheTab("Pix", "Pix Checkout", "daily-work", 15, true));
+    pages.put(
+        "autra/pix-banking.html",
+        aPageUnderTheTab("Pix", switchLabel, group, order, drawsTheSwitch));
+
+    assertThatThrownBy(() -> ContributedScreens.readFrom(pages))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("extensions/autra/pix-banking.html")
+        .hasMessageContaining(why);
+  }
+
+  @Test
+  void a_missing_switch_is_refused_whichever_screen_of_the_tab_is_read_first() {
+    Map<String, String> pages = new LinkedHashMap<>();
+    pages.put(
+        "autra/pix-banking.html", aPageUnderTheTab("Pix", "Pix Banking", "daily-work", 16, true));
+    pages.put("autra/pix-checkout.html", aPageUnderTheTab("Pix", null, "daily-work", 15, true));
+
+    assertThatThrownBy(() -> ContributedScreens.readFrom(pages))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageStartingWith("src/main/resources/templates/extensions/autra/pix-checkout.html")
+        .hasMessageContaining("declares no <meta name=\"switch\"");
+  }
+
+  @Test
+  void one_tab_spelt_two_ways_is_refused() {
+    Map<String, String> pages = new LinkedHashMap<>();
+    pages.put(
+        "autra/pix-checkout.html", aPageUnderTheTab("Pix", "Pix Checkout", "daily-work", 15, true));
+    pages.put(
+        "autra/pix-banking.html", aPageUnderTheTab("PIX", "Pix Banking", "daily-work", 16, true));
+
+    assertThatThrownBy(() -> ContributedScreens.readFrom(pages))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("extensions/autra/pix-banking.html")
+        .hasMessageContaining("spell it \"PIX\" and \"Pix\"");
+  }
+
+  @Test
+  void the_switch_is_drawn_however_the_fragment_expression_is_spaced() {
+    Map<String, String> pages = new LinkedHashMap<>();
+    pages.put(
+        "autra/pix-checkout.html", aPageUnderTheTab("Pix", "Pix Checkout", "daily-work", 15, true));
+    pages.put(
+        "autra/pix-banking.html",
+        aPageUnderTheTab("Pix", "Pix Banking", "daily-work", 16, false)
+            .replace("<body>", "<body><nav th:replace=\"~{fragments::sharedTab}\"></nav>"));
+
+    assertThat(ContributedScreens.readFrom(pages)).hasSize(2);
+  }
+
+  @Test
+  void naming_the_switch_in_words_is_not_drawing_it() {
+    Map<String, String> pages = new LinkedHashMap<>();
+    pages.put(
+        "autra/pix-checkout.html", aPageUnderTheTab("Pix", "Pix Checkout", "daily-work", 15, true));
+    pages.put(
+        "autra/pix-banking.html",
+        aPageUnderTheTab("Pix", "Pix Banking", "daily-work", 16, false)
+            .replace("<body>", "<body><p>fragments :: sharedTab</p>"));
+
+    assertThatThrownBy(() -> ContributedScreens.readFrom(pages))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("extensions/autra/pix-banking.html")
+        .hasMessageContaining("draws no fragments :: sharedTab");
+  }
+
+  @Test
+  void a_switch_on_a_tab_no_other_screen_shares_is_refused() {
+    assertThatThrownBy(
+            () ->
+                ContributedScreens.readFrom(
+                    Map.of(
+                        "autra/pix-banking.html",
+                        aPageUnderTheTab("Pix", "Pix Banking", "daily-work", 16, true))))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("extensions/autra/pix-banking.html")
+        .hasMessageContaining("nothing to switch to");
+  }
+
+  @Test
+  void one_tab_name_on_two_providers_is_no_shared_tab() {
+    assertThat(
+            ContributedScreens.readFrom(
+                Map.of(
+                    "autra/pix.html",
+                    aPageUnderTheTab("Pix", null, "daily-work", 15, false),
+                    "grow/pix.html",
+                    aPageUnderTheTab("Pix", null, "daily-work", 15, false))))
+        .extracting(ContributedScreen::path)
+        .containsExactly("/ui/x/autra/pix", "/ui/x/grow/pix");
+  }
+
+  private static String aPageUnderTheTab(
+      String tab, @Nullable String switchLabel, String group, int order, boolean drawsTheSwitch) {
+    return "<!DOCTYPE html><html xmlns:th=\"http://www.thymeleaf.org\"><head>"
+        + "<meta name=\"tab\" content=\""
+        + tab
+        + "\" />"
+        + (switchLabel == null ? "" : "<meta name=\"switch\" content=\"" + switchLabel + "\" />")
+        + "<meta name=\"group\" content=\""
+        + group
+        + "\" /><meta name=\"order\" content=\""
+        + order
+        + "\" /></head><body>"
+        + (drawsTheSwitch ? "<nav th:replace=\"~{fragments :: sharedTab}\"></nav>" : "")
+        + "</body></html>";
   }
 }

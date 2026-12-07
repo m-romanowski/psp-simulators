@@ -2,6 +2,7 @@ package com.example.tester.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
@@ -15,7 +16,7 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
 
   private static final String MERCHANT = "merchant-pix";
 
-  private static final String THE_TAB = "Pix Checkout";
+  private static final String THE_TAB = "Pix";
 
   private static final String THE_PAYER_STEP_FORM = "form[action^='/ui/objects/complete']";
 
@@ -42,6 +43,17 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
     assertThat(page().url())
         .as("the tab of a contributed screen goes straight to that screen and to no wizard")
         .contains("/ui/x/autra/pix-checkout");
+    PlaywrightAssertions.assertThat(theScreenUnderTheTabMarkedAsCurrent()).hasText("Pix Checkout");
+
+    theSwitchTo("Pix Banking").click();
+    assertThat(page().url())
+        .as("the switch of a shared tab opens the other screen under it")
+        .contains("/ui/x/autra/pix-banking");
+    PlaywrightAssertions.assertThat(theScreenUnderTheTabMarkedAsCurrent()).hasText("Pix Banking");
+    PlaywrightAssertions.assertThat(page().locator("nav.rail a[aria-current='page']"))
+        .hasText(THE_TAB);
+    theSwitchTo("Pix Checkout").click();
+    assertThat(page().url()).contains("/ui/x/autra/pix-checkout");
 
     page().getByLabel("amount to collect").fill("99.90");
     page().getByLabel("currency").fill("BRL");
@@ -268,5 +280,15 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
     assertThat(browser().howWideTheDocumentIs())
         .as("the Pix screen must not push the page sideways at " + wide + "x" + tall)
         .isLessThanOrEqualTo(browser().howWideTheViewportIs());
+  }
+
+  private Locator theSwitchTo(String screen) {
+    return page()
+        .locator("nav.sharedTab")
+        .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(screen).setExact(true));
+  }
+
+  private Locator theScreenUnderTheTabMarkedAsCurrent() {
+    return page().locator("nav.sharedTab a[aria-current='page']");
   }
 }

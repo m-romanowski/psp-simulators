@@ -402,6 +402,30 @@ nav.rail a[aria-current="page"] {
   font-weight: 600;
 }
 
+nav.sharedTab {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+nav.sharedTab a {
+  color: var(--ink-soft);
+  text-decoration: none;
+  font-size: var(--t-label);
+  line-height: 1.3;
+  padding: var(--pad-chip);
+  border-radius: var(--r-s);
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+nav.sharedTab a[aria-current="page"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
 main {
   padding: var(--s4);
   display: flex;

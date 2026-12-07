@@ -51,6 +51,34 @@ class ContributedPageTest {
   }
 
   @Test
+  void a_screen_sharing_its_tab_is_handed_every_screen_under_that_tab_and_one_alone_none() {
+    ContributedScreen checkout =
+        new ContributedScreen(
+            "autra", "pix-checkout", "Pix", RailGroup.DAILY_WORK, 15, "Pix Checkout");
+    ContributedScreen banking =
+        new ContributedScreen(
+            "autra", "pix-banking", "Pix", RailGroup.DAILY_WORK, 16, "Pix Banking");
+    Model shared = new ConcurrentModel();
+    Model alone = new ConcurrentModel();
+
+    new ContributedPage(
+            new ContributedScreens(List.of(banking, checkout)),
+            new ProviderRegistry(List.of(new ProviderModuleDouble("autra"))),
+            new OneConfiguredAccount(),
+            new AClockThatDoesNotMove(),
+            "default")
+        .render("autra", "pix-banking", A_RUN, shared);
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, alone);
+
+    assertThat(shared.getAttribute(ContributedPage.THE_SCREENS_UNDER_ITS_TAB))
+        .isEqualTo(
+            List.of(
+                new ScreenUnderASharedTab("Pix Checkout", "/ui/x/autra/pix-checkout", false),
+                new ScreenUnderASharedTab("Pix Banking", "/ui/x/autra/pix-banking", true)));
+    assertThat(alone.getAttribute(ContributedPage.THE_SCREENS_UNDER_ITS_TAB)).isEqualTo(List.of());
+  }
+
+  @Test
   void a_contributed_screen_is_handed_the_objects_of_its_run_and_the_time_it_is_read_at() {
     Model model = new ConcurrentModel();
 
@@ -293,7 +321,8 @@ class ContributedPageTest {
   }
 
   private static ContributedScreen aPixScreen() {
-    return new ContributedScreen("autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15);
+    return new ContributedScreen(
+        "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null);
   }
 
   private static ProviderModuleDouble holding(int objects) {

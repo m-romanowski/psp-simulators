@@ -76,7 +76,7 @@
                 <a
                   th:if="${destination.theSelectionTravelsWithIt}"
                   th:href="@{${destination.path}(provider=${provider},testRunId=${testRunId})}"
-                  th:attr="aria-current=${screen == destination.screen} ? 'page' : null"
+                  th:attr="aria-current=${destination.isCurrentOn(screen)} ? 'page' : null"
                   th:title="${destination.label}"
                   th:text="${destination.label}"
                 ></a>
@@ -94,6 +94,19 @@
       </nav>
     </div>
 
+    <nav
+      th:fragment="sharedTab"
+      th:if="${sharedTab != null and !#lists.isEmpty(sharedTab)}"
+      class="sharedTab"
+      aria-label="Screens under this tab"
+    >
+      <a
+        th:each="under : ${sharedTab}"
+        th:href="@{${under.path}(provider=${provider},testRunId=${testRunId})}"
+        th:attr="aria-current=${under.current} ? 'page' : null"
+        th:text="${under.label}"
+      ></a>
+    </nav>
     <div th:fragment="refusal" th:if="${refusal}" class="refusal" th:text="${refusal}"></div>
 
     <div th:fragment="done" th:if="${done}" class="done" role="status" th:text="${done}"></div>

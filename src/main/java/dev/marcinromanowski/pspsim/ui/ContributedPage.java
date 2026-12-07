@@ -26,6 +26,8 @@ public final class ContributedPage {
 
   public static final String A_MOMENT_IN_WORDS = "inWords";
 
+  public static final String THE_SCREENS_UNDER_ITS_TAB = "sharedTab";
+
   static final int AS_MANY_AS_ONE_READ_CARRIES = 100;
 
   static final int ONE_MORE_THAN_A_READ_CARRIES = AS_MANY_AS_ONE_READ_CARRIES + 1;
@@ -67,6 +69,7 @@ public final class ContributedPage {
     model.addAttribute("providers", providers.names());
     model.addAttribute("path", served.path());
     model.addAttribute("screen", served.asAScreenNamesItself());
+    model.addAttribute(THE_SCREENS_UNDER_ITS_TAB, screens.sharingTheTabOf(served));
     model.addAttribute("provider", provider);
     model.addAttribute("testRunId", testRunId);
     model.addAttribute(THE_SCREEN_IS_ONE_PROVIDERS_OWN, true);
