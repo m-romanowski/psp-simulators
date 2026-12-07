@@ -40,7 +40,7 @@ class AutraPixBankingPayerController {
       @RequestParam String charge,
       HttpServletRequest request,
       HttpServletResponse outbound) {
-    TestRunId run = TestRunId.of(testRunId);
+    TestRunId run = TestRunId.theRunARowAboutThisRequestBelongsTo(testRunId, TestRunId.UNKNOWN);
     AutraPixBanking.payerHeaders().forEach(outbound::setHeader);
     var call = AutraWireRequest.callOf(request);
     return responses.delivered(
@@ -65,7 +65,7 @@ class AutraPixBankingPayerController {
 
   @GetMapping(value = AutraPixBanking.PAYER_PATH, produces = "text/html; charset=utf-8")
   ResponseEntity<byte[]> open(@RequestParam String testRunId, @RequestParam String charge) {
-    TestRunId run = TestRunId.of(testRunId);
+    TestRunId run = TestRunId.theRunARowAboutThisRequestBelongsTo(testRunId, TestRunId.UNKNOWN);
     Optional<String> page = banking.payerPage(run, charge, clock.now(run));
     return ResponseEntity.status(page.isPresent() ? 200 : 404)
         .header("Content-Type", "text/html; charset=utf-8")

@@ -74,10 +74,17 @@ final class AutraApiExecution {
     Instant now = clock.now(resolution.testRunId());
     AutraMerchant candidate = within(resolution, byCredential);
     String account = theAccountOf(candidate);
-    recordInbound(call, resolution, account, now);
+    recordInbound(call, resolution.testRunId(), resolution.rule(), account, now);
     AutraOperationResult result =
         issueAccessToken.handle(call, resolution.testRunId(), candidate, now);
-    return delivered(call, resolution, account, now, result, renderedBody(result.body()));
+    return delivered(
+        call,
+        resolution.testRunId(),
+        resolution.rule(),
+        account,
+        now,
+        result,
+        renderedBody(result.body()));
   }
 
   AutraApiResponse authenticated(
@@ -94,7 +101,7 @@ final class AutraApiExecution {
             .filter(token -> token.testRunId().equals(resolution.testRunId()))
             .flatMap(token -> merchants.find(token.testRunId(), token.accountId()));
     String account = merchant.map(AutraMerchant::accountId).orElse(null);
-    recordInbound(call, resolution, account, now);
+    recordInbound(call, resolution.testRunId(), resolution.rule(), account, now);
     AutraOperationResult result =
         merchant.isEmpty()
             ? credentialRefusal.get()
@@ -105,7 +112,14 @@ final class AutraApiExecution {
                     merchant.get().accountId(),
                     now,
                     ObjectOrigin.PROVIDER_API));
-    return delivered(call, resolution, account, now, result, renderedBody(result.body()));
+    return delivered(
+        call,
+        resolution.testRunId(),
+        resolution.rule(),
+        account,
+        now,
+        result,
+        renderedBody(result.body()));
   }
 
   private Optional<AutraAccessToken> theBearerOf(AutraApiCall call) {
@@ -121,11 +135,12 @@ final class AutraApiExecution {
       String accountId,
       Supplier<AutraOperationResult> operation,
       Function<AutraOperationResult, RenderedResponse> page) {
-    var resolution = new TestRunResolution(run, TestRunResolutionRule.OBJECT_CORRELATION);
+    @Nullable TestRunResolutionRule rule =
+        TestRunId.UNKNOWN.equals(run) ? null : TestRunResolutionRule.OBJECT_CORRELATION;
     Instant now = clock.now(run);
-    recordInbound(call, resolution, accountId, now);
+    recordInbound(call, run, rule, accountId, now);
     AutraOperationResult result = operation.get();
-    return delivered(call, resolution, accountId, now, result, page.apply(result));
+    return delivered(call, run, rule, accountId, now, result, page.apply(result));
   }
 
   static RenderedResponse renderedBody(AutraBody body) {
@@ -135,15 +150,15 @@ final class AutraApiExecution {
 
   private AutraApiResponse delivered(
       AutraApiCall call,
-      TestRunResolution resolution,
+      TestRunId run,
+      @Nullable TestRunResolutionRule rule,
       @Nullable String accountId,
       Instant now,
       AutraOperationResult result,
       RenderedResponse rendered) {
     FaultedDelivery delivery = deliveryOf(result, rendered);
-    recordOutbound(call, resolution, accountId, now, result, delivery);
-    return new AutraApiResponse(
-        resolution.testRunId(), delivery, result.outcome(), result.providerObjectId());
+    recordOutbound(call, run, rule, accountId, now, result, delivery);
+    return new AutraApiResponse(run, delivery, result.outcome(), result.providerObjectId());
   }
 
   private static FaultedDelivery deliveryOf(
@@ -185,12 +200,16 @@ final class AutraApiExecution {
   }
 
   private void recordInbound(
-      AutraApiCall call, TestRunResolution resolution, @Nullable String accountId, Instant now) {
+      AutraApiCall call,
+      TestRunId run,
+      @Nullable TestRunResolutionRule rule,
+      @Nullable String accountId,
+      Instant now) {
     audit.record(
         new AuditRecord(
             auditId(),
-            resolution.testRunId(),
-            resolution.rule(),
+            run,
+            rule,
             AutraIdentity.AUTRA,
             accountId,
             ObjectOrigin.PROVIDER_API,
@@ -215,7 +234,8 @@ final class AutraApiExecution {
 
   private void recordOutbound(
       AutraApiCall call,
-      TestRunResolution resolution,
+      TestRunId run,
+      @Nullable TestRunResolutionRule rule,
       @Nullable String accountId,
       Instant now,
       AutraOperationResult result,
@@ -223,8 +243,8 @@ final class AutraApiExecution {
     audit.record(
         new AuditRecord(
             auditId(),
-            resolution.testRunId(),
-            resolution.rule(),
+            run,
+            rule,
             AutraIdentity.AUTRA,
             accountId,
             ObjectOrigin.PROVIDER_API,

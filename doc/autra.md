@@ -178,7 +178,8 @@ profile:
   the account transaction.
 - `qrCode` is a persisted simulator webview URL under `/autra/pix-banking/pay`, containing `testRunId` and the complete charge address. Rendering it
   as a QR and opening the scanned URL displays that charge. It is not a payable Pix BR Code. The webview displays amount, state, reference and expiry.
-  Its Pay button completes the payment.
+  Its Pay button completes the payment. A malformed `testRunId` names no charge, the page answers `404` and Pay answers `404 CHARGE_NOT_FOUND`,
+  audited under the reserved run `UNKNOWN` with no resolution rule.
 - The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
   same field on Pix Checkout. Provider API responses retain it.
 - Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. A

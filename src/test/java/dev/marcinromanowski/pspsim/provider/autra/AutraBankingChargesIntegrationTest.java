@@ -323,6 +323,50 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
         .contains("ACTIVE");
   }
 
+  @Test
+  void a_malformed_payer_run_names_no_charge_and_its_payment_is_audited_under_the_unknown_run() {
+    String id = object(post(body("20", "1800", KEY))).text("id").orElseThrow();
+    String address = address("owner", BANK, id);
+    int inboundBefore = payerAudit(TestRunId.UNKNOWN, "INBOUND_REQUEST");
+    int outboundBefore = payerAudit(TestRunId.UNKNOWN, "OUTBOUND_RESPONSE");
+    for (String run : List.of("a%00b", "a%20b")) {
+      String query = "?testRunId=" + run + "&charge=" + address;
+      ResponseEntity<String> page = exchanged(HttpMethod.GET, PAYER + query);
+      assertThat(page.getStatusCode().value()).as(run).isEqualTo(404);
+      assertThat(page.getBody()).as(run).contains("Charge not found");
+      assertRefused(exchanged(HttpMethod.POST, PAYER + query), 404, "CHARGE_NOT_FOUND");
+    }
+    assertThat(payerAudit(TestRunId.UNKNOWN, "INBOUND_REQUEST") - inboundBefore).isEqualTo(2);
+    assertThat(payerAudit(TestRunId.UNKNOWN, "OUTBOUND_RESPONSE") - outboundBefore).isEqualTo(2);
+    assertThat(
+            jdbc.sql(
+                    "select http_status from simulator_audit_record where test_run_id = ? and path = ? and direction = 'OUTBOUND_RESPONSE' order by seq desc limit 2")
+                .params(TestRunId.UNKNOWN.value(), PAYER)
+                .query(Integer.class)
+                .list())
+        .containsExactly(404, 404);
+    assertThat(
+            jdbc.sql(
+                    "select resolution_rule from simulator_audit_record where test_run_id = ? and path = ? order by seq desc limit 4")
+                .params(TestRunId.UNKNOWN.value(), PAYER)
+                .query(String.class)
+                .list())
+        .hasSize(4)
+        .containsOnlyNulls();
+    assertThat(payerAudit(RUN, "INBOUND_REQUEST")).isZero();
+    assertThat(payerAudit(RUN, "OUTBOUND_RESPONSE")).isZero();
+    assertThat(object(request(HttpMethod.GET, GET + id, RUN, bearer, "")).text("status"))
+        .contains("ACTIVE");
+  }
+
+  private int payerAudit(TestRunId run, String direction) {
+    return jdbc.sql(
+            "select count(*) from simulator_audit_record where test_run_id = ? and path = ? and direction = ?")
+        .params(run.value(), PAYER, direction)
+        .query(Integer.class)
+        .single();
+  }
+
   private static void assertRefused(ResponseEntity<String> refused, int status, String code) {
     assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(status);
     assertThat(refused.getBody()).contains(code);

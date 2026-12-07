@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
@@ -168,5 +169,42 @@ class AutraApiExecutionTest {
             });
     assertThat(audit.all().getLast().sanitizedBody())
         .containsEntry("qrCode", List.of("[redacted]"));
+  }
+
+  @Test
+  void a_payer_request_whose_run_was_not_resolved_is_audited_under_the_unknown_run_with_no_rule() {
+    var unresolved =
+        new AutraApiExecution(
+            new AutraDoubles.Merchants().with(merchant),
+            sessions,
+            runs,
+            audit,
+            run -> NOW,
+            ids,
+            DEFAULT_RUN,
+            new IssueAccessToken(sessions, ids));
+    var refused =
+        AutraOperationResult.failed(
+            RefusalSubject.noObjectAnsweredTo("id"),
+            AutraBody.of(
+                404, AutraJson.object(Map.of("code", AutraJson.text("CHARGE_NOT_FOUND")))));
+    var response =
+        unresolved.payer(
+            AutraWire.call("/autra/pix-banking/pay", Map.of(), ""),
+            TestRunId.UNKNOWN,
+            ACCOUNT,
+            () -> refused,
+            answered -> AutraApiExecution.renderedBody(answered.body()));
+    assertThat(response.testRunId()).isEqualTo(TestRunId.UNKNOWN);
+    assertThat(response.httpStatus()).isEqualTo(404);
+    assertThat(audit.all())
+        .extracting(AuditRecord::direction)
+        .containsExactly(AuditDirection.INBOUND_REQUEST, AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(audit.all())
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(TestRunId.UNKNOWN);
+              assertThat(row.resolutionRule()).isNull();
+            });
   }
 }
