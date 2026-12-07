@@ -302,8 +302,14 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
     assertRefused(post(valid.replace(BANK, nul)), 404, "ACCOUNT_NOT_FOUND");
     assertRefused(post(valid.replace(pixKey, nul)), 400, "INVALID_PIX_KEY");
     assertRefused(post(valid.replace(KEY, nul)), 400, "INVALID_IDEMPOTENCY_KEY");
-    assertThat(exchanged(HttpMethod.GET, GET + "a%00b").getStatusCode().value()).isEqualTo(400);
     assertThat(count(RUN, "autra_banking_pix_charge")).isZero();
+  }
+
+  @Test
+  void the_container_refuses_a_nul_in_the_charge_path_before_the_app_reads_it() {
+    ResponseEntity<String> refused = exchanged(HttpMethod.GET, GET + "a%00b");
+    assertThat(refused.getStatusCode().value()).isEqualTo(400);
+    assertThat(refused.getBody()).doesNotContain("\"errors\"");
   }
 
   @Test

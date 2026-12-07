@@ -222,7 +222,7 @@ class AutraBankingKeysIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void a_nul_character_in_the_account_path_is_refused_before_postgresql_sees_it() {
+  void the_container_refuses_a_nul_in_the_account_path_before_the_app_reads_it() {
     String bearer = token(RUN);
     for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.POST)) {
       ResponseEntity<String> refused =
@@ -236,6 +236,7 @@ class AutraBankingKeysIntegrationTest extends PostgresBackedTest {
               .onStatus(status -> true, (sent, received) -> {})
               .toEntity(String.class);
       assertThat(refused.getStatusCode().value()).as(method.name()).isEqualTo(400);
+      assertThat(refused.getBody()).as(method.name()).doesNotContain("\"errors\"");
     }
     assertThat(countKeys(RUN)).isZero();
   }

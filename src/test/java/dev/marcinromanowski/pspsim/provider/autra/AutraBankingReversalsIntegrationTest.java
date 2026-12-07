@@ -523,7 +523,19 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
     ResponseEntity<String> account = reverse(valid.replace(BANK, nul));
     assertThat(account.getStatusCode().value()).isEqualTo(404);
     assertThat(account.getBody()).contains("ACCOUNT_NOT_FOUND");
-    assertThat(rawlyReversedWithKey(valid, "a" + (char) 0 + "b")).startsWith("HTTP/1.1 400");
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
+    assertBalance("20");
+  }
+
+  @Test
+  void
+      the_container_refuses_a_nul_in_the_reversal_path_and_the_key_header_before_the_app_reads_them() {
+    Paid paid = paid("20");
+    ResponseEntity<String> read = exchanged(REVERSALS + "/a%00b");
+    assertThat(read.getStatusCode().value()).isEqualTo(400);
+    assertThat(read.getBody()).doesNotContain("\"errors\"");
+    String keyed = rawlyReversedWithKey(byBusinessKey(paid, "1", "REFUND"), "a" + (char) 0 + "b");
+    assertThat(keyed).startsWith("HTTP/1.1 400").doesNotContain("\"errors\"");
     assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
     assertBalance("20");
   }
@@ -532,7 +544,6 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
   void a_nul_character_in_a_reversal_read_is_refused_before_postgresql_sees_it() {
     Paid paid = paid("20");
     String id = object(reverse(byBusinessKey(paid, "1", "REFUND"))).text("id").orElseThrow();
-    assertThat(exchanged(REVERSALS + "/a%00b").getStatusCode().value()).isEqualTo(400);
     ResponseEntity<String> foreign = exchanged(REVERSALS + "/" + id + "?accountUuid=a%00b");
     assertThat(foreign.getStatusCode().value()).isEqualTo(404);
     assertThat(foreign.getBody()).contains("REVERSAL_NOT_FOUND");
