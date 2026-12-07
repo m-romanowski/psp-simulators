@@ -66,7 +66,8 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
     assertThat(page().url())
         .as("a form of a contributed screen comes back to the screen it was submitted from")
         .contains("/ui/x/autra/pix-checkout");
-    PlaywrightAssertions.assertThat(page().getByText("This payment exists now")).isVisible();
+    PlaywrightAssertions.assertThat(page().getByText("The provider answered this start"))
+        .isVisible();
     PlaywrightAssertions.assertThat(page().getByText("PENDING").first()).isVisible();
     assertThat(page().innerText("body"))
         .as("a deadline printed as a bare UTC instant is a deadline a tester has to work out")

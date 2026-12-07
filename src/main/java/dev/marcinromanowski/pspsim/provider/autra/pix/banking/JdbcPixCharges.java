@@ -162,6 +162,16 @@ final class JdbcPixCharges implements PixCharges {
   }
 
   @Override
+  public List<PixCharge> paidTo(TestRunId run, String owner) {
+    return jdbc.sql(
+            WITH_RECEIPT
+                + "where c.test_run_id = ? and account_id = ? and r.end_to_end is not null order by arrival desc")
+        .params(run.value(), owner)
+        .query(JdbcPixCharges::charge)
+        .list();
+  }
+
+  @Override
   public int clear(TestRunId run) {
     return jdbc.sql("delete from autra_banking_pix_charge where test_run_id = ?")
         .param(run.value())

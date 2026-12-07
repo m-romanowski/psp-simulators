@@ -94,7 +94,7 @@ class OriginationController {
           PATH,
           OriginationForm.THE_RUN_CONFIGURES_NO_ACCOUNT,
           chosen,
-          WhatWasTyped.theFieldsOf(submitted),
+          WhatWasTyped.theFieldsTypedFor(accountId, startedAs, submitted),
           attributes,
           () ->
               render(
@@ -130,7 +130,7 @@ class OriginationController {
           PATH,
           unreadable,
           chosen,
-          WhatWasTyped.theFieldsOf(submitted),
+          WhatWasTyped.theFieldsTypedFor(accountId, startedAs, submitted),
           attributes,
           () ->
               render(
@@ -146,7 +146,7 @@ class OriginationController {
           PATH,
           inItsOwnWords,
           chosen,
-          WhatWasTyped.theFieldsOf(submitted),
+          WhatWasTyped.theFieldsTypedFor(accountId, startedAs, submitted),
           attributes,
           () ->
               render(

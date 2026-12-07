@@ -166,14 +166,15 @@ class APaymentIsReadBackOnItsOwnScreenTest extends AJourneyInARealBrowser {
     page().getByLabel("amount to reserve").fill(RESERVED);
     page().getByLabel("currency").fill("BRL");
     page()
-        .getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start this payment"))
+        .getByRole(
+            AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Ask the provider to start it"))
         .click();
 
     PlaywrightAssertions.assertThat(
             page()
                 .getByRole(
                     AriaRole.HEADING,
-                    new Page.GetByRoleOptions().setName("This payment exists now")))
+                    new Page.GetByRoleOptions().setName("The provider answered this start")))
         .isVisible();
     Matcher started = THE_OBJECT_THE_WIZARD_STARTED.matcher(page().url());
     assertThat(started.find())

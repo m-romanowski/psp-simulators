@@ -202,7 +202,7 @@ model as `typed`. A page redraws a field from it, or the tester types the value 
 
 | Form | What `typed` carries | Read it as |
 | --- | --- | --- |
-| `/ui/objects/start` | every input the provider declared, under the bare field name | `typed.valueOf('amount')` |
+| `/ui/objects/start` | every input the provider declared, under the bare field name, and the way of starting and the account the form named | `typed.valueOf('amount')`, or `typed.valueTypedFor(startedAs, 'amount')` and `typed.theAccountChosenFor(startedAs, account)` on a screen drawing several start forms |
 | `/ui/objects/complete` | the payer step and the card, against the object they were chosen for | `typed.theStepChosenFor(id)`, `typed.theCardChosenFor(id)` |
 | `/ui/objects/act` | the amount, keyed by the action it was typed against | `ObjectScreen.Offered.amountDrawnFrom(typed)` |
 | `/ui/objects/webhook` | the event type | `typed.valueOf(DeliveryForm.THE_EVENT_TYPE_A_SEND_NAMES)` |

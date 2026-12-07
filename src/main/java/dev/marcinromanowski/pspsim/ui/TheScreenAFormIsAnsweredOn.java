@@ -50,7 +50,7 @@ public final class TheScreenAFormIsAnsweredOn {
     String where = rail.theScreenToReturnTo(returnTo, theWizard);
     if (!where.equals(theWizard)) {
       attributes.addFlashAttribute(
-          Done.ATTRIBUTE, Done.thePaymentExistsNow(provider, providerObjectId));
+          Done.ATTRIBUTE, Done.theStartIsAnswered(provider, providerObjectId));
     }
     return IT_SENDS_THE_TESTER_ELSEWHERE + where;
   }

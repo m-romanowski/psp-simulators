@@ -185,11 +185,40 @@ class PixReversalTest {
             "businessKey=key-rev",
             "originalCharge=" + CHARGE.encoded(),
             "originalBusinessKey=TXID",
-            "originalEndToEnd=E2E");
+            "originalEndToEnd=E2E",
+            "reason=MED_FRAUD",
+            "createdAt=2026-12-04T10:00:00Z");
     var completed = LANDING_LATER.stateAt(NOW.plusSeconds(10));
     assertThat(completed.nativeStatus()).isEqualTo("COMPLETED");
     assertThat(completed.normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
     assertThat(completed.updatedAt()).isEqualTo(NOW.plusSeconds(10));
+  }
+
+  @Test
+  void the_state_names_the_last_error_only_once_the_reversal_has_failed_by_the_run_clock() {
+    for (PixReversalStatus landed : List.of(PixReversalStatus.FAILED, PixReversalStatus.REJECTED)) {
+      PixReversal failing =
+          reversal(
+              "rev",
+              "5.50",
+              PixReversalReason.REFUND,
+              null,
+              NOW,
+              NOW.plusSeconds(10),
+              landed,
+              "AM04");
+      assertThat(failing.stateAt(NOW.plusSeconds(10).minusNanos(1)).relatedObjects())
+          .as(landed.name())
+          .doesNotContainKey("lastError")
+          .containsEntry("reason", "REFUND")
+          .containsEntry("createdAt", "2026-12-04T10:00:00Z");
+      assertThat(List.copyOf(failing.stateAt(NOW.plusSeconds(10)).relatedObjects().entrySet()))
+          .as(landed.name())
+          .extracting(entry -> entry.getKey() + "=" + entry.getValue())
+          .endsWith("reason=REFUND", "createdAt=2026-12-04T10:00:00Z", "lastError=AM04");
+    }
+    assertThat(LANDING_LATER.stateAt(NOW.plusSeconds(10)).relatedObjects())
+        .doesNotContainKey("lastError");
   }
 
   @Test

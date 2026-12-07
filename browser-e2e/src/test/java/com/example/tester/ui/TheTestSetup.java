@@ -98,6 +98,74 @@ public final class TheTestSetup {
             + "\"}}]}");
   }
 
+  public void configureAPixBankingAccountOnAPinnedClock(
+      String testRunId,
+      String accountId,
+      String clientId,
+      String clientSecret,
+      String bankingAccountUuid,
+      String tenantId,
+      String fixedNow) {
+    configure(
+        "autra",
+        "{\"testRunId\":\""
+            + testRunId
+            + "\",\"clock\":{\"fixedNow\":\""
+            + fixedNow
+            + "\"},\"accounts\":[{\"accountId\":\""
+            + accountId
+            + "\",\"configuration\":{\"clientId\":\""
+            + clientId
+            + "\",\"clientSecret\":\""
+            + clientSecret
+            + "\",\"bankingAccountUuid\":\""
+            + bankingAccountUuid
+            + "\",\"tenantId\":\""
+            + tenantId
+            + "\"}}]}");
+  }
+
+  public void holdEveryPixBankingReversalAccepted(
+      String testRunId, String accountId, long settlesAfterMs) {
+    created(
+        "a scenario rule",
+        HttpRequest.newBuilder(URI.create(baseUrl + "/__simulator/autra/scenarios"))
+            .header("Content-Type", "application/json")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    "{\"testRunId\":\""
+                        + testRunId
+                        + "\",\"priority\":10,\"match\":{\"operation\":\"POST"
+                        + " /v1/banking/pix/reversals\",\"merchantId\":\""
+                        + accountId
+                        + "\"},\"action\":{\"type\":\"PROCESSING_THEN_TERMINAL\","
+                        + "\"settlesAfterMs\":"
+                        + settlesAfterMs
+                        + "}}",
+                    StandardCharsets.UTF_8))
+            .build());
+  }
+
+  public void advanceTheClock(String provider, String testRunId, String advanceBy) {
+    created(
+        "a clock advance",
+        HttpRequest.newBuilder(URI.create(baseUrl + "/__simulator/" + provider + "/clock/advance"))
+            .header("Content-Type", "application/json")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    "{\"testRunId\":\"" + testRunId + "\",\"advanceBy\":\"" + advanceBy + "\"}",
+                    StandardCharsets.UTF_8))
+            .build());
+  }
+
+  private static void created(String what, HttpRequest request) {
+    HttpResponse<String> answer = send(request);
+    if (answer.statusCode() / 100 != 2) {
+      throw new IllegalStateException(
+          "the simulator answered " + answer.statusCode() + " to " + what + ": " + answer.body());
+    }
+  }
+
   public void configureAnAzericardTerminal(
       String testRunId,
       String accountId,

@@ -197,7 +197,8 @@ final class AutraOrigination {
                       SLUG_STORED_CARD,
                       SALE_ORDER_ID)),
               AutraPixCheckout.origination(),
-              AutraPixBanking.origination()),
+              AutraPixBanking.origination(),
+              AutraPixBanking.reversalOrigination()),
           theFieldsTheSimulatorFillsIn());
 
   private static SequencedMap<String, String> theFieldsTheSimulatorFillsIn() {

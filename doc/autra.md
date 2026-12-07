@@ -192,7 +192,8 @@ account returns `404 ACCOUNT_NOT_FOUND`. These error choices, immediate activati
 
 `POST /__simulator/autra/originations` accepts `startedAs=POST /v1/banking/pix/charges/immediate`. Fields are `pixKey`, `amount`, `idempotencyKey` and
 optional `expirationSeconds`. The selected simulator account supplies `accountUuid`. Banking-only accounts can start a charge without an acquiring
-session. The Pix Banking screen at `/ui/x/autra/pix-banking` creates charges and lists their status, account, amount, reference and expiry.
+session. The Pix Banking screen at `/ui/x/autra/pix-banking` creates charges and lists their status, account, amount, reference and expiry. Its
+reversal form and list are described in "Pix Banking Reversals".
 
 Scenarios support `POST /v1/banking/pix/charges/immediate` and `GET /v1/banking/pix/charges/{id}`. Both support fixed success and transport faults.
 Business failures follow validation, acquiring decline codes and processing scenarios are rejected on these operations. Matching uses the simulator
@@ -366,9 +367,29 @@ Control and state:
   while reversals exist.
 - Reversal status maps to the kernel status as `SENDING` and `ACCEPTED` to `PROCESSING`, `COMPLETED` to `SUCCEEDED`, `FAILED` and `REJECTED` to
   `FAILED`. Simulator decision.
+- A reversal's state names `accountId`, `accountUuid`, `reversalId`, `businessKey`, `originalCharge`, `originalBusinessKey`,
+  `originalEndToEnd`, `reason`, `createdAt`, and `lastError` once it is `FAILED` or `REJECTED` by the run clock.
 - The paid charge's ledger adds one `REFUND` per `COMPLETED` reversal at its landing moment, naming the reversal. The charge's kernel status becomes
   `PARTIALLY_REFUNDED` while completed reversals sum below its amount and `REFUNDED` when they reach it. The Autra GET charge still answers
   `COMPLETED`. Simulator decision.
+
+Control and UI:
+
+- `POST /__simulator/autra/originations` accepts `startedAs=POST /v1/banking/pix/reversals`. Fields are `originalEndToEnd`, `amount` and
+  `reason`, and optional `description` and `idempotencyKey`. The selected simulator account supplies `accountUuid`.
+- The start runs the reversal POST's own use case, so validation, the window, the sum, the balance, idempotency, scenarios and the webhook are
+  those of the POST. The reversal records the control or UI origin. Autra's refusal is `422` with its HTTP status, code and message.
+- The Pix Banking screen at `/ui/x/autra/pix-banking` starts a reversal with the same fields. `reason` suggests the four published values and
+  imposes none, so `400 INVALID_REASON` stays reachable. `originalEndToEnd` suggests the `endToEnd` of each paid charge the screen lists, and
+  the wizard and the declaration the control route publishes suggest those the selected account received. Both still take any value, so
+  `404 ORIGINAL_NOT_FOUND` stays reachable.
+- A refusal is drawn on the screen with Autra's code and message. The form that was submitted, charge or reversal, gets back its typed field
+  values and its selected simulator account. The other form stays empty with no account selected.
+- `whatItLeavesBehind` and the screen state the balance effect by landing: debited at acceptance when the reversal lands `COMPLETED`, held
+  while `ACCEPTED` and released when it lands `FAILED`, and unchanged when it lands `REJECTED`.
+- The screen lists the reversals of the selected run, newest first, each with its control address, simulator account, Banking account UUID,
+  id, `businessKey`, original `endToEnd` and `businessKey`, amount, `reason`, status at the run clock, `lastError` once `FAILED` or
+  `REJECTED`, `createdAt` and a link to its object page. The balance it shows is the projected balance described under Settlement.
 
 ## Pix Banking Webhook Subscription
 

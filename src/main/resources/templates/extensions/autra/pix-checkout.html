@@ -105,7 +105,9 @@
               on its own wire. The documentId and the acquiring session token autra requires are
               filled in from the account, and the checks autra's own route makes on a client's
               credential are not made on a Pix Checkout payment an operator started: the audit
-              trail records it as started from this screen and never as one a client sent.
+              trail records the request as made from this screen and never as one a client sent,
+              and a payment it creates carries that origin. An answer that returns a payment a
+              client created earlier keeps the origin that payment already had.
             </p>
           </details>
         </div>

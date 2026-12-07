@@ -114,7 +114,7 @@ record PixReversal(
     return AutraJson.object(fields);
   }
 
-  private Map<String, String> relatedObjects() {
+  private Map<String, String> relatedObjects(PixReversalStatus status) {
     Map<String, String> related = new LinkedHashMap<>();
     related.put("accountId", address.owner());
     related.put("accountUuid", address.account());
@@ -123,6 +123,11 @@ record PixReversal(
     related.put("originalCharge", original.encoded());
     related.put("originalBusinessKey", originalBusinessKey);
     related.put("originalEndToEnd", originalEndToEnd);
+    related.put("reason", reason.name());
+    related.put("createdAt", createdAt.toString());
+    if (status.failed()) {
+      related.put("lastError", String.valueOf(lastError));
+    }
     return related;
   }
 
@@ -139,7 +144,7 @@ record PixReversal(
         false,
         false,
         false,
-        relatedObjects(),
+        relatedObjects(status),
         origin,
         status == PixReversalStatus.ACCEPTED ? createdAt : landsAt);
   }

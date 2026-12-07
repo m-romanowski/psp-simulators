@@ -182,7 +182,7 @@ class APixScreenAnswersItsOwnFormsIntegrationTest extends PostgresBackedTest {
     assertThat(where(started)).contains(THE_PIX_SCREEN);
     assertThat(follow(started))
         .contains("<div class=\"done\" role=\"status\">")
-        .contains("This payment exists now")
+        .contains("The provider answered this start")
         .contains("a Pix Checkout payment");
   }
 

@@ -24,6 +24,11 @@ class TheScreenAFormIsAnsweredOnTest {
   private static final Map<String, String> THE_PIX_FORM_AS_IT_WAS_FILLED =
       Map.of("amount", "abc", "currency", "BRL", "description", "Pedido", "orderId", "pedido-1");
 
+  private static WhatWasTyped theFormAsItWasFilled() {
+    return WhatWasTyped.theFieldsTypedFor(
+        "merchant-1", "POST /v1/acquiring/pix/checkout", THE_PIX_FORM_AS_IT_WAS_FILLED);
+  }
+
   @Test
   void a_refusal_of_a_form_on_a_contributed_screen_is_drawn_on_that_screen_and_not_a_core_one() {
     RedirectAttributesModelMap attributes = new RedirectAttributesModelMap();
@@ -35,7 +40,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -52,7 +57,7 @@ class TheScreenAFormIsAnsweredOnTest {
         .as(
             "the redirect carried the refusal and threw away the form: a tester read why the"
                 + " payment would not start on a screen with every field blank again")
-        .isEqualTo(WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED));
+        .isEqualTo(theFormAsItWasFilled());
   }
 
   @Test
@@ -66,7 +71,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -91,7 +96,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -110,7 +115,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -134,7 +139,7 @@ class TheScreenAFormIsAnsweredOnTest {
         .as(
             "a screen that answered a start with nothing but a new row left a tester to work out"
                 + " whether anything had happened")
-        .isEqualTo(Done.thePaymentExistsNow("autra", "pix_0ec1"));
+        .isEqualTo(Done.theStartIsAnswered("autra", "pix_0ec1"));
   }
 
   @Test

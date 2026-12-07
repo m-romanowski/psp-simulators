@@ -301,6 +301,17 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void the_original_end_to_end_of_a_reversal_offers_what_the_banking_facade_says_was_received() {
+    var received = List.of(new AValueAFieldOffers("E2EPAID", "20 BRL received by bank, txId T"));
+    when(pixBanking.thePaymentsReceived(RUN, ACCOUNT)).thenReturn(received);
+
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "originalEndToEnd"))
+        .isEqualTo(received);
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "endToEnd"))
+        .isEmpty();
+  }
+
+  @Test
   void banking_completion_balance_and_delivery_route_through_the_banking_facade() {
     String address = "pix-banking:charge:b3duZXI:YmFuaw:bmF0aXZl";
     var offer =
@@ -482,6 +493,27 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void banking_reversal_origination_is_routed_before_the_acquiring_document_requirement() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+    var request =
+        OriginationRequest.of(
+            RUN,
+            ACCOUNT,
+            AutraPixBanking.reversalOrigination().name(),
+            Map.of("originalEndToEnd", "E2E", "amount", "5", "reason", "REFUND"),
+            ObjectOrigin.UI);
+    var started = new OriginationOutcome.Originated("canonical-reversal", "An ACCEPTED reversal.");
+    when(pixBanking.originate(request, NOW)).thenReturn(started);
+    assertThat(provider.originate(request)).isEqualTo(started);
+    assertThat(provider.originationFields().wayNamed(request.startedAs()).orElseThrow().keys())
+        .containsExactly("originalEndToEnd", "amount", "reason", "description", "idempotencyKey");
+  }
+
+  @Test
   void banking_only_accounts_refuse_each_acquiring_origination_before_opening_a_session() {
     configure(
         bankingConfiguration(
@@ -491,7 +523,7 @@ class AutraProviderControlTest {
 
     for (String way :
         provider.originationFields().names().stream()
-            .filter(name -> !name.equals(AutraPixBanking.origination().name()))
+            .filter(name -> !AutraPixBanking.originates(name))
             .toList()) {
       assertThat(
               provider.originate(
@@ -703,7 +735,8 @@ class AutraProviderControlTest {
             AutraOrigination.A_CARD_SESSION,
             AutraOrigination.A_SALE,
             AutraPixCheckout.origination().name(),
-            AutraPixBanking.origination().name());
+            AutraPixBanking.origination().name(),
+            AutraPixBanking.reversalOrigination().name());
     assertThat(fields.wayNamed(AutraOrigination.A_HOLD).orElseThrow().keys())
         .containsExactly(
             AutraFields.AMOUNT,

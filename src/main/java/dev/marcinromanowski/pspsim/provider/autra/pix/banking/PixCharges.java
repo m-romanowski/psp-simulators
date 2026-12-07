@@ -27,6 +27,8 @@ interface PixCharges {
 
   boolean hasCharges(TestRunId run, String owner);
 
+  List<PixCharge> paidTo(TestRunId run, String owner);
+
   int clear(TestRunId run);
 
   int clearAll();

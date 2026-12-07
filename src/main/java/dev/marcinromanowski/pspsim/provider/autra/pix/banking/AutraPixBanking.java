@@ -5,6 +5,7 @@ import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
+import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
@@ -300,6 +301,22 @@ public final class AutraPixBanking {
     return PixBankingDeclarations.ORIGINATION;
   }
 
+  public static DeclaredOrigination reversalOrigination() {
+    return PixBankingDeclarations.REVERSAL_ORIGINATION;
+  }
+
+  public static boolean originates(String startedAs) {
+    return PixBankingDeclarations.originates(startedAs);
+  }
+
+  public static boolean suggestsThePaymentsReceivedFor(String fieldKey) {
+    return PixReversalRequest.END_TO_END.equals(fieldKey);
+  }
+
+  public List<AValueAFieldOffers> thePaymentsReceived(TestRunId run, String accountId) {
+    return PixBankingDeclarations.thePaymentsReceived(charges.paidTo(run, accountId));
+  }
+
   public static List<ProviderOperation> operations() {
     return PixBankingDeclarations.OPERATIONS;
   }
@@ -313,23 +330,30 @@ public final class AutraPixBanking {
   }
 
   public OriginationOutcome originate(OriginationRequest request, Instant now) {
+    DeclaredOrigination way = PixBankingDeclarations.wayOf(request);
     return units.keepingOnly(
         result -> true,
         () ->
             PixBankingDeclarations.outcomeOf(
                 accounts
                     .lock(request.testRunId(), request.accountId())
-                    .map(
-                        account ->
-                            createCharge.handle(
-                                PixBankingDeclarations.callOf(request, account),
-                                account,
-                                new AutraCallContext(
-                                    request.testRunId(),
-                                    request.accountId(),
-                                    now,
-                                    request.askedBy())))
-                    .orElseGet(BankingAnswers::noAccount)));
+                    .map(account -> started(way, request, account, now))
+                    .orElseGet(BankingAnswers::noAccount),
+                way));
+  }
+
+  private AutraOperationResult started(
+      DeclaredOrigination way,
+      OriginationRequest request,
+      PixBankingAccounts.Account account,
+      Instant now) {
+    AutraCallContext context =
+        new AutraCallContext(request.testRunId(), request.accountId(), now, request.askedBy());
+    if (PixBankingDeclarations.REVERSAL_ORIGINATION.equals(way)) {
+      return createReversal.handle(
+          PixBankingDeclarations.reversalCallOf(request, account), account, context);
+    }
+    return createCharge.handle(PixBankingDeclarations.callOf(request, account), account, context);
   }
 
   public static HostedPageContract.AnObjectItKeepsWaiting payerObject() {

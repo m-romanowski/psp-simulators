@@ -479,7 +479,7 @@ final class AutraProvider implements SimulatorProvider {
     if (merchant.isEmpty()) {
       return new OriginationOutcome.NoSuchAccount();
     }
-    if (AutraPixBanking.origination().name().equals(request.startedAs())) {
+    if (AutraPixBanking.originates(request.startedAs())) {
       return pixBanking.originate(request, clock.now(testRunId));
     }
     if (merchant.get().documentId() == null) {
@@ -551,6 +551,9 @@ final class AutraProvider implements SimulatorProvider {
   @Override
   public List<AValueAFieldOffers> theValuesThisTestRunHasAlreadyProducedFor(
       TestRunId testRunId, String accountId, String fieldKey) {
+    if (AutraPixBanking.suggestsThePaymentsReceivedFor(fieldKey)) {
+      return pixBanking.thePaymentsReceived(testRunId, accountId);
+    }
     if (!AutraFields.PAYMENT_ID_LOWERCASE_D.equals(fieldKey)) {
       return SimulatorProvider.super.theValuesThisTestRunHasAlreadyProducedFor(
           testRunId, accountId, fieldKey);

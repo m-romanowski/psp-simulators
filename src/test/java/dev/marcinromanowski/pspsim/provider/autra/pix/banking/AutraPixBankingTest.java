@@ -16,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
+import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
@@ -25,7 +26,9 @@ import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -51,6 +54,7 @@ class AutraPixBankingTest {
   private final PixKeys keys = mock(PixKeys.class);
   private final IdGenerator ids = mock(IdGenerator.class);
   private final RecordedUnitsOfWork units = new RecordedUnitsOfWork();
+  private final PixCharges charges = mock(PixCharges.class);
   private final AutraPixBanking banking =
       new AutraPixBanking(
           accounts,
@@ -59,7 +63,7 @@ class AutraPixBankingTest {
           mock(PixBankingSecrets.class),
           ids,
           units,
-          mock(PixCharges.class),
+          charges,
           mock(KeyedExchangeLog.class),
           "http://simulator.test",
           mock(PixChargePage.class),
@@ -116,6 +120,42 @@ class AutraPixBankingTest {
     verify(keys)
         .insertIfAbsent(
             RUN, ACCOUNT, new PixKey(VALUE, BANK, Instant.parse("2026-12-03T11:00:00.123456Z")));
+  }
+
+  @Test
+  void the_payments_an_account_received_are_offered_by_their_end_to_end() {
+    when(charges.paidTo(RUN, ACCOUNT))
+        .thenReturn(List.of(aPaidCharge(ACCOUNT, "TXIDPAID000000000000000001", "E2EPAID")));
+    when(charges.paidTo(RUN, "someone-else"))
+        .thenReturn(List.of(aPaidCharge("someone-else", "TXIDELSE000000000000000002", "E2EELSE")));
+
+    assertThat(banking.thePaymentsReceived(RUN, ACCOUNT))
+        .containsExactly(
+            new AValueAFieldOffers(
+                "E2EPAID", "12.34 BRL received by " + BANK + ", txId TXIDPAID000000000000000001"));
+    assertThat(banking.thePaymentsReceived(RUN, "someone-else"))
+        .as("the account asked about is the one whose receipts are read")
+        .extracting(AValueAFieldOffers::value)
+        .containsExactly("E2EELSE");
+  }
+
+  private static PixCharge aPaidCharge(String owner, String txId, String endToEnd) {
+    Instant paidAt = Instant.parse("2026-12-03T10:00:00Z");
+    return new PixCharge(
+        RUN,
+        new PixChargeAddress(owner, BANK, txId),
+        txId,
+        "pix-key",
+        new BigDecimal("12.34"),
+        60,
+        paidAt,
+        paidAt.plusSeconds(60),
+        "qr",
+        "fp",
+        "{}",
+        ObjectOrigin.PROVIDER_API,
+        new PixReceipt(endToEnd, paidAt, "event", BANK, AutraJson.empty(), ObjectOrigin.UI),
+        List.of());
   }
 
   @Test

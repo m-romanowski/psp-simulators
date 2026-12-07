@@ -256,7 +256,9 @@ class ContributedPageTest {
   @Test
   void what_a_refused_form_carried_back_is_handed_on_to_the_screen_as_it_was_typed() {
     Model model = new ConcurrentModel();
-    WhatWasTyped carried = WhatWasTyped.theFieldsOf(Map.of("amount", "abc"));
+    WhatWasTyped carried =
+        WhatWasTyped.theFieldsTypedFor(
+            "merchant-1", "POST /v1/acquiring/pix/checkout", Map.of("amount", "abc"));
     model.addAttribute(WhatWasTyped.ATTRIBUTE, carried);
 
     aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);

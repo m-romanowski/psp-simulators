@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeyLifetime;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
+import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.FailureCodes;
 import dev.marcinromanowski.pspsim.kernel.spi.MatchFact;
@@ -15,6 +16,8 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -101,8 +104,86 @@ final class PixBankingDeclarations {
                   false,
                   "A positive integer. Left empty, the charge expires after 86400 seconds.",
                   "86400")));
+  static final DeclaredOrigination REVERSAL_ORIGINATION =
+      new DeclaredOrigination(
+          REVERSE,
+          "Start a Pix Banking reversal",
+          "A Pix Banking reversal in BRL on the selected account, returning all or part of a payment that account received. Autra answers it ACCEPTED, and a later read shows where it lands: COMPLETED at acceptance unless a scenario of this test run holds it or refuses it. The balance loses the amount at acceptance when the reversal lands COMPLETED, holds the amount back while a reversal that lands FAILED is still ACCEPTED and releases it when it lands, and is unchanged by a reversal that lands REJECTED. Repeating the same key and validated data returns the original reversal. A different payload under that key is refused with IDEMPOTENCY_CONFLICT.",
+          new ThePayerStep.NoPageThisSimulatorServes(
+              "Nothing waits for a payer here. Autra returns the money to the payer's bank, so a"
+                  + " reversal has no page and no payer step at all."),
+          List.of(
+              AFieldATesterFillsIn.theValuesThisTestRunHasAlreadyProduced(
+                  PixReversalRequest.END_TO_END,
+                  "endToEnd of the received payment",
+                  true,
+                  "The endToEnd of a payment the selected banking account received. The values"
+                      + " suggested are the paid charges this test run holds on the selected"
+                      + " account, and any other endToEnd is still sent for Autra to judge. Autra"
+                      + " refuses one the account did not receive with ORIGINAL_NOT_FOUND."),
+              AFieldATesterFillsIn.typed(
+                  "amount",
+                  "amount to return in BRL",
+                  true,
+                  "A positive decimal amount in BRL units, with at most 10 integer digits and 2"
+                      + " decimal places. The reversals of one payment sum to at most its amount.",
+                  "5.00"),
+              AFieldATesterFillsIn.chosenFrom(
+                  "reason",
+                  "reason",
+                  true,
+                  "Why the money is returned. REFUND closes 90 days after the payment, the MED"
+                      + " reasons 80 days after it, and WITHDRAW_ERROR never closes.",
+                  Arrays.stream(PixReversalReason.values())
+                      .map(
+                          reason ->
+                              new AValueAFieldOffers(
+                                  reason.name(), "dockReasonCode " + reason.dockReasonCode()))
+                      .toList()),
+              AFieldATesterFillsIn.typed(
+                  "description", "description", false, "Free text kept on the reversal.", null),
+              AFieldATesterFillsIn.typed(
+                  PixReversalRequest.KEY_FIELD,
+                  "idempotency key",
+                  false,
+                  "At most 255 characters, kept as businessKey. Left empty, Autra generates a UUID"
+                      + " v4.",
+                  null)));
+  static final List<DeclaredOrigination> ORIGINATIONS = List.of(ORIGINATION, REVERSAL_ORIGINATION);
 
   private PixBankingDeclarations() {}
+
+  static boolean originates(String startedAs) {
+    return ORIGINATIONS.stream().anyMatch(way -> way.name().equals(startedAs));
+  }
+
+  static DeclaredOrigination wayOf(OriginationRequest request) {
+    return ORIGINATIONS.stream()
+        .filter(way -> way.name().equals(request.startedAs()))
+        .findFirst()
+        .orElseThrow(
+            () ->
+                new IllegalArgumentException(
+                    "Pix Banking declares no way of starting named " + request.startedAs()));
+  }
+
+  static List<AValueAFieldOffers> thePaymentsReceived(List<PixCharge> charges) {
+    List<AValueAFieldOffers> received = new ArrayList<>();
+    for (PixCharge charge : charges) {
+      PixReceipt receipt = charge.receipt();
+      if (receipt != null) {
+        received.add(
+            new AValueAFieldOffers(
+                receipt.endToEnd(),
+                charge.amount().toPlainString()
+                    + " BRL received by "
+                    + charge.address().account()
+                    + ", txId "
+                    + charge.txId()));
+      }
+    }
+    return List.copyOf(received);
+  }
 
   static FailureCodes codesOf(String operation, List<String> acquiring) {
     return REVERSE.equals(operation) ? reversalCodesBeside(acquiring) : CODES;
@@ -134,15 +215,34 @@ final class PixBankingDeclarations {
         AutraJsonWriter.toText(AutraJson.object(body)));
   }
 
-  static OriginationOutcome outcomeOf(AutraOperationResult result) {
+  static AutraApiCall reversalCallOf(
+      OriginationRequest request, PixBankingAccounts.Account account) {
+    Map<String, AutraJson> body = new LinkedHashMap<>();
+    body.put("accountUuid", AutraJson.text(account.accountUuid()));
+    body.put(
+        PixReversalRequest.END_TO_END,
+        AutraJson.text(request.value(PixReversalRequest.END_TO_END).orElse("")));
+    body.put("amount", AutraJson.numberOrText(request.value("amount").orElse("")));
+    body.put("reason", AutraJson.text(request.value("reason").orElse("")));
+    request.value("description").ifPresent(value -> body.put("description", AutraJson.text(value)));
+    request
+        .value(PixReversalRequest.KEY_FIELD)
+        .ifPresent(value -> body.put(PixReversalRequest.KEY_FIELD, AutraJson.text(value)));
+    return AutraApiCall.of(
+        "POST",
+        AutraPixBanking.REVERSALS_PATH,
+        Map.of(),
+        Map.of(),
+        AutraJsonWriter.toText(AutraJson.object(body)));
+  }
+
+  static OriginationOutcome outcomeOf(AutraOperationResult result, DeclaredOrigination way) {
     if (result.outcome() == ProviderOutcome.UNKNOWN) {
       return new OriginationOutcome.AnsweredByAScenarioInstead(String.valueOf(result.scenarioId()));
     }
     if (result.outcome() == ProviderOutcome.SUCCESS) {
       return new OriginationOutcome.Originated(
-          String.valueOf(result.providerObjectId()),
-          ORIGINATION.whatItLeavesBehind(),
-          result.scenarioId());
+          String.valueOf(result.providerObjectId()), way.whatItLeavesBehind(), result.scenarioId());
     }
     return new OriginationOutcome.RefusedByTheProvider(
         "Autra Banking answered HTTP " + result.body().httpStatus() + ": " + result.body().text(),
