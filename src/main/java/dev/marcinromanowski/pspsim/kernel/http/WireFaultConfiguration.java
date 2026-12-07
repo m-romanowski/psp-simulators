@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.ActionTrail;
 import dev.marcinromanowski.pspsim.kernel.http.internal.AWireFaultIsAnsweredByWhoeverWasAskedFilter;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.WhatAProviderAnswersOffItsRoutes;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
 import java.util.EnumSet;
@@ -27,8 +28,9 @@ public class WireFaultConfiguration {
       WhatAProviderAnswersOffItsRoutes answers,
       ProviderRegistry providers,
       List<ASurfaceOfThisSimulator> surfaces,
-      ActionTrail trail) {
-    return new WhoeverWasAsked(answers, providers, surfaces, trail);
+      ActionTrail trail,
+      TestRuns testRuns) {
+    return new WhoeverWasAsked(answers, providers, surfaces, trail, testRuns);
   }
 
   @Bean

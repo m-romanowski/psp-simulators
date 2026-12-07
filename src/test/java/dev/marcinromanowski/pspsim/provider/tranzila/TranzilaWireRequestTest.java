@@ -58,6 +58,20 @@ class TranzilaWireRequestTest {
   }
 
   @Test
+  void a_page_call_carries_the_run_its_query_names_and_not_one_only_its_form_names() {
+    MockHttpServletRequest named =
+        new MockHttpServletRequest("POST", "/tranzila/directng/myterminal/payer/directng_x");
+    named.setQueryString("testRunId=query-run");
+    named.addParameter("testRunId", "query-run", "form-run");
+    MockHttpServletRequest formOnly =
+        new MockHttpServletRequest("POST", "/tranzila/directng/myterminal/payer/directng_x");
+    formOnly.addParameter("testRunId", "form-run");
+
+    assertThat(TranzilaWireRequest.pageCallOf(named).theRunItsQueryNames()).isEqualTo("query-run");
+    assertThat(TranzilaWireRequest.pageCallOf(formOnly).theRunItsQueryNames()).isNull();
+  }
+
+  @Test
   void a_body_that_cannot_be_read_is_carried_as_none() {
     MockHttpServletRequest request =
         new MockHttpServletRequest("POST", TranzilaApiController.CREATE) {

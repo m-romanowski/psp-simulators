@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
 import dev.marcinromanowski.pspsim.kernel.routing.InboundRoute;
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunARequestNames;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +24,11 @@ final class TranzilaWireRequest {
     Map<String, List<String>> parameters = new LinkedHashMap<>();
     request.getParameterMap().forEach((name, values) -> parameters.put(name, List.of(values)));
     return new TranzilaPageCall(
-        request.getMethod(), InboundRoute.of(request), headersOf(request), parameters);
+        request.getMethod(),
+        InboundRoute.of(request),
+        headersOf(request),
+        parameters,
+        TheRunARequestNames.inItsQuery(request));
   }
 
   private static Map<String, List<String>> headersOf(HttpServletRequest request) {

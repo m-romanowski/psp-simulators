@@ -180,8 +180,12 @@ profile:
   the account transaction.
 - `qrCode` is a persisted simulator webview URL under `/autra/pix-banking/pay`, containing `testRunId` and the complete charge address. Rendering it
   as a QR and opening the scanned URL displays that charge. It is not a payable Pix BR Code. The webview displays amount, state, reference and expiry.
-  Its Pay button completes the payment. A malformed `testRunId` names no charge. The page answers `404` and Pay answers `404 CHARGE_NOT_FOUND`,
-  audited under the reserved run `UNKNOWN` with no resolution rule.
+  Its Pay button completes the payment. A malformed `testRunId` names no charge. The page answers `404` and Pay answers `404 CHARGE_NOT_FOUND`.
+  Pay is audited under the charge's run with `OBJECT_CORRELATION` when the charge exists. A well-formed `testRunId` naming no charge is audited
+  under that run with no resolution rule, and a malformed one under the reserved run `UNKNOWN` with no resolution rule. Pay reads `testRunId` and
+  `charge` as published parameters, from the query or a form body, because they are the charge's address. The page's form posts both in its
+  action's query. A failure nothing answered on Pay is filed as every such failure is ("A failure nothing answered leaves one row on the
+  trail" in `design-constraints.md`): by its `X-Simulator-Test-Run-Id` header, and with no header under the run the page's form posts in the query.
 - The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
   same field on Pix Checkout. Provider API responses retain it.
 - Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. A
@@ -665,7 +669,9 @@ redirect, any read of a card session.
 | unknown `token`, or another session's token                         | `404`; nothing changed                                                                          |
 
 The `POST` runs `HostedCompletionControl` then `SimulatorProvider#complete`, as the control route does. The audit trail
-records it at the page's path, without the token.
+records it at the page's path, without the token, under the session's run with `OBJECT_CORRELATION`. A `POST` with an
+unknown token is recorded the same way, `404` naming no session, under the run its `testRunId` query parameter names,
+or `UNKNOWN`, with no rule. A `GET` is not recorded.
 
 Simulator decisions (inference):
 

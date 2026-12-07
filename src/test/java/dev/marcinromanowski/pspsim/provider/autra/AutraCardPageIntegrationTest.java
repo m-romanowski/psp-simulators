@@ -24,10 +24,12 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.RestClient;
 
 class AutraCardPageIntegrationTest extends PostgresBackedTest {
@@ -45,6 +47,8 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
 
   @Value("${simulator.public-base-url}")
   private String publicBaseUrl;
+
+  @Autowired private JdbcClient jdbc;
 
   private RestClient http;
   private final HttpClient payer =
@@ -145,7 +149,7 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
         send(HttpRequest.newBuilder(URI.create(thePage + "?" + forged)).GET());
     HttpResponse<String> saved =
         send(
-            HttpRequest.newBuilder(thePage)
+            HttpRequest.newBuilder(URI.create(thePage + "?testRunId=" + RUN.value()))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(
                     HttpRequest.BodyPublishers.ofString(
@@ -154,6 +158,9 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
     assertThat(page.statusCode()).isEqualTo(404);
     assertThat(saved.statusCode()).isEqualTo(404);
     assertThat(stateOf(sessionId)).containsEntry("nativeStatus", AutraStatus.PENDING);
+    assertThat(thePageRowsOf(AutraCardPage.pathOf(sessionId)))
+        .containsExactly(
+            "INBOUND_REQUEST autra none - false", "OUTBOUND_RESPONSE autra none 404 true");
   }
 
   private URI onThisServer(URI published) {
@@ -279,5 +286,15 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
       return "";
     }
     return json.substring(at + opening.length(), json.indexOf('"', at + opening.length()));
+  }
+
+  private List<String> thePageRowsOf(String path) {
+    return jdbc.sql(
+            "select direction || ' ' || provider || ' ' || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where test_run_id = ? and path = ? order by seq")
+        .params(RUN.value(), path)
+        .query(String.class)
+        .list();
   }
 }

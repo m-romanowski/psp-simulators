@@ -76,9 +76,25 @@ final class GrowHostedCheckout {
   }
 
   Rendered submit(
-      @Nullable String hostedLink, @Nullable String outcome, @Nullable String cardAlias) {
+      @Nullable String hostedLink,
+      @Nullable String outcome,
+      @Nullable String cardAlias,
+      @Nullable String theRunItNamed) {
     Optional<GrowPaymentProcess> found = theProcessOf(hostedLink);
     if (found.isEmpty()) {
+      WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
+      recordInbound(where, null, hostedLink, outcome, cardAlias);
+      audit.record(
+          record(
+              where,
+              null,
+              AuditDirection.OUTBOUND_RESPONSE,
+              ProviderOutcome.FAILURE,
+              POST,
+              NO_SUCH_LINK,
+              null,
+              RefusalSubject.noObjectAnsweredTo(GrowHostedPage.LINK),
+              Redaction.redact(Map.of(), GrowFields.SENSITIVE_RESPONSE_FIELDS)));
       return unknownLink();
     }
     GrowPaymentProcess process = found.get();
@@ -146,16 +162,27 @@ final class GrowHostedCheckout {
 
   private void recordInbound(
       GrowPaymentProcess process, @Nullable String outcome, @Nullable String cardAlias) {
+    recordInbound(
+        recordedUnder(process), process.merchantId(), process.hostedLink(), outcome, cardAlias);
+  }
+
+  private void recordInbound(
+      WhereAPayerPageIsRecorded where,
+      @Nullable String merchantId,
+      @Nullable String hostedLink,
+      @Nullable String outcome,
+      @Nullable String cardAlias) {
     audit.record(
         record(
-            process,
+            where,
+            merchantId,
             AuditDirection.INBOUND_REQUEST,
             null,
             POST,
             null,
             null,
             null,
-            submitted(process, outcome, cardAlias)));
+            submitted(hostedLink, outcome, cardAlias)));
   }
 
   private void recordOutbound(
@@ -165,7 +192,8 @@ final class GrowHostedCheckout {
       GrowPaymentProcess answered) {
     audit.record(
         record(
-            process,
+            recordedUnder(process),
+            process.merchantId(),
             AuditDirection.OUTBOUND_RESPONSE,
             outcome,
             POST,
@@ -180,9 +208,9 @@ final class GrowHostedCheckout {
   }
 
   private static Map<String, List<String>> submitted(
-      GrowPaymentProcess process, @Nullable String outcome, @Nullable String cardAlias) {
+      @Nullable String hostedLink, @Nullable String outcome, @Nullable String cardAlias) {
     LinkedHashMap<String, List<String>> fields = new LinkedHashMap<>();
-    fields.put(GrowHostedPage.LINK, List.of(process.hostedLink()));
+    fields.put(GrowHostedPage.LINK, List.of(hostedLink == null ? "" : hostedLink));
     fields.put(GrowHostedPage.OUTCOME, List.of(outcome == null ? "" : outcome));
     if (cardAlias != null) {
       fields.put(GrowHostedPage.CARD, List.of(cardAlias));
@@ -190,8 +218,13 @@ final class GrowHostedCheckout {
     return Redaction.redact(fields, GrowFields.SENSITIVE_REQUEST_FIELDS);
   }
 
+  private static WhereAPayerPageIsRecorded recordedUnder(GrowPaymentProcess process) {
+    return WhereAPayerPageIsRecorded.underItsObject(process.testRunId());
+  }
+
   private AuditRecord record(
-      GrowPaymentProcess process,
+      WhereAPayerPageIsRecorded where,
+      @Nullable String merchantId,
       AuditDirection direction,
       @Nullable ProviderOutcome outcome,
       String method,
@@ -199,13 +232,12 @@ final class GrowHostedCheckout {
       @Nullable String providerObjectId,
       @Nullable RefusalSubject refusal,
       Map<String, List<String>> body) {
-    WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underItsObject(process.testRunId());
     return new AuditRecord(
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
         where.testRunId(),
         where.rule(),
         GrowLightApi.GROW,
-        process.merchantId(),
+        merchantId,
         origin(),
         direction,
         outcome,

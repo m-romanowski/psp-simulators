@@ -1,6 +1,8 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
@@ -270,7 +272,8 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered left =
-        page.submit(session.cardSessionId(), tokenOf(session), PayerOutcome.ABANDONED.name(), null);
+        page.submit(
+            session.cardSessionId(), tokenOf(session), PayerOutcome.ABANDONED.name(), null, null);
 
     assertThat(left.httpStatus()).isEqualTo(PayerOnTheHostedCardPage.OFFERED);
     assertThat(left.body()).doesNotContain(AutraCardPage.RESULT);
@@ -284,7 +287,8 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered declined =
-        page.submit(session.cardSessionId(), tokenOf(session), PayerOutcome.DECLINED.name(), null);
+        page.submit(
+            session.cardSessionId(), tokenOf(session), PayerOutcome.DECLINED.name(), null, null);
 
     assertThat(declined.httpStatus()).isEqualTo(PayerOnTheHostedCardPage.REFUSED);
     assertThat(declined.body()).contains("configuration_error");
@@ -309,7 +313,7 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered refused =
-        page.submit(session.cardSessionId(), tokenOf(session), null, null);
+        page.submit(session.cardSessionId(), tokenOf(session), null, null, null);
 
     assertThat(refused.httpStatus()).isEqualTo(PayerOnTheHostedCardPage.REFUSED);
     assertThat(refused.body()).contains("choose what the payer did");
@@ -332,11 +336,58 @@ class AutraCardPageTest {
                     session.cardSessionId(),
                     "0".repeat(24),
                     PayerOutcome.PAID.name(),
-                    AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS)
+                    AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS,
+                    null)
                 .httpStatus())
         .isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
     assertThat(cardSessions.findById(RUN, session.cardSessionId()).orElseThrow().nativeStatus())
         .isEqualTo(AutraStatus.PENDING);
+    assertThat(audit.of(AutraIdentity.AUTRA, TestRunId.UNKNOWN))
+        .extracting(AuditRecord::direction, AuditRecord::method, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, PayerOnTheHostedCardPage.POST, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, PayerOnTheHostedCardPage.POST, null));
+  }
+
+  @Test
+  void
+      a_submission_naming_no_session_is_recorded_under_the_run_its_query_named_without_the_token() {
+    AutraCardSession session = aSessionOf(RUN);
+    String noSessionsToken = "feedfacefeedfacefeedface";
+
+    page.submit(
+        session.cardSessionId(),
+        noSessionsToken,
+        PayerOutcome.PAID.name(),
+        AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS,
+        ANOTHER_RUN.value());
+
+    List<AuditRecord> recorded = audit.of(AutraIdentity.AUTRA, ANOTHER_RUN);
+    assertThat(recorded).hasSize(2);
+    assertThat(recorded)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(ANOTHER_RUN);
+              assertThat(row.resolutionRule()).isNull();
+              assertThat(row.provider()).isEqualTo(AutraIdentity.AUTRA);
+              assertThat(row.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+              assertThat(row.accountId()).isNull();
+              assertThat(row.method()).isEqualTo(PayerOnTheHostedCardPage.POST);
+              assertThat(row.path()).isEqualTo(AutraCardPage.pathOf(session.cardSessionId()));
+              assertThat(row.providerObjectId()).isNull();
+            });
+    assertThat(recorded.get(0).direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
+    assertThat(recorded.get(0).sanitizedBody())
+        .containsExactly(
+            entry(AutraCardPage.OUTCOME, List.of(PayerOutcome.PAID.name())),
+            entry(AutraCardPage.CARD, List.of(AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS)));
+    assertThat(recorded.get(1).direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(recorded.get(1).outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(recorded.get(1).httpStatus()).isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
+    assertThat(recorded.get(1).refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo(AutraCardPage.TOKEN));
+    assertThat(recorded.get(1).sanitizedBody()).isEmpty();
+    assertThat(String.valueOf(recorded)).doesNotContain(noSessionsToken);
   }
 
   @Test
@@ -454,7 +505,7 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered left =
-        page.submit(session.cardSessionId(), tokenOf(session), "ABANDONED", null);
+        page.submit(session.cardSessionId(), tokenOf(session), "ABANDONED", null, null);
 
     assertThat(left.body())
         .startsWith("<!DOCTYPE html>")
@@ -532,7 +583,8 @@ class AutraCardPageTest {
   }
 
   private PayerOnTheHostedCardPage.Rendered save(AutraCardSession session, String card) {
-    return page.submit(session.cardSessionId(), tokenOf(session), PayerOutcome.PAID.name(), card);
+    return page.submit(
+        session.cardSessionId(), tokenOf(session), PayerOutcome.PAID.name(), card, null);
   }
 
   private static String tokenOf(AutraCardSession session) {

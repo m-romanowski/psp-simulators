@@ -22,6 +22,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
@@ -137,6 +139,45 @@ class AutraPixBankingTest {
         .as("the account asked about is the one whose receipts are read")
         .extracting(AValueAFieldOffers::value)
         .containsExactly("E2EELSE");
+  }
+
+  @Test
+  void a_payer_naming_a_charge_its_run_holds_is_recorded_under_that_run_by_the_charge() {
+    PixChargeAddress address = new PixChargeAddress(ACCOUNT, BANK, "TXIDHELD000000000000000001");
+    when(charges.at(RUN, address))
+        .thenReturn(Optional.of(aPaidCharge(ACCOUNT, "TXIDHELD000000000000000001", "E2EHELD")));
+
+    WhereAPayerPageIsRecorded where =
+        banking.whereItsPayerIsRecorded(RUN.value(), address.encoded());
+
+    assertThat(where.testRunId()).isEqualTo(RUN);
+    assertThat(where.rule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+  }
+
+  @Test
+  void a_payer_naming_a_charge_no_run_holds_is_recorded_under_the_run_it_named_by_no_rule() {
+    PixChargeAddress address = new PixChargeAddress(ACCOUNT, BANK, "TXIDNONE000000000000000001");
+
+    WhereAPayerPageIsRecorded where =
+        banking.whereItsPayerIsRecorded(RUN.value(), address.encoded());
+
+    assertThat(where.testRunId()).isEqualTo(RUN);
+    assertThat(where.rule()).isNull();
+    verify(charges).at(RUN, address);
+  }
+
+  @Test
+  void a_payer_naming_a_run_no_row_can_hold_is_recorded_under_the_reserved_run_by_no_rule() {
+    PixChargeAddress address = new PixChargeAddress(ACCOUNT, BANK, "TXIDHELD000000000000000001");
+    when(charges.at(any(), eq(address)))
+        .thenReturn(Optional.of(aPaidCharge(ACCOUNT, "TXIDHELD000000000000000001", "E2EHELD")));
+
+    WhereAPayerPageIsRecorded where =
+        banking.whereItsPayerIsRecorded("not a run", address.encoded());
+
+    assertThat(where.testRunId()).isEqualTo(TestRunId.UNKNOWN);
+    assertThat(where.rule()).isNull();
+    verifyNoInteractions(charges);
   }
 
   private static PixCharge aPaidCharge(String owner, String txId, String endToEnd) {

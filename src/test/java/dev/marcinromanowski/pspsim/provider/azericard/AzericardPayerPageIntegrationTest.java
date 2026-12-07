@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -40,6 +41,8 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.client.RestClient;
 
 class AzericardPayerPageIntegrationTest extends PostgresBackedTest {
@@ -69,6 +72,8 @@ class AzericardPayerPageIntegrationTest extends PostgresBackedTest {
   @LocalServerPort private int port;
 
   @Autowired private JdbcClient jdbc;
+
+  @Autowired private AzericardGatewayController gatewayController;
 
   @Autowired private DataSource dataSource;
 
@@ -165,6 +170,49 @@ class AzericardPayerPageIntegrationTest extends PostgresBackedTest {
                       .doesNotContain("\"cvc\": [\"796\"]")
                       .doesNotContain("\"CVC2\""));
     }
+  }
+
+  @Test
+  void a_payment_for_a_session_no_run_holds_is_recorded_under_the_run_its_query_named() {
+    HttpResponse<String> refused =
+        post(
+            AzericardPayerPage.PATH + "?testRunId=" + RUN.value(),
+            Map.of(
+                "session", "nope",
+                "cardNumber", A_PUBLISHED_PAN,
+                "expiry", "05/31",
+                "cvc", "796",
+                "action", "pay"));
+
+    assertThat(refused.statusCode()).isEqualTo(404);
+    assertThat(thePageRowsOf(AzericardPayerPage.PATH))
+        .containsExactly(
+            "INBOUND_REQUEST azericard none - false", "OUTBOUND_RESPONSE azericard none 404 true");
+    assertThat(audit()).doesNotContain(A_PUBLISHED_PAN);
+  }
+
+  @Test
+  void a_run_only_a_form_body_named_is_not_read_for_a_session_no_run_holds() {
+    String session = "nope" + UUID.randomUUID().toString().replace("-", "");
+    MockHttpServletRequest asked = new MockHttpServletRequest("POST", AzericardPayerPage.PATH);
+    asked.setContentType(MediaType.APPLICATION_FORM_URLENCODED_VALUE);
+    asked.setContent(("session=" + session + "&testRunId=" + RUN.value()).getBytes(UTF_8));
+    asked.addParameter("session", session);
+    asked.addParameter(TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN, RUN.value());
+
+    gatewayController.payerPage(asked, new MockHttpServletResponse());
+
+    assertThat(thePageRowsOf(AzericardPayerPage.PATH))
+        .as("the run was named only where a form body carries it, which this route never reads")
+        .isEmpty();
+    assertThat(
+            jdbc.sql(
+                    "select test_run_id || ' ' || direction from simulator_audit_record where"
+                        + " path = ? and sanitized_body::text like ?")
+                .params(AzericardPayerPage.PATH, "%" + session + "%")
+                .query(String.class)
+                .list())
+        .containsExactly(TestRunId.UNKNOWN.value() + " INBOUND_REQUEST");
   }
 
   @Test
@@ -1052,5 +1100,15 @@ class AzericardPayerPageIntegrationTest extends PostgresBackedTest {
         .body(Map.of("testRunId", RUN.value(), "scope", "TEST_RUN"))
         .retrieve()
         .toBodilessEntity();
+  }
+
+  private List<String> thePageRowsOf(String path) {
+    return jdbc.sql(
+            "select direction || ' ' || provider || ' ' || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where test_run_id = ? and path = ? order by seq")
+        .params(RUN.value(), path)
+        .query(String.class)
+        .list();
   }
 }

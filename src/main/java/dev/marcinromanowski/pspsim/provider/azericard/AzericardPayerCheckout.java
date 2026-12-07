@@ -289,16 +289,13 @@ final class AzericardPayerCheckout {
         "no Azericard payer session id could be claimed in " + Authorize.ID_ATTEMPTS + " attempts");
   }
 
-  AzericardApiResponse submit(AzericardApiCall call) {
+  AzericardApiResponse submit(AzericardApiCall call, @Nullable String theRunItNamed) {
     AzericardForm form = AzericardForm.of(call.form());
     String sessionId = form.first(AzericardPayerPage.SESSION);
     Optional<AzericardPayerSession> found =
         sessionId == null ? Optional.empty() : sessions.find(sessionId);
     if (found.isEmpty()) {
-      return unanswered(
-          TestRunId.UNKNOWN,
-          NO_SUCH_PAGE,
-          AzericardPayerPage.refusing(AzericardPayerPage.NO_SUCH_PAGE));
+      return refusedAsNoSuchPage(call, WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed));
     }
     AzericardPayerSession session = found.get();
     TestRunId testRunId = session.testRunId();
@@ -593,10 +590,40 @@ final class AzericardPayerCheckout {
     return AzericardApiResponse.ofThePayerPage(testRunId, delivery, ProviderOutcome.FAILURE, null);
   }
 
+  private AzericardApiResponse refusedAsNoSuchPage(
+      AzericardApiCall call, WhereAPayerPageIsRecorded where) {
+    Instant now = clock.now(where.testRunId());
+    AzericardBody page = AzericardPayerPage.refusing(AzericardPayerPage.NO_SUCH_PAGE);
+    audit.record(
+        record(
+            where,
+            null,
+            now,
+            AuditDirection.INBOUND_REQUEST,
+            null,
+            null,
+            null,
+            null,
+            Redaction.redact(call.form(), WHAT_THE_PAYER_TYPED)));
+    audit.record(
+        record(
+            where,
+            null,
+            now,
+            AuditDirection.OUTBOUND_RESPONSE,
+            ProviderOutcome.FAILURE,
+            NO_SUCH_PAGE,
+            null,
+            RefusalSubject.noObjectAnsweredTo(AzericardPayerPage.SESSION),
+            Redaction.redact(page.fields(), AzericardFields.SENSITIVE_RESPONSE_FIELDS)));
+    return unanswered(where.testRunId(), NO_SUCH_PAGE, page);
+  }
+
   private void recordInbound(AzericardPayerSession session, AzericardApiCall call, Instant now) {
     audit.record(
         record(
-            session,
+            recordedUnder(session),
+            session.merchantId(),
             now,
             AuditDirection.INBOUND_REQUEST,
             null,
@@ -615,7 +642,8 @@ final class AzericardPayerCheckout {
       AzericardBody page) {
     audit.record(
         record(
-            session,
+            recordedUnder(session),
+            session.merchantId(),
             now,
             AuditDirection.OUTBOUND_RESPONSE,
             outcome,
@@ -625,8 +653,13 @@ final class AzericardPayerCheckout {
             Redaction.redact(page.fields(), AzericardFields.SENSITIVE_RESPONSE_FIELDS)));
   }
 
+  private static WhereAPayerPageIsRecorded recordedUnder(AzericardPayerSession session) {
+    return WhereAPayerPageIsRecorded.underItsObject(session.testRunId());
+  }
+
   private AuditRecord record(
-      AzericardPayerSession session,
+      WhereAPayerPageIsRecorded where,
+      @Nullable String merchantId,
       Instant now,
       AuditDirection direction,
       @Nullable ProviderOutcome outcome,
@@ -634,13 +667,12 @@ final class AzericardPayerCheckout {
       @Nullable String providerObjectId,
       @Nullable RefusalSubject refusal,
       Map<String, List<String>> body) {
-    WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underItsObject(session.testRunId());
     return new AuditRecord(
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
         where.testRunId(),
         where.rule(),
         AzericardGateway.AZERICARD,
-        session.merchantId(),
+        merchantId,
         ObjectOrigin.PROVIDER_API,
         direction,
         outcome,

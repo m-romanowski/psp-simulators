@@ -43,6 +43,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.repro.ReproductionBundle;
 import dev.marcinromanowski.pspsim.kernel.repro.ReproductionReport;
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunARequestNames;
 import dev.marcinromanowski.pspsim.kernel.scenario.DeclaredPreset;
 import dev.marcinromanowski.pspsim.kernel.scenario.DeclaredScenario;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDocument;
@@ -1876,9 +1877,7 @@ class SimulatorControlController {
             module ->
                 refusing(
                     module,
-                    refused.theRunARowAboutItBelongsTo(
-                        asked.getParameter(
-                            ABodyTheControlApiCouldNotRead.THE_RUN_A_REQUEST_NAMES_IN_ITS_QUERY)),
+                    refused.theRunARowAboutItBelongsTo(TheRunARequestNames.inItsQuery(asked)),
                     asked.getMethod(),
                     asked.getRequestURI(),
                     refused.theRefusalItReports(),

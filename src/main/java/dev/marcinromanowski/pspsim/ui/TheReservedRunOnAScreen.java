@@ -18,22 +18,29 @@ public record TheReservedRunOnAScreen(
 
   public static final String WHY_THESE_REQUESTS_ARE_HERE =
       "this is the namespace this simulator keeps a request under when resolution named no test"
-          + " run. Every request here is one whose assignment failed, and none of them belongs to a"
-          + " test run a tester configured.";
+          + " run. Every request here is one whose assignment failed. No test run a tester"
+          + " configured holds these rows.";
 
   public static final String WHAT_LANDS_A_REQUEST_HERE_INTRODUCES =
-      "A request is kept here when what it named could not be resolved to a namespace:";
+      "A request is kept here in any of these cases:";
 
   public static final List<String> WHAT_LANDS_A_REQUEST_HERE =
       List.of(
           "a test-run header naming a run this simulator holds nothing under",
           "a header outside the published shape of an id",
           "two runs matching one request equally",
-          "an action naming a run no namespace can hold");
+          "an action naming a run no namespace can hold",
+          "a hosted payer page request for an object no run holds, or for one its address files"
+              + " under another account, naming no run a namespace can hold where that page reads"
+              + " its run",
+          "a failure nothing answered whose test-run header named no run this simulator holds, or"
+              + " with no such header, whose query named none a namespace can hold",
+          "a control API body nothing could read, unless its route reads its run from its query"
+              + " and the query named one a namespace can hold, whatever the body named");
 
   public static final String WHAT_THE_RULE_ON_A_ROW_SAYS =
-      "The rule on a row names which resolution ended, and is blank on a row written before any"
-          + " resolution ran.";
+      "The rule on a row names which resolution ended, and is blank on a row no resolution"
+          + " decided.";
 
   public static final String WHAT_A_TESTER_CHANGES_ABOUT_THEM =
       "What a tester changes is what the caller sends; the rows already here stay as the record of"

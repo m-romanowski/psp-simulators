@@ -17,6 +17,11 @@ public final class WhereAPayerPageIsRecorded {
         TestRunId.storableNamespace(theRunHoldingIt), TestRunResolutionRule.OBJECT_CORRELATION);
   }
 
+  public static WhereAPayerPageIsRecorded underTheRunItNamed(@Nullable String named) {
+    return new WhereAPayerPageIsRecorded(
+        TestRunId.theRunARowAboutThisRequestBelongsTo(named, TestRunId.UNKNOWN), null);
+  }
+
   public TestRunId testRunId() {
     return testRunId;
   }

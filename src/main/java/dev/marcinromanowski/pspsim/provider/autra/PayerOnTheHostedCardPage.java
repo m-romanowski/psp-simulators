@@ -84,10 +84,11 @@ final class PayerOnTheHostedCardPage {
       String cardSessionId,
       @Nullable String pageToken,
       @Nullable String outcome,
-      @Nullable String card) {
+      @Nullable String card,
+      @Nullable String theRunItNamed) {
     Optional<AutraCardSession> found = theSessionOf(cardSessionId, pageToken);
     if (found.isEmpty()) {
-      return noSuchPage();
+      return refusedAsNoSuchPage(cardSessionId, outcome, card, theRunItNamed);
     }
     AutraCardSession session = found.get();
     WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underItsObject(session.testRunId());
@@ -103,6 +104,25 @@ final class PayerOnTheHostedCardPage {
             session.cardSessionId(),
             RefusalSubject.theObject(session.cardSessionId())));
     return rendered;
+  }
+
+  private Rendered refusedAsNoSuchPage(
+      String cardSessionId,
+      @Nullable String outcome,
+      @Nullable String card,
+      @Nullable String theRunItNamed) {
+    WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
+    String path = AutraCardPage.pathOf(cardSessionId);
+    audit.record(inbound(where, null, path, outcome, card));
+    audit.record(
+        outbound(
+            where,
+            null,
+            path,
+            NO_SUCH_PAGE,
+            null,
+            RefusalSubject.noObjectAnsweredTo(AutraCardPage.TOKEN)));
+    return noSuchPage();
   }
 
   private Rendered completed(

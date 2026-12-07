@@ -29,6 +29,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
 import dev.marcinromanowski.pspsim.kernel.spi.UnknownProviderObjectException;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
@@ -512,6 +513,19 @@ public final class AutraPixBanking {
     return PixChargeAddress.decoded(address)
         .flatMap(decoded -> charges.at(run, decoded))
         .map(charge -> payerPage.rendered(charge, now));
+  }
+
+  public WhereAPayerPageIsRecorded whereItsPayerIsRecorded(
+      @Nullable String theRunItNamed, String address) {
+    TestRunId run = TestRunId.theRunARowAboutThisRequestBelongsTo(theRunItNamed, TestRunId.UNKNOWN);
+    if (TestRunId.UNKNOWN.equals(run)) {
+      return WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
+    }
+    return PixChargeAddress.decoded(address)
+            .flatMap(decoded -> charges.at(run, decoded))
+            .isPresent()
+        ? WhereAPayerPageIsRecorded.underItsObject(run)
+        : WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
   }
 
   public String ownerOf(String value) {

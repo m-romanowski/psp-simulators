@@ -8,6 +8,8 @@ public record TestRunId(String value) {
   public static final AShapeSaidInWords SHAPE =
       AShapeSaidInWords.of("[A-Za-z0-9][A-Za-z0-9._-]{0,63}", "checkout-smoke");
 
+  public static final String THE_PARAMETER_A_REQUEST_NAMES_IT_IN = "testRunId";
+
   private static final String RESERVED = "UNKNOWN";
 
   public static final TestRunId UNKNOWN = new TestRunId(RESERVED);

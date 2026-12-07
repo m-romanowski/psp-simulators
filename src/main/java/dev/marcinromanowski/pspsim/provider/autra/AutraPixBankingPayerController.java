@@ -36,7 +36,7 @@ class AutraPixBankingPayerController {
 
   @PostMapping(value = AutraPixBanking.PAYER_PATH, produces = "text/html; charset=utf-8")
   Object pay(
-      @RequestParam String testRunId,
+      @RequestParam(TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN) String testRunId,
       @RequestParam String charge,
       HttpServletRequest request,
       HttpServletResponse outbound) {
@@ -46,7 +46,7 @@ class AutraPixBankingPayerController {
     return responses.delivered(
         execution.payer(
             call,
-            run,
+            banking.whereItsPayerIsRecorded(testRunId, charge),
             banking.ownerOf(charge),
             () -> banking.pay(call, run, charge, clock.now(run)),
             result -> pageAfterPayment(run, charge, result)));

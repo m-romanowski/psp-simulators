@@ -408,6 +408,7 @@ What the simulator does:
 | a submission holds its page with a database row lock, which the database releases when that transaction commits, rolls back or loses its connection | simulator decision: no timeout decides that a holder is dead |
 | every page answer carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` | simulator decision: the page takes a card, and nothing publishes it as embeddable |
 | a scenario rule answering in place of the authorization is delivered to the browser, or refuses a control-API completion with `422`; the page stays open, and the rule's story advances as it would for any request | simulator decision: a fault-then-success story reaches its success on the next submission |
+| a submission is recorded as an inbound and an outbound row at `/azericard/payer`, with the card fields redacted, under the session's run with `OBJECT_CORRELATION`; a submission naming a session no run holds is recorded the same way, `404` naming no session, under the run its `testRunId` query parameter names, or `UNKNOWN`, with no rule | simulator decision |
 | the open page is an object in `NOT_INITIALIZED`; the control API and the screens finish it by naming a published card as `azericard-2601`, `azericard-0780` or `azericard-0724`  | simulator decision                                         |
 
 ### Transaction Status

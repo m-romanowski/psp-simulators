@@ -124,6 +124,13 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
             .toEntity(String.class);
     assertThat(opened.getBody())
         .contains("Pix Banking", "ACTIVE", KEY, "BRL", "2026-12-04T10:01:00Z");
+    assertThat(opened.getBody())
+        .as(
+            "the form posts the run and the charge in the query, where every route of this"
+                + " simulator that records a payer page reads its run")
+        .contains("action=\"" + localPage.replace("&", "&amp;") + "\"")
+        .doesNotContain("name=\"testRunId\"")
+        .doesNotContain("name=\"charge\"");
     assertThat(opened.getHeaders().getFirst("Cache-Control")).isEqualTo("no-store");
     assertThat(opened.getHeaders().getFirst("Content-Security-Policy"))
         .contains("default-src 'none'");
@@ -340,6 +347,13 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
     assertRefused(exchanged(HttpMethod.POST, PAYER + query), 404, "CHARGE_NOT_FOUND");
     assertThat(object(request(HttpMethod.GET, GET + id, RUN, bearer, "")).text("status"))
         .contains("ACTIVE");
+    assertThat(
+            jdbc.sql(
+                    "select direction, resolution_rule from simulator_audit_record where test_run_id = ? and path = ? order by seq desc limit 2")
+                .params(RUN.value(), PAYER)
+                .query((row, at) -> row.getString(1) + " " + row.getString(2))
+                .list())
+        .containsExactly("OUTBOUND_RESPONSE null", "INBOUND_REQUEST null");
   }
 
   @Test

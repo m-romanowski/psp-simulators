@@ -2,8 +2,11 @@ package dev.marcinromanowski.pspsim.provider.worldline;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
@@ -86,7 +89,7 @@ class WorldlineHostedTokenizationPageTest {
 
     WorldlineHostedTokenizationCheckout.Rendered offered = checkout.open(id);
     WorldlineHostedTokenizationCheckout.Rendered finished =
-        checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
     WorldlineHostedTokenizationCheckout.Rendered unknown = checkout.open("no-such-session");
 
     assertThat(List.of(offered.httpStatus(), finished.httpStatus(), unknown.httpStatus()))
@@ -176,7 +179,7 @@ class WorldlineHostedTokenizationPageTest {
     String byTheControlRoute = aSessionIn(RUN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        checkout.submit(byThePage, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        checkout.submit(byThePage, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
     provider.complete(
         HostedCompletionRequest.of(
             provider.hostedCompletion(RUN, byTheControlRoute),
@@ -207,7 +210,7 @@ class WorldlineHostedTokenizationPageTest {
     String id = aSessionIn(RUN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        checkout.submit(id, "  " + PayerOutcome.PAID.name() + "  ", PUBLISHED_CARD);
+        checkout.submit(id, "  " + PayerOutcome.PAID.name() + "  ", PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus()).isEqualTo(WorldlineHostedTokenizationCheckout.FINISHED);
     assertThat(sessions.findById(RUN, id).orElseThrow().nativeStatus())
@@ -219,7 +222,7 @@ class WorldlineHostedTokenizationPageTest {
     seedAMastercard(RUN);
     String id = aSessionIn(RUN);
 
-    checkout.submit(id, PayerOutcome.PAID.name(), SEEDED_CARD);
+    checkout.submit(id, PayerOutcome.PAID.name(), SEEDED_CARD, null);
 
     WorldlineTokenization session = sessions.findById(RUN, id).orElseThrow();
     assertThat(session.token()).isEqualTo("token-seeded");
@@ -231,7 +234,7 @@ class WorldlineHostedTokenizationPageTest {
     String id = aSessionIn(RUN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        checkout.submit(id, PayerOutcome.ABANDONED.name(), PUBLISHED_CARD);
+        checkout.submit(id, PayerOutcome.ABANDONED.name(), PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus()).isEqualTo(WorldlineHostedTokenizationCheckout.FINISHED);
     assertThat(answered.body())
@@ -250,7 +253,7 @@ class WorldlineHostedTokenizationPageTest {
         checkoutOver(offeringButRefusingToBeAskedToComplete(), WHEN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        refusing.submit(id, PayerOutcome.DECLINED.name(), PUBLISHED_CARD);
+        refusing.submit(id, PayerOutcome.DECLINED.name(), PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.REFUSED)
@@ -267,8 +270,9 @@ class WorldlineHostedTokenizationPageTest {
     String id = aSessionIn(RUN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        checkout.submit(id, "PAY", PUBLISHED_CARD);
-    WorldlineHostedTokenizationCheckout.Rendered none = checkout.submit(id, null, PUBLISHED_CARD);
+        checkout.submit(id, "PAY", PUBLISHED_CARD, null);
+    WorldlineHostedTokenizationCheckout.Rendered none =
+        checkout.submit(id, null, PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.REFUSED)
@@ -285,7 +289,7 @@ class WorldlineHostedTokenizationPageTest {
     String id = aSessionIn(RUN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        checkout.submit(id, PayerOutcome.PAID.name(), "4111111111111111");
+        checkout.submit(id, PayerOutcome.PAID.name(), "4111111111111111", null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.REFUSED)
@@ -299,7 +303,7 @@ class WorldlineHostedTokenizationPageTest {
     String id = aSessionIn(RUN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        checkout.submit(id, PayerOutcome.PAID.name(), null);
+        checkout.submit(id, PayerOutcome.PAID.name(), null, null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.REFUSED)
@@ -311,12 +315,12 @@ class WorldlineHostedTokenizationPageTest {
   }
 
   @Test
-  void a_session_no_run_holds_is_refused_on_both_verbs() {
+  void a_session_no_run_holds_is_refused_on_both_verbs_and_only_the_post_is_recorded() {
     String unknown = "0123456789abcdef0123456789abcdef";
 
     WorldlineHostedTokenizationCheckout.Rendered opened = checkout.open(unknown);
     WorldlineHostedTokenizationCheckout.Rendered submitted =
-        checkout.submit(unknown, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        checkout.submit(unknown, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     assertThat(opened.httpStatus()).isEqualTo(WorldlineHostedTokenizationCheckout.NO_SUCH_SESSION);
     assertThat(submitted.httpStatus())
@@ -324,18 +328,73 @@ class WorldlineHostedTokenizationPageTest {
     assertThat(opened.body())
         .contains(WorldlineHostedTokenizationPage.NO_SUCH_SESSION)
         .doesNotContain("<form");
-    assertThat(audit.all()).isEmpty();
+    assertThat(audit.all())
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::method,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::provider)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                "POST",
+                TestRunId.UNKNOWN,
+                null,
+                WorldlineApi.WORLDLINE),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                "POST",
+                TestRunId.UNKNOWN,
+                null,
+                WorldlineApi.WORLDLINE));
+  }
+
+  @Test
+  void a_submission_for_a_session_no_run_holds_is_recorded_under_the_run_its_query_named() {
+    String unknown = "0123456789abcdef0123456789abcdef";
+
+    checkout.submit(unknown, PayerOutcome.PAID.name(), PUBLISHED_CARD, RUN.value());
+
+    List<AuditRecord> trail = audit.of(WorldlineApi.WORLDLINE, RUN);
+    assertThat(trail).hasSize(2);
+    assertThat(trail)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isNull();
+              assertThat(row.provider()).isEqualTo(WorldlineApi.WORLDLINE);
+              assertThat(row.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+              assertThat(row.accountId()).isNull();
+              assertThat(row.method()).isEqualTo("POST");
+              assertThat(row.path()).isEqualTo(WorldlineHostedTokenizationPage.pathOf(unknown));
+              assertThat(row.providerObjectId()).isNull();
+            });
+    AuditRecord inbound = trail.get(0);
+    AuditRecord outbound = trail.get(1);
+    assertThat(inbound.direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
+    assertThat(inbound.sanitizedBody())
+        .containsExactly(
+            entry(WorldlineHostedTokenizationPage.OUTCOME, List.of("PAID")),
+            entry(WorldlineHostedTokenizationPage.CARD, List.of(PUBLISHED_CARD)));
+    assertThat(outbound.direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(outbound.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(outbound.httpStatus())
+        .isEqualTo(WorldlineHostedTokenizationCheckout.NO_SUCH_SESSION);
+    assertThat(outbound.refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo(WorldlineHostedTokenizationPage.ID));
+    assertThat(outbound.sanitizedBody()).isEmpty();
   }
 
   @Test
   void a_finished_session_is_refused_on_both_verbs_and_keeps_the_token_it_stored() {
     String id = aSessionIn(RUN);
-    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
     String stored = sessions.findById(RUN, id).orElseThrow().token();
 
     WorldlineHostedTokenizationCheckout.Rendered opened = checkout.open(id);
     WorldlineHostedTokenizationCheckout.Rendered again =
-        checkout.submit(id, PayerOutcome.ABANDONED.name(), PUBLISHED_CARD);
+        checkout.submit(id, PayerOutcome.ABANDONED.name(), PUBLISHED_CARD, null);
 
     assertThat(opened.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.NO_LONGER_WAITING);
@@ -354,7 +413,7 @@ class WorldlineHostedTokenizationPageTest {
 
     WorldlineHostedTokenizationCheckout.Rendered opened = late.open(id);
     WorldlineHostedTokenizationCheckout.Rendered submitted =
-        late.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        late.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     assertThat(opened.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.NO_LONGER_WAITING);
@@ -369,7 +428,7 @@ class WorldlineHostedTokenizationPageTest {
     String id = aSessionIn(ANOTHER_RUN);
 
     WorldlineHostedTokenizationCheckout.Rendered opened = checkout.open(id);
-    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     assertThat(opened.httpStatus()).isEqualTo(WorldlineHostedTokenizationCheckout.OFFERED);
     assertThat(sessions.findById(ANOTHER_RUN, id).orElseThrow().nativeStatus())
@@ -406,7 +465,7 @@ class WorldlineHostedTokenizationPageTest {
   void a_submission_is_in_the_trail_of_the_run_that_opened_the_session_as_the_page_exchange() {
     String id = aSessionIn(ANOTHER_RUN);
 
-    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     List<AuditRecord> trail = audit.of(WorldlineApi.WORLDLINE, ANOTHER_RUN);
     assertThat(trail).hasSize(2);
@@ -440,7 +499,7 @@ class WorldlineHostedTokenizationPageTest {
   void a_refused_submission_is_in_the_trail_as_a_failure_naming_the_session() {
     String id = aSessionIn(RUN);
 
-    checkout.submit(id, "PAY", null);
+    checkout.submit(id, "PAY", null, null);
 
     List<AuditRecord> trail = audit.of(WorldlineApi.WORLDLINE, RUN);
     assertThat(trail).hasSize(2);
@@ -458,9 +517,9 @@ class WorldlineHostedTokenizationPageTest {
   @Test
   void a_submission_to_a_finished_session_is_in_the_trail_as_a_failure() {
     String id = aSessionIn(RUN);
-    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
-    checkout.submit(id, null, null);
+    checkout.submit(id, null, null, null);
 
     List<AuditRecord> trail = audit.of(WorldlineApi.WORLDLINE, RUN);
     assertThat(trail).hasSize(4);
@@ -480,7 +539,7 @@ class WorldlineHostedTokenizationPageTest {
             WHEN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        answering.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        answering.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.REFUSED)
@@ -501,7 +560,7 @@ class WorldlineHostedTokenizationPageTest {
             WHEN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        refusing.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        refusing.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.REFUSED)
@@ -519,7 +578,7 @@ class WorldlineHostedTokenizationPageTest {
   @Test
   void a_completion_refused_because_another_request_already_finished_the_session_is_410() {
     String id = aSessionIn(RUN);
-    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
     WorldlineHostedTokenizationCheckout racing =
         checkoutOver(
             completing(
@@ -528,7 +587,7 @@ class WorldlineHostedTokenizationPageTest {
             WHEN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        racing.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        racing.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.NO_LONGER_WAITING)
@@ -549,7 +608,7 @@ class WorldlineHostedTokenizationPageTest {
         checkoutOver(completing(new HostedCompletionOutcome.NoSuchObject()), WHEN);
 
     WorldlineHostedTokenizationCheckout.Rendered answered =
-        answering.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+        answering.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.NO_SUCH_SESSION);
@@ -595,7 +654,8 @@ class WorldlineHostedTokenizationPageTest {
     String id = aSessionIn(RUN);
     WorldlineHostedTokenizationCheckout unrenderable = checkoutOver(offeringWithoutACard(), WHEN);
 
-    assertThatThrownBy(() -> unrenderable.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD))
+    assertThatThrownBy(
+            () -> unrenderable.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(WorldlineHostedTokenizationCheckout.AN_OFFER_THIS_PAGE_CANNOT_RENDER);
   }
@@ -732,7 +792,7 @@ class WorldlineHostedTokenizationPageTest {
   void the_row_this_page_answers_with_carries_no_field_at_all() {
     String id = aSessionIn(ANOTHER_RUN);
 
-    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD);
+    checkout.submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
 
     AuditRecord answered = audit.of(WorldlineApi.WORLDLINE, ANOTHER_RUN).get(1);
     assertThat(answered.direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);

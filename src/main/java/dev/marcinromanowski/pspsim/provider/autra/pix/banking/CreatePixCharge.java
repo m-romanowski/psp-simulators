@@ -14,8 +14,6 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIdentifiers;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -139,13 +137,7 @@ final class CreatePixCharge {
       PixChargeAddress address =
           new PixChargeAddress(
               context.accountId(), request.accountUuid(), AutraIdentifiers.uuidOf(ids));
-      String qr =
-          baseUrl
-              + AutraPixBanking.PAYER_PATH
-              + "?testRunId="
-              + URLEncoder.encode(context.testRunId().value(), StandardCharsets.UTF_8)
-              + "&charge="
-              + URLEncoder.encode(address.encoded(), StandardCharsets.UTF_8);
+      String qr = baseUrl + address.payerPathUnder(context.testRunId());
       PixCharge charge =
           new PixCharge(
               context.testRunId(),

@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunItsQueryNames;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
@@ -30,8 +31,10 @@ class AutraCardPageController {
       @PathVariable(AutraCardPage.SESSION) String hostedCardSessionId,
       @RequestParam(name = AutraCardPage.TOKEN, required = false) @Nullable String token,
       @RequestParam(name = AutraCardPage.OUTCOME, required = false) @Nullable String outcome,
-      @RequestParam(name = AutraCardPage.CARD, required = false) @Nullable String card) {
-    return written(page.submit(hostedCardSessionId, token, outcome, card));
+      @RequestParam(name = AutraCardPage.CARD, required = false) @Nullable String card,
+      TheRunItsQueryNames theRunItsQueryNames) {
+    return written(
+        page.submit(hostedCardSessionId, token, outcome, card, theRunItsQueryNames.value()));
   }
 
   private static ResponseEntity<byte[]> written(PayerOnTheHostedCardPage.Rendered rendered) {

@@ -168,7 +168,7 @@ class AuditUiIntegrationTest extends PostgresBackedTest {
             "this assertion read \"a screen that writes refuses this namespace\" until that"
                 + " classification was measured false, and now reads the way out the panel offers"
                 + " a tester instead")
-        .contains("none of them belongs to a test run a tester configured")
+        .contains("No test run a tester configured holds these rows")
         .contains("a test-run header naming a run this simulator holds nothing under")
         .contains("Type a run id in the test run box at the top of this page");
     assertThat(page(theLinkOn(reserved, "Why each of these requests was assigned here")))

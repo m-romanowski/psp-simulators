@@ -144,6 +144,14 @@ A provider request is assigned to a test run in this order:
 - A hosted payer page that found its session, page, challenge or charge is recorded under that object's run with
   `OBJECT_CORRELATION`, and is not resolved by the order above. The object decided its run
   (`kernel/testrun/WhereAPayerPageIsRecorded.java`).
+- A hosted payer page request whose object no run holds is recorded by the route that refused it, with no rule, as
+  an inbound and an outbound row at its path, with the same redaction as a found page. It is recorded under the run its
+  `testRunId` query parameter names, and under `UNKNOWN` when the query names none, or names one no row may hold. A
+  run named only in a form body is not read, as the filter answering a failure nothing answered does not read one. That
+  filter reads the `X-Simulator-Test-Run-Id` header, then the query (`kernel/routing/TheRunARequestNames.java`,
+  `kernel/http/WhoeverWasAsked.java`). A route whose published parameters include `testRunId` reads it as
+  that parameter, because the run is part of the object's address there. A verb that records nothing for a found page
+  records nothing here either.
 - A run exists only once a call naming it has succeeded. `default` always exists.
 - A header naming a run that does not exist is refused. It does not fall through to credentials.
 - A header-routed request is still authenticated against that run's accounts. Its clock and its audit rows are that

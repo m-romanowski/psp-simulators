@@ -12,6 +12,7 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraRefusals;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
@@ -139,7 +140,7 @@ class AutraApiExecutionTest {
     var response =
         execution.payer(
             AutraWire.call("/autra/pix-banking/pay", Map.of(), ""),
-            RUN,
+            WhereAPayerPageIsRecorded.underItsObject(RUN),
             ACCOUNT,
             () -> {
               assertThat(audit.all())
@@ -191,7 +192,7 @@ class AutraApiExecutionTest {
     var response =
         unresolved.payer(
             AutraWire.call("/autra/pix-banking/pay", Map.of(), ""),
-            TestRunId.UNKNOWN,
+            WhereAPayerPageIsRecorded.underTheRunItNamed("not a run"),
             ACCOUNT,
             () -> refused,
             answered -> AutraApiExecution.renderedBody(answered.body()));

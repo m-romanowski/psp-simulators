@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.grow;
 
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunItsQueryNames;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
@@ -27,8 +28,9 @@ class GrowHostedPageController {
   ResponseEntity<byte[]> submit(
       @RequestParam(name = GrowHostedPage.LINK, required = false) @Nullable String link,
       @RequestParam(name = GrowHostedPage.OUTCOME, required = false) @Nullable String outcome,
-      @RequestParam(name = GrowHostedPage.CARD, required = false) @Nullable String card) {
-    return written(checkout.submit(link, outcome, card));
+      @RequestParam(name = GrowHostedPage.CARD, required = false) @Nullable String card,
+      TheRunItsQueryNames theRunItsQueryNames) {
+    return written(checkout.submit(link, outcome, card, theRunItsQueryNames.value()));
   }
 
   private static ResponseEntity<byte[]> written(GrowHostedCheckout.Rendered rendered) {

@@ -554,16 +554,66 @@ class AzericardPayerPageTest {
   }
 
   @Test
-  void an_unknown_session_is_answered_404_and_touches_nothing() {
+  void an_unknown_session_is_answered_404_and_recorded_under_the_reserved_run() {
     AzericardApiResponse unknown =
         checkout.submit(
             new AzericardApiCall(
                 "POST",
                 AzericardPayerPage.PATH,
                 Map.of(),
-                Map.of(AzericardPayerPage.SESSION, List.of("nope"))));
+                Map.of(AzericardPayerPage.SESSION, List.of("nope"))),
+            null);
 
     assertThat(unknown.httpStatus()).isEqualTo(AzericardPayerCheckout.NO_SUCH_PAGE);
+    assertThat(audit.all())
+        .extracting(AuditRecord::direction, AuditRecord::testRunId, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, TestRunId.UNKNOWN, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, TestRunId.UNKNOWN, null));
+    assertThat(sessions.all()).isEmpty();
+    assertThat(payments.all()).isEmpty();
+  }
+
+  @Test
+  void a_submission_naming_no_session_is_recorded_under_the_run_its_query_named_without_the_card() {
+    Map<String, List<String>> form = new LinkedHashMap<>();
+    form.put(AzericardPayerPage.SESSION, List.of("nope"));
+    form.put(AzericardPayerPage.CARD_NUMBER, List.of(A_PUBLISHED_PAN));
+    form.put(AzericardPayerPage.EXPIRY, List.of(AN_EXPIRY));
+    form.put(AzericardPayerPage.CVC, List.of(ITS_CVC));
+
+    AzericardApiResponse unknown =
+        checkout.submit(
+            new AzericardApiCall("POST", AzericardPayerPage.PATH, Map.of(), form), RUN.value());
+
+    assertThat(unknown.httpStatus()).isEqualTo(AzericardPayerCheckout.NO_SUCH_PAGE);
+    List<AuditRecord> recorded = audit.all();
+    assertThat(recorded).hasSize(2);
+    assertThat(recorded)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isNull();
+              assertThat(row.provider()).isEqualTo(AzericardGateway.AZERICARD);
+              assertThat(row.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+              assertThat(row.accountId()).isNull();
+              assertThat(row.method()).isEqualTo(AzericardPayerCheckout.POST);
+              assertThat(row.path()).isEqualTo(AzericardPayerPage.PATH);
+              assertThat(row.providerObjectId()).isNull();
+            });
+    assertThat(recorded.get(0).direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
+    assertThat(recorded.get(0).sanitizedBody())
+        .containsExactly(
+            entry(AzericardPayerPage.SESSION, List.of("nope")),
+            entry(AzericardPayerPage.CARD_NUMBER, List.of("[redacted]")),
+            entry(AzericardPayerPage.EXPIRY, List.of("[redacted]")),
+            entry(AzericardPayerPage.CVC, List.of("[redacted]")));
+    assertThat(recorded.get(1).direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(recorded.get(1).outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(recorded.get(1).httpStatus()).isEqualTo(AzericardPayerCheckout.NO_SUCH_PAGE);
+    assertThat(recorded.get(1).refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo(AzericardPayerPage.SESSION));
+    assertThat(String.valueOf(recorded)).doesNotContain(A_PUBLISHED_PAN).doesNotContain(AN_EXPIRY);
   }
 
   @Test
@@ -844,7 +894,8 @@ class AzericardPayerPageTest {
                 "POST",
                 AzericardPayerPage.PATH,
                 Map.of(),
-                Map.of(AzericardPayerPage.SESSION, List.of("nope"))));
+                Map.of(AzericardPayerPage.SESSION, List.of("nope"))),
+            null);
 
     AzericardApiResponse instead = aScenarioAnswerInPlaceOfTheAuthorization();
     for (AzericardApiResponse answer : List.of(page, result, unknown, instead)) {
@@ -1624,8 +1675,8 @@ class AzericardPayerPageTest {
     reversed.put(AzericardPayerPage.CARD_NUMBER, List.of(A_PUBLISHED_PAN));
     reversed.put(AzericardPayerPage.SESSION, List.of(session));
 
-    checkout.submit(aSubmissionOf(asThePageRenders));
-    checkout.submit(aSubmissionOf(reversed));
+    checkout.submit(aSubmissionOf(asThePageRenders), null);
+    checkout.submit(aSubmissionOf(reversed), null);
 
     assertThat(pageRequests())
         .as(
@@ -1688,7 +1739,8 @@ class AzericardPayerPageTest {
     Map<String, List<String>> form = new LinkedHashMap<>();
     form.put(AzericardPayerPage.SESSION, List.of(session));
     fields.forEach((name, value) -> form.put(name, List.of(value)));
-    return checkout.submit(new AzericardApiCall("POST", AzericardPayerPage.PATH, Map.of(), form));
+    return checkout.submit(
+        new AzericardApiCall("POST", AzericardPayerPage.PATH, Map.of(), form), null);
   }
 
   private static Map<String, String> pay(String pan, String expiry, String cvc) {

@@ -299,7 +299,7 @@ class TranzilaPagePartsTest {
     parameters.put("sum", sent);
     TranzilaPageCall call =
         new TranzilaPageCall(
-            "GET", InboundRoute.notAliased("/p"), Map.of("H", List.of("v")), parameters);
+            "GET", InboundRoute.notAliased("/p"), Map.of("H", List.of("v")), parameters, null);
     sent.add("12");
 
     assertThat(call.parameter("sum")).isEqualTo("10");

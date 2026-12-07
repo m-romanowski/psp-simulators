@@ -41,12 +41,8 @@ final class PixChargePage {
                 charge.expiresAt().toString(),
                 "payable",
                 Boolean.toString(charge.payableAt(now)),
-                "run",
-                charge.run().value(),
-                "charge",
-                charge.address().encoded(),
                 "action",
-                AutraPixBanking.PAYER_PATH)));
+                charge.address().payerPathUnder(charge.run()))));
   }
 
   private Context context(Map<String, Object> values) {

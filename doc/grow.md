@@ -283,6 +283,9 @@ Info", and the three test cards.
 
 - The `l=` value is drawn once, stored beside the process and unique across test runs. It is not derived from
   `processId`.
+- A `POST` is recorded as an inbound and an outbound row at `/far`, with `l` redacted, under the process's run with
+  `OBJECT_CORRELATION`. A `POST` for a link no process holds is recorded the same way, `404` naming no process, under the
+  run its `testRunId` query parameter names, or `UNKNOWN`, with no rule. A `GET` is not recorded.
 - The page and its refusals are HTML5 documents with a `width=device-width` viewport, laid out for a phone's webview.
   Every answer carrying a document — the page, its refusals and the page for a link this simulator does not hold —
   carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and

@@ -26,6 +26,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolution;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -188,7 +189,8 @@ final class TranzilaDirectNg {
         named.stream().filter(held -> held.testRunId().equals(testRunId)).findFirst();
     String account = terminal.map(TranzilaTerminal::accountId).orElse(null);
     record(
-        resolution,
+        resolution.testRunId(),
+        resolution.rule(),
         account,
         call.method(),
         call.path(),
@@ -296,7 +298,7 @@ final class TranzilaDirectNg {
     Optional<TranzilaPage> found =
         pages.find(pageId).filter(page -> page.terminalName().equals(terminalName));
     if (found.isEmpty()) {
-      return unanswered(NO_SUCH_PAGE, TranzilaDirectNgPage.NO_SUCH_PAGE);
+      return refusedAsNoSuchPage(call);
     }
     TranzilaPage page = found.get();
     Instant now = clock.now(page.testRunId());
@@ -327,7 +329,7 @@ final class TranzilaDirectNg {
     Optional<TranzilaPage> found =
         pages.find(pageId).filter(page -> page.terminalName().equals(terminalName));
     if (found.isEmpty()) {
-      return unanswered(NO_SUCH_PAGE, TranzilaDirectNgPage.NO_SUCH_PAGE);
+      return refusedAsNoSuchPage(call);
     }
     TranzilaPage page = found.get();
     Instant now = clock.now(page.testRunId());
@@ -356,7 +358,7 @@ final class TranzilaDirectNg {
     Optional<TranzilaPage> found =
         pages.find(pageId).filter(page -> page.terminalName().equals(terminalName));
     if (found.isEmpty()) {
-      return unanswered(NO_SUCH_PAGE, TranzilaDirectNgPage.NO_SUCH_PAGE);
+      return refusedAsNoSuchPage(call);
     }
     TranzilaPage page = found.get();
     Instant now = clock.now(page.testRunId());
@@ -393,7 +395,8 @@ final class TranzilaDirectNg {
     TestRunResolution resolution =
         new TestRunResolution(page.testRunId(), TestRunResolutionRule.OBJECT_CORRELATION);
     record(
-        resolution,
+        resolution.testRunId(),
+        resolution.rule(),
         page.accountId(),
         call.method(),
         call.path(),
@@ -525,7 +528,8 @@ final class TranzilaDirectNg {
           "a result answered in place of the charge carries the delivery it answered with");
     }
     record(
-        resolution,
+        resolution.testRunId(),
+        resolution.rule(),
         page.accountId(),
         call.method(),
         call.path(),
@@ -774,7 +778,8 @@ final class TranzilaDirectNg {
     Map<String, List<String>> answeredFields = new LinkedHashMap<>();
     fields.forEach((name, value) -> answeredFields.put(name, List.of(value)));
     record(
-        resolution,
+        resolution.testRunId(),
+        resolution.rule(),
         accountId,
         call.method(),
         call.path(),
@@ -791,15 +796,49 @@ final class TranzilaDirectNg {
         resolution.testRunId(), delivery, outcome, providerObjectId, defences);
   }
 
-  private static TranzilaApiResponse unanswered(int httpStatus, String inItsOwnWords) {
+  private TranzilaApiResponse refusedAsNoSuchPage(TranzilaPageCall call) {
+    WhereAPayerPageIsRecorded where =
+        WhereAPayerPageIsRecorded.underTheRunItNamed(call.theRunItsQueryNames());
+    Instant now = clock.now(where.testRunId());
+    record(
+        where.testRunId(),
+        where.rule(),
+        null,
+        call.method(),
+        call.path(),
+        AuditDirection.INBOUND_REQUEST,
+        null,
+        null,
+        null,
+        null,
+        Redaction.redact(call.headers(), TranzilaFields.SENSITIVE_HEADERS),
+        Redaction.redact(call.parameters(), TranzilaFields.SENSITIVE_REQUEST_FIELDS),
+        null,
+        now);
     FaultedDelivery delivery =
         new RenderedResponse(
-                httpStatus,
+                NO_SUCH_PAGE,
                 TranzilaDirectNgPage.CONTENT_TYPE,
-                TranzilaDirectNgPage.refusing(inItsOwnWords).getBytes(StandardCharsets.UTF_8))
+                TranzilaDirectNgPage.refusing(TranzilaDirectNgPage.NO_SUCH_PAGE)
+                    .getBytes(StandardCharsets.UTF_8))
             .asDelivered();
+    record(
+        where.testRunId(),
+        where.rule(),
+        null,
+        call.method(),
+        call.path(),
+        AuditDirection.OUTBOUND_RESPONSE,
+        ProviderOutcome.FAILURE,
+        Integer.valueOf(delivery.httpStatus()),
+        null,
+        RefusalSubject.noObjectAnsweredTo(TranzilaDirectNgPage.PAGE),
+        DeliveredHeaders.of(delivery),
+        Map.of(),
+        null,
+        now);
     return new TranzilaApiResponse(
-        TestRunId.UNKNOWN,
+        where.testRunId(),
         delivery,
         ProviderOutcome.FAILURE,
         null,
@@ -807,7 +846,8 @@ final class TranzilaDirectNg {
   }
 
   private void record(
-      TestRunResolution resolution,
+      TestRunId testRunId,
+      @Nullable TestRunResolutionRule rule,
       @Nullable String accountId,
       String method,
       String path,
@@ -823,8 +863,8 @@ final class TranzilaDirectNg {
     audit.record(
         new AuditRecord(
             "aud_" + ids.hex(AUDIT_ID_LENGTH),
-            resolution.testRunId(),
-            resolution.rule(),
+            testRunId,
+            rule,
             TranzilaApi.TRANZILA,
             accountId,
             ObjectOrigin.PROVIDER_API,

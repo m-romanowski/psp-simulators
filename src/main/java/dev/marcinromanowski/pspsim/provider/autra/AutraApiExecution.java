@@ -18,6 +18,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolution;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
@@ -131,16 +132,15 @@ final class AutraApiExecution {
 
   AutraApiResponse payer(
       AutraApiCall call,
-      TestRunId run,
+      WhereAPayerPageIsRecorded where,
       String accountId,
       Supplier<AutraOperationResult> operation,
       Function<AutraOperationResult, RenderedResponse> page) {
-    @Nullable TestRunResolutionRule rule =
-        TestRunId.UNKNOWN.equals(run) ? null : TestRunResolutionRule.OBJECT_CORRELATION;
+    TestRunId run = where.testRunId();
     Instant now = clock.now(run);
-    recordInbound(call, run, rule, accountId, now);
+    recordInbound(call, run, where.rule(), accountId, now);
     AutraOperationResult result = operation.get();
-    return delivered(call, run, rule, accountId, now, result, page.apply(result));
+    return delivered(call, run, where.rule(), accountId, now, result, page.apply(result));
   }
 
   static RenderedResponse renderedBody(AutraBody body) {

@@ -45,7 +45,8 @@ class TheReservedRunOnAScreenTest {
     assertThat(read.readingIt()).isTrue();
     assertThat(read.whyTheseRequestsAreHere())
         .contains("resolution named no test run")
-        .contains("none of them belongs to a test run a tester configured");
+        .contains("Every request here is one whose assignment failed")
+        .contains("No test run a tester configured holds these rows");
   }
 
   @Test
@@ -53,12 +54,19 @@ class TheReservedRunOnAScreenTest {
     TheReservedRunOnAScreen read = readingIt();
 
     assertThat(read.whatLandsARequestHere())
-        .as("the four resolutions that end in this namespace, one line each")
+        .as("every way a request ends in this namespace, one line each")
         .containsExactly(
             "a test-run header naming a run this simulator holds nothing under",
             "a header outside the published shape of an id",
             "two runs matching one request equally",
-            "an action naming a run no namespace can hold");
+            "an action naming a run no namespace can hold",
+            "a hosted payer page request for an object no run holds, or for one its address files"
+                + " under another account, naming no run a namespace can hold where that page"
+                + " reads its run",
+            "a failure nothing answered whose test-run header named no run this simulator holds,"
+                + " or with no such header, whose query named none a namespace can hold",
+            "a control API body nothing could read, unless its route reads its run from its query"
+                + " and the query named one a namespace can hold, whatever the body named");
     assertThat(read.whatLandsARequestHereIntroduces()).endsWith(":");
     assertThat(read.whatLandsARequestHere())
         .as("no item of the list repeats the sentence introducing it")
@@ -112,7 +120,7 @@ class TheReservedRunOnAScreenTest {
             "this explanation was one 131-word paragraph of five sentences, four of which said why"
                 + " and one of which a tester could act on; it is now one block per thing said and"
                 + " none of them is a paragraph a tester gives up on")
-        .hasSize(9)
+        .hasSize(read.whatLandsARequestHere().size() + 5)
         .allSatisfy(
             block ->
                 assertThat(block.split("\\s+"))
