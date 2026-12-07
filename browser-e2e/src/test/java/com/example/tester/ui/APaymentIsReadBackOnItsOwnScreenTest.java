@@ -41,9 +41,9 @@ class APaymentIsReadBackOnItsOwnScreenTest extends AJourneyInARealBrowser {
         .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(THE_TAB).setExact(true))
         .click();
 
-    assertThat(page().url())
-        .as("the tab of a contributed screen goes straight to that screen and to no wizard")
-        .contains("/ui/x/autra/read-back");
+    theBrowserLandsOn(
+        theScreen("/ui/x/autra/read-back"),
+        "the tab of a contributed screen goes straight to that screen and to no wizard");
     PlaywrightAssertions.assertThat(
             page()
                 .getByRole(
@@ -118,10 +118,9 @@ class APaymentIsReadBackOnItsOwnScreenTest extends AJourneyInARealBrowser {
         .first()
         .click();
 
-    assertThat(page().url())
-        .as("the screen hands a tester on to the paged read rather than paging itself")
-        .contains("/ui/objects")
-        .contains(paymentId);
+    theBrowserLandsOn(
+        theScreenWith("/ui/objects", "providerObjectId", paymentId),
+        "the screen hands a tester on to the paged read rather than paging itself");
 
     theBrowserSawNothingGoWrong();
   }

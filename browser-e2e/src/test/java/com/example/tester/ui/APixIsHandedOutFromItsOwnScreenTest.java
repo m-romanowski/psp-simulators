@@ -18,6 +18,10 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
 
   private static final String THE_TAB = "Pix";
 
+  private static final String THE_SCREEN = "/ui/x/autra/pix-checkout";
+
+  private static final String THE_OTHER_SCREEN_UNDER_THE_TAB = "/ui/x/autra/pix-banking";
+
   private static final String THE_PAYER_STEP_FORM = "form[action^='/ui/objects/complete']";
 
   private static final String THE_PAYER_PAID_IT =
@@ -40,20 +44,21 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
                     AriaRole.HEADING,
                     new Page.GetByRoleOptions().setName("Start a Pix Checkout payment")))
         .isVisible();
-    assertThat(page().url())
-        .as("the tab of a contributed screen goes straight to that screen and to no wizard")
-        .contains("/ui/x/autra/pix-checkout");
+    theBrowserLandsOn(
+        theScreen(THE_SCREEN),
+        "the tab of a contributed screen goes straight to that screen and to no wizard");
     PlaywrightAssertions.assertThat(theScreenUnderTheTabMarkedAsCurrent()).hasText("Pix Checkout");
 
     theSwitchTo("Pix Banking").click();
-    assertThat(page().url())
-        .as("the switch of a shared tab opens the other screen under it")
-        .contains("/ui/x/autra/pix-banking");
+    theBrowserLandsOn(
+        theScreen(THE_OTHER_SCREEN_UNDER_THE_TAB),
+        "the switch of a shared tab opens the other screen under it");
     PlaywrightAssertions.assertThat(theScreenUnderTheTabMarkedAsCurrent()).hasText("Pix Banking");
     PlaywrightAssertions.assertThat(page().locator("nav.rail a[aria-current='page']"))
         .hasText(THE_TAB);
     theSwitchTo("Pix Checkout").click();
-    assertThat(page().url()).contains("/ui/x/autra/pix-checkout");
+    theBrowserLandsOn(
+        theScreen(THE_SCREEN), "the switch of a shared tab opens the screen it names and no other");
 
     page().getByLabel("amount to collect").fill("99.90");
     page().getByLabel("currency").fill("BRL");
@@ -63,9 +68,11 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
             AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start a Pix Checkout payment"))
         .click();
 
-    assertThat(page().url())
-        .as("a form of a contributed screen comes back to the screen it was submitted from")
-        .contains("/ui/x/autra/pix-checkout");
+    String thePix = theOnePaymentThePayerStepActsOn();
+    theBrowserLandsOn(
+        theScreenWith(THE_SCREEN, "started", thePix),
+        "a form of a contributed screen comes back to the screen it was submitted from, naming"
+            + " the payment it started");
     PlaywrightAssertions.assertThat(page().getByText("The provider answered this start"))
         .isVisible();
     PlaywrightAssertions.assertThat(page().getByText("PENDING").first()).isVisible();
@@ -119,7 +126,9 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
             new Page.GetByRoleOptions().setName("Stand in for the payer's bank app"))
         .click();
 
-    assertThat(page().url()).contains("/ui/x/autra/pix-checkout");
+    theBrowserLandsOn(
+        theScreenWith(THE_SCREEN, "providerObjectId", thePix),
+        "a payer step comes back to the screen it was taken on, naming the payment it moved");
     PlaywrightAssertions.assertThat(page().getByText("AUTHORIZED").first()).isVisible();
     assertThat(page().innerText("div.done"))
         .as("the banner after a payer step says what was done to the object it was applied to")
@@ -130,7 +139,11 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
         .getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Ask autra to settle"))
         .click();
 
-    assertThat(page().url()).contains("/ui/x/autra/pix-checkout");
+    PlaywrightAssertions.assertThat(page().locator("div.done"))
+        .hasText("The provider performed the follow-up on this payment.");
+    theBrowserLandsOn(
+        theScreenWith(THE_SCREEN, "providerObjectId", thePix),
+        "a follow-up comes back to the screen it was asked from, naming the payment it moved");
     PlaywrightAssertions.assertThat(page().getByText("SETTLED").first()).isVisible();
     assertThat(page().innerText("body"))
         .as(
@@ -156,7 +169,7 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
     setup()
         .configureAnAutraMerchant(testRunId(), MERCHANT, "a-client", "a-secret", "12345678000199");
 
-    page().navigate(at("/ui/x/autra/pix-checkout?testRunId=" + testRunId()));
+    page().navigate(at(THE_SCREEN + "?testRunId=" + testRunId()));
     assertThat(page().locator("#provider").count())
         .as("a provider switcher that discarded the choice it was given is worse than none")
         .isZero();
@@ -174,6 +187,9 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
         .click();
 
     PlaywrightAssertions.assertThat(page().locator("div.refusal")).isVisible();
+    theBrowserLandsOn(
+        theScreenWith(THE_SCREEN, "provider", AUTRA),
+        "a start this simulator refuses is answered on the screen it was submitted from");
     assertThat(page().innerText("div.refusal"))
         .as(
             "the amount box carried required, so no browser could submit it empty and the"
@@ -189,7 +205,10 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
             AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start a Pix Checkout payment"))
         .click();
 
-    PlaywrightAssertions.assertThat(page().locator("div.refusal")).isVisible();
+    PlaywrightAssertions.assertThat(page().locator("div.refusal")).containsText("INVALID_AMOUNT");
+    theBrowserLandsOn(
+        theScreenWith(THE_SCREEN, "provider", AUTRA),
+        "a start the provider refuses is answered on the screen it was submitted from");
     assertThat(page().innerText("div.refusal"))
         .as(
             "a number this provider cannot read is refused by the provider, and it read"
@@ -219,10 +238,10 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
             new Page.GetByRoleOptions().setName("Stand in for the payer's bank app"))
         .click();
 
-    assertThat(page().url())
-        .as("a refusal belongs on the screen the tester was on, beside the form they filled")
-        .contains("/ui/x/autra/pix-checkout");
     PlaywrightAssertions.assertThat(page().locator("div.refusal")).isVisible();
+    theBrowserLandsOn(
+        theScreen(THE_SCREEN),
+        "a refusal belongs on the screen the tester was on, beside the form they filled");
     assertThat(page().innerText("div.refusal"))
         .as(
             "the caution a tester ticks confirm against has to be true of a Pix, which collects no"
@@ -244,6 +263,10 @@ class APixIsHandedOutFromItsOwnScreenTest extends AJourneyInARealBrowser {
 
     theBrowserSawNothingGoWrong();
     setup().forgetTheTestRunAndItsAccount(AUTRA, testRunId(), MERCHANT);
+  }
+
+  private String theOnePaymentThePayerStepActsOn() {
+    return page().locator(THE_PAYER_STEP_FORM + " input[name='providerObjectId']").inputValue();
   }
 
   private String theTabThisScreenMarksAsItsOwn() {

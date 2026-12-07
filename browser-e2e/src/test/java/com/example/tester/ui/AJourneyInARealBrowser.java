@@ -6,6 +6,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.assertions.PlaywrightAssertions;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 
@@ -78,6 +79,33 @@ abstract class AJourneyInARealBrowser {
 
   String theAccountForm() {
     return at("/ui/configuration/account?provider=" + GROW + "&testRunId=" + testRunId);
+  }
+
+  static Pattern theScreen(String path) {
+    return Pattern.compile("^[^?#]*" + literally(path) + "(?:[?#].*)?$");
+  }
+
+  static Pattern theScreenWith(String path, String parameter, String value) {
+    return Pattern.compile(
+        "^[^?#]*"
+            + literally(path)
+            + "\\?(?:[^#]*&)?"
+            + literally(parameter)
+            + "="
+            + literally(value)
+            + "(?:[&#].*)?$");
+  }
+
+  private static String literally(String text) {
+    return text.replaceAll("[\\\\^$.|?*+()\\[\\]{}]", "\\\\$0");
+  }
+
+  void theBrowserLandsOn(Pattern address, String because) {
+    try {
+      PlaywrightAssertions.assertThat(page()).hasURL(address);
+    } catch (AssertionError elsewhere) {
+      throw new AssertionError(because + ": " + elsewhere.getMessage(), elsewhere);
+    }
   }
 
   void theBrowserSawNothingGoWrong() {

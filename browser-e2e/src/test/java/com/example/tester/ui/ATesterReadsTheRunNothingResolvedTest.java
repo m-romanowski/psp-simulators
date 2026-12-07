@@ -57,7 +57,9 @@ class ATesterReadsTheRunNothingResolvedTest extends AJourneyInARealBrowser {
         .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(THE_FAILED_RESOLUTIONS))
         .click();
 
-    assertThat(page().url()).contains("testRunId=" + THE_RESERVED_RUN);
+    theBrowserLandsOn(
+        theScreenWith("/ui/audit", "testRunId", THE_RESERVED_RUN),
+        "the link to the failed resolutions opens the trail of the reserved namespace");
     PlaywrightAssertions.assertThat(theHeadingOfTheReservedPanel()).isVisible();
     assertThat(page().innerText("body"))
         .as(
@@ -113,7 +115,9 @@ class ATesterReadsTheRunNothingResolvedTest extends AJourneyInARealBrowser {
             new Page.GetByRoleOptions().setName("Why each of these requests was assigned here"))
         .click();
 
-    assertThat(page().url()).contains("/ui/correlation").contains("testRunId=" + THE_RESERVED_RUN);
+    theBrowserLandsOn(
+        theScreenWith("/ui/correlation", "testRunId", THE_RESERVED_RUN),
+        "the trail of the reserved namespace hands a tester on to the screen explaining it");
     PlaywrightAssertions.assertThat(theHeadingOfTheReservedPanel()).isVisible();
     assertThat(page().innerText("body")).contains(A_HEADER_THAT_NAMED_NOTHING);
 
@@ -124,13 +128,17 @@ class ATesterReadsTheRunNothingResolvedTest extends AJourneyInARealBrowser {
                 .setName("The whole trail of this namespace, requests and answers"))
         .click();
 
-    assertThat(page().url()).contains("/ui/audit").contains("testRunId=" + THE_RESERVED_RUN);
+    theBrowserLandsOn(
+        theScreenWith("/ui/audit", "testRunId", THE_RESERVED_RUN),
+        "the screen explaining the reserved namespace hands a tester back to its trail");
 
     page()
         .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Scenarios").setExact(true))
         .click();
 
-    assertThat(page().url()).contains("testRunId=" + THE_RESERVED_RUN);
+    theBrowserLandsOn(
+        theScreenWith("/ui/scenarios", "testRunId", THE_RESERVED_RUN),
+        "the rail carries the reserved namespace to the screen that refuses it");
     PlaywrightAssertions.assertThat(page().locator("div.refusal")).isVisible();
     assertThat(page().innerText("div.refusal"))
         .as(
