@@ -501,8 +501,11 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void banking_scenarios_reject_acquiring_codes_and_processing_but_preserve_acquiring() {
-    for (var operation : AutraPixBanking.operations()) {
+  void charge_scenarios_reject_acquiring_codes_and_processing_but_preserve_acquiring() {
+    for (var operation :
+        AutraPixBanking.operations().stream()
+            .filter(declared -> !declared.name().equals("POST " + AutraPixBanking.REVERSALS_PATH))
+            .toList()) {
       var rule =
           new NewScenarioRule(
               AutraIdentity.AUTRA,

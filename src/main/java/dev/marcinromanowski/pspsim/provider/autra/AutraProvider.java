@@ -689,7 +689,7 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public Optional<AccountBalance> accountBalance(TestRunId testRunId, String accountId) {
-    return pixBanking.balance(testRunId, accountId);
+    return pixBanking.balance(testRunId, accountId, clock.now(testRunId));
   }
 
   @Override

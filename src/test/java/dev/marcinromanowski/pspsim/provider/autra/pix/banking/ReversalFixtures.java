@@ -25,6 +25,27 @@ final class ReversalFixtures {
         null);
   }
 
+  static PixReversal released(PixReversal landed) {
+    return new PixReversal(
+        landed.run(),
+        landed.address(),
+        landed.original(),
+        landed.originalBusinessKey(),
+        landed.originalEndToEnd(),
+        landed.businessKey(),
+        landed.amount(),
+        landed.reason(),
+        landed.description(),
+        landed.createdAt(),
+        landed.landsAt(),
+        landed.landsAs(),
+        landed.lastError(),
+        true,
+        landed.fingerprint(),
+        landed.originalResponse(),
+        landed.origin());
+  }
+
   static PixReversal reversal(
       String id,
       String amount,
@@ -48,6 +69,7 @@ final class ReversalFixtures {
         landsAt,
         landsAs,
         lastError,
+        false,
         "fp",
         "{\"stored\":true}",
         ObjectOrigin.PROVIDER_API);

@@ -1,0 +1,1101 @@
+package dev.marcinromanowski.pspsim.provider.autra;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import dev.marcinromanowski.pspsim.PostgresBackedTest;
+import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
+import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.clock.FixedTimes;
+import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
+import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.webhook.DeliveryState;
+import dev.marcinromanowski.pspsim.kernel.webhook.LocalMerchantServer;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.client.RestClient;
+
+class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
+  private static final TestRunId RUN = TestRunId.of("autra-reversal-scenario-it");
+  private static final TestRunId OTHER = TestRunId.of("autra-reversal-scenario-other-it");
+  private static final Instant NOW = Instant.parse("2026-12-04T10:00:00Z");
+  private static final Instant LANDED = NOW.plusSeconds(30);
+  private static final String BANK = "550e8400-e29b-41d4-a716-446655440000";
+  private static final String OTHER_BANK = "550e8400-e29b-41d4-a716-446655440001";
+  private static final String CHARGES = "/v1/banking/pix/charges/immediate";
+  private static final String REVERSALS = "/v1/banking/pix/reversals";
+  private static final String REVERSE = "POST " + REVERSALS;
+  private static final String SUBSCRIPTION = "/v1/banking/webhooks/pix-payments";
+  private static final String EVENTS = "autra_banking_pix_reversal_event";
+  private static final String DOCUMENT = "12345678000190";
+  @LocalServerPort private int port;
+  @Autowired private JdbcClient jdbc;
+  @Autowired private AutraProvider provider;
+  @Autowired private FixedTimes clock;
+  @Autowired private WebhookDispatcher dispatcher;
+  private RestClient http;
+  private final Map<TestRunId, String> bearers = new HashMap<>();
+  private final Map<TestRunId, String> pixKeys = new HashMap<>();
+  private int charges;
+
+  @BeforeEach
+  void setup() {
+    http = RestClient.create("http://localhost:" + port);
+    configure(RUN, "owner", BANK);
+  }
+
+  @AfterEach
+  void resetRuns() {
+    reset(RUN);
+    reset(OTHER);
+  }
+
+  @Test
+  void a_settling_scenario_holds_the_reversal_accepted_and_delivers_its_event_when_it_completes() {
+    Paid paid = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url());
+      String rule = written(RUN, settling(null));
+
+      ResponseEntity<String> answer = reverse(RUN, byKey(paid.txId(), "5", "settles"));
+
+      var accepted = object(answer);
+      String id = accepted.text("id").orElseThrow();
+      assertThat(accepted.text("status")).contains("ACCEPTED");
+      assertBalance(RUN, "15");
+      assertThat(endpoint.received()).isEmpty();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN))
+          .singleElement()
+          .satisfies(
+              delivery -> {
+                assertThat(delivery.state()).isEqualTo(DeliveryState.PENDING);
+                assertThat(delivery.attemptsMade()).isZero();
+                assertThat(delivery.nextAttemptAt()).isEqualTo(LANDED);
+              });
+      assertThat(AutraJsonReader.objectIn(storedEvent(RUN)).orElseThrow().text("occurredAt"))
+          .contains(LANDED.toString());
+
+      pinned(RUN, LANDED.minusMillis(1));
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody()).isEqualTo(answer.getBody());
+      assertThat(ids(list(RUN, "&status=ACCEPTED"))).containsExactly(id);
+      assertThat(ids(list(RUN, "&status=COMPLETED"))).isEmpty();
+      assertThat(provider.state(RUN, paid.address()).orElseThrow().ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE);
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isZero();
+      assertRefused(
+          send(RUN, reversalAddress(id)),
+          "This Pix Banking reversal has not completed yet, so its pix_reversal.completed cannot be"
+              + " delivered.");
+      assertThat(reverse(RUN, byKey(paid.txId(), "15.01", "over")).getBody())
+          .contains("INVALID_AMOUNT");
+
+      pinned(RUN, LANDED);
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody())
+          .isEqualTo(
+              String.valueOf(answer.getBody())
+                  .replace("\"ACCEPTED\"", "\"COMPLETED\"")
+                  .replace("}", ",\"completedAt\":\"" + LANDED + "\"}"));
+      assertThat(ids(list(RUN, "&status=COMPLETED"))).containsExactly(id);
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isEqualTo(1);
+      assertThat(endpoint.received())
+          .singleElement()
+          .satisfies(sent -> assertThat(sent.body()).isEqualTo(storedEvent(RUN)));
+      assertThat(send(RUN, reversalAddress(id)).getStatusCode().value()).isEqualTo(201);
+      assertThat(endpoint.received()).hasSize(2);
+      assertBalance(RUN, "15");
+      var charge = provider.state(RUN, paid.address()).orElseThrow();
+      assertThat(charge.normalizedStatus()).isEqualTo(NormalizedStatus.PARTIALLY_REFUNDED);
+      assertThat(charge.ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE, OperationKind.REFUND);
+      assertThat(provider.state(RUN, reversalAddress(id)).orElseThrow().nativeStatus())
+          .isEqualTo("COMPLETED");
+      assertThat(audited(RUN, rule))
+          .filteredOn(record -> "OUTBOUND_RESPONSE".equals(record.get("direction")))
+          .singleElement()
+          .satisfies(
+              record -> {
+                assertThat(record).containsEntry("path", REVERSALS);
+                assertThat(record).containsEntry("status", 200);
+                assertThat(record).containsEntry("scenarioId", rule);
+              });
+    }
+  }
+
+  @Test
+  void
+      a_full_refund_settling_failed_holds_then_returns_the_amount_and_a_second_full_refund_succeeds() {
+    Paid paid = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url());
+      String rule = written(RUN, settling("AM04"));
+
+      ResponseEntity<String> answer = reverse(RUN, byKey(paid.txId(), "20", "fails"));
+
+      String id = object(answer).text("id").orElseThrow();
+      assertThat(object(answer).text("status")).contains("ACCEPTED");
+      assertBalance(RUN, "0");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
+      pinned(RUN, LANDED.minusMillis(1));
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody()).isEqualTo(answer.getBody());
+      assertBalance(RUN, "0");
+      assertThat(reverse(RUN, byKey(paid.txId(), "0.01", "early")).getBody())
+          .contains("INVALID_AMOUNT");
+
+      pinned(RUN, LANDED);
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody())
+          .isEqualTo(
+              String.valueOf(answer.getBody())
+                  .replace("\"ACCEPTED\"", "\"FAILED\"")
+                  .replace(",\"createdAt\"", ",\"lastError\":\"AM04\",\"createdAt\"")
+                  .replace("}", ",\"failedAt\":\"" + LANDED + "\"}"));
+      assertThat(ids(list(RUN, "&status=FAILED"))).containsExactly(id);
+      assertThat(ids(list(RUN, "&status=ACCEPTED"))).isEmpty();
+      assertBalance(RUN, "20");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
+      var charge = provider.state(RUN, paid.address()).orElseThrow();
+      assertThat(charge.normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
+      assertThat(charge.ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE);
+      var state = provider.state(RUN, reversalAddress(id)).orElseThrow();
+      assertThat(state.nativeStatus()).isEqualTo("FAILED");
+      assertThat(state.normalizedStatus()).isEqualTo(NormalizedStatus.FAILED);
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isZero();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
+      assertThat(endpoint.received()).isEmpty();
+      assertRefused(
+          send(RUN, reversalAddress(id)),
+          "This Pix Banking reversal has no completed event to deliver.");
+
+      forget(RUN, rule);
+      var again = object(reverse(RUN, byKey(paid.txId(), "20", "again")));
+      assertThat(again.text("status")).contains("ACCEPTED");
+      assertBalance(RUN, "0");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("0");
+      assertThatThrownBy(
+              () ->
+                  jdbc.sql(
+                          "update autra_banking_balance set balance = balance - 0.01 where test_run_id = ?")
+                      .param(RUN.value())
+                      .update())
+          .isInstanceOf(DataIntegrityViolationException.class);
+      assertThat(object(get(RUN, REVERSALS + "/" + again.text("id").orElseThrow())).text("status"))
+          .contains("COMPLETED");
+      assertThat(provider.state(RUN, paid.address()).orElseThrow().normalizedStatus())
+          .isEqualTo(NormalizedStatus.REFUNDED);
+      assertThat(endpoint.received()).hasSize(1);
+    }
+  }
+
+  @Test
+  void a_terminal_failure_accepts_the_reversal_reads_it_rejected_and_leaves_the_balance_whole() {
+    Paid paid = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url());
+      written(RUN, action("TERMINAL_FAILURE", "BACEN_UNAVAILABLE", null));
+
+      ResponseEntity<String> answer =
+          reverse(RUN, byKey(paid.txId(), "5", "rejected").replace("}", ",\"description\":\"d\"}"));
+
+      String id = object(answer).text("id").orElseThrow();
+      assertThat(object(answer).text("status")).contains("ACCEPTED");
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody())
+          .isEqualTo(
+              String.valueOf(answer.getBody())
+                  .replace("\"ACCEPTED\"", "\"REJECTED\"")
+                  .replace(",\"createdAt\"", ",\"lastError\":\"BACEN_UNAVAILABLE\",\"createdAt\"")
+                  .replace("}", ",\"failedAt\":\"" + NOW + "\"}"));
+      assertThat(ids(list(RUN, "&status=REJECTED"))).containsExactly(id);
+      assertThat(ids(list(RUN, "&status=FAILED"))).isEmpty();
+      assertBalance(RUN, "20");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
+      assertThat(
+              reverse(
+                      RUN,
+                      byKey(paid.txId(), "5", "rejected").replace("}", ",\"description\":\"d\"}"))
+                  .getBody())
+          .isEqualTo(answer.getBody());
+      assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+      assertBalance(RUN, "20");
+      assertRefused(
+          send(RUN, reversalAddress(id)),
+          "This Pix Banking reversal has no completed event to deliver.");
+      assertThat(endpoint.received()).isEmpty();
+    }
+  }
+
+  @Test
+  void the_balance_check_admits_what_a_failure_returned_and_refuses_it_before_the_failure_lands() {
+    Paid paid = paid(RUN, "20");
+    String rule = written(RUN, settling("AM04"));
+    object(reverse(RUN, byKey(paid.txId(), "15", "fails")));
+    assertBalance(RUN, "5");
+    jdbc.sql("update autra_banking_balance set balance = 16 where test_run_id = ?")
+        .param(RUN.value())
+        .update();
+    forget(RUN, rule);
+
+    assertThat(reverse(RUN, byKey(paid.txId(), "5", "early")).getBody())
+        .contains("INSUFFICIENT_BALANCE");
+    assertBalance(RUN, "1");
+
+    pinned(RUN, LANDED);
+    assertBalance(RUN, "16");
+    object(reverse(RUN, byKey(paid.txId(), "16", "returned")));
+    assertBalance(RUN, "0");
+    assertThat(reverse(RUN, byKey(paid.txId(), "0.01", "more")).getBody())
+        .contains("INSUFFICIENT_BALANCE");
+    assertThat(storedBalance(RUN)).isEqualByComparingTo("0");
+  }
+
+  @Test
+  void transport_faults_keep_or_skip_the_reversal_exactly_like_the_charge_post() {
+    Paid paid = paid(RUN, "20");
+    String lost =
+        written(
+            RUN,
+            Map.<String, Object>of(
+                "type", "TRANSPORT_FAULT", "fault", "SERVER_ERROR", "httpStatus", 502));
+    String body = byKey(paid.txId(), "5", "lost");
+    assertThat(reverse(RUN, body).getStatusCode().value()).isEqualTo(502);
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+    assertBalance(RUN, "15");
+    assertThat(
+            jdbc.sql(
+                    "select fault_kind from autra_keyed_exchange where test_run_id = ? and key_value = 'lost'")
+                .param(RUN.value())
+                .query(String.class)
+                .single())
+        .isEqualTo("SERVER_ERROR");
+    forget(RUN, lost);
+    var recovered = object(reverse(RUN, body));
+    assertThat(recovered.text("status")).contains("ACCEPTED");
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+
+    written(
+        RUN,
+        Map.<String, Object>of(
+            "type",
+            "TRANSPORT_FAULT_INSTEAD_OF_OPERATION",
+            "fault",
+            "SERVER_ERROR",
+            "httpStatus",
+            503));
+    assertThat(reverse(RUN, byKey(paid.txId(), "5", "instead")).getStatusCode().value())
+        .isEqualTo(503);
+    assertThat(reverse(RUN, byKey(paid.txId(), "1", "")).getStatusCode().value()).isEqualTo(503);
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+    assertThat(
+            jdbc.sql(
+                    "select count(*) from autra_keyed_exchange where test_run_id = ? and key_value = 'instead'")
+                .param(RUN.value())
+                .query(Integer.class)
+                .single())
+        .isZero();
+    assertBalance(RUN, "15");
+  }
+
+  @Test
+  void a_story_retries_a_reversal_answered_before_the_operation_and_then_lets_it_through() {
+    Paid paid = paid(RUN, "20");
+    Map<String, Object> instead = new LinkedHashMap<>();
+    instead.put("testRunId", RUN.value());
+    instead.put("priority", 10);
+    instead.put("story", "reversal-retry");
+    instead.put("whenState", "Started");
+    instead.put("thenState", "retried");
+    instead.put("match", Map.of("operation", REVERSE));
+    instead.put(
+        "action",
+        Map.of(
+            "type",
+            "TRANSPORT_FAULT_INSTEAD_OF_OPERATION",
+            "fault",
+            "SERVER_ERROR",
+            "httpStatus",
+            503));
+    assertThat(scenario(instead).getStatusCode().value()).isEqualTo(201);
+    Map<String, Object> through = new LinkedHashMap<>(instead);
+    through.put("whenState", "retried");
+    through.remove("thenState");
+    through.put("action", Map.of("type", "FIXED_SUCCESS"));
+    assertThat(scenario(through).getStatusCode().value()).isEqualTo(201);
+
+    String body = byKey(paid.txId(), "5", "story");
+    assertThat(reverse(RUN, body).getStatusCode().value()).isEqualTo(503);
+    assertBalance(RUN, "20");
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
+    ResponseEntity<String> created = reverse(RUN, body);
+    assertThat(object(created).text("businessKey")).contains("story");
+    assertBalance(RUN, "15");
+    assertThat(reverse(RUN, byKey(paid.txId(), "5", "another")).getStatusCode().value())
+        .isEqualTo(503);
+    assertThat(reverse(RUN, body).getBody()).isEqualTo(created.getBody());
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+    assertBalance(RUN, "15");
+  }
+
+  @Test
+  void
+      every_other_operation_still_refuses_a_settling_rule_and_the_reversal_refuses_a_lowercase_code() {
+    for (String operation : provider.vocabulary().operationNames()) {
+      Map<String, Object> rule = new LinkedHashMap<>();
+      rule.put("testRunId", RUN.value());
+      rule.put("match", Map.of("operation", operation));
+      rule.put("action", Map.of("type", "PROCESSING_THEN_TERMINAL", "settlesAfterMs", 1000));
+      ResponseEntity<String> answer = scenario(rule);
+      if (operation.equals(REVERSE)) {
+        assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(201);
+      } else {
+        assertThat(answer.getStatusCode().value()).as(operation).isEqualTo(422);
+        assertThat(answer.getBody()).contains("match.operation", REVERSE);
+      }
+    }
+    Map<String, Object> lowercase = new LinkedHashMap<>();
+    lowercase.put("testRunId", RUN.value());
+    lowercase.put("match", Map.of("operation", REVERSE));
+    lowercase.put("action", Map.of("type", "TERMINAL_FAILURE", "providerCode", "am04"));
+    assertThat(scenario(lowercase).getStatusCode().value()).isEqualTo(422);
+    Map<String, Object> onTheCharge = new LinkedHashMap<>(lowercase);
+    onTheCharge.put("match", Map.of("operation", "POST " + CHARGES));
+    onTheCharge.put("action", Map.of("type", "TERMINAL_FAILURE", "providerCode", "AM04"));
+    assertThat(scenario(onTheCharge).getStatusCode().value()).isEqualTo(422);
+  }
+
+  @Test
+  void a_rule_of_one_run_settles_only_that_runs_reversals_and_reset_removes_them() {
+    configure(OTHER, "owner", BANK);
+    Paid mine = paid(RUN, "20");
+    Paid theirs = paid(OTHER, "20");
+    written(RUN, action("TERMINAL_FAILURE", "AM04", null));
+
+    String rejected = object(reverse(RUN, byKey(mine.txId(), "5", "k"))).text("id").orElseThrow();
+    String completed =
+        object(reverse(OTHER, byKey(theirs.txId(), "5", "k"))).text("id").orElseThrow();
+
+    assertThat(object(get(RUN, REVERSALS + "/" + rejected)).text("status")).contains("REJECTED");
+    assertThat(object(get(OTHER, REVERSALS + "/" + completed)).text("status"))
+        .contains("COMPLETED");
+    assertBalance(RUN, "20");
+    assertBalance(OTHER, "15");
+    reset(RUN);
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
+    assertThat(count(OTHER, "autra_banking_pix_reversal")).isEqualTo(1);
+    assertBalance(OTHER, "15");
+  }
+
+  @Test
+  void a_rule_narrowed_to_one_account_settles_only_that_accounts_reversals() {
+    configureTwo();
+    Paid owner = paid(RUN, "20");
+    String otherBearer = token(RUN, "other");
+    String otherKey = pixKeyOf(RUN, OTHER_BANK, otherBearer);
+    Paid other = paid(RUN, "other", OTHER_BANK, otherBearer, otherKey, "20");
+    written(RUN, action("TERMINAL_FAILURE", "AM04", null), "other");
+
+    String untouched =
+        object(reverse(RUN, byKey(owner.txId(), "5", "first"))).text("id").orElseThrow();
+    String theirs =
+        object(
+                as(
+                    HttpMethod.POST,
+                    REVERSALS,
+                    RUN,
+                    otherBearer,
+                    byKey(OTHER_BANK, other.txId(), "5", "theirs")))
+            .text("id")
+            .orElseThrow();
+    written(RUN, action("TERMINAL_FAILURE", "AM04", null), "owner");
+    String settled =
+        object(reverse(RUN, byKey(owner.txId(), "5", "second"))).text("id").orElseThrow();
+
+    assertThat(object(get(RUN, REVERSALS + "/" + untouched)).text("status")).contains("COMPLETED");
+    assertThat(object(get(RUN, REVERSALS + "/" + settled)).text("status")).contains("REJECTED");
+    var rejected = object(as(HttpMethod.GET, REVERSALS + "/" + theirs, RUN, otherBearer, ""));
+    assertThat(rejected.text("status")).contains("REJECTED");
+    assertThat(rejected.text("lastError")).contains("AM04");
+    assertBalance(RUN, "15");
+    assertBalance(RUN, "other", "20");
+  }
+
+  @Test
+  void
+      a_reversal_failure_needs_a_rule_naming_the_reversal_and_an_operation_less_code_stays_acquiring() {
+    configureWithAnAcquiringIdentity();
+    Paid paid = paid(RUN, "20");
+
+    ResponseEntity<String> misspelled = scenario(operationLess("INSUFICIENT_FUNDS"));
+    assertThat(misspelled.getStatusCode().value()).as(misspelled.getBody()).isEqualTo(422);
+    assertThat(misspelled.getBody()).contains("action.providerCode");
+
+    ResponseEntity<String> anywhere = scenario(operationLess("AUTHORIZER_REJECTED"));
+    assertThat(anywhere.getStatusCode().value()).as(anywhere.getBody()).isEqualTo(201);
+    String completed =
+        object(reverse(RUN, byKey(paid.txId(), "5", "anywhere"))).text("id").orElseThrow();
+    assertThat(object(get(RUN, REVERSALS + "/" + completed)).text("status")).contains("COMPLETED");
+    assertBalance(RUN, "15");
+    ResponseEntity<String> declined =
+        request(
+            HttpMethod.POST,
+            "/v1/acquiring/payments/initialize",
+            RUN,
+            "{\"documentId\":\"" + DOCUMENT + "\"}");
+    assertThat(declined.getStatusCode().is2xxSuccessful()).as(declined.getBody()).isFalse();
+    assertThat(declined.getBody()).contains("\"code\":\"AUTHORIZER_REJECTED\"");
+    forget(
+        RUN,
+        AutraJsonReader.objectIn(String.valueOf(anywhere.getBody()))
+            .orElseThrow()
+            .text("scenarioId")
+            .orElseThrow());
+
+    written(RUN, action("TERMINAL_FAILURE", "AM04", null));
+    var rejected =
+        object(
+            get(
+                RUN,
+                REVERSALS
+                    + "/"
+                    + object(reverse(RUN, byKey(paid.txId(), "5", "named")))
+                        .text("id")
+                        .orElseThrow()));
+    assertThat(rejected.text("status")).contains("REJECTED");
+    assertThat(rejected.text("lastError")).contains("AM04");
+    assertBalance(RUN, "15");
+
+    Map<String, Object> acquiringOnTheReversal = new LinkedHashMap<>();
+    acquiringOnTheReversal.put("testRunId", RUN.value());
+    acquiringOnTheReversal.put("match", Map.of("operation", REVERSE));
+    acquiringOnTheReversal.put(
+        "action", Map.of("type", "TERMINAL_FAILURE", "providerCode", "AUTHORIZER_REJECTED"));
+    ResponseEntity<String> refused = scenario(acquiringOnTheReversal);
+    assertThat(refused.getStatusCode().value()).as(refused.getBody()).isEqualTo(422);
+    assertThat(refused.getBody())
+        .contains("action.providerCode", "answers no failure code AUTHORIZER_REJECTED");
+  }
+
+  @Test
+  void a_clock_pinned_back_never_returns_money_a_later_reversal_relied_on() {
+    Paid paid = paid(RUN, "20");
+    String rule = written(RUN, settling("AM04"));
+    String failing =
+        object(reverse(RUN, byKey(paid.txId(), "20", "fails"))).text("id").orElseThrow();
+    forget(RUN, rule);
+    repinned(RUN, LANDED);
+    String relied =
+        object(reverse(RUN, byKey(paid.txId(), "20", "relied"))).text("id").orElseThrow();
+    assertThat(object(get(RUN, REVERSALS + "/" + relied)).text("status")).contains("COMPLETED");
+    assertThat(storedBalance(RUN)).isEqualByComparingTo("0");
+
+    repinned(RUN, LANDED.minusSeconds(20));
+
+    assertThat(object(get(RUN, REVERSALS + "/" + failing)).text("status")).contains("ACCEPTED");
+    assertBalance(RUN, "0");
+    assertThat(storedBalance(RUN)).isEqualByComparingTo("0");
+    assertThat(reverse(RUN, byKey(paid.txId(), "0.01", "beyond")).getBody())
+        .contains("INVALID_AMOUNT");
+    assertThat(releasedAt(failing)).isEqualTo(LANDED);
+    assertThat(released(relied)).isFalse();
+    assertThat(
+            jdbc.sql(
+                    "select coalesce(sum(amount), 0) from autra_banking_pix_reversal where test_run_id = ? and (lands_as = 'COMPLETED' or released_at is null)")
+                .param(RUN.value())
+                .query(BigDecimal.class)
+                .single())
+        .isEqualByComparingTo("20");
+    assertThatThrownBy(
+            () ->
+                jdbc.sql(
+                        "update autra_banking_pix_reversal set released_at = lands_at where test_run_id = ? and id = ?")
+                    .params(RUN.value(), relied)
+                    .update())
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () ->
+                jdbc.sql(
+                        "update autra_banking_pix_reversal set released_at = lands_at - interval '1 microsecond' where test_run_id = ? and id = ?")
+                    .params(RUN.value(), failing)
+                    .update())
+        .isInstanceOf(DataIntegrityViolationException.class);
+  }
+
+  @Test
+  void a_refused_reversal_post_still_releases_a_landed_failure_for_good() {
+    Paid paid = paid(RUN, "20");
+    String rule = written(RUN, settling("AM04"));
+    String failing =
+        object(reverse(RUN, byKey(paid.txId(), "20", "fails"))).text("id").orElseThrow();
+    forget(RUN, rule);
+    repinned(RUN, LANDED);
+
+    ResponseEntity<String> missing =
+        reverse(RUN, byKey("UNKNOWNUNKNOWNUNKNOWNUNKNO", "1", "missing"));
+
+    assertThat(missing.getStatusCode().value()).as(missing.getBody()).isEqualTo(404);
+    assertThat(missing.getBody()).contains("ORIGINAL_NOT_FOUND");
+    repinned(RUN, LANDED.minusSeconds(20));
+    assertThat(object(get(RUN, REVERSALS + "/" + failing)).text("status")).contains("ACCEPTED");
+    assertBalance(RUN, "20");
+    assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
+    assertThat(releasedAt(failing)).isEqualTo(LANDED);
+  }
+
+  @Test
+  void a_release_is_set_once_from_null_and_never_reset_or_moved() {
+    Paid paid = paid(RUN, "20");
+    String rule = written(RUN, settling("AM04"));
+    String failing =
+        object(reverse(RUN, byKey(paid.txId(), "20", "fails"))).text("id").orElseThrow();
+    forget(RUN, rule);
+    assertThat(released(failing)).isFalse();
+
+    assertThat(
+            jdbc.sql(
+                    "update autra_banking_pix_reversal set released_at = lands_at where test_run_id = ? and id = ?")
+                .params(RUN.value(), failing)
+                .update())
+        .isEqualTo(1);
+    assertThat(releasedAt(failing)).isEqualTo(LANDED);
+    assertThatThrownBy(
+            () ->
+                jdbc.sql(
+                        "update autra_banking_pix_reversal set released_at = null where test_run_id = ? and id = ?")
+                    .params(RUN.value(), failing)
+                    .update())
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThatThrownBy(
+            () ->
+                jdbc.sql(
+                        "update autra_banking_pix_reversal set released_at = released_at + interval '1 second' where test_run_id = ? and id = ?")
+                    .params(RUN.value(), failing)
+                    .update())
+        .isInstanceOf(DataIntegrityViolationException.class);
+    assertThat(
+            jdbc.sql(
+                    "update autra_banking_pix_reversal set description = 'kept' where test_run_id = ? and id = ?")
+                .params(RUN.value(), failing)
+                .update())
+        .isEqualTo(1);
+    assertThat(releasedAt(failing)).isEqualTo(LANDED);
+  }
+
+  @Test
+  void a_released_failure_beside_a_pending_one_keeps_the_balance_and_the_sum_right_on_any_clock() {
+    Paid paid = paid(RUN, "20");
+    paid(RUN, "100");
+    String first = written(RUN, settling("AM04"));
+    String landsFirst =
+        object(reverse(RUN, byKey(paid.txId(), "8", "first"))).text("id").orElseThrow();
+    forget(RUN, first);
+    String second = written(RUN, action("PROCESSING_THEN_TERMINAL", "AM04", 60_000L));
+    String landsSecond =
+        object(reverse(RUN, byKey(paid.txId(), "5", "second"))).text("id").orElseThrow();
+    forget(RUN, second);
+
+    assertBalance(RUN, "107");
+    assertHeadroom(paid, "7");
+
+    repinned(RUN, LANDED);
+    assertBalance(RUN, "115");
+    assertHeadroom(paid, "15");
+    assertThat(released(landsFirst)).isTrue();
+    assertThat(released(landsSecond)).isFalse();
+
+    repinned(RUN, NOW.plusSeconds(10));
+    assertThat(object(get(RUN, REVERSALS + "/" + landsFirst)).text("status")).contains("ACCEPTED");
+    assertBalance(RUN, "115");
+    assertHeadroom(paid, "15");
+
+    repinned(RUN, NOW.plusSeconds(60));
+    assertBalance(RUN, "120");
+    assertHeadroom(paid, "20");
+    assertThat(released(landsSecond)).isTrue();
+
+    repinned(RUN, NOW.plusSeconds(10));
+    assertThat(object(get(RUN, REVERSALS + "/" + landsSecond)).text("status")).contains("ACCEPTED");
+    assertBalance(RUN, "120");
+    assertHeadroom(paid, "20");
+    String full = object(reverse(RUN, byKey(paid.txId(), "20", "full"))).text("id").orElseThrow();
+    assertThat(object(get(RUN, REVERSALS + "/" + full)).text("status")).contains("COMPLETED");
+    assertBalance(RUN, "100");
+    assertThat(storedBalance(RUN)).isEqualByComparingTo("100");
+    assertHeadroom(paid, "0");
+  }
+
+  private void assertHeadroom(Paid paid, String headroom) {
+    BigDecimal room = new BigDecimal(headroom);
+    if (room.signum() > 0) {
+      ResponseEntity<String> within = probed(paid, room.toPlainString());
+      assertThat(within.getStatusCode().value()).as(within.getBody()).isEqualTo(503);
+    }
+    ResponseEntity<String> beyond = probed(paid, room.add(new BigDecimal("0.01")).toPlainString());
+    assertThat(beyond.getStatusCode().value()).as(beyond.getBody()).isEqualTo(400);
+    assertThat(beyond.getBody()).contains("\"code\":\"INVALID_AMOUNT\"");
+  }
+
+  private ResponseEntity<String> probed(Paid paid, String amount) {
+    String probe =
+        written(
+            RUN,
+            Map.<String, Object>of(
+                "type",
+                "TRANSPORT_FAULT_INSTEAD_OF_OPERATION",
+                "fault",
+                "SERVER_ERROR",
+                "httpStatus",
+                503));
+    ResponseEntity<String> answer = reverse(RUN, byKey(paid.txId(), amount, ""));
+    forget(RUN, probe);
+    return answer;
+  }
+
+  private Instant releasedAt(String id) {
+    return jdbc.sql(
+            "select released_at from autra_banking_pix_reversal where test_run_id = ? and id = ?")
+        .params(RUN.value(), id)
+        .query(OffsetDateTime.class)
+        .single()
+        .toInstant();
+  }
+
+  private boolean released(String id) {
+    return jdbc.sql(
+            "select released_at is not null from autra_banking_pix_reversal where test_run_id = ? and id = ?")
+        .params(RUN.value(), id)
+        .query(Boolean.class)
+        .single();
+  }
+
+  private void repinned(TestRunId run, Instant now) {
+    http.put()
+        .uri("/__simulator/autra/config")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            Map.of(
+                "testRunId",
+                run.value(),
+                "clock",
+                Map.of("fixedNow", now.toString()),
+                "accounts",
+                List.of(account("owner", BANK))))
+        .retrieve()
+        .toBodilessEntity();
+    bearers.put(run, token(run, "owner"));
+  }
+
+  private static Map<String, Object> operationLess(String providerCode) {
+    Map<String, Object> rule = new LinkedHashMap<>();
+    rule.put("testRunId", RUN.value());
+    rule.put("priority", 10);
+    rule.put("match", Map.of("merchantId", "owner"));
+    rule.put("action", Map.of("type", "TERMINAL_FAILURE", "providerCode", providerCode));
+    return rule;
+  }
+
+  private List<Map<String, Object>> audited(TestRunId run, String scenarioId) {
+    return http.get()
+        .uri("/__simulator/autra/audit?testRunId=" + run.value() + "&scenarioId=" + scenarioId)
+        .retrieve()
+        .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
+  }
+
+  private record Paid(String txId, String address) {}
+
+  private Map<String, Object> settling(String providerCode) {
+    return action("PROCESSING_THEN_TERMINAL", providerCode, 30_000L);
+  }
+
+  private static Map<String, Object> action(String type, String providerCode, Long settlesAfterMs) {
+    Map<String, Object> action = new LinkedHashMap<>();
+    action.put("type", type);
+    if (providerCode != null) {
+      action.put("providerCode", providerCode);
+    }
+    if (settlesAfterMs != null) {
+      action.put("settlesAfterMs", settlesAfterMs);
+    }
+    return action;
+  }
+
+  private String written(TestRunId run, Map<String, Object> action) {
+    return written(run, action, "owner");
+  }
+
+  private String written(TestRunId run, Map<String, Object> action, String merchantId) {
+    Map<String, Object> rule = new LinkedHashMap<>();
+    rule.put("testRunId", run.value());
+    rule.put("priority", 10);
+    rule.put("match", Map.of("operation", REVERSE, "merchantId", merchantId));
+    rule.put("action", action);
+    ResponseEntity<String> answer = scenario(rule);
+    assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(201);
+    return AutraJsonReader.objectIn(String.valueOf(answer.getBody()))
+        .orElseThrow()
+        .text("scenarioId")
+        .orElseThrow();
+  }
+
+  private ResponseEntity<String> scenario(Map<String, Object> rule) {
+    return http.post()
+        .uri("/__simulator/autra/scenarios")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(rule)
+        .retrieve()
+        .onStatus(status -> true, (sent, received) -> {})
+        .toEntity(String.class);
+  }
+
+  private void forget(TestRunId run, String scenarioId) {
+    http.delete()
+        .uri("/__simulator/autra/scenarios/" + scenarioId + "?testRunId=" + run.value())
+        .retrieve()
+        .toBodilessEntity();
+  }
+
+  private void assertRefused(ResponseEntity<String> answer, String message) {
+    assertThat(answer.getStatusCode().is4xxClientError()).as(answer.getBody()).isTrue();
+    assertThat(answer.getBody()).contains(message);
+  }
+
+  private String storedEvent(TestRunId run) {
+    return jdbc.sql("select body from " + EVENTS + " where test_run_id = ?")
+        .param(run.value())
+        .query(String.class)
+        .single();
+  }
+
+  private void pinned(TestRunId run, Instant now) {
+    clock.pin(run, now);
+    bearers.put(run, token(run, "owner"));
+  }
+
+  private Paid paid(TestRunId run, String amount) {
+    return paid(run, "owner", BANK, bearers.get(run), pixKeys.get(run), amount);
+  }
+
+  private Paid paid(
+      TestRunId run, String owner, String bank, String bearer, String pixKey, String amount) {
+    charges++;
+    var created =
+        object(
+            as(
+                HttpMethod.POST,
+                CHARGES,
+                run,
+                bearer,
+                "{\"accountUuid\":\""
+                    + bank
+                    + "\",\"pixKey\":\""
+                    + pixKey
+                    + "\",\"amount\":"
+                    + amount
+                    + ",\"idempotencyKey\":\"ABCDEFGHIJKLMNOPQRSTUVWXY"
+                    + (char) ('A' + charges)
+                    + "\"}"));
+    String address = chargeAddress(owner, bank, created.text("id").orElseThrow());
+    assertThat(
+            provider.complete(
+                new HostedCompletionRequest(
+                    run, address, PayerOutcome.PAID, null, ObjectOrigin.CONTROL_API)))
+        .isInstanceOf(HostedCompletionOutcome.Completed.class);
+    return new Paid(created.text("txId").orElseThrow(), address);
+  }
+
+  private static String byKey(String txId, String amount, String key) {
+    return byKey(BANK, txId, amount, key);
+  }
+
+  private static String byKey(String bank, String txId, String amount, String key) {
+    return "{\"accountUuid\":\""
+        + bank
+        + "\",\"originalBusinessKey\":\""
+        + txId
+        + "\",\"amount\":"
+        + amount
+        + ",\"reason\":\"REFUND\""
+        + (key.isEmpty() ? "" : ",\"idempotencyKey\":\"" + key + "\"")
+        + "}";
+  }
+
+  private void subscribe(TestRunId run, String url) {
+    object(
+        request(
+            HttpMethod.PUT,
+            SUBSCRIPTION,
+            run,
+            "{\"url\":\""
+                + url
+                + "\",\"secret\":\""
+                + "s".repeat(32)
+                + "\",\"eventTypes\":[\"*\"]}"));
+  }
+
+  private ResponseEntity<String> send(TestRunId run, String address) {
+    return http.post()
+        .uri("/__simulator/autra/webhooks")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(Map.of("testRunId", run.value(), "providerObjectId", address, "operation", "SEND"))
+        .retrieve()
+        .onStatus(status -> true, (sent, received) -> {})
+        .toEntity(String.class);
+  }
+
+  private List<String> ids(ResponseEntity<String> listed) {
+    assertThat(listed.getStatusCode().value()).as(listed.getBody()).isEqualTo(200);
+    List<String> found = new ArrayList<>();
+    var items =
+        (AutraJson.JsonArray)
+            AutraJsonReader.objectIn(String.valueOf(listed.getBody()))
+                .orElseThrow()
+                .member("items");
+    for (AutraJson item : items.elements()) {
+      found.add(((AutraJson.JsonObject) item).text("id").orElseThrow());
+    }
+    return found;
+  }
+
+  private void assertBalance(TestRunId run, String expected) {
+    assertBalance(run, "owner", expected);
+  }
+
+  private void assertBalance(TestRunId run, String owner, String expected) {
+    var response =
+        AutraJsonReader.objectIn(
+                http.get()
+                    .uri(
+                        "/__simulator/autra/accounts/"
+                            + owner
+                            + "/balance?testRunId="
+                            + run.value())
+                    .retrieve()
+                    .body(String.class))
+            .orElseThrow();
+    assertThat(new BigDecimal(response.number("balance").orElseThrow()))
+        .isEqualByComparingTo(expected);
+  }
+
+  private BigDecimal storedBalance(TestRunId run) {
+    return jdbc.sql("select balance from autra_banking_balance where test_run_id = ?")
+        .param(run.value())
+        .query(BigDecimal.class)
+        .single();
+  }
+
+  private int count(TestRunId run, String table) {
+    return jdbc.sql("select count(*) from " + table + " where test_run_id = ?")
+        .param(run.value())
+        .query(Integer.class)
+        .single();
+  }
+
+  private static String chargeAddress(String owner, String bank, String id) {
+    return "pix-banking:charge:" + encoded(owner) + ":" + encoded(bank) + ":" + encoded(id);
+  }
+
+  private static String reversalAddress(String id) {
+    return "pix-banking:reversal:" + encoded("owner") + ":" + encoded(BANK) + ":" + encoded(id);
+  }
+
+  private static String encoded(String part) {
+    return Base64.getUrlEncoder()
+        .withoutPadding()
+        .encodeToString(part.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private ResponseEntity<String> reverse(TestRunId run, String body) {
+    return request(HttpMethod.POST, REVERSALS, run, body);
+  }
+
+  private ResponseEntity<String> get(TestRunId run, String path) {
+    return request(HttpMethod.GET, path, run, "");
+  }
+
+  private ResponseEntity<String> list(TestRunId run, String filters) {
+    return get(run, REVERSALS + "?accountUuid=" + BANK + filters);
+  }
+
+  private ResponseEntity<String> request(
+      HttpMethod method, String path, TestRunId run, String body) {
+    return as(method, path, run, bearers.get(run), body);
+  }
+
+  private ResponseEntity<String> as(
+      HttpMethod method, String path, TestRunId run, String bearer, String body) {
+    return http.method(method)
+        .uri(path)
+        .header(TestRunHeader.NAME, run.value())
+        .headers(headers -> headers.setBearerAuth(bearer))
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(body)
+        .retrieve()
+        .onStatus(status -> true, (sent, received) -> {})
+        .toEntity(String.class);
+  }
+
+  private static AutraJson.JsonObject object(ResponseEntity<String> response) {
+    assertThat(response.getStatusCode().value())
+        .as(String.valueOf(response.getBody()))
+        .isEqualTo(200);
+    return AutraJsonReader.objectIn(String.valueOf(response.getBody())).orElseThrow();
+  }
+
+  private void configureTwo() {
+    http.put()
+        .uri("/__simulator/autra/config")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            Map.of(
+                "testRunId",
+                RUN.value(),
+                "clock",
+                Map.of("fixedNow", NOW.toString()),
+                "accounts",
+                List.of(account("owner", BANK), account("other", OTHER_BANK))))
+        .retrieve()
+        .toBodilessEntity();
+    bearers.put(RUN, token(RUN, "owner"));
+    pixKeys.put(
+        RUN,
+        object(
+                request(
+                    HttpMethod.POST,
+                    "/v1/banking/accounts/" + BANK + "/pix-keys",
+                    RUN,
+                    "{\"type\":\"EVP\"}"))
+            .text("value")
+            .orElseThrow());
+  }
+
+  private String pixKeyOf(TestRunId run, String bank, String bearer) {
+    return object(
+            as(
+                HttpMethod.POST,
+                "/v1/banking/accounts/" + bank + "/pix-keys",
+                run,
+                bearer,
+                "{\"type\":\"EVP\"}"))
+        .text("value")
+        .orElseThrow();
+  }
+
+  private void configureWithAnAcquiringIdentity() {
+    Map<String, Object> account = new LinkedHashMap<>(account("owner", BANK));
+    @SuppressWarnings("unchecked")
+    Map<String, String> configuration =
+        new LinkedHashMap<>((Map<String, String>) account.get("configuration"));
+    configuration.put("documentId", DOCUMENT);
+    account.put("configuration", configuration);
+    http.put()
+        .uri("/__simulator/autra/config")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            Map.of(
+                "testRunId",
+                RUN.value(),
+                "clock",
+                Map.of("fixedNow", NOW.toString()),
+                "accounts",
+                List.of(account)))
+        .retrieve()
+        .toBodilessEntity();
+    bearers.put(RUN, token(RUN, "owner"));
+  }
+
+  private void configure(TestRunId run, String owner, String bank) {
+    http.put()
+        .uri("/__simulator/autra/config")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(
+            Map.of(
+                "testRunId",
+                run.value(),
+                "clock",
+                Map.of("fixedNow", NOW.toString()),
+                "accounts",
+                List.of(account(owner, bank))))
+        .retrieve()
+        .toBodilessEntity();
+    bearers.put(run, token(run, owner));
+    pixKeys.put(
+        run,
+        object(
+                request(
+                    HttpMethod.POST,
+                    "/v1/banking/accounts/" + bank + "/pix-keys",
+                    run,
+                    "{\"type\":\"EVP\"}"))
+            .text("value")
+            .orElseThrow());
+  }
+
+  private static Map<String, Object> account(String owner, String bank) {
+    return Map.of(
+        "accountId",
+        owner,
+        "configuration",
+        Map.of(
+            "clientId",
+            "reversal-scenario-" + owner,
+            "clientSecret",
+            "synthetic-reversal-scenario-secret",
+            "bankingAccountUuid",
+            bank,
+            "tenantId",
+            bank));
+  }
+
+  private String token(TestRunId run, String owner) {
+    return object(
+            http.post()
+                .uri("/v1/oauth/token?grant_type=client_credentials")
+                .header(TestRunHeader.NAME, run.value())
+                .header(
+                    "Authorization",
+                    AutraWire.basic(
+                        "reversal-scenario-" + owner, "synthetic-reversal-scenario-secret"))
+                .retrieve()
+                .toEntity(String.class))
+        .text("accessToken")
+        .orElseThrow();
+  }
+
+  private void reset(TestRunId run) {
+    http.post()
+        .uri("/__simulator/autra/reset")
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(Map.of("testRunId", run.value(), "scope", "TEST_RUN"))
+        .retrieve()
+        .toBodilessEntity();
+  }
+}

@@ -307,10 +307,11 @@ A rule has `priority`, `match` and `action`, and optionally `story`, `keyedOn`, 
 
 - A provider's vocabulary may declare the failure codes each operation answers; otherwise every operation answers every
   code the provider declares; `GET /operations` answers each operation's in `failsWith`. A vocabulary declaring
-  them for some operations declares them for every one. A rule naming `match.operation` and a
-  `providerCode` that operation does not answer is refused `422`, naming both. A rule naming no operation and a
-  `providerCode` matches only the operations that answer that code: elsewhere it is no match, the next rule or the
-  provider's default decides, and its story does not move.
+  them for some operations declares them for every one. A rule naming `match.operation` is judged by that
+  operation's codes alone, so it may name a code outside the provider-wide list; one that operation does not answer is
+  refused `422`, naming both. A rule naming no operation is judged by the provider-wide list, and its `providerCode`
+  matches only the operations that answer that code: elsewhere it is no match, the next rule or the provider's default
+  decides, and its story does not move.
 - A delivery rule narrows only on `merchantId`, `providerObjectId` and `eventType`, and takes no `story`.
   `match.eventType` is refused on a request rule.
 - `action.failuresBeforeSuccess` and `action.terminalStatus` are refused. A retry-then-success is a two-step story.

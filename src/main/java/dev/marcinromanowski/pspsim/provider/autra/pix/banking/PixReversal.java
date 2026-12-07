@@ -28,6 +28,7 @@ record PixReversal(
     Instant landsAt,
     PixReversalStatus landsAs,
     @Nullable String lastError,
+    boolean released,
     String fingerprint,
     String originalResponse,
     ObjectOrigin origin) {
@@ -52,6 +53,7 @@ record PixReversal(
         landsAt,
         landsAs,
         lastError,
+        released,
         fingerprint,
         response,
         origin);
@@ -63,6 +65,18 @@ record PixReversal(
 
   boolean completedBy(Instant now) {
     return statusAt(now) == PixReversalStatus.COMPLETED;
+  }
+
+  boolean debitsTheStoredBalance() {
+    return landsAs == PixReversalStatus.COMPLETED;
+  }
+
+  boolean holdsTheOriginalAt(Instant now) {
+    return !released && statusAt(now).holdsTheOriginal();
+  }
+
+  boolean heldFromTheBalanceAt(Instant now) {
+    return !debitsTheStoredBalance() && holdsTheOriginalAt(now);
   }
 
   AutraJson.JsonObject acceptedJson() {
@@ -87,9 +101,15 @@ record PixReversal(
     if (description != null) {
       fields.put("description", AutraJson.text(description));
     }
+    if (status.failed()) {
+      fields.put("lastError", AutraJson.text(String.valueOf(lastError)));
+    }
     fields.put("createdAt", AutraJson.text(createdAt.toString()));
     if (status == PixReversalStatus.COMPLETED) {
       fields.put("completedAt", AutraJson.text(landsAt.toString()));
+    }
+    if (status.failed()) {
+      fields.put("failedAt", AutraJson.text(landsAt.toString()));
     }
     return AutraJson.object(fields);
   }

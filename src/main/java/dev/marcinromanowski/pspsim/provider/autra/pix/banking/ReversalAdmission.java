@@ -31,7 +31,7 @@ final class ReversalAdmission {
 
   static BigDecimal heldAt(List<PixReversal> reversals, Instant now) {
     return reversals.stream()
-        .filter(reversal -> reversal.statusAt(now).holdsTheOriginal())
+        .filter(reversal -> reversal.holdsTheOriginalAt(now))
         .map(PixReversal::amount)
         .reduce(BigDecimal.ZERO, BigDecimal::add);
   }

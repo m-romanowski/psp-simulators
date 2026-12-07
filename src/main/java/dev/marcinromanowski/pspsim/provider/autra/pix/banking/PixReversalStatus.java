@@ -30,4 +30,8 @@ enum PixReversalStatus {
   boolean holdsTheOriginal() {
     return holdsTheOriginal;
   }
+
+  boolean failed() {
+    return normalized == NormalizedStatus.FAILED;
+  }
 }

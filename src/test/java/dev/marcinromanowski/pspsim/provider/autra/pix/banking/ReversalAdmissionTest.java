@@ -68,6 +68,24 @@ class ReversalAdmissionTest {
   }
 
   @Test
+  void a_released_failure_never_caps_the_remainder_even_when_the_clock_reads_it_accepted() {
+    var released =
+        List.of(
+            ReversalFixtures.released(
+                reversal(
+                    "e",
+                    "20",
+                    PixReversalReason.REFUND,
+                    null,
+                    NOW,
+                    NOW.plusSeconds(5),
+                    PixReversalStatus.FAILED,
+                    "AM04")));
+    assertThat(admitted("20", released, "100", NOW)).isEmpty();
+    assertThat(ReversalAdmission.heldAt(released, NOW)).isEqualByComparingTo("0");
+  }
+
+  @Test
   void the_balance_must_cover_the_whole_amount() {
     assertThat(admitted("10", List.of(), "10.00", NOW)).isEmpty();
     assertThat(admitted("10", List.of(), "9.99", NOW))

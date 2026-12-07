@@ -91,7 +91,7 @@ class CreatePixChargeTest {
           log,
           ids,
           "https://simulator.example",
-          new PixChargeScenarios(new ScenarioEngine(new InMemoryScenarioRules()), log));
+          new PixBankingScenarios(new ScenarioEngine(new InMemoryScenarioRules()), log));
 
   @Test
   void control_origination_without_banking_identity_is_refused() {

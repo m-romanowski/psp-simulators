@@ -20,6 +20,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.PlacedProviderObject;
+import dev.marcinromanowski.pspsim.kernel.spi.ProcessingStates;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
@@ -59,10 +60,11 @@ public final class AutraPixBanking {
           "A concurrent request waits for the account transaction, then receives the original answer or a payload conflict.");
 
   private final PixReceipts receipts;
+  private final PixBankingBalances balances;
   private final ReceivePixCharge receive;
   private final PixCharges charges;
   private final PixChargePage payerPage;
-  private final PixChargeScenarios scenarios;
+  private final PixBankingScenarios scenarios;
   private final CreatePixCharge createCharge;
   private final PixReversals reversals;
   private final CreatePixReversal createReversal;
@@ -94,12 +96,14 @@ public final class AutraPixBanking {
     this.receive = new ReceivePixCharge(receipts, queue, ids);
     this.charges = charges;
     this.payerPage = payerPage;
-    this.scenarios = new PixChargeScenarios(scenarios, log);
+    this.scenarios = new PixBankingScenarios(scenarios, log);
     this.createCharge = new CreatePixCharge(charges, keys, log, ids, publicBaseUrl, this.scenarios);
     this.reversals = reversals;
     this.reversalWebhooks = new PixReversalWebhooks(reversals, queue);
+    this.balances = new PixBankingBalances(receipts, reversals);
     this.createReversal =
-        new CreatePixReversal(reversals, charges, receipts, log, ids, reversalWebhooks);
+        new CreatePixReversal(
+            reversals, charges, receipts, balances, log, ids, reversalWebhooks, this.scenarios);
     this.subscriptions = subscriptions;
     this.putSubscription = new PutPixSubscription(subscriptions, secrets, ids);
     this.accounts = accounts;
@@ -300,8 +304,12 @@ public final class AutraPixBanking {
     return PixBankingDeclarations.OPERATIONS;
   }
 
-  public static FailureCodes scenarioFailureCodes() {
-    return PixBankingDeclarations.CODES;
+  public static FailureCodes scenarioFailureCodes(String operation, List<String> acquiring) {
+    return PixBankingDeclarations.codesOf(operation, acquiring);
+  }
+
+  public static ProcessingStates processingStates() {
+    return PixBankingDeclarations.PROCESSING;
   }
 
   public OriginationOutcome originate(OriginationRequest request, Instant now) {
@@ -453,7 +461,7 @@ public final class AutraPixBanking {
     return accounts.lock(run, owner).filter(locked -> locked.accountUuid().equals(account));
   }
 
-  public Optional<AccountBalance> balance(TestRunId run, String accountId) {
+  public Optional<AccountBalance> balance(TestRunId run, String accountId, Instant now) {
     return units.keepingOnly(
         result -> true,
         () ->
@@ -465,7 +473,7 @@ public final class AutraPixBanking {
                             accountId,
                             account.accountUuid(),
                             "BRL",
-                            receipts.balance(run, accountId, account.accountUuid()))));
+                            balances.at(run, accountId, account.accountUuid(), now))));
   }
 
   public String missingPayerPage() {

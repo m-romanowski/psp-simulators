@@ -8,6 +8,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.FailureCodes;
 import dev.marcinromanowski.pspsim.kernel.spi.MatchFact;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
+import dev.marcinromanowski.pspsim.kernel.spi.ProcessingStates;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
 import dev.marcinromanowski.pspsim.kernel.spi.ThePayerStep;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
@@ -18,17 +19,26 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 final class PixBankingDeclarations {
   static final String CREATE = "POST " + AutraPixBanking.IMMEDIATE_PATH;
   static final String PAY = "POST " + AutraPixBanking.PAYER_PATH;
   static final String GET = "GET " + AutraPixBanking.CHARGE_PATH;
+  static final String REVERSE = "POST " + AutraPixBanking.REVERSALS_PATH;
   private static final String FLOW =
       "The Pix Banking charge scoped by simulator account, banking account and idempotencyKey.";
+  private static final String REVERSAL_FLOW =
+      "The Pix Banking reversal scoped by simulator account, banking account and businessKey.";
   static final FailureCodes CODES =
       new FailureCodes(
           "(?!)",
           "Pix Banking charge scenarios offer fixed success and transport faults. Business refusals follow request validation.");
+  static final String REVERSAL_SHAPE = "[A-Z][A-Z0-9_]{0,63}";
+  static final String REVERSAL_CODES =
+      "an uppercase letter followed by at most 63 uppercase letters, digits or underscores that is not one of the codes the acquiring operations decline with, which the reversal lands FAILED or REJECTED with as lastError. Autra publishes lastError as free text with no list of values, so this shape is a simulator decision. A rule that fails a reversal names this operation, because a rule naming no operation is judged by the acquiring codes, which the reversal never answers";
+  static final ProcessingStates PROCESSING = ProcessingStates.onTheseOperations(REVERSE);
   static final List<ProviderOperation> OPERATIONS =
       List.of(
           new ProviderOperation(
@@ -53,6 +63,11 @@ final class PixBankingDeclarations {
                   MatchFact.AMOUNT,
                   MatchFact.CURRENCY),
               FLOW,
+              StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE),
+          new ProviderOperation(
+              REVERSE,
+              Set.of(MatchFact.MERCHANT_ID, MatchFact.AMOUNT, MatchFact.CURRENCY),
+              REVERSAL_FLOW,
               StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE));
   static final DeclaredOrigination ORIGINATION =
       new DeclaredOrigination(
@@ -88,6 +103,19 @@ final class PixBankingDeclarations {
                   "86400")));
 
   private PixBankingDeclarations() {}
+
+  static FailureCodes codesOf(String operation, List<String> acquiring) {
+    return REVERSE.equals(operation) ? reversalCodesBeside(acquiring) : CODES;
+  }
+
+  static FailureCodes reversalCodesBeside(List<String> acquiring) {
+    return new FailureCodes(
+        "(?!(?:"
+            + acquiring.stream().map(Pattern::quote).collect(Collectors.joining("|"))
+            + ")$)"
+            + REVERSAL_SHAPE,
+        REVERSAL_CODES);
+  }
 
   static AutraApiCall callOf(OriginationRequest request, PixBankingAccounts.Account account) {
     Map<String, AutraJson> body = new LinkedHashMap<>();

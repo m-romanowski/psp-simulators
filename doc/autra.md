@@ -196,7 +196,8 @@ session. The Pix Banking screen at `/ui/x/autra/pix-banking` creates charges and
 
 Scenarios support `POST /v1/banking/pix/charges/immediate` and `GET /v1/banking/pix/charges/{id}`. Both support fixed success and transport faults.
 Business failures follow validation, acquiring decline codes and processing scenarios are rejected on these operations. Matching uses the simulator
-account as `merchantId`, amount and BRL currency. GET also carries the canonical control `providerObjectId`.
+account as `merchantId`, amount and BRL currency. GET also carries the canonical control `providerObjectId`. Reversal scenarios are described in
+"Pix Banking Reversals".
 
 Validation and ownership precede the scenario decision. A payload conflict returns 409 before a scenario runs. An answer before the operation creates
 no charge or key claim. A fault after creation preserves the charge and the original response for replay. Keyed history retains the transport fault,
@@ -266,13 +267,16 @@ Rules, checked under the account lock in one transaction, in this order:
   Simulator decision.
 - The balance must cover the amount, otherwise `409 INSUFFICIENT_BALANCE`. Acceptance debits the balance. Simulator decision. The balance falls only through
   reversals, which never exceed their receipts, so this refusal is reachable only after the balance is changed outside the API.
+- The sum and the balance are judged at the run clock. A reversal that has landed `FAILED` or `REJECTED` no longer counts toward the sum and its
+  amount is available again.
 - `409 ORIGINAL_BUSINESS_KEY_MISSING` is not answered, because every receipt has a `txId`.
 
 Idempotency:
 
 - The key comes from the `Idempotency-Key` header or the `idempotencyKey` field. It must be non-blank, at most 255 characters and free of NUL,
   and both, when sent, must be equal, otherwise `400 INVALID_IDEMPOTENCY_KEY`. The key becomes `businessKey`.
-- Without a key, `businessKey` is a generated UUID v4. The creation is recorded as the first keyed exchange under that value, so a later request
+- Without a key, `businessKey` is a generated UUID v4 that no reversal of the Banking account holds, drawn under the account lock before the
+  scenario decision. The creation is recorded as the first keyed exchange under that value, so a later request
   sending it as the key replays or conflicts like any keyed request.
 - The key belongs to a run, simulator account, Banking account and the POST reversal operation, separate from charges. Equal validated data returns
   the original response bytes, different data returns `409 IDEMPOTENCY_CONFLICT`, and a request under the key waits for the account transaction.
@@ -282,8 +286,8 @@ Idempotency:
   `idempotencyKey` key name, whichever carriage sent it.
 
 Response, `BankingPixReversal` in this field order: `id`, `accountUuid`, `originalBusinessKey`, `businessKey`, `amount`, `currency` `BRL`, `reason`,
-`dockReasonCode`, `status`, `description` when sent, `createdAt`, and `completedAt` when `COMPLETED`. Timestamps use the run clock at microsecond
-precision.
+`dockReasonCode`, `status`, `description` when sent, `lastError` when `FAILED` or `REJECTED`, `createdAt`, `completedAt` when `COMPLETED`, and
+`failedAt` when `FAILED` or `REJECTED`. `completedAt` and `failedAt` are the landing moment. Timestamps use the run clock at microsecond precision.
 
 Settlement:
 
@@ -292,11 +296,44 @@ Settlement:
 - Each reversal stores the moment it lands and the status it lands as. By default it lands as `COMPLETED` at acceptance, so every later read answers
   `COMPLETED` with `completedAt` equal to `createdAt`. Status is derived from the run clock on each read, `ACCEPTED` before the landing moment and the
   landing status from then on. Reads write nothing. A replayed POST still answers the original `ACCEPTED` bytes. Simulator decisions.
+- The landing status is fixed at acceptance. Only a reversal that will land `COMPLETED` debits the stored balance. A reversal that will land
+  `FAILED` or `REJECTED` leaves the stored balance untouched and holds its amount back while it is `ACCEPTED`. Every balance read, the control
+  route, the Pix Banking screen and the `INSUFFICIENT_BALANCE` check, is the stored balance minus the amounts of reversals that will land `FAILED`
+  or `REJECTED`, are not released, and are still `ACCEPTED` by the run clock, so the amount returns when such a reversal lands and a read writes
+  nothing. The stored balance never falls below zero, and the database refuses it. Simulator decision.
+- Every reversal POST past request validation, the Banking account check and the replay or conflict check, whatever it then answers, a missing
+  original, a refusal by the rules and an answer before the operation included, first records under the account lock that every reversal landed
+  `FAILED` or `REJECTED` by the run clock is released. Once set, a release is never undone or moved, and the database refuses it. A released
+  reversal never again holds its amount from the balance or counts toward the sum, even when the clock is later pinned before its landing and its
+  status reads `ACCEPTED` again, so money a later reversal relied on never returns. Simulator decision.
+- The charge's ledger and kernel status count `COMPLETED` reversals only. A `FAILED` or `REJECTED` reversal leaves the charge as it was.
+
+Scenarios:
+
+- `POST /v1/banking/pix/reversals` is a scenario operation. Matching uses the simulator account as `merchantId`, the reversal amount and BRL
+  currency. FLOW stories use a stable fingerprint of the run, simulator account, Banking account and `businessKey`, a generated one included, apart
+  from the charge's stories. Validation, the original lookup, the rules and a payload conflict precede the scenario decision. A replay passes
+  through the decision, moves a story on as on the charge, and answers the original bytes. A keyless reversal gets a fresh `businessKey` on each
+  call, so a FLOW-keyed story never advances for a client that sends no key.
+- Fixed success, or no rule, lands `COMPLETED` at acceptance.
+- `PROCESSING_THEN_TERMINAL` accepts as usual, answers `ACCEPTED`, and lands after `settlesAfterMs`. Without `providerCode` it lands `COMPLETED`
+  and debits the stored balance at acceptance, holding nothing. With one it lands `FAILED` with `lastError` equal to the code and holds its amount
+  from the balance until it lands. This is the only Autra operation that admits this action, every other operation refuses it.
+- `TERMINAL_FAILURE` accepts, answers `ACCEPTED`, and lands `REJECTED` at acceptance with `lastError` equal to `providerCode`, so the stored
+  balance never changes. Read at a clock pinned before its acceptance it is `ACCEPTED` and holds its amount, until a reversal POST made at or after
+  its landing moment, the run clock reading no earlier than its acceptance, releases it.
+- `providerCode` must match `[A-Z][A-Z0-9_]{0,63}` and must not be an acquiring decline code. Autra documents `lastError` as free text and
+  publishes no list of values. Simulator decision.
+- A reversal failure needs a rule naming `match.operation` `POST /v1/banking/pix/reversals`. A rule naming no operation is judged by the
+  acquiring decline codes, which the reversal never answers, so such a rule leaves a reversal as it would be without it.
+- Transport faults behave as on the charge POST. An answer before the operation creates no reversal, debit, event or keyed exchange, though the POST may
+  still release landed failures. A fault after
+  the operation keeps the reversal, its debit and its event, and keyed history retains the fault.
 
 Webhook:
 
-- A reversal landing as `COMPLETED` stores one `pix_reversal.completed` event in the transaction that accepts it, with the reversal and the debit.
-  A `FAILED` or `REJECTED` reversal sends no event in this simulator. Simulator decision.
+- A reversal landing as `COMPLETED` stores one `pix_reversal.completed` event in the transaction that accepts it, with the reversal and the debit,
+  also when it lands later. A `FAILED` or `REJECTED` reversal stores and sends no event in this simulator. Simulator decision.
 - The Pix Banking guide supplied by Autra names this event and delivers it on the pix-payments webhook. The
   [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) page does not list it and says intermediate states, `ACCEPTED`
   included, send no webhook, consistent with an event sent only on completion.
@@ -309,8 +346,8 @@ Webhook:
   a later subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of `pix_payment.received`. A replayed POST
   queues nothing.
 - Explicit scheduling on the reversal's control address queues the stored event again as a new job, with the original `eventId` and bytes, to the
-  current matching subscription. Another event type, another `reuseEventId`, no matching subscription, or a request before the landing moment is
-  refused.
+  current matching subscription. Another event type, another `reuseEventId`, no matching subscription, a request before the landing moment, or a
+  reversal landing `FAILED` or `REJECTED` is refused.
 
 Reads:
 
@@ -915,7 +952,9 @@ normalization would still answer `READY_FOR_CAPTURE` off the reservation (simula
 Autra publishes `REFUND_PENDING` and `PARTIAL_REFUND_PENDING` on the void endpoint alone, as "aceito para análise" with
 the definitive result arriving later on the `acquiring.financial_cycle` webhook, correlated by `rrn`. It publishes that
 payload nowhere and never says which status a resolved reversal lands on, so no path of this simulator writes either
-status and a reversal here is answered as settled or refused (`AutraOperations.NO_PROCESSING_OUTCOME`).
+status and a void here is answered as settled or refused. A `PROCESSING_THEN_TERMINAL` rule naming any operation other
+than the Pix Banking reversal POST is refused on `match.operation` with the core's generic refusal, which names the
+reversal POST as the only operation that reports a processing state.
 
 A card payment of this simulator is stored at five of the seventeen: `ACCEPTED`, `CAPTURED`, `VOIDED`,
 `PARTIALLY_VOIDED`, `DECLINED`. The other twelve have no card flow here — `PENDING`, `AUTHORIZED`, `APPROVED`,
@@ -1668,8 +1707,9 @@ transaction`, `61 - Exceeds withdrawal limit`. "`19` e `46` valem uma nova tenta
 
 Scenario decline codes: `INSUFFICIENT_FUNDS` (vendor `msg` `insufficient funds`), `CARD_DECLINED` (**`msg` of the
 simulator's own**; none published), `AUTHORIZER_REJECTED`, `TOKEN_NOT_AVAILABLE`, `INVALID_CARD_BRAND`,
-`MSG_GENERAL_ERROR`, `UNAUTHORIZED`, and the five void codes. The list is per provider, not per operation, so a scenario
-may name a code on an operation where Autra never publishes it.
+`MSG_GENERAL_ERROR`, `UNAUTHORIZED`, and the five void codes. The list is shared by every acquiring operation, not per
+acquiring operation, so a scenario may name a code on an operation where Autra never publishes it. It is also the list
+a rule naming no operation is judged by. The Pix Banking reversal answers its own codes, described under reversals.
 
 A scenario names a code and no text, so the `msg` beside `AUTHORIZER_REJECTED` is an account setting,
 `autra.authorizer-rejected-message`, default `05 - Do not honor` and shaped `NN - text`

@@ -239,11 +239,23 @@ class PixBankingChargeReadsTest {
 
   @Test
   void balance_uses_the_locked_banking_identity_and_reset_clears_the_account_state() {
-    assertThat(banking.balance(RUN, "owner")).isEmpty();
+    assertThat(banking.balance(RUN, "owner", NOW)).isEmpty();
     when(accounts.lock(RUN, "owner"))
         .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("7.50"));
-    assertThat(banking.balance(RUN, "owner"))
+    when(reversals.ofAccount(RUN, "owner", "bank"))
+        .thenReturn(
+            List.of(
+                ReversalFixtures.reversal(
+                    "failed",
+                    "2.50",
+                    PixReversalReason.REFUND,
+                    null,
+                    NOW.minusSeconds(5),
+                    NOW,
+                    PixReversalStatus.FAILED,
+                    "AM04")));
+    assertThat(banking.balance(RUN, "owner", NOW))
         .get()
         .satisfies(
             balance -> {
@@ -252,8 +264,14 @@ class PixBankingChargeReadsTest {
               assertThat(balance.currency()).isEqualTo("BRL");
               assertThat(balance.balance()).isEqualByComparingTo("7.50");
             });
+    assertThat(banking.balance(RUN, "owner", NOW.minusNanos(1)))
+        .get()
+        .satisfies(balance -> assertThat(balance.balance()).isEqualByComparingTo("5.00"));
     assertThat(units.endings())
-        .containsExactly(RecordedUnitsOfWork.Ending.KEPT, RecordedUnitsOfWork.Ending.KEPT);
+        .containsExactly(
+            RecordedUnitsOfWork.Ending.KEPT,
+            RecordedUnitsOfWork.Ending.KEPT,
+            RecordedUnitsOfWork.Ending.KEPT);
     when(receipts.clear(RUN)).thenReturn(2);
     when(receipts.clearAll()).thenReturn(3);
     assertThat(banking.clear(RUN)).isEqualTo(2);

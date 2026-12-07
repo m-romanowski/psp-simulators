@@ -3,7 +3,6 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeyLifetime;
 import dev.marcinromanowski.pspsim.kernel.spi.FailureCodes;
 import dev.marcinromanowski.pspsim.kernel.spi.MatchFact;
-import dev.marcinromanowski.pspsim.kernel.spi.ProcessingStates;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderVocabulary;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
@@ -105,19 +104,25 @@ final class AutraOperations {
           AutraIdentity.AUTRA,
           operations(),
           Map.of(MatchFact.CUSTOMER_ID, AutraAcquiringDeclarations.NO_CUSTOMER),
-          new FailureCodes(AutraErrors.theCodesAScenarioMayName(), AutraErrors.DECLINE_CODES),
-          ProcessingStates.noneOfThem(AutraAcquiringDeclarations.NO_PROCESSING_OUTCOME),
+          acquiringCodes(),
+          AutraPixBanking.processingStates(),
           operationCodes());
+
+  static FailureCodes acquiringCodes() {
+    return new FailureCodes(AutraErrors.theCodesAScenarioMayName(), AutraErrors.DECLINE_CODES);
+  }
 
   private static Map<String, FailureCodes> operationCodes() {
     Map<String, FailureCodes> codes = new LinkedHashMap<>();
-    FailureCodes acquiring =
-        new FailureCodes(AutraErrors.theCodesAScenarioMayName(), AutraErrors.DECLINE_CODES);
+    FailureCodes acquiring = acquiringCodes();
     for (ProviderOperation operation : operations()) {
       codes.put(operation.name(), acquiring);
     }
     for (ProviderOperation operation : AutraPixBanking.operations()) {
-      codes.put(operation.name(), AutraPixBanking.scenarioFailureCodes());
+      codes.put(
+          operation.name(),
+          AutraPixBanking.scenarioFailureCodes(
+              operation.name(), AutraErrors.THE_CODES_A_DECLINE_OF_THIS_CONTRACT_CARRIES));
     }
     return Map.copyOf(codes);
   }

@@ -26,7 +26,7 @@ final class CreatePixCharge {
   static final String OPERATION = "POST " + AutraPixBanking.IMMEDIATE_PATH;
   static final String KEY = "idempotencyKey";
   private final PixCharges charges;
-  private final PixChargeScenarios scenarios;
+  private final PixBankingScenarios scenarios;
   private final PixKeys keys;
   private final KeyedExchangeLog log;
   private final IdGenerator ids;
@@ -38,7 +38,7 @@ final class CreatePixCharge {
       KeyedExchangeLog log,
       IdGenerator ids,
       String baseUrl,
-      PixChargeScenarios scenarios) {
+      PixBankingScenarios scenarios) {
     this.charges = charges;
     this.scenarios = scenarios;
     this.keys = keys;

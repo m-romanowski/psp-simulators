@@ -6,6 +6,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -15,7 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 final class JdbcPixReversals implements PixReversals {
   static final String WITH_ORIGINAL =
-      "select v.*, c.tx_id as original_tx_id, r.end_to_end as original_end_to_end from autra_banking_pix_reversal v join autra_banking_pix_charge c on c.test_run_id = v.test_run_id and c.control_id = v.original_control_id join autra_banking_pix_receipt r on r.test_run_id = v.test_run_id and r.control_id = v.original_control_id ";
+      "select v.*, v.released_at is not null as released, c.tx_id as original_tx_id, r.end_to_end as original_end_to_end from autra_banking_pix_reversal v join autra_banking_pix_charge c on c.test_run_id = v.test_run_id and c.control_id = v.original_control_id join autra_banking_pix_receipt r on r.test_run_id = v.test_run_id and r.control_id = v.original_control_id ";
   private static final String ORDERED = " order by v.created_at, v.id";
   private final JdbcClient jdbc;
 
@@ -104,6 +105,19 @@ final class JdbcPixReversals implements PixReversals {
   }
 
   @Override
+  public int releaseLandedFailures(TestRunId run, String owner, String account, Instant now) {
+    return jdbc.sql(
+            """
+        update autra_banking_pix_reversal set released_at = ?
+        where test_run_id = ? and account_id = ? and banking_account_uuid = ?
+          and lands_as <> 'COMPLETED' and released_at is null and lands_at <= ?
+        """)
+        .params(
+            now.atOffset(ZoneOffset.UTC), run.value(), owner, account, now.atOffset(ZoneOffset.UTC))
+        .update();
+  }
+
+  @Override
   public void record(TestRunId run, PixReversalAddress address, PixReversalCompletedEvent event) {
     jdbc.sql(
             """
@@ -181,6 +195,7 @@ final class JdbcPixReversals implements PixReversals {
         rs.getObject("lands_at", OffsetDateTime.class).toInstant(),
         PixReversalStatus.valueOf(rs.getString("lands_as")),
         rs.getString("last_error"),
+        rs.getBoolean("released"),
         rs.getString("fingerprint"),
         rs.getString("original_response"),
         ObjectOrigin.valueOf(rs.getString("origin")));

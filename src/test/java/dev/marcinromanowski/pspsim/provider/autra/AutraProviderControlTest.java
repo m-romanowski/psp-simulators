@@ -34,6 +34,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioPreset;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRefusal;
 import dev.marcinromanowski.pspsim.kernel.smoke.Applicability;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckJson;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
@@ -319,7 +320,7 @@ class AutraProviderControlTest {
     when(pixBanking.schedule(scheduling, NOW)).thenReturn(jobs);
     assertThat(provider.schedule(scheduling)).isEqualTo(jobs);
     var balance = new AccountBalance(ACCOUNT, "bank", "BRL", new BigDecimal("20"));
-    when(pixBanking.balance(RUN, ACCOUNT)).thenReturn(Optional.of(balance));
+    when(pixBanking.balance(RUN, ACCOUNT, NOW)).thenReturn(Optional.of(balance));
     assertThat(provider.accountBalance(RUN, ACCOUNT)).contains(balance);
     assertThat(provider.accountBalance(ANOTHER_RUN, ACCOUNT)).isEmpty();
   }
@@ -1135,7 +1136,8 @@ class AutraProviderControlTest {
             AutraPixCheckout.origination().name(),
             AutraPixBanking.origination().name(),
             "GET " + AutraPixBanking.CHARGE_PATH,
-            "POST " + AutraPixBanking.PAYER_PATH);
+            "POST " + AutraPixBanking.PAYER_PATH,
+            "POST " + AutraPixBanking.REVERSALS_PATH);
     assertThat(AutraPixCheckout.operations())
         .extracting(ProviderOperation::name)
         .containsExactly("POST /v1/acquiring/pix/initialize", "POST /v1/acquiring/pix/checkout");
@@ -1147,11 +1149,99 @@ class AutraProviderControlTest {
     assertThat(provider.vocabulary().failureCodes().admits(AutraErrors.AUTHORIZER_REJECTED))
         .isTrue();
     assertThat(provider.vocabulary().failureCodes().admits("SOMETHING_ELSE")).isFalse();
+    var operationLess =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest(),
+            new ScenarioAction.TerminalFailure("SOMETHING_ELSE"),
+            null);
+    assertThat(provider.vocabulary().refusals(operationLess))
+        .extracting(ScenarioRefusal::property, ScenarioRefusal::reason)
+        .containsExactly(tuple("action.providerCode", AutraErrors.DECLINE_CODES));
   }
 
   @Test
-  void no_operation_of_this_contract_answers_with_a_processing_state() {
-    assertThat(provider.vocabulary().theOperationsThatReportAProcessingState()).isEmpty();
+  void a_rule_naming_the_reversal_is_judged_by_the_reversal_codes_and_the_sale_by_its_own() {
+    String reverse = "POST " + AutraPixBanking.REVERSALS_PATH;
+    assertThat(provider.vocabulary().theCodesOf(AutraOperations.SALE).admits("SOMETHING_ELSE"))
+        .isFalse();
+    assertThat(provider.vocabulary().theCodesOf(reverse).admits("SOMETHING_ELSE")).isTrue();
+    assertThat(provider.vocabulary().theCodesOf(reverse).admits("AUTHORIZER_REJECTED")).isFalse();
+    assertThat(provider.vocabulary().refusals(failing(reverse, "SOMETHING_ELSE"))).isEmpty();
+    assertThat(provider.vocabulary().refusals(failing(reverse, "AUTHORIZER_REJECTED")))
+        .extracting(ScenarioRefusal::property, ScenarioRefusal::reason)
+        .containsExactly(
+            tuple(
+                "action.providerCode",
+                "operation "
+                    + reverse
+                    + " of provider autra answers no failure code AUTHORIZER_REJECTED: it answers "
+                    + provider.vocabulary().theCodesOf(reverse).describedAs()));
+    assertThat(provider.vocabulary().refusals(failing(AutraOperations.SALE, "SOMETHING_ELSE")))
+        .singleElement()
+        .satisfies(
+            refusal -> {
+              assertThat(refusal.property()).isEqualTo("action.providerCode");
+              assertThat(refusal.reason()).contains(AutraErrors.DECLINE_CODES);
+            });
+  }
+
+  @Test
+  void the_provider_wide_codes_are_the_acquiring_codes_alone() {
+    var wide = provider.vocabulary().failureCodes();
+    assertThat(wide.shape()).isEqualTo(AutraErrors.theCodesAScenarioMayName());
+    assertThat(AutraErrors.THE_CODES_A_DECLINE_OF_THIS_CONTRACT_CARRIES)
+        .allSatisfy(code -> assertThat(wide.admits(code)).as(code).isTrue());
+    assertThat(wide.describedAs()).isEqualTo(AutraErrors.DECLINE_CODES);
+    assertThat(AutraOperations.acquiringCodes().shape()).isEqualTo(wide.shape());
+    assertThat(AutraOperations.acquiringCodes().describedAs()).isEqualTo(wide.describedAs());
+    assertThat(wide.admits("AM04")).isFalse();
+  }
+
+  private static NewScenarioRule failing(String operation, String code) {
+    return new NewScenarioRule(
+        AutraIdentity.AUTRA,
+        RUN,
+        10,
+        ScenarioMatch.anyRequest().naming(operation),
+        new ScenarioAction.TerminalFailure(code),
+        null);
+  }
+
+  @Test
+  void only_the_reversal_post_answers_with_a_processing_state() {
+    assertThat(provider.vocabulary().theOperationsThatReportAProcessingState())
+        .containsExactly("POST " + AutraPixBanking.REVERSALS_PATH);
+    for (String operation : provider.vocabulary().operationNames()) {
+      var settling =
+          new NewScenarioRule(
+              AutraIdentity.AUTRA,
+              RUN,
+              10,
+              ScenarioMatch.anyRequest().naming(operation),
+              new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), null),
+              null);
+      if (operation.equals("POST " + AutraPixBanking.REVERSALS_PATH)) {
+        assertThat(provider.vocabulary().refusals(settling)).isEmpty();
+      } else {
+        assertThat(provider.vocabulary().refusals(settling))
+            .as(operation)
+            .singleElement()
+            .satisfies(
+                refusal -> {
+                  assertThat(refusal.property()).isEqualTo("match.operation");
+                  assertThat(refusal.reason())
+                      .isEqualTo(
+                          "provider autra answers with a processing state on POST"
+                              + " /v1/banking/pix/reversals and on no other operation of this"
+                              + " contract, so a rule that asks "
+                              + operation
+                              + " to report one could never be performed");
+                });
+      }
+    }
   }
 
   @Test

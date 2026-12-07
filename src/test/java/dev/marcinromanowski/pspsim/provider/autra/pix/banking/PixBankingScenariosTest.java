@@ -28,10 +28,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-class PixChargeScenariosTest {
+class PixBankingScenariosTest {
   private static final TestRunId RUN = TestRunId.of("banking-scenarios");
   private static final Instant NOW = Instant.parse("2026-12-04T10:00:00Z");
   private static final AutraCallContext CONTEXT =
@@ -47,8 +48,8 @@ class PixChargeScenariosTest {
       AutraOperationResult.succeeded("canonical", AutraBody.of(200, AutraJson.object(Map.of())));
   private final ScenarioEngine engine = mock(ScenarioEngine.class);
   private final List<ScenarioRequest> requests = new ArrayList<>();
-  private final PixChargeScenarios scenarios =
-      new PixChargeScenarios(
+  private final PixBankingScenarios scenarios =
+      new PixBankingScenarios(
           engine,
           new InMemoryKeyedExchanges()
               .logOf(
@@ -238,5 +239,83 @@ class PixChargeScenariosTest {
                     PixBankingDeclarations.CREATE,
                     () -> ANSWER))
         .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void a_reversal_is_decided_on_its_own_operation_and_on_a_flow_apart_from_a_charge_of_that_key() {
+    scenarios.decide(
+        CALL,
+        CONTEXT,
+        "bank",
+        "key",
+        BigDecimal.ONE,
+        null,
+        PixBankingDeclarations.CREATE,
+        () -> ANSWER);
+    scenarios.reverse(CALL, CONTEXT, "bank", "key", new BigDecimal("5.50"), landing -> ANSWER);
+    scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.TEN, landing -> ANSWER);
+    scenarios.reverse(CALL, CONTEXT, "bank", "other-key", BigDecimal.TEN, landing -> ANSWER);
+    var reversal = requests.get(1);
+    assertThat(reversal.operation()).isEqualTo("POST /v1/banking/pix/reversals");
+    assertThat(reversal.storyKey()).startsWith("pix-banking-reversal:");
+    assertThat(requests.getFirst().storyKey()).startsWith("pix-banking-charge:");
+    assertThat(reversal.storyKey()).isNotEqualTo(requests.getFirst().storyKey());
+    assertThat(requests.get(2).storyKey()).isEqualTo(reversal.storyKey());
+    assertThat(requests.get(3).storyKey()).isNotEqualTo(reversal.storyKey());
+    assertThat(reversal.merchantId()).isEqualTo("owner");
+    assertThat(reversal.providerObjectId()).isNull();
+    assertThat(reversal.amount().number()).contains(new BigDecimal("5.50"));
+    assertThat(reversal.currency()).isEqualTo("BRL");
+    assertThat(reversal.headers()).isEqualTo(CALL.headers());
+  }
+
+  @Test
+  void each_reversal_decision_hands_the_operation_its_landing_and_names_the_rule() {
+    List<PixReversalLanding> landings = new ArrayList<>();
+    Function<PixReversalLanding, AutraOperationResult> action =
+        landing -> {
+          landings.add(landing);
+          return ANSWER;
+        };
+    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+        .isNull();
+    when(engine.decide(any())).thenReturn(new ScenarioDecision.Proceed("success"));
+    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+        .isEqualTo("success");
+    when(engine.decide(any())).thenReturn(new ScenarioDecision.Fail("rejecting", "AM04"));
+    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+        .isEqualTo("rejecting");
+    when(engine.decide(any()))
+        .thenReturn(new ScenarioDecision.Pend("settling", Duration.ofSeconds(3), null));
+    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+        .isEqualTo("settling");
+    when(engine.decide(any()))
+        .thenReturn(new ScenarioDecision.Pend("failing", Duration.ofSeconds(4), "AM05"));
+    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+        .isEqualTo("failing");
+    var fault = new TransportFault.ServerError(502);
+    when(engine.decide(any())).thenReturn(new ScenarioDecision.Disrupt("lost", fault));
+    var disrupted = scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action);
+    assertThat(disrupted.scenarioId()).isEqualTo("lost");
+    assertThat(disrupted.fault()).isEqualTo(fault);
+    assertThat(disrupted.body()).isEqualTo(ANSWER.body());
+    assertThat(landings)
+        .containsExactly(
+            PixReversalLanding.atAcceptance(),
+            PixReversalLanding.atAcceptance(),
+            PixReversalLanding.rejectedWith("AM04"),
+            PixReversalLanding.settlingAfter(Duration.ofSeconds(3), null),
+            PixReversalLanding.settlingAfter(Duration.ofSeconds(4), "AM05"),
+            PixReversalLanding.atAcceptance());
+    when(engine.decide(any()))
+        .thenReturn(
+            new ScenarioDecision.Preempt(
+                "preempt",
+                ((TransportFault.WithoutTheOperation.Answered) fault.answeredWithoutTheOperation())
+                    .delivery()));
+    var preempted = scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action);
+    assertThat(preempted.scenarioId()).isEqualTo("preempt");
+    assertThat(preempted.insteadOfTheOperation().httpStatus()).isEqualTo(502);
+    assertThat(landings).hasSize(6);
   }
 }

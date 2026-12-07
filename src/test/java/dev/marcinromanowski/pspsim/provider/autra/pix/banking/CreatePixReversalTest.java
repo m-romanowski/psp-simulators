@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -14,12 +16,20 @@ import static org.mockito.Mockito.when;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
+import dev.marcinromanowski.pspsim.kernel.fault.FaultPlacement;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFaultKind;
 import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
+import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.InMemoryKeyedExchanges;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchange;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDecision;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderKeyMechanisms;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -32,6 +42,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -85,14 +96,18 @@ class CreatePixReversalTest {
   private final KeyedExchangeLog log = history.logOf(mechanisms);
   private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
   private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);
+  private final ScenarioEngine engine = mock(ScenarioEngine.class);
+  private final List<ScenarioRequest> decided = new ArrayList<>();
   private final CreatePixReversal create =
       new CreatePixReversal(
           reversals,
           charges,
           receipts,
+          new PixBankingBalances(receipts, reversals),
           log,
           ids,
-          new PixReversalWebhooks(reversals, new PixWebhookQueue(subscriptions, dispatcher)));
+          new PixReversalWebhooks(reversals, new PixWebhookQueue(subscriptions, dispatcher)),
+          new PixBankingScenarios(engine, log));
 
   @BeforeEach
   void paidOriginal() {
@@ -105,6 +120,253 @@ class CreatePixReversalTest {
         .thenReturn("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100");
     when(ids.hex(20)).thenReturn("abcdef1234567890abcd");
     when(reversals.insert(any())).thenReturn(true);
+    decidedAs(new ScenarioDecision.NoScenario());
+  }
+
+  private void decidedAs(ScenarioDecision decision) {
+    doAnswer(
+            asked -> {
+              decided.add(asked.getArgument(0));
+              return decision;
+            })
+        .when(engine)
+        .decide(any());
+  }
+
+  private PixReversal stored() {
+    var captured = ArgumentCaptor.forClass(PixReversal.class);
+    verify(reversals).insert(captured.capture());
+    return captured.getValue();
+  }
+
+  private KeyedExchange onlyExchange() {
+    return history
+        .exchanges(mechanisms, new KeyedExchangeQuery(RUN, Long.MAX_VALUE, 10))
+        .exchanges()
+        .getFirst();
+  }
+
+  @Test
+  void the_decision_is_asked_about_the_reversal_post_its_amount_and_its_business_key_flow() {
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    create.handle(
+        call(BY_KEY.replace("key-1", "key-2")),
+        new PixBankingAccounts.Account("bank", "t"),
+        CONTEXT);
+    assertThat(decided).hasSize(2);
+    var asked = decided.getFirst();
+    assertThat(asked.provider()).isEqualTo(ProviderId.of("autra"));
+    assertThat(asked.testRunId()).isEqualTo(RUN);
+    assertThat(asked.merchantId()).isEqualTo("owner");
+    assertThat(asked.providerObjectId()).isNull();
+    assertThat(asked.operation()).isEqualTo("POST /v1/banking/pix/reversals");
+    assertThat(asked.amount().number()).contains(new BigDecimal("5.50"));
+    assertThat(asked.currency()).isEqualTo("BRL");
+    assertThat(asked.storyKey()).startsWith("pix-banking-reversal:");
+    assertThat(decided.getLast().storyKey()).isNotEqualTo(asked.storyKey());
+  }
+
+  @Test
+  void a_pending_decision_accepts_now_and_lands_completed_once_it_settles() {
+    when(subscriptions.find(RUN, "owner"))
+        .thenReturn(
+            Optional.of(
+                new PixSubscription(
+                    "sub",
+                    "tenant",
+                    "https://merchant.example/callback",
+                    List.of("*"),
+                    true,
+                    PAID,
+                    PAID)));
+    when(dispatcher.schedule(any())).thenReturn(List.of());
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), null));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    PixReversal stored = stored();
+    assertThat(stored.createdAt()).isEqualTo(STORED);
+    assertThat(stored.landsAt()).isEqualTo(STORED.plusSeconds(30));
+    assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.COMPLETED);
+    assertThat(stored.lastError()).isNull();
+    assertThat(result.scenarioId()).isEqualTo("pending");
+    assertThat(result.body().httpStatus()).isEqualTo(200);
+    assertThat(result.body().fields()).containsEntry("status", List.of("ACCEPTED"));
+    verify(receipts).debit(RUN, "owner", "bank", new BigDecimal("5.50"));
+    var event = ArgumentCaptor.forClass(PixReversalCompletedEvent.class);
+    verify(reversals).record(eq(RUN), eq(stored.address()), event.capture());
+    assertThat(event.getValue().occurredAt()).isEqualTo(STORED.plusSeconds(30));
+    var sent = ArgumentCaptor.forClass(WebhookDeliveryRequest.class);
+    verify(dispatcher).schedule(sent.capture());
+    assertThat(sent.getValue().delay()).isEqualTo(Duration.ofSeconds(30));
+    assertThat(onlyExchange().requests())
+        .extracting(KeyedRequest::verdict)
+        .containsExactly(ExchangeVerdict.FIRST_REQUEST);
+  }
+
+  @Test
+  void a_pending_decision_naming_a_code_lands_failed_with_it_and_records_no_event() {
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04"));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    PixReversal stored = stored();
+    assertThat(stored.landsAt()).isEqualTo(STORED.plusSeconds(30));
+    assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(stored.lastError()).isEqualTo("AM04");
+    assertThat(result.scenarioId()).isEqualTo("pending");
+    assertThat(result.body().fields()).containsEntry("status", List.of("ACCEPTED"));
+    assertThat(result.body().text()).doesNotContain("lastError");
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    verify(reversals, never()).record(any(), any(), any());
+    verifyNoInteractions(subscriptions, dispatcher);
+  }
+
+  @Test
+  void a_terminal_failure_accepts_and_lands_rejected_at_acceptance_without_an_event() {
+    decidedAs(new ScenarioDecision.Fail("rejecting", "BACEN_UNAVAILABLE"));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    PixReversal stored = stored();
+    assertThat(stored.landsAt()).isEqualTo(STORED);
+    assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.REJECTED);
+    assertThat(stored.lastError()).isEqualTo("BACEN_UNAVAILABLE");
+    assertThat(result.scenarioId()).isEqualTo("rejecting");
+    assertThat(result.body().httpStatus()).isEqualTo(200);
+    assertThat(result.body().fields()).containsEntry("status", List.of("ACCEPTED"));
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    verify(reversals, never()).record(any(), any(), any());
+    verifyNoInteractions(subscriptions, dispatcher);
+    assertThat(onlyExchange().requests())
+        .extracting(KeyedRequest::stateChanged)
+        .containsExactly(true);
+  }
+
+  @Test
+  void an_answer_instead_of_the_operation_stores_debits_and_records_nothing() {
+    var fault = new TransportFault.ServerError(503);
+    decidedAs(
+        new ScenarioDecision.Preempt(
+            "instead",
+            ((TransportFault.WithoutTheOperation.Answered) fault.answeredWithoutTheOperation())
+                .delivery()));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    assertThat(result.scenarioId()).isEqualTo("instead");
+    assertThat(result.insteadOfTheOperation().httpStatus()).isEqualTo(503);
+    verify(reversals, never()).insert(any());
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    verify(reversals, never()).record(any(), any(), any());
+    assertThat(history.recorded()).isEmpty();
+  }
+
+  @Test
+  void a_fault_after_the_operation_keeps_the_reversal_and_records_the_fault_under_its_key() {
+    var fault = new TransportFault.ServerError(502);
+    decidedAs(new ScenarioDecision.Disrupt("lost", fault));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    PixReversal stored = stored();
+    assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.COMPLETED);
+    assertThat(stored.landsAt()).isEqualTo(STORED);
+    assertThat(result.scenarioId()).isEqualTo("lost");
+    assertThat(result.fault()).isEqualTo(fault);
+    verify(receipts).debit(RUN, "owner", "bank", new BigDecimal("5.50"));
+    assertThat(onlyExchange().requests())
+        .singleElement()
+        .satisfies(
+            attempt -> {
+              assertThat(attempt.transportFault().kind())
+                  .isEqualTo(TransportFaultKind.SERVER_ERROR);
+              assertThat(attempt.transportFault().placement())
+                  .isEqualTo(FaultPlacement.AFTER_THE_OPERATION);
+            });
+  }
+
+  @Test
+  void a_replay_passes_through_the_decision_and_answers_its_original_bytes_whatever_it_says() {
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    PixReversal held = stored();
+    when(reversals.underKey(RUN, "owner", "bank", "key-1")).thenReturn(Optional.of(held));
+    decidedAs(new ScenarioDecision.Fail("rejecting", "BACEN_UNAVAILABLE"));
+
+    var replay = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    assertThat(replay.body().text()).isEqualTo(held.originalResponse());
+    assertThat(replay.scenarioId()).isEqualTo("rejecting");
+    assertThat(decided).hasSize(2);
+    assertThat(decided.getLast().storyKey()).isEqualTo(decided.getFirst().storyKey());
+    var fault = new TransportFault.ServerError(503);
+    decidedAs(
+        new ScenarioDecision.Preempt(
+            "instead",
+            ((TransportFault.WithoutTheOperation.Answered) fault.answeredWithoutTheOperation())
+                .delivery()));
+    assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).insteadOfTheOperation().httpStatus())
+        .isEqualTo(503);
+    verify(reversals, times(1)).insert(any());
+    verify(receipts, times(1)).debit(any(), anyString(), anyString(), any());
+    assertThat(onlyExchange().requests())
+        .extracting(KeyedRequest::verdict)
+        .containsExactly(ExchangeVerdict.FIRST_REQUEST, ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY);
+  }
+
+  @Test
+  void refusals_and_conflicts_are_answered_before_any_scenario_is_consulted() {
+    create.handle(call("[]"), ACCOUNT, CONTEXT);
+    create.handle(
+        call(BY_KEY),
+        ACCOUNT,
+        new AutraCallContext(
+            RUN, "owner", PAID.plus(Duration.ofDays(90)), ObjectOrigin.PROVIDER_API));
+    when(receipts.balance(RUN, "owner", "bank")).thenReturn(BigDecimal.ONE);
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    when(reversals.underKey(RUN, "owner", "bank", "key-1"))
+        .thenReturn(Optional.of(ReversalFixtures.reversal("held", "1", PAID)));
+    assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).body().text())
+        .contains("IDEMPOTENCY_CONFLICT");
+    verifyNoInteractions(engine);
+  }
+
+  @Test
+  void the_balance_check_holds_back_reversals_bound_to_fail_until_they_land() {
+    when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("5.50"));
+    when(reversals.ofAccount(RUN, "owner", "bank"))
+        .thenReturn(
+            List.of(
+                ReversalFixtures.reversal(
+                    "failing",
+                    "3.50",
+                    PixReversalReason.REFUND,
+                    null,
+                    PAID,
+                    NOW,
+                    PixReversalStatus.FAILED,
+                    "AM04"),
+                ReversalFixtures.reversal(
+                    "rejected",
+                    "2",
+                    PixReversalReason.REFUND,
+                    null,
+                    PAID,
+                    PAID,
+                    PixReversalStatus.REJECTED,
+                    "AM04")));
+
+    assertThat(
+            create
+                .handle(
+                    call(BY_KEY),
+                    ACCOUNT,
+                    new AutraCallContext(RUN, "owner", NOW.minusNanos(1), ObjectOrigin.UI))
+                .body()
+                .text())
+        .contains("INSUFFICIENT_BALANCE");
+    assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).body().httpStatus()).isEqualTo(200);
+    verify(receipts).debit(RUN, "owner", "bank", new BigDecimal("5.50"));
   }
 
   @Test
@@ -216,10 +478,11 @@ class CreatePixReversalTest {
     var result = create.handle(call(keyless), ACCOUNT, CONTEXT);
     var captured = ArgumentCaptor.forClass(PixReversal.class);
     verify(reversals).insert(captured.capture());
-    String generated = "ffeeddcc-bbaa-4988-b766-554433221100";
+    String generated = "00112233-4455-4677-8899-aabbccddeeff";
     assertThat(captured.getValue().businessKey()).isEqualTo(generated);
     assertThat(result.body().fields()).containsEntry("businessKey", List.of(generated));
-    verify(reversals, never()).underKey(any(), anyString(), anyString(), anyString());
+    verify(reversals, times(1)).underKey(any(), anyString(), anyString(), anyString());
+    verify(reversals).underKey(RUN, "owner", "bank", generated);
     when(reversals.underKey(RUN, "owner", "bank", generated))
         .thenReturn(Optional.of(captured.getValue()));
     String keyed = keyless.replace("}", ",\"idempotencyKey\":\"" + generated + "\"}");
@@ -244,6 +507,74 @@ class CreatePixReversalTest {
     assertThat(exchange.requests())
         .extracting(KeyedRequest::stateChanged)
         .containsExactly(true, false, false);
+  }
+
+  @Test
+  void a_generated_business_key_another_reversal_holds_is_drawn_again_before_the_decision() {
+    String keyless = BY_KEY.replace(",\"idempotencyKey\":\"key-1\"", "");
+    String taken = "00112233-4455-4677-8899-aabbccddeeff";
+    when(reversals.underKey(RUN, "owner", "bank", taken))
+        .thenReturn(Optional.of(ReversalFixtures.reversal("held", "1", PAID)));
+    when(ids.hex(32))
+        .thenReturn(
+            "00112233445566778899aabbccddeeff",
+            "ffeeddccbbaa99887766554433221100",
+            "0123456789abcdef0123456789abcdef");
+
+    var result = create.handle(call(keyless), ACCOUNT, CONTEXT);
+
+    assertThat(result.body().httpStatus()).isEqualTo(200);
+    assertThat(stored().businessKey()).isEqualTo("ffeeddcc-bbaa-4988-b766-554433221100");
+    assertThat(stored().address().id()).isEqualTo("01234567-89ab-cdef-0123-456789abcdef");
+    assertThat(decided).hasSize(1);
+    assertThat(decided.getFirst().storyKey())
+        .isEqualTo(
+            "pix-banking-reversal:"
+                + log.fingerprintOf(
+                    RUN,
+                    new FingerprintedRequest(
+                        "POST",
+                        AutraPixBanking.REVERSALS_PATH,
+                        Map.of(
+                            "accountId",
+                            List.of("owner"),
+                            "accountUuid",
+                            List.of("bank"),
+                            "idempotencyKey",
+                            List.of("ffeeddcc-bbaa-4988-b766-554433221100")))));
+  }
+
+  @Test
+  void
+      a_generated_business_key_that_stays_taken_fails_naming_the_business_key_and_decides_nothing() {
+    String keyless = BY_KEY.replace(",\"idempotencyKey\":\"key-1\"", "");
+    String taken = "00112233-4455-4677-8899-aabbccddeeff";
+    when(reversals.underKey(RUN, "owner", "bank", taken))
+        .thenReturn(Optional.of(ReversalFixtures.reversal("held", "1", PAID)));
+    when(ids.hex(32)).thenReturn("00112233445566778899aabbccddeeff");
+
+    assertThatThrownBy(() -> create.handle(call(keyless), ACCOUNT, CONTEXT))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("No unused reversal businessKey could be generated in 5 attempts.");
+    verify(reversals, times(5)).underKey(RUN, "owner", "bank", taken);
+    verify(reversals, never()).insert(any());
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    assertThat(decided).isEmpty();
+  }
+
+  @Test
+  void an_admission_releases_the_landed_failures_before_it_reads_the_original_and_the_balance() {
+    var order = inOrder(reversals, charges, receipts);
+
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    order.verify(reversals).releaseLandedFailures(RUN, "owner", "bank", STORED);
+    order.verify(charges).underKey(RUN, "owner", "bank", PAID_CHARGE.txId());
+    order.verify(receipts).balance(RUN, "owner", "bank");
+    PixReversal held = stored();
+    when(reversals.underKey(RUN, "owner", "bank", "key-1")).thenReturn(Optional.of(held));
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    verify(reversals, times(1)).releaseLandedFailures(any(), anyString(), anyString(), any());
   }
 
   @Test
