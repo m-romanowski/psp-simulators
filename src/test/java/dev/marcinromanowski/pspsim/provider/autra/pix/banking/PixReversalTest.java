@@ -1,0 +1,118 @@
+package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
+
+import static dev.marcinromanowski.pspsim.provider.autra.pix.banking.ReversalFixtures.CHARGE;
+import static dev.marcinromanowski.pspsim.provider.autra.pix.banking.ReversalFixtures.NOW;
+import static dev.marcinromanowski.pspsim.provider.autra.pix.banking.ReversalFixtures.reversal;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
+import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.spi.HostedSessionFacts;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
+import java.math.BigDecimal;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class PixReversalTest {
+  private static final PixReversal LANDING_LATER =
+      reversal(
+          "rev",
+          "5.50",
+          PixReversalReason.MED_FRAUD,
+          "fraud",
+          NOW,
+          NOW.plusSeconds(10),
+          PixReversalStatus.COMPLETED,
+          null);
+
+  @Test
+  void the_status_is_accepted_before_landing_and_the_landing_status_from_then_on() {
+    assertThat(LANDING_LATER.statusAt(NOW)).isEqualTo(PixReversalStatus.ACCEPTED);
+    assertThat(LANDING_LATER.statusAt(NOW.plusSeconds(10).minusNanos(1)))
+        .isEqualTo(PixReversalStatus.ACCEPTED);
+    assertThat(LANDING_LATER.statusAt(NOW.plusSeconds(10))).isEqualTo(PixReversalStatus.COMPLETED);
+    assertThat(LANDING_LATER.completedBy(NOW)).isFalse();
+    assertThat(LANDING_LATER.completedBy(NOW.plusSeconds(10))).isTrue();
+    PixReversal failed =
+        reversal(
+            "f", "1", PixReversalReason.REFUND, null, NOW, NOW, PixReversalStatus.FAILED, "AM04");
+    assertThat(failed.statusAt(NOW)).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(failed.completedBy(NOW)).isFalse();
+  }
+
+  @Test
+  void the_body_keeps_the_published_field_order_and_adds_completed_at_only_once_completed() {
+    assertThat(AutraJsonWriter.toText(LANDING_LATER.acceptedJson()))
+        .isEqualTo(
+            "{\"id\":\"rev\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-rev\",\"amount\":5.50,\"currency\":\"BRL\","
+                + "\"reason\":\"MED_FRAUD\",\"dockReasonCode\":\"FR01\",\"status\":\"ACCEPTED\","
+                + "\"description\":\"fraud\",\"createdAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(AutraJsonWriter.toText(LANDING_LATER.jsonAt(NOW)))
+        .isEqualTo(AutraJsonWriter.toText(LANDING_LATER.acceptedJson()));
+    assertThat(AutraJsonWriter.toText(LANDING_LATER.jsonAt(NOW.plusSeconds(10))))
+        .isEqualTo(
+            "{\"id\":\"rev\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-rev\",\"amount\":5.50,\"currency\":\"BRL\","
+                + "\"reason\":\"MED_FRAUD\",\"dockReasonCode\":\"FR01\",\"status\":\"COMPLETED\","
+                + "\"description\":\"fraud\",\"createdAt\":\"2026-12-04T10:00:00Z\","
+                + "\"completedAt\":\"2026-12-04T10:00:10Z\"}");
+    PixReversal plain = reversal("plain", "1E+1", NOW);
+    assertThat(AutraJsonWriter.toText(plain.jsonAt(NOW)))
+        .contains("\"amount\":10,")
+        .doesNotContain("description");
+  }
+
+  @Test
+  void the_state_names_the_reversal_its_original_charge_and_its_kernel_status() {
+    var accepted = LANDING_LATER.stateAt(NOW);
+    assertThat(accepted.providerObjectId())
+        .isEqualTo(new PixReversalAddress("owner", "bank", "rev").encoded());
+    assertThat(accepted.kind().asThisProviderNamesIt()).isEqualTo("a Pix Banking reversal");
+    assertThat(accepted.nativeStatus()).isEqualTo("ACCEPTED");
+    assertThat(accepted.normalizedStatus()).isEqualTo(NormalizedStatus.PROCESSING);
+    assertThat(accepted.updatedAt()).isEqualTo(NOW);
+    assertThat(accepted.amount().number()).contains(new BigDecimal("5.50"));
+    assertThat(accepted.currency()).isEqualTo("BRL");
+    assertThat(accepted.ledger().operations()).isEmpty();
+    assertThat(accepted.refundsAccepted()).isFalse();
+    assertThat(accepted.capturesAccepted()).isFalse();
+    assertThat(accepted.authorizationOpen()).isFalse();
+    assertThat(accepted.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+    assertThat(accepted.hostedSession())
+        .isInstanceOf(HostedSessionFacts.NotAnObjectAPayerFinishes.class);
+    assertThat(List.copyOf(accepted.relatedObjects().entrySet()))
+        .extracting(entry -> entry.getKey() + "=" + entry.getValue())
+        .containsExactly(
+            "accountId=owner",
+            "accountUuid=bank",
+            "reversalId=rev",
+            "businessKey=key-rev",
+            "originalCharge=" + CHARGE.encoded(),
+            "originalBusinessKey=TXID",
+            "originalEndToEnd=E2E");
+    var completed = LANDING_LATER.stateAt(NOW.plusSeconds(10));
+    assertThat(completed.nativeStatus()).isEqualTo("COMPLETED");
+    assertThat(completed.normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
+    assertThat(completed.updatedAt()).isEqualTo(NOW.plusSeconds(10));
+  }
+
+  @Test
+  void the_original_response_is_the_only_value_a_copy_changes() {
+    PixReversal copy = LANDING_LATER.withOriginalResponse("{\"new\":true}");
+    assertThat(copy.originalResponse()).isEqualTo("{\"new\":true}");
+    assertThat(copy.withOriginalResponse(LANDING_LATER.originalResponse()))
+        .isEqualTo(LANDING_LATER);
+  }
+
+  @Test
+  void a_reversal_address_is_canonical_and_distinct_from_a_charge_address() {
+    PixReversalAddress address = new PixReversalAddress("a", "b", "abc");
+    assertThat(address.encoded()).isEqualTo("pix-banking:reversal:YQ:Yg:YWJj");
+    assertThat(PixReversalAddress.decoded(address.encoded())).contains(address);
+    assertThat(PixReversalAddress.decoded("pix-banking:charge:YQ:Yg:YWJj")).isEmpty();
+    assertThat(PixChargeAddress.decoded(address.encoded())).isEmpty();
+    assertThat(PixReversalAddress.decoded("pix-banking:reversal:YQ==:Yg:YWJj")).isEmpty();
+    assertThat(AutraPixBanking.ownsAddress(address.encoded())).isTrue();
+  }
+}

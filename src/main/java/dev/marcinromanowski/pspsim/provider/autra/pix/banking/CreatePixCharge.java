@@ -18,6 +18,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -54,10 +55,10 @@ final class CreatePixCharge {
           ImmediateChargeRequest.parsed(
               call.body()
                   .orElseThrow(
-                      () -> new ChargeInputRejected("BAD_REQUEST", "A JSON object is required.")),
+                      () -> new BankingInputRejected("BAD_REQUEST", "A JSON object is required.")),
               context.now());
-    } catch (ChargeInputRejected invalidRequest) {
-      return BankingAnswers.chargeRefused(
+    } catch (BankingInputRejected invalidRequest) {
+      return BankingAnswers.refused(
           400,
           invalidRequest.code(),
           invalidRequest.detail(),
@@ -71,7 +72,7 @@ final class CreatePixCharge {
             key ->
                 key.value().equals(request.pixKey())
                     && key.accountUuid().equals(request.accountUuid()))) {
-      return BankingAnswers.chargeRefused(
+      return BankingAnswers.refused(
           400,
           "INVALID_PIX_KEY",
           "The Pix key is not active on this account.",
@@ -88,7 +89,7 @@ final class CreatePixCharge {
       PixCharge charge = held.get();
       if (!charge.fingerprint().equals(fingerprint)) {
         AutraOperationResult conflict =
-            BankingAnswers.chargeRefused(
+            BankingAnswers.refused(
                 409,
                 "IDEMPOTENCY_CONFLICT",
                 "This key was used with a different charge request.",
@@ -159,7 +160,8 @@ final class CreatePixCharge {
               fingerprint,
               "",
               context.origin(),
-              null);
+              null,
+              List.of());
       AutraBody response = AutraBody.of(200, charge.jsonAt(created));
       PixCharge stored = charge.withOriginalResponse(response.text());
       if (charges.insert(stored)) {

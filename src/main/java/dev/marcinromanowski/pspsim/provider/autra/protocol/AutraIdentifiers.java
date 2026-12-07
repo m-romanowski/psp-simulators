@@ -18,6 +18,12 @@ public final class AutraIdentifiers {
     return A_UUID.matcher(value).matches();
   }
 
+  public static String randomUuidOf(IdGenerator ids) {
+    String hex = uuidOf(ids);
+    char variant = "89ab".charAt(Character.digit(hex.charAt(19), 16) & 3);
+    return hex.substring(0, 14) + "4" + hex.substring(15, 19) + variant + hex.substring(20);
+  }
+
   public static String uuidOf(IdGenerator ids) {
     String hex = ids.hex(UUID_HEX_DIGITS).toLowerCase(Locale.ROOT);
     return hex.substring(0, 8)

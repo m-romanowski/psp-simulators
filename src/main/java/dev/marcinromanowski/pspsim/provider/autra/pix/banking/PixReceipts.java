@@ -11,6 +11,8 @@ interface PixReceipts {
 
   BigDecimal balance(TestRunId run, String owner, String account);
 
+  int debit(TestRunId run, String owner, String account, BigDecimal amount);
+
   int clear(TestRunId run);
 
   int clearAll();

@@ -58,7 +58,7 @@ class CreatePixChargeTest {
   private final ProviderKeyMechanisms mechanisms =
       new ProviderKeyMechanisms(
           ProviderId.of("autra"),
-          List.of(AutraPixBanking.chargeKey()),
+          List.of(AutraPixBanking.idempotencyKey()),
           Map.of(
               KeyRole.DUPLICATE_DETECTION_KEY,
               "No duplicate check on charge.",
@@ -82,7 +82,8 @@ class CreatePixChargeTest {
           mock(PixChargePage.class),
           new ScenarioEngine(new InMemoryScenarioRules()),
           mock(PixReceipts.class),
-          mock(WebhookDispatcher.class));
+          mock(WebhookDispatcher.class),
+          mock(PixReversals.class));
   private final CreatePixCharge create =
       new CreatePixCharge(
           charges,

@@ -56,7 +56,8 @@ class ReceivePixChargeTest {
           "fingerprint",
           "original",
           ObjectOrigin.PROVIDER_API,
-          null);
+          null,
+          List.of());
   private final PixReceipts receipts = mock(PixReceipts.class);
   private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
   private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);

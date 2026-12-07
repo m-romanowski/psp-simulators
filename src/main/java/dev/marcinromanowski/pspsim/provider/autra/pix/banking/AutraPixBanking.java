@@ -37,6 +37,7 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -49,8 +50,13 @@ public final class AutraPixBanking {
   public static final String WEBHOOK_PATH = "/v1/banking/webhooks/{domain}";
   public static final String IMMEDIATE_PATH = "/v1/banking/pix/charges/immediate";
   public static final String CHARGE_PATH = "/v1/banking/pix/charges/{id}";
+  public static final String REVERSALS_PATH = "/v1/banking/pix/reversals";
+  public static final String REVERSAL_PATH = "/v1/banking/pix/reversals/{id}";
   public static final String PAYER_PATH = "/autra/pix-banking/pay";
   private static final int KEY_ATTEMPTS = 5;
+  private static final KeyClaim ACCOUNT_TRANSACTION_CLAIM =
+      new KeyClaim.ClaimedBeforeTheOperationRuns(
+          "A concurrent request waits for the account transaction, then receives the original answer or a payload conflict.");
 
   private final PixReceipts receipts;
   private final ReceivePixCharge receive;
@@ -58,6 +64,8 @@ public final class AutraPixBanking {
   private final PixChargePage payerPage;
   private final PixChargeScenarios scenarios;
   private final CreatePixCharge createCharge;
+  private final PixReversals reversals;
+  private final CreatePixReversal createReversal;
   private final PixBankingAccounts accounts;
   private final PixKeys keys;
   private final PixSubscriptions subscriptions;
@@ -78,13 +86,16 @@ public final class AutraPixBanking {
       PixChargePage payerPage,
       ScenarioEngine scenarios,
       PixReceipts receipts,
-      WebhookDispatcher dispatcher) {
+      WebhookDispatcher dispatcher,
+      PixReversals reversals) {
     this.receipts = receipts;
     this.receive = new ReceivePixCharge(receipts, subscriptions, dispatcher, ids);
     this.charges = charges;
     this.payerPage = payerPage;
     this.scenarios = new PixChargeScenarios(scenarios, log);
     this.createCharge = new CreatePixCharge(charges, keys, log, ids, publicBaseUrl, this.scenarios);
+    this.reversals = reversals;
+    this.createReversal = new CreatePixReversal(reversals, charges, receipts, log, ids);
     this.subscriptions = subscriptions;
     this.putSubscription = new PutPixSubscription(subscriptions, secrets, ids);
     this.accounts = accounts;
@@ -178,14 +189,22 @@ public final class AutraPixBanking {
         });
   }
 
-  public static DeclaredKey chargeKey() {
+  public static DeclaredKey idempotencyKey() {
     return new DeclaredKey(
         CreatePixCharge.KEY,
         KeyRole.TRUE_IDEMPOTENCY_KEY,
         KeyCarriage.REQUEST_FIELD,
-        "The test run, simulator account, accountUuid and POST immediate operation. This simulator replays the original response, and answers 409 IDEMPOTENCY_CONFLICT for different validated data.",
-        new KeyClaim.ClaimedBeforeTheOperationRuns(
-            "A concurrent request waits for the account transaction, then receives the original answer or a payload conflict."));
+        "The test run, simulator account, accountUuid and operation, POST immediate charge or POST reversal. This simulator replays the original response, and answers 409 IDEMPOTENCY_CONFLICT for different validated data.",
+        ACCOUNT_TRANSACTION_CLAIM);
+  }
+
+  public static DeclaredKey idempotencyHeader() {
+    return new DeclaredKey(
+        PixReversalRequest.HEADER,
+        KeyRole.TRUE_IDEMPOTENCY_KEY,
+        KeyCarriage.HEADER,
+        "POST reversal only, scoped like the idempotencyKey field: the test run, simulator account, accountUuid and the POST reversal operation. When the header and the idempotencyKey field are both sent they must be equal. Every keyed request is recorded under the idempotencyKey field, whichever way the key was sent. This simulator replays the original response, and answers 409 IDEMPOTENCY_CONFLICT for different validated data.",
+        ACCOUNT_TRANSACTION_CLAIM);
   }
 
   public AutraOperationResult createCharge(AutraApiCall call, AutraCallContext context) {
@@ -223,6 +242,50 @@ public final class AutraPixBanking {
                                     charge.address().encoded(),
                                     AutraBody.of(200, charge.jsonAt(context.now())))))
                 .orElseGet(BankingAnswers::noCharge));
+  }
+
+  public AutraOperationResult createReversal(AutraApiCall call, AutraCallContext context) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            accounts
+                .lock(context.testRunId(), context.accountId())
+                .map(account -> createReversal.handle(call, account, context))
+                .orElseGet(BankingAnswers::noAccount));
+  }
+
+  public AutraOperationResult getReversal(AutraApiCall call, String id, AutraCallContext context) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            accounts
+                .lock(context.testRunId(), context.accountId())
+                .filter(
+                    account ->
+                        !call.namesTheQueryParameter("accountUuid")
+                            || call.queryParameter("accountUuid")
+                                .filter(account.accountUuid()::equals)
+                                .isPresent())
+                .flatMap(
+                    account ->
+                        reversals.byId(
+                            context.testRunId(), context.accountId(), account.accountUuid(), id))
+                .map(
+                    reversal ->
+                        AutraOperationResult.succeeded(
+                            reversal.address().encoded(),
+                            AutraBody.of(200, reversal.jsonAt(context.now()))))
+                .orElseGet(BankingAnswers::noReversal));
+  }
+
+  public AutraOperationResult listReversals(AutraApiCall call, AutraCallContext context) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            accounts
+                .lock(context.testRunId(), context.accountId())
+                .map(account -> ReadPixReversals.listed(call, account, reversals, context))
+                .orElseGet(BankingAnswers::noAccount));
   }
 
   public static DeclaredOrigination origination() {
@@ -310,7 +373,7 @@ public final class AutraPixBanking {
                                             charge -> {
                                               if (charge.receipt() == null
                                                   && !charge.payableAt(now)) {
-                                                return BankingAnswers.chargeRefused(
+                                                return BankingAnswers.refused(
                                                     409,
                                                     "CHARGE_EXPIRED",
                                                     ReceivePixCharge.EXPIRED,
@@ -406,40 +469,67 @@ public final class AutraPixBanking {
   }
 
   public static boolean ownsAddress(String value) {
-    return value.startsWith(PixChargeAddress.SPACE);
+    return value.startsWith(PixBankingAddresses.SPACE);
   }
 
   public Optional<ProviderObjectState> state(TestRunId run, String address, Instant now) {
     return PixChargeAddress.decoded(address)
         .flatMap(decoded -> charges.at(run, decoded))
-        .map(charge -> charge.stateAt(now));
+        .map(charge -> charge.stateAt(now))
+        .or(
+            () ->
+                PixReversalAddress.decoded(address)
+                    .flatMap(decoded -> reversals.at(run, decoded))
+                    .map(reversal -> reversal.stateAt(now)));
   }
 
   public List<ProviderObjectState> states(TestRunId run, List<String> addresses, Instant now) {
-    return charges
+    List<ProviderObjectState> held = new ArrayList<>();
+    charges
         .atAll(
             run,
             addresses.stream().map(PixChargeAddress::decoded).flatMap(Optional::stream).toList())
-        .stream()
-        .map(charge -> charge.stateAt(now))
-        .toList();
+        .forEach(charge -> held.add(charge.stateAt(now)));
+    reversals
+        .atAll(
+            run,
+            addresses.stream().map(PixReversalAddress::decoded).flatMap(Optional::stream).toList())
+        .forEach(reversal -> held.add(reversal.stateAt(now)));
+    return List.copyOf(held);
   }
 
   public Optional<ProviderObjectCursor> placeOf(TestRunId run, String address) {
     return PixChargeAddress.decoded(address)
         .flatMap(decoded -> charges.arrival(run, decoded))
+        .or(
+            () ->
+                PixReversalAddress.decoded(address)
+                    .flatMap(decoded -> reversals.arrival(run, decoded)))
         .map(arrival -> new ProviderObjectCursor(arrival, address));
   }
 
   public List<PlacedProviderObject> newestFirst(
       TestRunId run, @Nullable ProviderObjectCursor after, int limit, Instant now) {
-    return charges.newestFirst(run, after, limit).stream()
-        .map(
+    List<PlacedProviderObject> placed = new ArrayList<>();
+    charges
+        .newestFirst(run, after, limit)
+        .forEach(
             arrived ->
-                new PlacedProviderObject(
-                    new ProviderObjectCursor(arrived.arrival(), arrived.row().address().encoded()),
-                    arrived.row().stateAt(now)))
-        .toList();
+                placed.add(
+                    new PlacedProviderObject(
+                        new ProviderObjectCursor(
+                            arrived.arrival(), arrived.row().address().encoded()),
+                        arrived.row().stateAt(now))));
+    reversals
+        .newestFirst(run, after, limit)
+        .forEach(
+            arrived ->
+                placed.add(
+                    new PlacedProviderObject(
+                        new ProviderObjectCursor(
+                            arrived.arrival(), arrived.row().address().encoded()),
+                        arrived.row().stateAt(now))));
+    return List.copyOf(placed);
   }
 
   public boolean hasRuntime(TestRunId run, String accountId) {
@@ -449,10 +539,18 @@ public final class AutraPixBanking {
   }
 
   public int clear(TestRunId run) {
-    return receipts.clear(run) + keys.clear(run) + subscriptions.clear(run) + charges.clear(run);
+    return receipts.clear(run)
+        + keys.clear(run)
+        + subscriptions.clear(run)
+        + reversals.clear(run)
+        + charges.clear(run);
   }
 
   public int clearAll() {
-    return receipts.clearAll() + keys.clearAll() + subscriptions.clearAll() + charges.clearAll();
+    return receipts.clearAll()
+        + keys.clearAll()
+        + subscriptions.clearAll()
+        + reversals.clearAll()
+        + charges.clearAll();
   }
 }

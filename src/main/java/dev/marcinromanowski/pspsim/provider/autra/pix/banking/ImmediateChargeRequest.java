@@ -21,42 +21,25 @@ record ImmediateChargeRequest(
   private static final Set<String> FIELDS =
       Set.of("accountUuid", "pixKey", "amount", "expirationSeconds", "idempotencyKey");
 
-  private static final int MOST_DECIMAL_PLACES = 2;
-
-  private static final long MOST_INTEGER_DIGITS = 10;
-
   static ImmediateChargeRequest parsed(AutraJson.JsonObject body, Instant now) {
     if (!FIELDS.containsAll(body.members().keySet())) {
-      throw new ChargeInputRejected(
+      throw new BankingInputRejected(
           "BAD_REQUEST",
           "This simulator accepts only accountUuid, pixKey, amount, expirationSeconds and idempotencyKey.");
     }
     String account =
         body.text("accountUuid")
             .filter(v -> !v.isBlank())
-            .orElseThrow(() -> new ChargeInputRejected("BAD_REQUEST", "accountUuid is required."));
+            .orElseThrow(() -> new BankingInputRejected("BAD_REQUEST", "accountUuid is required."));
     String key =
         body.text("pixKey")
             .filter(v -> !v.isBlank())
             .orElseThrow(
-                () -> new ChargeInputRejected("INVALID_PIX_KEY", "An active Pix key is required."));
-    BigDecimal amount;
-    String comparedAmount;
-    try {
-      BigDecimal sent = new BigDecimal(body.number("amount").orElse(""));
-      if (sent.signum() <= 0
-          || sent.scale() > MOST_DECIMAL_PLACES
-          || (long) sent.precision() - sent.scale() > MOST_INTEGER_DIGITS) {
-        throw new NumberFormatException("Amount is outside the BRL shape.");
-      }
-      amount = sent.setScale(Math.max(sent.scale(), 0));
-      comparedAmount = amount.stripTrailingZeros().toPlainString();
-    } catch (NumberFormatException invalidAmount) {
-      throw new ChargeInputRejected(
-          "INVALID_AMOUNT",
-          "amount must be a positive JSON number with at most 10 integer digits and 2 decimal"
-              + " places.");
-    }
+                () ->
+                    new BankingInputRejected("INVALID_PIX_KEY", "An active Pix key is required."));
+    BrlAmount amount =
+        BrlAmount.of(body.number("amount").orElse(""))
+            .orElseThrow(() -> new BankingInputRejected("INVALID_AMOUNT", BrlAmount.REFUSAL));
     long expiration;
     try {
       expiration =
@@ -70,21 +53,21 @@ record ImmediateChargeRequest(
         throw new DateTimeException("The charge expiry exceeds the stored timestamp range.");
       }
     } catch (ArithmeticException | DateTimeException invalidExpiration) {
-      throw new ChargeInputRejected(
+      throw new BankingInputRejected(
           "INVALID_EXPIRATION",
           "expirationSeconds must be a positive integer within the supported time range.");
     } catch (NumberFormatException invalidExpiration) {
-      throw new ChargeInputRejected(
+      throw new BankingInputRejected(
           "INVALID_EXPIRATION", "expirationSeconds must be a positive integer.");
     }
     String idempotency = body.text("idempotencyKey").orElse("");
     if (!idempotency.matches("[A-Za-z0-9]{26,35}")) {
-      throw new ChargeInputRejected(
+      throw new BankingInputRejected(
           "INVALID_IDEMPOTENCY_KEY",
           "idempotencyKey must contain 26 to 35 ASCII letters and digits.");
     }
     return new ImmediateChargeRequest(
-        account, key, amount, comparedAmount, expiration, idempotency);
+        account, key, amount.value(), amount.compared(), expiration, idempotency);
   }
 
   FingerprintedRequest fingerprinted() {

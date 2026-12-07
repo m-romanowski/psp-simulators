@@ -81,20 +81,20 @@ class ImmediateChargeRequestTest {
         field, AutraJsonReader.objectIn("{\"value\":" + value + "}").orElseThrow().member("value"));
     assertThatThrownBy(() -> ImmediateChargeRequest.parsed(new AutraJson.JsonObject(fields), NOW))
         .isInstanceOfSatisfying(
-            ChargeInputRejected.class, error -> assertThat(error.code()).isEqualTo(code));
+            BankingInputRejected.class, error -> assertThat(error.code()).isEqualTo(code));
   }
 
   @Test
   void extra_and_missing_required_fields_are_not_ignored() {
     assertThatThrownBy(() -> parse(VALID.replace("}", ",\"payerName\":\"Payer\"}")))
         .isInstanceOfSatisfying(
-            ChargeInputRejected.class, error -> assertThat(error.code()).isEqualTo("BAD_REQUEST"));
+            BankingInputRejected.class, error -> assertThat(error.code()).isEqualTo("BAD_REQUEST"));
     assertThatThrownBy(() -> parse("{}"))
         .isInstanceOfSatisfying(
-            ChargeInputRejected.class, error -> assertThat(error.code()).isEqualTo("BAD_REQUEST"));
+            BankingInputRejected.class, error -> assertThat(error.code()).isEqualTo("BAD_REQUEST"));
     assertThatThrownBy(() -> parse(VALID.replace("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "A".repeat(36))))
         .isInstanceOfSatisfying(
-            ChargeInputRejected.class,
+            BankingInputRejected.class,
             error -> assertThat(error.code()).isEqualTo("INVALID_IDEMPOTENCY_KEY"));
   }
 

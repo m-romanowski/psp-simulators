@@ -78,7 +78,8 @@ final class AutraKeyMechanisms {
       new ProviderKeyMechanisms(
           AutraIdentity.AUTRA,
           List.of(
-              AutraPixBanking.chargeKey(),
+              AutraPixBanking.idempotencyKey(),
+              AutraPixBanking.idempotencyHeader(),
               new DeclaredKey(
                   ORDER_ID,
                   KeyRole.DUPLICATE_DETECTION_KEY,

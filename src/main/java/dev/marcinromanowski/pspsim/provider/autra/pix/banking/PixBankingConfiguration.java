@@ -26,6 +26,11 @@ class PixBankingConfiguration {
   }
 
   @Bean
+  PixReversals autraBankingPixReversals(JdbcClient jdbc) {
+    return new JdbcPixReversals(jdbc);
+  }
+
+  @Bean
   PixKeys autraBankingPixKeys(JdbcClient jdbc) {
     return new JdbcPixKeys(jdbc);
   }
@@ -50,7 +55,8 @@ class PixBankingConfiguration {
       ApplicationContext application,
       ScenarioEngine scenarios,
       PixReceipts receipts,
-      WebhookDispatcher dispatcher) {
+      WebhookDispatcher dispatcher,
+      PixReversals reversals) {
     return new AutraPixBanking(
         accounts,
         keys,
@@ -64,6 +70,7 @@ class PixBankingConfiguration {
         new PixChargePage(templates, application),
         scenarios,
         receipts,
-        dispatcher);
+        dispatcher,
+        reversals);
   }
 }

@@ -35,9 +35,9 @@ final class BankingAnswers {
         RefusalSubject.noObjectWasNamed("The webhook subscription is invalid."));
   }
 
-  static AutraOperationResult chargeRefused(
-      int status, String code, String message, RefusalSubject subject) {
-    return refused(status, code, message, subject);
+  static AutraOperationResult noReversal() {
+    return refused(
+        404, "REVERSAL_NOT_FOUND", "Reversal not found.", RefusalSubject.noObjectAnsweredTo("id"));
   }
 
   static AutraOperationResult noCharge() {
@@ -70,7 +70,7 @@ final class BankingAnswers {
                                     AutraJson.text("Invalid or expired bearer token.")))))))));
   }
 
-  private static AutraOperationResult refused(
+  static AutraOperationResult refused(
       int status, String code, String message, RefusalSubject subject) {
     Map<String, AutraJson> error = new LinkedHashMap<>();
     error.put("code", AutraJson.text(code));

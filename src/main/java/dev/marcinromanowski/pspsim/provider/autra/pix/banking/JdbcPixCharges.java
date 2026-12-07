@@ -10,7 +10,9 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
@@ -30,7 +32,8 @@ final class JdbcPixCharges implements PixCharges {
                 + "where c.test_run_id = ? and account_id = ? and banking_account_uuid = ? and tx_id = ?")
         .params(run.value(), owner, account, txId)
         .query(JdbcPixCharges::charge)
-        .optional();
+        .optional()
+        .map(this::withReversals);
   }
 
   @Override
@@ -40,7 +43,8 @@ final class JdbcPixCharges implements PixCharges {
                 + "where c.test_run_id = ? and account_id = ? and banking_account_uuid = ? and (id = ? or tx_id = ?)")
         .params(run.value(), owner, account, id, id)
         .query(JdbcPixCharges::charge)
-        .optional();
+        .optional()
+        .map(this::withReversals);
   }
 
   @Override
@@ -50,7 +54,20 @@ final class JdbcPixCharges implements PixCharges {
                 + "where c.test_run_id = ? and account_id = ? and banking_account_uuid = ? and id = ?")
         .params(run.value(), address.owner(), address.account(), address.id())
         .query(JdbcPixCharges::charge)
-        .optional();
+        .optional()
+        .map(this::withReversals);
+  }
+
+  @Override
+  public Optional<PixCharge> paidWith(
+      TestRunId run, String owner, String account, String endToEnd) {
+    return jdbc.sql(
+            WITH_RECEIPT
+                + "where c.test_run_id = ? and account_id = ? and banking_account_uuid = ? and r.end_to_end = ?")
+        .params(run.value(), owner, account, endToEnd)
+        .query(JdbcPixCharges::charge)
+        .optional()
+        .map(this::withReversals);
   }
 
   @Override
@@ -86,22 +103,44 @@ final class JdbcPixCharges implements PixCharges {
   @Override
   public List<ArrivalOf<PixCharge>> newestFirst(
       TestRunId run, @Nullable ProviderObjectCursor after, int limit) {
-    return jdbc.sql(
-            WITH_RECEIPT + "where c.test_run_id = ? and arrival < ? order by arrival desc limit ?")
-        .params(run.value(), ProviderObjectCursor.walkingBackFrom(after), limit)
-        .query((rs, row) -> new ArrivalOf<>(rs.getLong("arrival"), charge(rs, row)))
-        .list();
+    List<ArrivalOf<PixCharge>> arrived =
+        jdbc.sql(
+                WITH_RECEIPT
+                    + "where c.test_run_id = ? and arrival < ? order by arrival desc limit ?")
+            .params(run.value(), ProviderObjectCursor.walkingBackFrom(after), limit)
+            .query((rs, row) -> new ArrivalOf<>(rs.getLong("arrival"), charge(rs, row)))
+            .list();
+    Map<String, List<PixReversal>> reversals =
+        reversalsOf(run, arrived.stream().map(ArrivalOf::row).toList());
+    return arrived.stream()
+        .map(
+            charge ->
+                new ArrivalOf<>(
+                    charge.arrival(),
+                    charge
+                        .row()
+                        .withReversals(
+                            reversals.getOrDefault(charge.row().address().encoded(), List.of()))))
+        .toList();
   }
 
   @Override
   public List<PixCharge> atAll(TestRunId run, List<PixChargeAddress> addresses) {
-    return jdbc.sql(
-            WITH_RECEIPT
-                + "where c.test_run_id = ? and c.control_id = any(?) order by arrival desc")
-        .params(
-            run.value(), addresses.stream().map(PixChargeAddress::encoded).toArray(String[]::new))
-        .query(JdbcPixCharges::charge)
-        .list();
+    List<PixCharge> found =
+        jdbc.sql(
+                WITH_RECEIPT
+                    + "where c.test_run_id = ? and c.control_id = any(?) order by arrival desc")
+            .params(
+                run.value(),
+                addresses.stream().map(PixChargeAddress::encoded).toArray(String[]::new))
+            .query(JdbcPixCharges::charge)
+            .list();
+    Map<String, List<PixReversal>> reversals = reversalsOf(run, found);
+    return found.stream()
+        .map(
+            charge ->
+                charge.withReversals(reversals.getOrDefault(charge.address().encoded(), List.of())))
+        .toList();
   }
 
   @Override
@@ -134,6 +173,26 @@ final class JdbcPixCharges implements PixCharges {
     return jdbc.sql("delete from autra_banking_pix_charge").update();
   }
 
+  private PixCharge withReversals(PixCharge charge) {
+    return charge.withReversals(
+        reversalsOf(charge.run(), List.of(charge))
+            .getOrDefault(charge.address().encoded(), List.of()));
+  }
+
+  private Map<String, List<PixReversal>> reversalsOf(TestRunId run, List<PixCharge> found) {
+    List<String> addresses = found.stream().map(charge -> charge.address().encoded()).toList();
+    return jdbc
+        .sql(
+            JdbcPixReversals.WITH_ORIGINAL
+                + "where v.test_run_id = ? and v.original_control_id = any(?)")
+        .params(run.value(), addresses.toArray(String[]::new))
+        .query(JdbcPixReversals::reversal)
+        .list()
+        .stream()
+        .collect(
+            Collectors.groupingBy(reversal -> reversal.original().encoded(), Collectors.toList()));
+  }
+
   private static PixCharge charge(ResultSet rs, int row) throws SQLException {
     return new PixCharge(
         TestRunId.of(rs.getString("test_run_id")),
@@ -149,6 +208,7 @@ final class JdbcPixCharges implements PixCharges {
         rs.getString("fingerprint"),
         rs.getString("original_response"),
         ObjectOrigin.valueOf(rs.getString("origin")),
-        JdbcPixReceipts.receipt(rs));
+        JdbcPixReceipts.receipt(rs),
+        List.of());
   }
 }

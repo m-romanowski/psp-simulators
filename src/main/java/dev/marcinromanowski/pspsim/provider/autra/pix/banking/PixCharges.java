@@ -14,6 +14,8 @@ interface PixCharges {
 
   Optional<PixCharge> at(TestRunId run, PixChargeAddress address);
 
+  Optional<PixCharge> paidWith(TestRunId run, String owner, String account, String endToEnd);
+
   boolean insert(PixCharge charge);
 
   List<ArrivalOf<PixCharge>> newestFirst(

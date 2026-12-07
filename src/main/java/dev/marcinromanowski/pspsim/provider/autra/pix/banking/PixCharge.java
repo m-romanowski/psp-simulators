@@ -14,6 +14,8 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,11 +34,20 @@ record PixCharge(
     String fingerprint,
     String originalResponse,
     ObjectOrigin origin,
-    @Nullable PixReceipt receipt) {
+    @Nullable PixReceipt receipt,
+    List<PixReversal> reversals) {
   private static final ProviderObjectKind KIND =
       new ProviderObjectKind(
           "a Pix Banking charge",
           "An immediate Pix charge received into an Autra digital account.");
+  private static final Comparator<PixReversal> LANDING_ORDER =
+      Comparator.comparing(PixReversal::landsAt)
+          .thenComparing(PixReversal::createdAt)
+          .thenComparing(reversal -> reversal.address().id());
+
+  PixCharge {
+    reversals = List.copyOf(reversals);
+  }
 
   PixCharge withOriginalResponse(String response) {
     return new PixCharge(
@@ -52,7 +63,8 @@ record PixCharge(
         fingerprint,
         response,
         origin,
-        receipt);
+        receipt,
+        reversals);
   }
 
   String statusAt(Instant now) {
@@ -73,7 +85,26 @@ record PixCharge(
         fingerprint,
         originalResponse,
         origin,
-        payment);
+        payment,
+        reversals);
+  }
+
+  PixCharge withReversals(List<PixReversal> landed) {
+    return new PixCharge(
+        run,
+        address,
+        txId,
+        pixKey,
+        amount,
+        expirationSeconds,
+        createdAt,
+        expiresAt,
+        qrCode,
+        fingerprint,
+        originalResponse,
+        origin,
+        receipt,
+        landed);
   }
 
   boolean payableAt(Instant now) {
@@ -114,35 +145,77 @@ record PixCharge(
     return related;
   }
 
+  List<PixReversal> refundedBy(Instant now) {
+    return reversals.stream()
+        .filter(reversal -> reversal.completedBy(now))
+        .sorted(LANDING_ORDER)
+        .toList();
+  }
+
+  private Ledger ledgerAt(PixReceipt paid, Instant now) {
+    List<MonetaryOperation> operations = new ArrayList<>();
+    operations.add(
+        new MonetaryOperation(
+            1,
+            OperationKind.CAPTURE,
+            Amount.of(amount.toString()),
+            null,
+            null,
+            "RECEIVED",
+            NormalizedStatus.SUCCEEDED,
+            paid.paidAt()));
+    for (PixReversal refund : refundedBy(now)) {
+      operations.add(
+          new MonetaryOperation(
+              operations.size() + 1,
+              OperationKind.REFUND,
+              Amount.of(refund.amount().toPlainString()),
+              null,
+              refund.address().encoded(),
+              PixReversalStatus.COMPLETED.name(),
+              NormalizedStatus.SUCCEEDED,
+              refund.landsAt()));
+    }
+    return new Ledger(operations);
+  }
+
+  NormalizedStatus normalizedAt(Instant now) {
+    if (receipt == null) {
+      return now.isBefore(expiresAt) ? NormalizedStatus.PROCESSING : NormalizedStatus.FAILED;
+    }
+    BigDecimal refunded =
+        refundedBy(now).stream().map(PixReversal::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    if (refunded.signum() == 0) {
+      return NormalizedStatus.SUCCEEDED;
+    }
+    return refunded.compareTo(amount) < 0
+        ? NormalizedStatus.PARTIALLY_REFUNDED
+        : NormalizedStatus.REFUNDED;
+  }
+
+  Instant updatedAt(Instant now) {
+    if (receipt == null) {
+      return now.isBefore(expiresAt) ? createdAt : expiresAt;
+    }
+    List<PixReversal> refunds = refundedBy(now);
+    return refunds.isEmpty() ? receipt.paidAt() : refunds.getLast().landsAt();
+  }
+
   ProviderObjectState stateAt(Instant now) {
     return new ProviderObjectState(
         ProviderObjectIdentity.of(address.encoded()),
         KIND,
         statusAt(now),
-        receipt != null
-            ? NormalizedStatus.SUCCEEDED
-            : now.isBefore(expiresAt) ? NormalizedStatus.PROCESSING : NormalizedStatus.FAILED,
+        normalizedAt(now),
         Amount.of(amount.toString()),
         "BRL",
-        receipt == null
-            ? Ledger.empty()
-            : new Ledger(
-                List.of(
-                    new MonetaryOperation(
-                        1,
-                        OperationKind.CAPTURE,
-                        Amount.of(amount.toString()),
-                        null,
-                        null,
-                        "RECEIVED",
-                        NormalizedStatus.SUCCEEDED,
-                        receipt.paidAt()))),
+        receipt == null ? Ledger.empty() : ledgerAt(receipt, now),
         false,
         false,
         false,
         relatedObjects(),
         origin,
-        receipt != null ? receipt.paidAt() : now.isBefore(expiresAt) ? createdAt : expiresAt,
+        updatedAt(now),
         new HostedSessionFacts.AnObjectAPayerFinishes(
             address.owner(),
             new HostedSessionFacts.Party.NoPartyThisProviderPublishes(

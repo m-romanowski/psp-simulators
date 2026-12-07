@@ -60,9 +60,11 @@ class PixBankingChargeReadsTest {
           "fp",
           "{}",
           ObjectOrigin.PROVIDER_API,
-          null);
+          null,
+          List.of());
   private final PixBankingAccounts accounts = mock(PixBankingAccounts.class);
   private final PixCharges charges = mock(PixCharges.class);
+  private final PixReversals reversals = mock(PixReversals.class);
   private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
   private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);
   private final PixReceipts receipts = mock(PixReceipts.class);
@@ -82,7 +84,8 @@ class PixBankingChargeReadsTest {
           new PixChargePage(payerTemplates(), new StaticApplicationContext()),
           new ScenarioEngine(new InMemoryScenarioRules()),
           receipts,
-          dispatcher);
+          dispatcher,
+          reversals);
 
   @Test
   void creation_without_a_banking_identity_refuses_without_entering_the_operation() {
@@ -213,7 +216,8 @@ class PixBankingChargeReadsTest {
             CHARGE.fingerprint(),
             CHARGE.originalResponse(),
             CHARGE.origin(),
-            null);
+            null,
+            List.of());
     when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(charge));
     assertThat(banking.payerPage(RUN, ADDRESS.encoded(), NOW))
         .get()

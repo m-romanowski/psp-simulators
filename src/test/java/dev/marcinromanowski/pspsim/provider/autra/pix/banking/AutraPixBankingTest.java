@@ -12,9 +12,13 @@ import static org.mockito.Mockito.when;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
@@ -61,7 +65,8 @@ class AutraPixBankingTest {
           mock(PixChargePage.class),
           new ScenarioEngine(new InMemoryScenarioRules()),
           mock(PixReceipts.class),
-          mock(WebhookDispatcher.class));
+          mock(WebhookDispatcher.class),
+          mock(PixReversals.class));
 
   @BeforeEach
   void configureOwnership() {
@@ -133,7 +138,8 @@ class AutraPixBankingTest {
             mock(PixChargePage.class),
             new ScenarioEngine(new InMemoryScenarioRules()),
             mock(PixReceipts.class),
-            mock(WebhookDispatcher.class));
+            mock(WebhookDispatcher.class),
+            mock(PixReversals.class));
     AutraCallContext otherContext =
         new AutraCallContext(other, ACCOUNT, NOW, ObjectOrigin.PROVIDER_API);
     withStorage.createKey(call("{\"type\":\"EVP\"}"), BANK, CONTEXT);
@@ -292,5 +298,16 @@ class AutraPixBankingTest {
       stored.clear();
       return count;
     }
+  }
+
+  @Test
+  void the_reversal_header_is_declared_a_true_idempotency_key_carried_in_a_header() {
+    DeclaredKey header = AutraPixBanking.idempotencyHeader();
+
+    assertThat(header.name()).isEqualTo("Idempotency-Key");
+    assertThat(header.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(header.carriedIn()).isEqualTo(KeyCarriage.HEADER);
+    assertThat(header.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(header.scopedBy()).startsWith("POST reversal only");
   }
 }

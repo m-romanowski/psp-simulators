@@ -42,6 +42,36 @@ class AutraPixBankingApiController {
             (merchant, context) -> banking.getCharge(call, id, context)));
   }
 
+  @PostMapping(AutraPixBanking.REVERSALS_PATH)
+  Object createReversal(HttpServletRequest request) {
+    AutraApiCall call = AutraWireRequest.callOf(request);
+    return responses.delivered(
+        execution.authenticated(
+            call,
+            AutraPixBanking::unauthenticated,
+            (merchant, context) -> banking.createReversal(call, context)));
+  }
+
+  @GetMapping(AutraPixBanking.REVERSAL_PATH)
+  Object getReversal(@PathVariable String id, HttpServletRequest request) {
+    AutraApiCall call = AutraWireRequest.callOf(request);
+    return responses.delivered(
+        execution.authenticated(
+            call,
+            AutraPixBanking::unauthenticated,
+            (merchant, context) -> banking.getReversal(call, id, context)));
+  }
+
+  @GetMapping(AutraPixBanking.REVERSALS_PATH)
+  Object listReversals(HttpServletRequest request) {
+    AutraApiCall call = AutraWireRequest.callOf(request);
+    return responses.delivered(
+        execution.authenticated(
+            call,
+            AutraPixBanking::unauthenticated,
+            (merchant, context) -> banking.listReversals(call, context)));
+  }
+
   @PutMapping(AutraPixBanking.WEBHOOK_PATH)
   Object putSubscription(@PathVariable String domain, HttpServletRequest request) {
     AutraApiCall call = AutraWireRequest.callOf(request);

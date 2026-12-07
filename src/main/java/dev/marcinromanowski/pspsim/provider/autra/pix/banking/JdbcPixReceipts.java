@@ -90,6 +90,14 @@ final class JdbcPixReceipts implements PixReceipts {
   }
 
   @Override
+  public int debit(TestRunId run, String owner, String account, BigDecimal amount) {
+    return jdbc.sql(
+            "update autra_banking_balance set balance = balance - ? where test_run_id = ? and account_id = ? and banking_account_uuid = ?")
+        .params(amount, run.value(), owner, account)
+        .update();
+  }
+
+  @Override
   public int clear(TestRunId run) {
     return jdbc.sql("delete from autra_banking_balance where test_run_id = ?")
         .param(run.value())

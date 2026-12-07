@@ -43,6 +43,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.AnsweredRow;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredPersona;
 import dev.marcinromanowski.pspsim.kernel.spi.DisclosedAccount;
@@ -53,6 +54,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedPageContract;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedSessionFacts;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.spi.MatchFact;
@@ -1085,6 +1087,20 @@ class AutraProviderControlTest {
         .isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
     assertThat(provider.keyMechanisms().claimOf(AutraKeyMechanisms.ORDER_ID).describedAs())
         .contains("antes da chamada ao adquirente");
+  }
+
+  @Test
+  void a_reversal_takes_its_true_idempotency_key_from_a_header_recorded_under_the_body_field() {
+    DeclaredKey header = provider.keyMechanisms().key("Idempotency-Key").orElseThrow();
+
+    assertThat(header.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(header.carriedIn()).isEqualTo(KeyCarriage.HEADER);
+    assertThat(header.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(header.scopedBy())
+        .startsWith("POST reversal only")
+        .contains("recorded under the idempotencyKey field");
+    assertThat(provider.keyMechanisms().key("idempotencyKey").orElseThrow().carriedIn())
+        .isEqualTo(KeyCarriage.REQUEST_FIELD);
   }
 
   @Test

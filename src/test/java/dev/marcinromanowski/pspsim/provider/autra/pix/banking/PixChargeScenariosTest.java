@@ -54,7 +54,7 @@ class PixChargeScenariosTest {
               .logOf(
                   new ProviderKeyMechanisms(
                       ProviderId.of("autra"),
-                      List.of(AutraPixBanking.chargeKey()),
+                      List.of(AutraPixBanking.idempotencyKey()),
                       Map.of(
                           KeyRole.DUPLICATE_DETECTION_KEY,
                           "No duplicate detection on charge.",

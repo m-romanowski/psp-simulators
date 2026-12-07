@@ -59,7 +59,8 @@ class PutPixSubscriptionTest {
           mock(PixChargePage.class),
           new ScenarioEngine(new InMemoryScenarioRules()),
           mock(PixReceipts.class),
-          mock(WebhookDispatcher.class));
+          mock(WebhookDispatcher.class),
+          mock(PixReversals.class));
 
   @BeforeEach
   void owner() {
