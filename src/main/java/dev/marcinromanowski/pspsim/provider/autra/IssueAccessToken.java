@@ -104,7 +104,9 @@ final class IssueAccessToken {
       return Optional.empty();
     }
     int separator = decoded.indexOf(':');
-    return separator < 0 ? Optional.empty() : Optional.of(decoded.substring(0, separator));
+    return separator < 0
+        ? Optional.empty()
+        : Optional.of(decoded.substring(0, separator)).filter(id -> id.indexOf('\u0000') < 0);
   }
 
   private static AutraOperationResult refusal(AutraOauthFailure failure, String message) {

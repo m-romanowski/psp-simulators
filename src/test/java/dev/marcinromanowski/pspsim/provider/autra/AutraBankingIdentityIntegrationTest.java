@@ -329,6 +329,28 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
         .doesNotContain("transactionalToken", "\"documentId\":\"null\"");
   }
 
+  @Test
+  void a_nul_in_the_client_id_gets_the_answer_an_unknown_client_gets() {
+    configure(RUN, List.of(account(ACCOUNT, banking("identity-client", BANK, TENANT))));
+    ResponseEntity<String> unknown = tokenAnswer("nobody");
+    assertThat(unknown.getStatusCode().value()).isEqualTo(400);
+    for (String client : List.of("identity" + (char) 0 + "client", (char) 0 + "identity-client")) {
+      ResponseEntity<String> nul = tokenAnswer(client);
+      assertThat(nul.getStatusCode()).isEqualTo(unknown.getStatusCode());
+      assertThat(nul.getBody()).isEqualTo(unknown.getBody());
+    }
+  }
+
+  private ResponseEntity<String> tokenAnswer(String client) {
+    return http.post()
+        .uri("/v1/oauth/token?grant_type=client_credentials")
+        .header(TestRunHeader.NAME, RUN.value())
+        .header("Authorization", AutraWire.basic(client, SECRET))
+        .retrieve()
+        .onStatus(status -> true, (sent, received) -> {})
+        .toEntity(String.class);
+  }
+
   private ResponseEntity<String> configure(TestRunId run, List<Map<String, Object>> accounts) {
     return http.put()
         .uri("/__simulator/autra/config")
