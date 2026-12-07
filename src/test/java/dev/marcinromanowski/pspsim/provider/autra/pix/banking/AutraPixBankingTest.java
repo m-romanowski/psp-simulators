@@ -80,19 +80,11 @@ class AutraPixBankingTest {
     assertThat(result.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
     assertThat(result.providerObjectId()).isNull();
     assertThat(result.refusal()).isNull();
-    assertThat(result.body().fields())
-        .containsExactlyInAnyOrderEntriesOf(
-            Map.of(
-                "type",
-                List.of("EVP"),
-                "value",
-                List.of(VALUE),
-                "status",
-                List.of("ACTIVE"),
-                "accountId",
-                List.of(BANK),
-                "createdAt",
-                List.of(NOW.toString())));
+    assertThat(result.body().text())
+        .isEqualTo(
+            "{\"type\":\"EVP\",\"value\":\"00112233-4455-6677-8899-aabbccddeeff\","
+                + "\"status\":\"ACTIVE\",\"accountId\":\"550e8400-e29b-41d4-a716-446655440000\","
+                + "\"createdAt\":\"2026-12-03T11:00:00Z\"}");
     verify(keys).insertIfAbsent(RUN, ACCOUNT, new PixKey(VALUE, BANK, NOW));
     assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.KEPT);
   }
@@ -215,7 +207,9 @@ class AutraPixBankingTest {
     AutraOperationResult result = banking.createKey(call("{"), BANK, CONTEXT);
 
     assertThat(result.body().httpStatus()).isEqualTo(404);
-    assertThat(result.body().text()).contains("ACCOUNT_NOT_FOUND");
+    assertThat(result.body().text())
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"ACCOUNT_NOT_FOUND\",\"msg\":\"Account not found.\"}]}");
     assertThat(result.refusal()).isEqualTo(RefusalSubject.noObjectAnsweredTo("accountId"));
     verifyNoInteractions(keys, ids);
   }

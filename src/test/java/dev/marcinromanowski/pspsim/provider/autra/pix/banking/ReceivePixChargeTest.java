@@ -106,6 +106,18 @@ class ReceivePixChargeTest {
         .containsEntry("operationData.payer.document", List.of("[redacted]"));
     assertThat(new String(event.getValue().payload().body(), StandardCharsets.UTF_8))
         .isEqualTo(event.getValue().body());
+    assertThat(event.getValue().body())
+        .isEqualTo(
+            "{\"eventId\":\"01a2407f-157b-7abc-8def-1234567890ab\","
+                + "\"eventType\":\"pix_payment.received\","
+                + "\"occurredAt\":\"2026-12-04T10:00:00.123456Z\","
+                + "\"tenantId\":\"tenant\",\"status\":\"RECEIVED\",\"accountUuid\":\"bank\","
+                + "\"endToEnd\":\"E00000000202612041000ABCDEF12345\",\"amount\":20.00,"
+                + "\"counterpartyName\":\"Simulator Payer\","
+                + "\"operationData\":{\"txId\":\"ABCDEFGHIJKLMNOPQRSTUVWXYZ\","
+                + "\"entryMode\":\"QR_CODE_DYNAMIC\",\"paidAt\":\"2026-12-04T10:00:00.123456Z\","
+                + "\"payer\":{\"name\":\"Simulator Payer\",\"document\":\"00000000000\","
+                + "\"bank\":\"00000000\",\"branch\":\"0001\",\"account\":\"00000001\"}}}");
     verifyNoInteractions(dispatcher);
   }
 

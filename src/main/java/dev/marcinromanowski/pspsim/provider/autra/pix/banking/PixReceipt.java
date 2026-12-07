@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
@@ -40,23 +41,18 @@ record PixReceipt(
             + random.substring(3, 6)
             + "-"
             + random.substring(6, 18);
+    Map<String, AutraJson> payer = new LinkedHashMap<>();
+    payer.put("name", AutraJson.text("Simulator Payer"));
+    payer.put("document", AutraJson.text("00000000000"));
+    payer.put("bank", AutraJson.text("00000000"));
+    payer.put("branch", AutraJson.text("0001"));
+    payer.put("account", AutraJson.text("00000001"));
     return new PixReceipt(
         "E00000000" + END_TIME.format(paid) + ids.hex(11).toUpperCase(Locale.ROOT),
         paid,
         event,
         tenantId,
-        AutraJson.object(
-            Map.of(
-                "name",
-                AutraJson.text("Simulator Payer"),
-                "document",
-                AutraJson.text("00000000000"),
-                "bank",
-                AutraJson.text("00000000"),
-                "branch",
-                AutraJson.text("0001"),
-                "account",
-                AutraJson.text("00000001"))),
+        AutraJson.object(payer),
         origin);
   }
 }

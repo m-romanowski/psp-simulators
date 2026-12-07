@@ -26,18 +26,12 @@ record PixReceivedEvent(String eventId, Instant occurredAt, String body) {
     fields.put("endToEnd", AutraJson.text(receipt.endToEnd()));
     fields.put("amount", AutraJson.number(charge.amount().toString()));
     fields.put("counterpartyName", AutraJson.text(receipt.payer().text("name").orElseThrow()));
-    fields.put(
-        "operationData",
-        AutraJson.object(
-            Map.of(
-                "txId",
-                AutraJson.text(charge.txId()),
-                "entryMode",
-                AutraJson.text("QR_CODE_DYNAMIC"),
-                "paidAt",
-                AutraJson.text(receipt.paidAt().toString()),
-                "payer",
-                receipt.payer())));
+    Map<String, AutraJson> operationData = new LinkedHashMap<>();
+    operationData.put("txId", AutraJson.text(charge.txId()));
+    operationData.put("entryMode", AutraJson.text("QR_CODE_DYNAMIC"));
+    operationData.put("paidAt", AutraJson.text(receipt.paidAt().toString()));
+    operationData.put("payer", receipt.payer());
+    fields.put("operationData", AutraJson.object(operationData));
     return new PixReceivedEvent(
         receipt.eventId(), receipt.paidAt(), AutraJsonWriter.toText(AutraJson.object(fields)));
   }

@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -71,20 +72,13 @@ final class BankingAnswers {
 
   private static AutraOperationResult refused(
       int status, String code, String message, RefusalSubject subject) {
+    Map<String, AutraJson> error = new LinkedHashMap<>();
+    error.put("code", AutraJson.text(code));
+    error.put("msg", AutraJson.text(message));
     return AutraOperationResult.failed(
         subject,
         AutraBody.of(
             status,
-            AutraJson.object(
-                Map.of(
-                    "errors",
-                    AutraJson.array(
-                        List.of(
-                            AutraJson.object(
-                                Map.of(
-                                    "code",
-                                    AutraJson.text(code),
-                                    "msg",
-                                    AutraJson.text(message)))))))));
+            AutraJson.object(Map.of("errors", AutraJson.array(List.of(AutraJson.object(error)))))));
   }
 }
