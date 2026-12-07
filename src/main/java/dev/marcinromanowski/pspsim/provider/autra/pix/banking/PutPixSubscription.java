@@ -71,8 +71,8 @@ final class PutPixSubscription {
     if (!FIELDS.containsAll(body.members().keySet())) {
       return BankingAnswers.badRequest("Unsupported subscription field.");
     }
-    if (body.text("url").filter(PutPixSubscription::isHttps).isEmpty()) {
-      return BankingAnswers.refusedSetup("INVALID_URL", "A valid HTTPS URL is required.");
+    if (body.text("url").filter(PutPixSubscription::isAWebUrl).isEmpty()) {
+      return BankingAnswers.refusedSetup("INVALID_URL", "A valid HTTP or HTTPS URL is required.");
     }
     if (body.has("secret")) {
       Optional<String> secret = body.text("secret");
@@ -111,10 +111,10 @@ final class PutPixSubscription {
     return null;
   }
 
-  private static boolean isHttps(String value) {
+  private static boolean isAWebUrl(String value) {
     try {
       URI uri = URI.create(value);
-      return "https".equalsIgnoreCase(uri.getScheme())
+      return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
           && uri.getHost() != null
           && uri.getUserInfo() == null;
     } catch (IllegalArgumentException invalid) {

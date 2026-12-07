@@ -141,6 +141,21 @@ class PutPixSubscriptionTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
+        "http://127.0.0.1:8080/hooks",
+        "HTTP://merchant.example/callback",
+        "HTTPS://merchant.example/callback"
+      })
+  void a_local_receiver_may_subscribe_over_http_as_well_as_https(String url) {
+    when(ids.hex(32)).thenReturn("00112233445566778899aabbccddeeff");
+    when(secrets.reuseOrReplace(RUN, ACCOUNT, null)).thenReturn(SECRET);
+    AutraOperationResult result = put("{\"url\":\"" + url + "\"}");
+    assertThat(result.body().httpStatus()).isEqualTo(200);
+    assertThat(result.body().fields()).containsEntry("url", List.of(url));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
         "[]",
         "[\"*\"]",
         "[\"pix_payment.completed\",\"pix_payment.failed\",\"pix_payment.rejected\",\"pix_payment.error\"]"
@@ -165,9 +180,11 @@ class PutPixSubscriptionTest {
       {} | INVALID_URL
       {"url":null} | INVALID_URL
       {"url":12} | INVALID_URL
-      {"url":"http://merchant.example"} | INVALID_URL
+      {"url":"ftp://merchant.example"} | INVALID_URL
       {"url":"https:///no-host"} | INVALID_URL
       {"url":"https://user@merchant.example"} | INVALID_URL
+      {"url":"http:///no-host"} | INVALID_URL
+      {"url":"http://user@merchant.example"} | INVALID_URL
       {"url":"https://bad host"} | INVALID_URL
       {"url":"https://merchant.example","extra":true} | BAD_REQUEST
       {"url":"https://merchant.example","secret":null} | BAD_REQUEST

@@ -235,7 +235,7 @@ The [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-do
 
 | Request field | Behavior                                                                            |
 |---------------|-------------------------------------------------------------------------------------|
-| `url`         | required HTTPS URL with a host and no user information                              |
+| `url`         | required HTTP or HTTPS URL with a host and no user information. Autra requires HTTPS, this simulator also accepts HTTP for local receivers |
 | `secret`      | optional, at least 32 characters. Replaces the shared tenant secret                 |
 | `eventTypes`  | optional string array, defaults to `["*"]`. Empty lists and duplicates are accepted |
 | `enabled`     | optional boolean, defaults to `true`                                                |
