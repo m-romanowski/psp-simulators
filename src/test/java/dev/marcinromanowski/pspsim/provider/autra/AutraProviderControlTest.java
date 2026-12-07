@@ -874,6 +874,30 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void a_configured_value_with_a_nul_is_refused_because_no_text_column_holds_one() {
+    String nul = String.valueOf((char) 0);
+    Map<String, String> refused =
+        Map.of(
+            AutraMerchant.CLIENT_ID_PROPERTY,
+            "client" + nul,
+            AutraMerchant.CLIENT_SECRET_PROPERTY,
+            "secret" + nul,
+            AutraWebhookSecret.SETTING,
+            "w".repeat(AutraWebhookSecret.SHORTEST_SECRET) + nul,
+            AutraAuthorizerMessage.SETTING,
+            "51 - Not sufficient" + nul);
+    refused.forEach(
+        (property, value) -> {
+          assertThatRefuses(Map.of(property, value))
+              .as(property)
+              .hasMessageContaining(property + AutraMerchant.A_VALUE_HOLDS_NO_NUL);
+          assertThatRefuses(Map.of(property, nul + value.substring(0, value.length() - 1)))
+              .as(property + " led by NUL")
+              .hasMessageContaining(property + AutraMerchant.A_VALUE_HOLDS_NO_NUL);
+        });
+  }
+
+  @Test
   void a_masked_merchant_document_is_refused_because_autra_publishes_it_without_a_mask() {
     assertThatRefuses(Map.of(AutraMerchant.DOCUMENT_ID_PROPERTY, "25.055.662/0001-90"))
         .hasMessageContaining(AutraMerchant.DOCUMENT_ID_IS_DIGITS_ONLY);

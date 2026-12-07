@@ -16,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -191,6 +192,10 @@ record AutraMerchant(
 
   static final Set<String> CONFIGURATION_KEYS = Set.copyOf(ACCOUNT_FIELDS.keys());
 
+  static final String A_VALUE_HOLDS_NO_NUL =
+      " contains a NUL character, and the PostgreSQL text columns this simulator keeps an account"
+          + " in cannot hold one";
+
   static final String CLIENT_ID_IS_THE_ACCOUNT =
       CLIENT_ID_PROPERTY
           + " is required by provider autra, because the token endpoint reads the account out of"
@@ -219,6 +224,14 @@ record AutraMerchant(
 
   static AutraMerchant of(String propertyPrefix, TestRunId testRunId, ConfiguredAccount account) {
     Map<String, String> configuration = account.configuration();
+    new TreeMap<>(configuration)
+        .forEach(
+            (property, value) -> {
+              if (value.indexOf('\u0000') >= 0) {
+                throw new ProviderConfigurationRejectedException(
+                    propertyPrefix + property + A_VALUE_HOLDS_NO_NUL);
+              }
+            });
     String clientId =
         required(propertyPrefix, configuration, CLIENT_ID_PROPERTY, CLIENT_ID_IS_THE_ACCOUNT);
     String clientSecret =

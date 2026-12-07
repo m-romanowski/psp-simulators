@@ -341,6 +341,24 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
     }
   }
 
+  @Test
+  void a_nul_in_a_configured_credential_is_refused_at_configuration() {
+    String nul = String.valueOf((char) 0);
+    for (String property : List.of("clientId", "clientSecret", "webhookSecret")) {
+      for (String value : List.of("w".repeat(32) + nul, nul + "w".repeat(32))) {
+        Map<String, String> configuration =
+            new LinkedHashMap<>(banking("identity-client", BANK, TENANT));
+        configuration.put(property, value);
+        ResponseEntity<String> refused = configure(RUN, List.of(account(ACCOUNT, configuration)));
+        assertThat(refused.getStatusCode().value()).as(property).isEqualTo(422);
+        assertThat(refused.getBody())
+            .as(property)
+            .contains("configuration." + property + AutraMerchant.A_VALUE_HOLDS_NO_NUL);
+      }
+    }
+    assertThat(merchants.find(RUN, ACCOUNT)).isEmpty();
+  }
+
   private ResponseEntity<String> tokenAnswer(String client) {
     return http.post()
         .uri("/v1/oauth/token?grant_type=client_credentials")
