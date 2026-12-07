@@ -183,7 +183,8 @@ profile:
 - The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
   same field on Pix Checkout. Provider API responses retain it.
 - Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. A
-  segment containing NUL names no charge. Native ids and txIds are not control aliases. QR links retain the test run and full address.
+  segment containing NUL names no charge, and neither does an owner longer than 128 characters, the widest account id the store holds.
+  Native ids and txIds are not control aliases. QR links retain the test run and full address.
 - Reset clears charges and their history. Runtime charges prevent changing the Banking identity or removing the account. Configuration remains.
 
 Input failures return `400 BAD_REQUEST`, `INVALID_AMOUNT`, `INVALID_PIX_KEY`, `INVALID_EXPIRATION` or `INVALID_IDEMPOTENCY_KEY`. An unowned request

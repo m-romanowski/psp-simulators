@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
+import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -29,6 +30,8 @@ final class PixBankingAddresses {
     try {
       List<String> segments = List.of(decode(parts[0]), decode(parts[1]), decode(parts[2]));
       return encoded(kind, segments.get(0), segments.get(1), segments.get(2)).equals(value)
+              && segments.getFirst().codePointCount(0, segments.getFirst().length())
+                  <= TheAccountARowNames.LONGEST_IDENTITY_A_ROW_HOLDS
           ? Optional.of(segments)
           : Optional.empty();
     } catch (IllegalArgumentException | CharacterCodingException invalidAddress) {

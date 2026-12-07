@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.marcinromanowski.pspsim.PostgresBackedTest;
 import dev.marcinromanowski.pspsim.journey.NoWorkingPayerAddressOnAScreen;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import dev.marcinromanowski.pspsim.kernel.clock.FixedTimes;
 import dev.marcinromanowski.pspsim.kernel.fault.FaultPlacement;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
@@ -319,6 +320,18 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
           .isEqualTo(404);
       assertRefused(exchanged(HttpMethod.POST, PAYER + query), 404, "CHARGE_NOT_FOUND");
     }
+    assertThat(object(request(HttpMethod.GET, GET + id, RUN, bearer, "")).text("status"))
+        .contains("ACTIVE");
+  }
+
+  @Test
+  void a_payer_address_whose_owner_no_account_could_have_names_no_charge() {
+    String id = object(post(body("20", "1800", KEY))).text("id").orElseThrow();
+    String address =
+        address("a".repeat(TheAccountARowNames.LONGEST_IDENTITY_A_ROW_HOLDS + 1), BANK, id);
+    String query = "?testRunId=" + RUN.value() + "&charge=" + address;
+    assertThat(exchanged(HttpMethod.GET, PAYER + query).getStatusCode().value()).isEqualTo(404);
+    assertRefused(exchanged(HttpMethod.POST, PAYER + query), 404, "CHARGE_NOT_FOUND");
     assertThat(object(request(HttpMethod.GET, GET + id, RUN, bearer, "")).text("status"))
         .contains("ACTIVE");
   }

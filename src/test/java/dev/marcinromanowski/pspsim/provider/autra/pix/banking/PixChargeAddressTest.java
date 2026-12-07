@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,18 @@ class PixChargeAddressTest {
             new PixChargeAddress("a", nul, "abc"),
             new PixChargeAddress("a", "b", nul))) {
       assertThat(PixChargeAddress.decoded(unstorable.encoded())).as(unstorable.encoded()).isEmpty();
+    }
+  }
+
+  @Test
+  void an_address_whose_owner_is_longer_than_any_configured_account_is_no_address() {
+    String emoji = new String(Character.toChars(0x1F600));
+    for (String character : List.of("a", emoji)) {
+      String widest = character.repeat(TheAccountARowNames.LONGEST_IDENTITY_A_ROW_HOLDS);
+      PixChargeAddress held = new PixChargeAddress(widest, "b", "abc");
+      assertThat(PixChargeAddress.decoded(held.encoded())).as(character).contains(held);
+      PixChargeAddress wider = new PixChargeAddress(widest + character, "b", "abc");
+      assertThat(PixChargeAddress.decoded(wider.encoded())).as(character).isEmpty();
     }
   }
 }
