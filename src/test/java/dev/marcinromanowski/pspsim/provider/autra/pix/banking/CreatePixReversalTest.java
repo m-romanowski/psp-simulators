@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -22,10 +23,13 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderKeyMechanisms;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDeliveryRequest;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -79,8 +83,16 @@ class CreatePixReversalTest {
               "No correlation key on reversal."),
           answer -> answer);
   private final KeyedExchangeLog log = history.logOf(mechanisms);
+  private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
+  private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);
   private final CreatePixReversal create =
-      new CreatePixReversal(reversals, charges, receipts, log, ids);
+      new CreatePixReversal(
+          reversals,
+          charges,
+          receipts,
+          log,
+          ids,
+          new PixReversalWebhooks(reversals, new PixWebhookQueue(subscriptions, dispatcher)));
 
   @BeforeEach
   void paidOriginal() {
@@ -91,6 +103,7 @@ class CreatePixReversalTest {
     when(receipts.debit(any(), anyString(), anyString(), any())).thenReturn(1);
     when(ids.hex(32))
         .thenReturn("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100");
+    when(ids.hex(20)).thenReturn("abcdef1234567890abcd");
     when(reversals.insert(any())).thenReturn(true);
   }
 
@@ -135,6 +148,66 @@ class CreatePixReversalTest {
         .extracting(KeyedRequest::verdict)
         .containsExactly(ExchangeVerdict.FIRST_REQUEST);
     assertThat(exchange.requests()).extracting(KeyedRequest::stateChanged).containsExactly(true);
+  }
+
+  @Test
+  void an_admitted_reversal_records_its_completed_event_and_queues_it_to_a_matching_subscription() {
+    when(subscriptions.find(RUN, "owner"))
+        .thenReturn(
+            Optional.of(
+                new PixSubscription(
+                    "sub",
+                    "tenant",
+                    "https://merchant.example/callback",
+                    List.of("pix_reversal.completed"),
+                    true,
+                    PAID,
+                    PAID)));
+    when(dispatcher.schedule(any())).thenReturn(List.of());
+
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    var stored = ArgumentCaptor.forClass(PixReversal.class);
+    verify(reversals).insert(stored.capture());
+    var event = ArgumentCaptor.forClass(PixReversalCompletedEvent.class);
+    verify(reversals).record(eq(RUN), eq(stored.getValue().address()), event.capture());
+    assertThat(event.getValue())
+        .isEqualTo(PixReversalCompletedEvent.of(stored.getValue(), "tenant", ids).orElseThrow());
+    assertThat(event.getValue().eventId()).isEqualTo("01a2407f-2903-7abc-8def-1234567890ab");
+    assertThat(event.getValue().occurredAt()).isEqualTo(STORED);
+    var sent = ArgumentCaptor.forClass(WebhookDeliveryRequest.class);
+    verify(dispatcher).schedule(sent.capture());
+    assertThat(sent.getValue().eventType()).isEqualTo("pix_reversal.completed");
+    assertThat(sent.getValue().eventId()).isEqualTo(event.getValue().eventId());
+    assertThat(sent.getValue().providerObjectId()).isEqualTo(stored.getValue().address().encoded());
+    assertThat(sent.getValue().payload().body())
+        .isEqualTo(event.getValue().body().getBytes(StandardCharsets.UTF_8));
+    assertThat(sent.getValue().delay()).isNull();
+  }
+
+  @Test
+  void a_replay_a_conflict_and_a_refusal_record_and_queue_no_event() {
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    var captured = ArgumentCaptor.forClass(PixReversal.class);
+    verify(reversals).insert(captured.capture());
+    when(reversals.underKey(RUN, "owner", "bank", "key-1"))
+        .thenReturn(Optional.of(captured.getValue()));
+    var replay = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    var conflict = create.handle(call(BY_KEY.replace("5.50", "6")), ACCOUNT, CONTEXT);
+    var refusal =
+        create.handle(
+            call(BY_KEY.replace("key-1", "key-2")),
+            ACCOUNT,
+            new AutraCallContext(
+                RUN, "owner", PAID.plus(Duration.ofDays(90)), ObjectOrigin.PROVIDER_API));
+    assertThat(replay.body().httpStatus()).isEqualTo(200);
+    assertThat(replay.body().text()).isEqualTo(captured.getValue().originalResponse());
+    assertThat(conflict.body().httpStatus()).isEqualTo(409);
+    assertThat(conflict.body().text()).contains("IDEMPOTENCY_CONFLICT");
+    assertThat(refusal.body().httpStatus()).isEqualTo(409);
+    assertThat(refusal.body().text()).contains("REFUND_WINDOW_EXPIRED");
+    verify(reversals, times(1)).record(any(), any(), any());
+    verify(subscriptions, times(1)).find(any(), anyString());
   }
 
   @Test

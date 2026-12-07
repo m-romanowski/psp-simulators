@@ -5,6 +5,7 @@ import static dev.marcinromanowski.pspsim.provider.autra.pix.banking.ReversalFix
 import static dev.marcinromanowski.pspsim.provider.autra.pix.banking.ReversalFixtures.RUN;
 import static dev.marcinromanowski.pspsim.provider.autra.pix.banking.ReversalFixtures.reversal;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
@@ -21,7 +22,12 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
+import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.UnknownProviderObjectException;
+import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
+import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
+import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDelivery;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
@@ -44,12 +50,14 @@ class PixBankingReversalReadsTest {
   private final PixCharges charges = mock(PixCharges.class);
   private final PixReversals reversals = mock(PixReversals.class);
   private final PixReceipts receipts = mock(PixReceipts.class);
+  private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
+  private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);
   private final RecordedUnitsOfWork units = new RecordedUnitsOfWork();
   private final AutraPixBanking banking =
       new AutraPixBanking(
           accounts,
           mock(PixKeys.class),
-          mock(PixSubscriptions.class),
+          subscriptions,
           mock(PixBankingSecrets.class),
           mock(IdGenerator.class),
           units,
@@ -59,7 +67,7 @@ class PixBankingReversalReadsTest {
           mock(PixChargePage.class),
           new ScenarioEngine(new InMemoryScenarioRules()),
           receipts,
-          mock(WebhookDispatcher.class),
+          dispatcher,
           reversals);
 
   @Test
@@ -264,6 +272,54 @@ class PixBankingReversalReadsTest {
         .isEqualTo(NormalizedStatus.PARTIALLY_REFUNDED);
     assertThat(paidCharge(List.of()).withReversals(List.of(later)).reversals())
         .containsExactly(later);
+  }
+
+  @Test
+  void a_schedule_on_a_reversal_address_redelivers_its_event_only_under_its_locked_account() {
+    var request =
+        new WebhookScheduleRequest(RUN, LANDED_AT.encoded(), null, null, null, ObjectOrigin.UI);
+    when(reversals.at(RUN, LANDED_AT)).thenReturn(Optional.of(LANDED));
+    assertThatThrownBy(() -> banking.schedule(request, NOW.plusSeconds(1)))
+        .isInstanceOf(UnknownProviderObjectException.class)
+        .hasMessage("This run holds no Pix Banking charge or reversal under that control address.");
+    when(accounts.lock(RUN, "owner"))
+        .thenReturn(Optional.of(new PixBankingAccounts.Account("other", "tenant")));
+    assertThatThrownBy(() -> banking.schedule(request, NOW.plusSeconds(1)))
+        .isInstanceOf(UnknownProviderObjectException.class);
+    locked();
+    when(reversals.event(RUN, LANDED_AT))
+        .thenReturn(
+            Optional.of(
+                new PixReversalCompletedEvent(
+                    "event", NOW.plusSeconds(1), "{\"eventId\":\"event\"}")));
+    when(subscriptions.find(RUN, "owner"))
+        .thenReturn(
+            Optional.of(
+                new PixSubscription(
+                    "sub",
+                    "tenant",
+                    "https://merchant.example/callback",
+                    List.of("*"),
+                    true,
+                    NOW,
+                    NOW)));
+    var job = mock(WebhookDelivery.class);
+    when(job.deliveryId()).thenReturn("job");
+    when(job.eventId()).thenReturn("event");
+    when(dispatcher.schedule(any())).thenReturn(List.of(job));
+
+    assertThatThrownBy(() -> banking.schedule(request, NOW))
+        .isInstanceOf(WebhookNotSchedulableException.class)
+        .hasMessage(PixReversalWebhooks.NOT_LANDED);
+    assertThat(banking.schedule(request, NOW.plusSeconds(1)))
+        .containsExactly(new ScheduledWebhook("job", "event"));
+    assertThatThrownBy(
+            () ->
+                banking.schedule(
+                    new WebhookScheduleRequest(
+                        RUN, "pix-banking:reversal:x", null, null, null, ObjectOrigin.UI),
+                    NOW.plusSeconds(1)))
+        .isInstanceOf(UnknownProviderObjectException.class);
   }
 
   private void locked() {

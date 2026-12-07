@@ -1,15 +1,10 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
-import dev.marcinromanowski.pspsim.kernel.credentials.Redaction;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookPayload;
-import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
-import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonReader;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 record PixReceivedEvent(String eventId, Instant occurredAt, String body) {
@@ -37,12 +32,6 @@ record PixReceivedEvent(String eventId, Instant occurredAt, String body) {
   }
 
   WebhookPayload payload() {
-    return new WebhookPayload(
-        AutraFields.JSON,
-        Map.of("User-Agent", List.of("Autra-Webhooks/1.0")),
-        body.getBytes(StandardCharsets.UTF_8),
-        Redaction.redact(
-            AutraJsonReader.objectIn(body).orElseThrow().flatten(),
-            AutraFields.SENSITIVE_DELIVERY_FIELDS));
+    return PixWebhookQueue.payloadOf(body);
   }
 }

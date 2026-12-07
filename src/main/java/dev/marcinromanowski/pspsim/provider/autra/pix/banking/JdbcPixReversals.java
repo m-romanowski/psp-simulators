@@ -104,6 +104,36 @@ final class JdbcPixReversals implements PixReversals {
   }
 
   @Override
+  public void record(TestRunId run, PixReversalAddress address, PixReversalCompletedEvent event) {
+    jdbc.sql(
+            """
+        insert into autra_banking_pix_reversal_event (test_run_id, control_id, event_id, occurred_at, body)
+        values (?, ?, ?, ?, ?)
+        """)
+        .params(
+            run.value(),
+            address.encoded(),
+            event.eventId(),
+            event.occurredAt().atOffset(ZoneOffset.UTC),
+            event.body())
+        .update();
+  }
+
+  @Override
+  public Optional<PixReversalCompletedEvent> event(TestRunId run, PixReversalAddress address) {
+    return jdbc.sql(
+            "select event_id, occurred_at, body from autra_banking_pix_reversal_event where test_run_id = ? and control_id = ?")
+        .params(run.value(), address.encoded())
+        .query(
+            (rs, row) ->
+                new PixReversalCompletedEvent(
+                    rs.getString("event_id"),
+                    rs.getObject("occurred_at", OffsetDateTime.class).toInstant(),
+                    rs.getString("body")))
+        .optional();
+  }
+
+  @Override
   public List<ArrivalOf<PixReversal>> newestFirst(
       TestRunId run, @Nullable ProviderObjectCursor after, int limit) {
     return jdbc.sql(

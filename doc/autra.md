@@ -292,7 +292,25 @@ Settlement:
 - Each reversal stores the moment it lands and the status it lands as. By default it lands as `COMPLETED` at acceptance, so every later read answers
   `COMPLETED` with `completedAt` equal to `createdAt`. Status is derived from the run clock on each read, `ACCEPTED` before the landing moment and the
   landing status from then on. Reads write nothing. A replayed POST still answers the original `ACCEPTED` bytes. Simulator decisions.
-- No webhook is sent for a reversal.
+
+Webhook:
+
+- A reversal landing as `COMPLETED` stores one `pix_reversal.completed` event in the transaction that accepts it, with the reversal and the debit.
+  A `FAILED` or `REJECTED` reversal sends no event in this simulator. Simulator decision.
+- The Pix Banking guide supplied by Autra names this event and delivers it on the pix-payments webhook. The
+  [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) page does not list it and says intermediate states, `ACCEPTED`
+  included, send no webhook, consistent with an event sent only on completion.
+- The payload is a simulator decision until Autra publishes an example. It is flat, like `pix_payment.received`, in this order: `eventId`,
+  `eventType`, `occurredAt`, `tenantId`, `status` `COMPLETED`, `accountUuid`, `id`, `businessKey`, `originalBusinessKey`, `amount` written as in
+  the reversal response, `currency`, `reason`, `dockReasonCode`, `description` when sent, `createdAt` and `completedAt`. `eventId` is a UUID v7
+  from the run clock and IdGenerator. `occurredAt` and `completedAt` are the landing moment. The stored bytes are kept for retry and redelivery.
+- Acceptance queues the event for an enabled pix-payments subscription whose eventTypes contain `*` or `pix_reversal.completed`. The first attempt
+  waits until the landing moment, or follows the retry plan once landed. Without such a subscription the reversal and its event still persist, and
+  a later subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of `pix_payment.received`. A replayed POST
+  queues nothing.
+- Explicit scheduling on the reversal's control address queues the stored event again as a new job, with the original `eventId` and bytes, to the
+  current matching subscription. Another event type, another `reuseEventId`, no matching subscription, or a request before the landing moment is
+  refused.
 
 Reads:
 
@@ -306,7 +324,7 @@ Reads:
 Control and state:
 
 - A reversal is its own object with control address `pix-banking:reversal:<owner>:<account>:<id>`, using the charge address encoding. State reads,
-  batch reads, object pages and reset include it. Reset clears reversals with their charges.
+  batch reads, object pages and reset include it. Reset clears reversals and their events with their charges.
 - A reversal belongs to a paid charge of the same Banking account, so the charge check already refuses a Banking identity change or account removal
   while reversals exist.
 - Reversal status maps to the kernel status as `SENDING` and `ACCEPTED` to `PROCESSING`, `COMPLETED` to `SUCCEEDED`, `FAILED` and `REJECTED` to
@@ -333,7 +351,7 @@ Autra requires HTTPS. The simulator also accepts HTTP for any host, so a receive
 
 Supported filters are `*`, `pix_payment.completed`, `pix_payment.failed`, `pix_payment.rejected`, `pix_payment.error`,
 `pix_payment.received` and `pix_reversal.completed`. The last two follow the inbound flow supplied for this simulator, the PUT schema lists only
-outbound payment events. Incoming Banking payment delivery uses the subscription described below.
+outbound payment events. Incoming Banking payment and reversal delivery use the subscription described below.
 
 The `200` response contains `id`, `tenantId`, `domain`, `url`, `secret`, `eventTypes`, `enabled`, `auth`, `createdAt`, `updatedAt` and
 `_secretShownOnce: true`. Repeated PUT replaces the subscription, retaining `id` and `createdAt`. Timestamps use the run clock at microsecond precision.

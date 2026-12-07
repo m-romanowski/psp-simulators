@@ -289,13 +289,15 @@ class PixBankingChargeReadsTest {
     assertThatThrownBy(
             () ->
                 banking.schedule(
-                    new WebhookScheduleRequest(RUN, "missing", null, null, null, ObjectOrigin.UI)))
+                    new WebhookScheduleRequest(RUN, "missing", null, null, null, ObjectOrigin.UI),
+                    NOW))
         .isInstanceOf(UnknownProviderObjectException.class);
     assertThatThrownBy(
             () ->
                 banking.schedule(
                     new WebhookScheduleRequest(
-                        RUN, ADDRESS.encoded(), null, null, null, ObjectOrigin.UI)))
+                        RUN, ADDRESS.encoded(), null, null, null, ObjectOrigin.UI),
+                    NOW))
         .isInstanceOf(WebhookNotSchedulableException.class);
   }
 
@@ -366,7 +368,8 @@ class PixBankingChargeReadsTest {
     assertThat(
             banking.schedule(
                 new WebhookScheduleRequest(
-                    RUN, ADDRESS.encoded(), null, "event", null, ObjectOrigin.UI)))
+                    RUN, ADDRESS.encoded(), null, "event", null, ObjectOrigin.UI),
+                NOW))
         .containsExactly(new ScheduledWebhook("job", "event"));
     assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.KEPT);
   }
@@ -388,7 +391,8 @@ class PixBankingChargeReadsTest {
             () ->
                 banking.schedule(
                     new WebhookScheduleRequest(
-                        RUN, ADDRESS.encoded(), null, null, null, ObjectOrigin.UI)))
+                        RUN, ADDRESS.encoded(), null, null, null, ObjectOrigin.UI),
+                    NOW))
         .isInstanceOf(UnknownProviderObjectException.class);
   }
 

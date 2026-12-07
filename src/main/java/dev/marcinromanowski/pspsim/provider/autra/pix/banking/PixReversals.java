@@ -20,6 +20,10 @@ interface PixReversals {
 
   boolean insert(PixReversal reversal);
 
+  void record(TestRunId run, PixReversalAddress address, PixReversalCompletedEvent event);
+
+  Optional<PixReversalCompletedEvent> event(TestRunId run, PixReversalAddress address);
+
   List<ArrivalOf<PixReversal>> newestFirst(
       TestRunId run, @Nullable ProviderObjectCursor after, int limit);
 

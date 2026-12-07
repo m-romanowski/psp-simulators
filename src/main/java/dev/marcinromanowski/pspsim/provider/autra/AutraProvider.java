@@ -700,7 +700,7 @@ final class AutraProvider implements SimulatorProvider {
   @Override
   public List<ScheduledWebhook> schedule(WebhookScheduleRequest request) {
     if (AutraPixBanking.ownsAddress(request.providerObjectId())) {
-      return pixBanking.schedule(request);
+      return pixBanking.schedule(request, clock.now(request.testRunId()));
     }
     return pixCheckout.schedule(request, clock.now(request.testRunId()));
   }

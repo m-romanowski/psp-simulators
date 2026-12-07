@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIdentifiers;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -28,19 +29,7 @@ record PixReceipt(
       throw new IllegalArgumentException(
           "The payment time must fit a UUID v7 timestamp and a four-digit Pix year, from 1970 through 9999.");
     }
-    String random = ids.hex(20).toLowerCase(Locale.ROOT);
-    long millis = paid.toEpochMilli();
-    String timestamp = String.format(Locale.ROOT, "%012x", millis);
-    String event =
-        timestamp.substring(0, 8)
-            + "-"
-            + timestamp.substring(8)
-            + "-7"
-            + random.substring(0, 3)
-            + "-8"
-            + random.substring(3, 6)
-            + "-"
-            + random.substring(6, 18);
+    String event = AutraIdentifiers.timeOrderedUuidAt(paid, ids);
     Map<String, AutraJson> payer = new LinkedHashMap<>();
     payer.put("name", AutraJson.text("Simulator Payer"));
     payer.put("document", AutraJson.text("00000000000"));

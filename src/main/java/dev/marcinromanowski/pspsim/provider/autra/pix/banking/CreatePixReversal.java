@@ -25,18 +25,21 @@ final class CreatePixReversal {
   private final PixReceipts receipts;
   private final KeyedExchangeLog log;
   private final IdGenerator ids;
+  private final PixReversalWebhooks webhooks;
 
   CreatePixReversal(
       PixReversals reversals,
       PixCharges charges,
       PixReceipts receipts,
       KeyedExchangeLog log,
-      IdGenerator ids) {
+      IdGenerator ids,
+      PixReversalWebhooks webhooks) {
     this.reversals = reversals;
     this.charges = charges;
     this.receipts = receipts;
     this.log = log;
     this.ids = ids;
+    this.webhooks = webhooks;
   }
 
   AutraOperationResult handle(
@@ -88,6 +91,8 @@ final class CreatePixReversal {
         != 1) {
       throw new IllegalStateException("A Pix Banking reversal debits an account with no balance.");
     }
+    PixReversalCompletedEvent.of(created, account.tenantId(), ids)
+        .ifPresent(event -> webhooks.completed(created, event, now));
     AutraOperationResult result =
         AutraOperationResult.succeeded(
             created.address().encoded(), AutraBody.restored(200, created.originalResponse()));

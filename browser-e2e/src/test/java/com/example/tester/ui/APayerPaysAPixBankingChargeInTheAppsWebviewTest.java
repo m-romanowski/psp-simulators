@@ -24,6 +24,8 @@ class APayerPaysAPixBankingChargeInTheAppsWebviewTest extends AJourneyInAMobileA
 
   private static final String THE_ORDER = "EMOB0000000000000000000000000123";
 
+  private static final String THE_REFUND = "refund-order-123";
+
   private static final Duration THE_WEBHOOK_ARRIVES_WITHIN = Duration.ofSeconds(30);
 
   @Override
@@ -42,7 +44,8 @@ class APayerPaysAPixBankingChargeInTheAppsWebviewTest extends AJourneyInAMobileA
   @DisplayName(
       "the shop subscribes and creates a Pix Banking charge, the app's webview opens its qrCode,"
           + " the payer pays it, the shop receives pix_payment.received and reads the charge back"
-          + " as COMPLETED by its id and by its txId")
+          + " as COMPLETED by its id and by its txId, then refunds part of it, receives"
+          + " pix_reversal.completed and reads the reversal back as COMPLETED")
   void aPayerPaysTheChargeTheShopCreatedThroughTheQrCodeItWasHanded() {
     String accessToken =
         shopsServer().anAutraAccessToken(testRunId(), A_CLIENT_ID, A_CLIENT_SECRET);
@@ -101,9 +104,45 @@ class APayerPaysAPixBankingChargeInTheAppsWebviewTest extends AJourneyInAMobileA
     assertThat(received)
         .as("the webhook carries the amount the shop charged, written as the shop wrote it")
         .contains("\"amount\":20.00,");
-    assertThat(NotThroughTheBrowser.theTextFieldIn(received, "endToEnd"))
+    String endToEnd = NotThroughTheBrowser.theTextFieldIn(received, "endToEnd");
+    assertThat(endToEnd)
         .as("the shop keeps endToEnd to refund this payment later")
         .matches("E[0-9A-Z]{31}");
+
+    String reversal =
+        shopsServer()
+            .thePixReversalAutraAccepts(
+                testRunId(),
+                accessToken,
+                "{\"accountUuid\":\""
+                    + THE_BANKING_ACCOUNT
+                    + "\",\"originalEndToEnd\":\""
+                    + endToEnd
+                    + "\",\"amount\":7.50,\"reason\":\"REFUND\",\"idempotencyKey\":\""
+                    + THE_REFUND
+                    + "\"}");
+    assertThat(NotThroughTheBrowser.theTextFieldIn(reversal, "status")).isEqualTo("ACCEPTED");
+    String reversalId = NotThroughTheBrowser.theTextFieldIn(reversal, "id");
+    String completed =
+        merchant()
+            .theCallbackCarrying(
+                "\"eventType\":\"pix_reversal.completed\"", THE_WEBHOOK_ARRIVES_WITHIN);
+    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "status")).isEqualTo("COMPLETED");
+    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "id"))
+        .as("the webhook names the reversal the shop created")
+        .isEqualTo(reversalId);
+    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "businessKey")).isEqualTo(THE_REFUND);
+    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "originalBusinessKey"))
+        .isEqualTo(THE_ORDER);
+    assertThat(completed)
+        .as("the webhook carries the amount the shop refunded, written as the shop wrote it")
+        .contains("\"amount\":7.50,");
+    assertThat(
+            NotThroughTheBrowser.theTextFieldIn(
+                shopsServer().thePixReversalAutraReads(testRunId(), accessToken, reversalId),
+                "status"))
+        .as("the shop reads the reversal back as COMPLETED by its id")
+        .isEqualTo("COMPLETED");
     theWebviewSawNothingGoWrong();
   }
 }

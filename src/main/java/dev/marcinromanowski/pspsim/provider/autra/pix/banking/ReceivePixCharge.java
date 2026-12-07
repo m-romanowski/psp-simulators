@@ -10,8 +10,6 @@ import dev.marcinromanowski.pspsim.kernel.spi.PayerSteps;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
-import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDeliveryRequest;
-import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -32,18 +30,12 @@ final class ReceivePixCharge {
           Map.of(PayerOutcome.DECLINED, NO_DECLINE, PayerOutcome.ABANDONED, NO_ABANDON),
           "Records one incoming Pix payment, credits the full BRL amount to the banking account and queues pix_payment.received for a matching subscription. Repeating payment returns the existing result.");
   private final PixReceipts receipts;
-  private final PixSubscriptions subscriptions;
-  private final WebhookDispatcher dispatcher;
+  private final PixWebhookQueue queue;
   private final IdGenerator ids;
 
-  ReceivePixCharge(
-      PixReceipts receipts,
-      PixSubscriptions subscriptions,
-      WebhookDispatcher dispatcher,
-      IdGenerator ids) {
+  ReceivePixCharge(PixReceipts receipts, PixWebhookQueue queue, IdGenerator ids) {
     this.receipts = receipts;
-    this.subscriptions = subscriptions;
-    this.dispatcher = dispatcher;
+    this.queue = queue;
     this.ids = ids;
   }
 
@@ -81,7 +73,7 @@ final class ReceivePixCharge {
     PixReceivedEvent event = PixReceivedEvent.of(charge, receipt);
     receipts.record(charge, receipt, event);
     List<String> jobs =
-        queue(charge, event, null).stream().map(ScheduledWebhook::webhookJobId).toList();
+        scheduled(charge, event, null).stream().map(ScheduledWebhook::webhookJobId).toList();
     return new HostedCompletionOutcome.Completed(
         charge.address().encoded(), null, PayerOutcome.PAID, jobs);
   }
@@ -107,7 +99,7 @@ final class ReceivePixCharge {
       throw new WebhookNotSchedulableException(
           "Redelivery must reuse the eventId of this received payment.");
     }
-    List<ScheduledWebhook> scheduled = queue(charge, event, request.delay());
+    List<ScheduledWebhook> scheduled = scheduled(charge, event, request.delay());
     if (scheduled.isEmpty()) {
       throw new WebhookNotSchedulableException(
           "No enabled pix-payments subscription accepts pix_payment.received on this account.");
@@ -115,34 +107,15 @@ final class ReceivePixCharge {
     return scheduled;
   }
 
-  private List<ScheduledWebhook> queue(
+  private List<ScheduledWebhook> scheduled(
       PixCharge charge, PixReceivedEvent event, @Nullable Duration delay) {
-    return subscriptions
-        .find(charge.run(), charge.address().owner())
-        .filter(PixSubscription::enabled)
-        .filter(
-            subscription ->
-                subscription.eventTypes().contains("*")
-                    || subscription.eventTypes().contains(PixReceivedEvent.TYPE))
-        .map(
-            subscription ->
-                dispatcher
-                    .schedule(
-                        new WebhookDeliveryRequest(
-                            PROVIDER,
-                            charge.run(),
-                            charge.address().owner(),
-                            PixReceivedEvent.TYPE,
-                            charge.address().encoded(),
-                            subscription.url(),
-                            event.payload(),
-                            event.eventId(),
-                            null,
-                            delay))
-                    .stream()
-                    .map(
-                        delivery -> new ScheduledWebhook(delivery.deliveryId(), delivery.eventId()))
-                    .toList())
-        .orElseGet(List::of);
+    return queue.queued(
+        charge.run(),
+        charge.address().owner(),
+        PixReceivedEvent.TYPE,
+        charge.address().encoded(),
+        event.eventId(),
+        event.payload(),
+        delay);
   }
 }

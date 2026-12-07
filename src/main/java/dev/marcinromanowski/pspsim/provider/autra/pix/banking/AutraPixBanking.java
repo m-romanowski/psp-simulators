@@ -66,6 +66,7 @@ public final class AutraPixBanking {
   private final CreatePixCharge createCharge;
   private final PixReversals reversals;
   private final CreatePixReversal createReversal;
+  private final PixReversalWebhooks reversalWebhooks;
   private final PixBankingAccounts accounts;
   private final PixKeys keys;
   private final PixSubscriptions subscriptions;
@@ -89,13 +90,16 @@ public final class AutraPixBanking {
       WebhookDispatcher dispatcher,
       PixReversals reversals) {
     this.receipts = receipts;
-    this.receive = new ReceivePixCharge(receipts, subscriptions, dispatcher, ids);
+    PixWebhookQueue queue = new PixWebhookQueue(subscriptions, dispatcher);
+    this.receive = new ReceivePixCharge(receipts, queue, ids);
     this.charges = charges;
     this.payerPage = payerPage;
     this.scenarios = new PixChargeScenarios(scenarios, log);
     this.createCharge = new CreatePixCharge(charges, keys, log, ids, publicBaseUrl, this.scenarios);
     this.reversals = reversals;
-    this.createReversal = new CreatePixReversal(reversals, charges, receipts, log, ids);
+    this.reversalWebhooks = new PixReversalWebhooks(reversals, queue);
+    this.createReversal =
+        new CreatePixReversal(reversals, charges, receipts, log, ids, reversalWebhooks);
     this.subscriptions = subscriptions;
     this.putSubscription = new PutPixSubscription(subscriptions, secrets, ids);
     this.accounts = accounts;
@@ -417,22 +421,36 @@ public final class AutraPixBanking {
                 .orElseGet(BankingAnswers::noCharge));
   }
 
-  public List<ScheduledWebhook> schedule(WebhookScheduleRequest request) {
+  public List<ScheduledWebhook> schedule(WebhookScheduleRequest request, Instant now) {
     return units.keepingOnly(
         result -> true,
-        () ->
-            PixChargeAddress.decoded(request.providerObjectId())
-                .flatMap(
-                    address ->
-                        accounts
-                            .lock(request.testRunId(), address.owner())
-                            .filter(account -> account.accountUuid().equals(address.account()))
-                            .flatMap(account -> charges.at(request.testRunId(), address)))
-                .map(charge -> receive.schedule(request, charge))
+        () -> {
+          Optional<PixChargeAddress> charge = PixChargeAddress.decoded(request.providerObjectId());
+          if (charge.isPresent()) {
+            return lockedFor(request.testRunId(), charge.get().owner(), charge.get().account())
+                .flatMap(account -> charges.at(request.testRunId(), charge.get()))
+                .map(found -> receive.schedule(request, found))
                 .orElseThrow(
                     () ->
                         new UnknownProviderObjectException(
-                            "This run holds no Pix Banking charge under that control address.")));
+                            "This run holds no Pix Banking charge under that control address."));
+          }
+          return PixReversalAddress.decoded(request.providerObjectId())
+              .flatMap(
+                  address ->
+                      lockedFor(request.testRunId(), address.owner(), address.account())
+                          .flatMap(account -> reversals.at(request.testRunId(), address)))
+              .map(reversal -> reversalWebhooks.schedule(request, reversal, now))
+              .orElseThrow(
+                  () ->
+                      new UnknownProviderObjectException(
+                          "This run holds no Pix Banking charge or reversal under that control address."));
+        });
+  }
+
+  private Optional<PixBankingAccounts.Account> lockedFor(
+      TestRunId run, String owner, String account) {
+    return accounts.lock(run, owner).filter(locked -> locked.accountUuid().equals(account));
   }
 
   public Optional<AccountBalance> balance(TestRunId run, String accountId) {

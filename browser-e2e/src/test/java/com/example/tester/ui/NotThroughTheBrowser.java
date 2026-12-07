@@ -267,6 +267,23 @@ public final class NotThroughTheBrowser {
             .GET());
   }
 
+  public String thePixReversalAutraAccepts(String testRunId, String accessToken, String body) {
+    return theBodyAutraAnswered(
+        HttpRequest.newBuilder(URI.create(baseUrl + "/v1/banking/pix/reversals"))
+            .header(TEST_RUN_HEADER, testRunId)
+            .header("Content-Type", JSON)
+            .header("Authorization", "Bearer " + accessToken)
+            .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)));
+  }
+
+  public String thePixReversalAutraReads(String testRunId, String accessToken, String id) {
+    return theBodyAutraAnswered(
+        HttpRequest.newBuilder(URI.create(baseUrl + "/v1/banking/pix/reversals/" + id))
+            .header(TEST_RUN_HEADER, testRunId)
+            .header("Authorization", "Bearer " + accessToken)
+            .GET());
+  }
+
   public static String theTextFieldIn(String json, String field) {
     Matcher named =
         Pattern.compile("\"" + Pattern.quote(field) + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json);

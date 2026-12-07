@@ -63,7 +63,7 @@ class ReceivePixChargeTest {
   private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);
   private final IdGenerator ids = mock(IdGenerator.class);
   private final ReceivePixCharge receive =
-      new ReceivePixCharge(receipts, subscriptions, dispatcher, ids);
+      new ReceivePixCharge(receipts, new PixWebhookQueue(subscriptions, dispatcher), ids);
 
   @BeforeEach
   void randomValues() {
@@ -274,7 +274,10 @@ class ReceivePixChargeTest {
             Instant.ofEpochMilli(0x1000000000000L),
             Instant.parse("+10000-01-01T00:00:00Z"))) {
       assertThatThrownBy(() -> PixReceipt.received("tenant", time, ids, ObjectOrigin.UI))
-          .isInstanceOf(IllegalArgumentException.class);
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "The payment time must fit a UUID v7 timestamp and a four-digit Pix year, from"
+                  + " 1970 through 9999.");
     }
   }
 

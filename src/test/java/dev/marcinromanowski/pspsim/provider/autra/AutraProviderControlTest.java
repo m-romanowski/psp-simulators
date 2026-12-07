@@ -316,7 +316,7 @@ class AutraProviderControlTest {
         new WebhookScheduleRequest(
             RUN, address, "pix_payment.received", "event", Duration.ofSeconds(1), ObjectOrigin.UI);
     var jobs = List.of(new ScheduledWebhook("job", "event"));
-    when(pixBanking.schedule(scheduling)).thenReturn(jobs);
+    when(pixBanking.schedule(scheduling, NOW)).thenReturn(jobs);
     assertThat(provider.schedule(scheduling)).isEqualTo(jobs);
     var balance = new AccountBalance(ACCOUNT, "bank", "BRL", new BigDecimal("20"));
     when(pixBanking.balance(RUN, ACCOUNT)).thenReturn(Optional.of(balance));
