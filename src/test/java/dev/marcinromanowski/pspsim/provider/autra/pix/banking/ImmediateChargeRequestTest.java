@@ -29,12 +29,19 @@ class ImmediateChargeRequestTest {
   }
 
   @ParameterizedTest
+  @CsvSource({"20.00,20.00", "100,100", "20.5,20.5", "0.10,0.10"})
+  void the_amount_keeps_the_form_the_client_sent_it_in(String sent, String kept) {
+    assertThat(parse(VALID.replace("20.00", sent)).amount().toString()).isEqualTo(kept);
+  }
+
+  @ParameterizedTest
   @CsvSource({
     "amount,0,INVALID_AMOUNT",
     "amount,-1,INVALID_AMOUNT",
     "amount,\"20\",INVALID_AMOUNT",
     "amount,null,INVALID_AMOUNT",
     "amount,1e2147483649,INVALID_AMOUNT",
+    "amount,100e2147483647,INVALID_AMOUNT",
     "expirationSeconds,0,INVALID_EXPIRATION",
     "expirationSeconds,-1,INVALID_EXPIRATION",
     "expirationSeconds,0.5,INVALID_EXPIRATION",

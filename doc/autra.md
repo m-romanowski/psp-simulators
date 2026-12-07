@@ -166,7 +166,7 @@ The [POST reference](https://autra.readme.io/reference/post_v1-banking-pix-charg
 profile:
 
 - POST requires the configured `accountUuid`, an active EVP `pixKey`, a positive JSON number `amount` in BRL and an ASCII alphanumeric
-  `idempotencyKey` of 26 to 35 characters. `txId` equals that key.
+  `idempotencyKey` of 26 to 35 characters. `txId` equals that key. Responses, webhooks and pages keep the `amount` as sent.
 - `expirationSeconds` is a positive integer, defaulting to 86400. Unsupported timestamps return `400 INVALID_EXPIRATION`. Extra fields are refused.
 - The initial state is `ACTIVE`. At `now >= expiresAt`, GET reports `EXPIRED` for an unpaid charge. Paid charges remain `COMPLETED`. Timestamps use
   the run clock at microsecond precision.

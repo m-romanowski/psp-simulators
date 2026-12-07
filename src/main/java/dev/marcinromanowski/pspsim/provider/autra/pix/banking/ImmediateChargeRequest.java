@@ -13,6 +13,7 @@ record ImmediateChargeRequest(
     String accountUuid,
     String pixKey,
     BigDecimal amount,
+    String comparedAmount,
     long expirationSeconds,
     String idempotencyKey) {
   static final long DEFAULT_EXPIRATION = 86400;
@@ -36,12 +37,13 @@ record ImmediateChargeRequest(
             .orElseThrow(
                 () -> new ChargeInputRejected("INVALID_PIX_KEY", "An active Pix key is required."));
     BigDecimal amount;
+    String comparedAmount;
     try {
       amount = new BigDecimal(body.number("amount").orElse(""));
       if (amount.signum() <= 0) {
         throw new NumberFormatException("Amount must be positive.");
       }
-      amount = amount.stripTrailingZeros();
+      comparedAmount = amount.stripTrailingZeros().toString();
     } catch (NumberFormatException | ArithmeticException invalidAmount) {
       throw new ChargeInputRejected("INVALID_AMOUNT", "amount must be a positive JSON number.");
     }
@@ -71,7 +73,8 @@ record ImmediateChargeRequest(
           "INVALID_IDEMPOTENCY_KEY",
           "idempotencyKey must contain 26 to 35 ASCII letters and digits.");
     }
-    return new ImmediateChargeRequest(account, key, amount, expiration, idempotency);
+    return new ImmediateChargeRequest(
+        account, key, amount, comparedAmount, expiration, idempotency);
   }
 
   FingerprintedRequest fingerprinted() {
@@ -84,7 +87,7 @@ record ImmediateChargeRequest(
             "pixKey",
             List.of(pixKey),
             "amount",
-            List.of(amount.toString()),
+            List.of(comparedAmount),
             "expirationSeconds",
             List.of(Long.toString(expirationSeconds)),
             "idempotencyKey",

@@ -163,6 +163,15 @@ class CreatePixChargeTest {
   }
 
   @Test
+  void the_created_charge_answers_and_stores_the_amount_as_the_client_sent_it() {
+    var created = banking.createCharge(call(REQUEST.replace(":20,", ":20.00,")), CONTEXT);
+    var capture = ArgumentCaptor.forClass(PixCharge.class);
+    verify(charges).insert(capture.capture());
+    assertThat(created.body().text()).contains("\"amount\":20.00,");
+    assertThat(capture.getValue().amount().toString()).isEqualTo("20.00");
+  }
+
+  @Test
   void creation_replay_and_conflict_preserve_one_object_and_record_the_real_key_scope() {
     var first = banking.createCharge(call(REQUEST), CONTEXT);
     var capture = ArgumentCaptor.forClass(PixCharge.class);
