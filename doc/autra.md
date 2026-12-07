@@ -235,11 +235,13 @@ The [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-do
 
 | Request field | Behavior                                                                            |
 |---------------|-------------------------------------------------------------------------------------|
-| `url`         | required HTTP or HTTPS URL with a host and no user information. Autra requires HTTPS, this simulator also accepts HTTP for local receivers |
+| `url`         | required HTTP or HTTPS URL with a host and no user information                      |
 | `secret`      | optional, at least 32 characters. Replaces the shared tenant secret                 |
 | `eventTypes`  | optional string array, defaults to `["*"]`. Empty lists and duplicates are accepted |
 | `enabled`     | optional boolean, defaults to `true`                                                |
 | `auth`        | omitted or `{"type":"NONE"}`                                                        |
+
+Autra requires HTTPS. The simulator also accepts HTTP for any host, so a receiver on a tester's machine can be reached.
 
 Supported filters are `*`, `pix_payment.completed`, `pix_payment.failed`, `pix_payment.rejected`, `pix_payment.error`,
 `pix_payment.received` and `pix_reversal.completed`. The last two follow the inbound flow supplied for this simulator, the PUT schema lists only
