@@ -401,7 +401,7 @@ Each row: `auditId`, `resolutionRule`, `direction`, `origin`, `outcome`, `method
 - `auditId` is the row's own identity, and `?auditId=` narrows the trail to that one exchange. It is what a cursor
   names, and what the dashboard's traffic rows and the trail's own links address, so an exchange that carries no
   `providerObjectId` is still reachable by one link. A blank one is read as absent and narrows nothing, the way a blank
-  `accountId` does. An `?auditId=` longer than 64 characters, the width of the stored column, is `400`, and the refusal
+  `accountId` does. An `?auditId=` longer than 64 code points, the width of the stored column, is `400`, and the refusal
   does not repeat what was sent.
 
 - `outcome` is the provider's verdict and `status` the HTTP status. Both are kept, because Grow answers `200` to
@@ -410,7 +410,7 @@ Each row: `auditId`, `resolutionRule`, `direction`, `origin`, `outcome`, `method
 - `origin` is the surface that caused the row. `SCHEDULED_JOB` is a callback attempt. An `?origin=` outside the four
   values is `400`.
 - `accountId` is set where exactly one account acted. Rows written before the column existed carry none. An
-  `?accountId=` longer than 128 characters is `400`. A blank one is read as absent and filters nothing
+  `?accountId=` longer than 128 code points is `400`. A blank one is read as absent and filters nothing
   (`AuditQuery.givenOrAbsent`).
 - Every state-changing control or screen action writes one `INBOUND_REQUEST` row. Its `status` is the verdict (`302`
   for a screen's success). Its body says what the action did. `sanitizedHeaders` is `{}`, `outcome` and

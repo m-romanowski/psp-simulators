@@ -24,7 +24,7 @@ public final class TheAccountARowNames {
               + " is blank, and a trail narrowed to a blank account would keep the rows that name"
               + " no account at all rather than the rows of one account");
     }
-    if (accountId.length() > LONGEST_IDENTITY_A_ROW_HOLDS) {
+    if (accountId.codePointCount(0, accountId.length()) > LONGEST_IDENTITY_A_ROW_HOLDS) {
       throw new IllegalArgumentException(
           property
               + " must be at most "

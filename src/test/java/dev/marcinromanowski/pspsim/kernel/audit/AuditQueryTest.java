@@ -307,6 +307,20 @@ class AuditQueryTest {
     assertThat(queryOf(exchange(asWideAsARowHolds)).auditId()).isEqualTo(asWideAsARowHolds);
   }
 
+  @Test
+  void an_exchange_is_as_wide_as_its_code_points_however_many_utf16_units_they_span() {
+    String emoji = Character.toString(0x1F600);
+    String widest = emoji.repeat(AuditQuery.LONGEST_AUDIT_ID_A_ROW_HOLDS);
+    assertThat(widest.length()).isGreaterThan(AuditQuery.LONGEST_AUDIT_ID_A_ROW_HOLDS);
+
+    assertThat(queryOf(exchange(widest)).auditId()).isEqualTo(widest);
+    assertThatThrownBy(() -> queryOf(exchange(widest + emoji)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "auditId must be at most 64 characters, which is the widest audit id a row holds, so a"
+                + " longer one names an exchange no row could carry");
+  }
+
   private static AuditQuery theQueryNarrowedTo(String auditId) {
     return new AuditQuery(
         DEFAULT_RUN,

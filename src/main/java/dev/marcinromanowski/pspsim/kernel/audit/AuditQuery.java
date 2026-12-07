@@ -82,7 +82,7 @@ public record AuditQuery(
           "auditId is blank, and a trail narrowed to a blank audit id would hold no row at all"
               + " rather than the one exchange an audit id names");
     }
-    if (auditId.length() > LONGEST_AUDIT_ID_A_ROW_HOLDS) {
+    if (auditId.codePointCount(0, auditId.length()) > LONGEST_AUDIT_ID_A_ROW_HOLDS) {
       throw new IllegalArgumentException(
           "auditId must be at most "
               + LONGEST_AUDIT_ID_A_ROW_HOLDS
