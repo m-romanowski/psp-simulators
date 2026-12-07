@@ -15,6 +15,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioPreset;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeyLifetime;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfigurableField;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
@@ -102,6 +103,8 @@ final class ProviderModuleDouble implements SimulatorProvider {
   private final List<ReadRequest> readsAsked = new ArrayList<>();
 
   private final Map<String, List<AValueAFieldOffers>> produced = new LinkedHashMap<>();
+
+  private final Map<String, AccountBalance> balances = new LinkedHashMap<>();
 
   private @Nullable ProviderReads published;
 
@@ -314,6 +317,16 @@ final class ProviderModuleDouble implements SimulatorProvider {
   ProviderModuleDouble holding(ProviderObjectState object) {
     listed.add(object);
     return this;
+  }
+
+  ProviderModuleDouble balancing(AccountBalance balance) {
+    balances.put(balance.accountId(), balance);
+    return this;
+  }
+
+  @Override
+  public Optional<AccountBalance> accountBalance(TestRunId testRunId, String accountId) {
+    return Optional.ofNullable(balances.get(accountId));
   }
 
   @Override

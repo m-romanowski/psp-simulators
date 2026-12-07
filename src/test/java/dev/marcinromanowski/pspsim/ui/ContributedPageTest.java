@@ -13,12 +13,14 @@ import dev.marcinromanowski.pspsim.kernel.credentials.ProviderConfigurationPlan;
 import dev.marcinromanowski.pspsim.kernel.credentials.WebhookTarget;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectIdentity;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -57,6 +59,28 @@ class ContributedPageTest {
     assertThat(model.getAttribute("objects")).isEqualTo(List.of());
     assertThat(model.getAttribute("accounts")).isEqualTo(List.of("merchant-1"));
     assertThat(model.getAttribute("now")).isEqualTo(NOW);
+  }
+
+  @Test
+  void a_contributed_screen_is_handed_the_balance_the_provider_keeps_for_a_configured_account() {
+    Model model = new ConcurrentModel();
+    AccountBalance balance =
+        new AccountBalance(
+            "merchant-1", "550e8400-e29b-41d4-a716-446655440000", "BRL", new BigDecimal("20.00"));
+
+    aPageServing(aPixScreen(), new ProviderModuleDouble("autra").balancing(balance))
+        .render("autra", "pix-checkout", A_RUN, model);
+
+    assertThat(model.getAttribute("accountBalances")).isEqualTo(List.of(balance));
+  }
+
+  @Test
+  void a_contributed_screen_is_handed_no_balance_for_an_account_the_provider_keeps_none_for() {
+    Model model = new ConcurrentModel();
+
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
+
+    assertThat(model.getAttribute("accountBalances")).isEqualTo(List.of());
   }
 
   @Test
