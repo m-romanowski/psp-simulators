@@ -19,6 +19,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerSteps;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.kernel.transaction.UnitOfWork;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -633,10 +634,11 @@ final class AzericardPayerCheckout {
       @Nullable String providerObjectId,
       @Nullable RefusalSubject refusal,
       Map<String, List<String>> body) {
+    WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underItsObject(session.testRunId());
     return new AuditRecord(
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
-        session.testRunId(),
-        null,
+        where.testRunId(),
+        where.rule(),
         AzericardGateway.AZERICARD,
         session.merchantId(),
         ObjectOrigin.PROVIDER_API,

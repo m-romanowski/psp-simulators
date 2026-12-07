@@ -24,6 +24,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderPaymentMethodFields;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.List;
@@ -409,6 +410,12 @@ class WorldlineHostedTokenizationPageTest {
 
     List<AuditRecord> trail = audit.of(WorldlineApi.WORLDLINE, ANOTHER_RUN);
     assertThat(trail).hasSize(2);
+    assertThat(trail)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(ANOTHER_RUN);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+            });
     AuditRecord inbound = trail.get(0);
     AuditRecord outbound = trail.get(1);
     assertThat(inbound.direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);

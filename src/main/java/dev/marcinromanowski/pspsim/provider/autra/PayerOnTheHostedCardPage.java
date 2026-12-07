@@ -14,6 +14,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOffer;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -89,9 +90,18 @@ final class PayerOnTheHostedCardPage {
       return noSuchPage();
     }
     AutraCardSession session = found.get();
-    audit.record(inbound(session, outcome, card));
+    WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underItsObject(session.testRunId());
+    String path = AutraCardPage.pathOf(session.cardSessionId());
+    audit.record(inbound(where, session.accountId(), path, outcome, card));
     Rendered rendered = completed(session, outcome, card);
-    audit.record(outbound(session, rendered.httpStatus()));
+    audit.record(
+        outbound(
+            where,
+            session.accountId(),
+            path,
+            rendered.httpStatus(),
+            session.cardSessionId(),
+            RefusalSubject.theObject(session.cardSessionId())));
     return rendered;
   }
 
@@ -147,7 +157,11 @@ final class PayerOnTheHostedCardPage {
   }
 
   private AuditRecord inbound(
-      AutraCardSession session, @Nullable String outcome, @Nullable String card) {
+      WhereAPayerPageIsRecorded where,
+      @Nullable String accountId,
+      String path,
+      @Nullable String outcome,
+      @Nullable String card) {
     Map<String, List<String>> submitted = new LinkedHashMap<>();
     if (outcome != null) {
       submitted.put(AutraCardPage.OUTCOME, List.of(outcome));
@@ -155,23 +169,34 @@ final class PayerOnTheHostedCardPage {
     if (card != null) {
       submitted.put(AutraCardPage.CARD, List.of(card));
     }
-    return record(session, AuditDirection.INBOUND_REQUEST, null, null, null, null, submitted);
+    return record(
+        where, accountId, path, AuditDirection.INBOUND_REQUEST, null, null, null, null, submitted);
   }
 
-  private AuditRecord outbound(AutraCardSession session, int httpStatus) {
+  private AuditRecord outbound(
+      WhereAPayerPageIsRecorded where,
+      @Nullable String accountId,
+      String path,
+      int httpStatus,
+      @Nullable String providerObjectId,
+      RefusalSubject whenRefused) {
     boolean offered = httpStatus == OFFERED;
     return record(
-        session,
+        where,
+        accountId,
+        path,
         AuditDirection.OUTBOUND_RESPONSE,
         offered ? ProviderOutcome.SUCCESS : ProviderOutcome.FAILURE,
         httpStatus,
-        session.cardSessionId(),
-        offered ? null : RefusalSubject.theObject(session.cardSessionId()),
+        providerObjectId,
+        offered ? null : whenRefused,
         Redaction.redact(Map.of(), AutraFields.SENSITIVE_RESPONSE_FIELDS));
   }
 
   private AuditRecord record(
-      AutraCardSession session,
+      WhereAPayerPageIsRecorded where,
+      @Nullable String accountId,
+      String path,
       AuditDirection direction,
       @Nullable ProviderOutcome outcome,
       @Nullable Integer httpStatus,
@@ -180,21 +205,21 @@ final class PayerOnTheHostedCardPage {
       Map<String, List<String>> body) {
     return new AuditRecord(
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
-        session.testRunId(),
-        null,
+        where.testRunId(),
+        where.rule(),
         AutraIdentity.AUTRA,
-        session.accountId(),
+        accountId,
         ObjectOrigin.PROVIDER_API,
         direction,
         outcome,
         POST,
-        AutraCardPage.pathOf(session.cardSessionId()),
+        path,
         httpStatus,
         providerObjectId,
         refusal,
         null,
         1,
-        clock.now(session.testRunId()),
+        clock.now(where.testRunId()),
         Map.of(),
         body,
         null);

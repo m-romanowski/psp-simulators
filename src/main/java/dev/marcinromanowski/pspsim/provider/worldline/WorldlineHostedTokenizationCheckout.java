@@ -16,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -200,11 +201,11 @@ final class WorldlineHostedTokenizationCheckout {
       @Nullable String providerObjectId,
       @Nullable RefusalSubject refusal,
       Map<String, List<String>> body) {
-    TestRunId testRunId = session.testRunId();
+    WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underItsObject(session.testRunId());
     return new AuditRecord(
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
-        testRunId,
-        null,
+        where.testRunId(),
+        where.rule(),
         WorldlineApi.WORLDLINE,
         session.accountId(),
         ObjectOrigin.PROVIDER_API,
@@ -217,7 +218,7 @@ final class WorldlineHostedTokenizationCheckout {
         refusal,
         null,
         1,
-        clock.now(testRunId),
+        clock.now(where.testRunId()),
         Map.of(),
         body,
         null);

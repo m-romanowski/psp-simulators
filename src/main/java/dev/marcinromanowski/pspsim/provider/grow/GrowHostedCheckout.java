@@ -10,7 +10,7 @@ import dev.marcinromanowski.pspsim.kernel.clock.SimulatorClock;
 import dev.marcinromanowski.pspsim.kernel.credentials.Redaction;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
-import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -199,11 +199,11 @@ final class GrowHostedCheckout {
       @Nullable String providerObjectId,
       @Nullable RefusalSubject refusal,
       Map<String, List<String>> body) {
-    TestRunId testRunId = process.testRunId();
+    WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underItsObject(process.testRunId());
     return new AuditRecord(
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
-        testRunId,
-        null,
+        where.testRunId(),
+        where.rule(),
         GrowLightApi.GROW,
         process.merchantId(),
         origin(),
@@ -216,7 +216,7 @@ final class GrowHostedCheckout {
         refusal,
         null,
         1,
-        clock.now(testRunId),
+        clock.now(where.testRunId()),
         Map.of(),
         body,
         null);

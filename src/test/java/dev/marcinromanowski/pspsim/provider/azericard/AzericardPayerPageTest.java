@@ -47,6 +47,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.TheObjectsADeclarationPromises;
 import dev.marcinromanowski.pspsim.kernel.spi.TheOrderOneAnswerIsIn;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.transaction.OutsideAnyUnitOfWork;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.AttemptWithheldException;
@@ -1180,6 +1181,12 @@ class AzericardPayerPageTest {
 
     submit(pay(A_PUBLISHED_PAN, "05/31", ITS_CVC));
 
+    assertThat(audit.all())
+        .filteredOn(row -> AzericardPayerPage.PATH.equals(row.path()))
+        .extracting(AuditRecord::direction, AuditRecord::testRunId, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, RUN, TestRunResolutionRule.OBJECT_CORRELATION),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, RUN, TestRunResolutionRule.OBJECT_CORRELATION));
     assertThat(pageAnswers())
         .singleElement()
         .satisfies(

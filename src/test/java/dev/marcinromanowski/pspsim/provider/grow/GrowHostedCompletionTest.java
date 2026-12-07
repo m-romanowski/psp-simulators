@@ -15,6 +15,7 @@ import dev.marcinromanowski.pspsim.kernel.fixture.InMemoryPaymentMethodFixtures;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import java.time.Instant;
 import java.util.List;
@@ -428,6 +429,12 @@ class GrowHostedCompletionTest {
 
     List<AuditRecord> ofThePage = onThePage();
     assertThat(ofThePage).hasSize(2);
+    assertThat(ofThePage)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+            });
     assertThat(ofThePage.get(0).origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
     assertThat(ofThePage.get(0).direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
     assertThat(ofThePage.get(1).direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);

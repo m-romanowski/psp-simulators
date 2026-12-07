@@ -23,6 +23,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderPaymentMethodFields;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.transaction.OutsideAnyUnitOfWork;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.InMemoryWebhookDeliveries;
@@ -419,6 +420,12 @@ class AutraCardPageTest {
     assertThat(added)
         .extracting(AuditRecord::direction)
         .containsExactly(AuditDirection.INBOUND_REQUEST, AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(added)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+            });
     assertThat(added.get(0).sanitizedBody())
         .containsEntry(AutraCardPage.OUTCOME, List.of(PayerOutcome.PAID.name()))
         .containsEntry(AutraCardPage.CARD, List.of(AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS));

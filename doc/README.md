@@ -136,11 +136,14 @@ A provider request is assigned to a test run in this order:
 1. the `X-Simulator-Test-Run-Id` header,
 2. a route alias bound for one run,
 3. the account credential the request carries,
-4. correlation with an existing object, which never decides: every provider's `resolve` offers an
+4. correlation with an existing object, which never decides here: every provider's `resolve` offers an
    `ACCOUNT_CREDENTIALS` candidate and none offers an `OBJECT_CORRELATION` one
    (`TestRunResolutionRule.OBJECT_CORRELATION`),
 5. otherwise `default`.
 
+- A hosted payer page that found its session, page, challenge or charge is recorded under that object's run with
+  `OBJECT_CORRELATION`, and is not resolved by the order above. The object decided its run
+  (`kernel/testrun/WhereAPayerPageIsRecorded.java`).
 - A run exists only once a call naming it has succeeded. `default` always exists.
 - A header naming a run that does not exist is refused. It does not fall through to credentials.
 - A header-routed request is still authenticated against that run's accounts. Its clock and its audit rows are that
