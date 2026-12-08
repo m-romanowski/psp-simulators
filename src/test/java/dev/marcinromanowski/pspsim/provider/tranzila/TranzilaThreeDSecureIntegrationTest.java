@@ -428,6 +428,130 @@ class TranzilaThreeDSecureIntegrationTest extends PostgresBackedTest {
     return hash.group(1).equals(hmac(APP_SECRET, THE_HASH.matcher(body).replaceFirst("}")));
   }
 
+  @Test
+  void a_value_holding_a_nul_is_refused_on_the_api_in_tranzilas_own_words() {
+    String nul = "\\u0000";
+    int heldBefore = objects().size();
+    Map<String, String> refusedOn = new LinkedHashMap<>();
+    refusedOn.put(
+        ",\"user_defined_fields\":[{\"name\":\"DCdisable\",\"value\":\"a" + nul + "b\"}]",
+        "{\"error_code\":22103,\"message\":\"Invalid DCdisable\"}");
+    refusedOn.put(
+        ",\"user_defined_fields\":[{\"name\":\"a" + nul + "b\",\"value\":\"v\"}]",
+        "{\"error_code\":\"20004\",\"message\":\"JSON Schema mismatch: user_defined_fields.name"
+            + " must not contain a NUL character\"}");
+    refusedOn.put(
+        ",\"user_defined_fields\":[{\"name\":\"note\",\"value\":\"a" + nul + "b\"}]",
+        "{\"error_code\":\"20004\",\"message\":\"JSON Schema mismatch: user_defined_fields.value"
+            + " must not contain a NUL character\"}");
+
+    refusedOn.forEach(
+        (more, refused) ->
+            assertThat(signed(CREATE, aSecureDebit(A_VISA, more)).body())
+                .as(more)
+                .isEqualTo(refused));
+    assertThat(
+            signed(
+                    CREATE,
+                    aSecureDebit(A_VISA, "")
+                        .replace("\"name\":\"a\"", "\"name\":\"a" + nul + "b\""))
+                .body())
+        .isEqualTo(
+            "{\"error_code\":\"20004\",\"message\":\"JSON Schema mismatch: items.name must not"
+                + " contain a NUL character\"}");
+    assertThat(
+            signed(
+                    CREATE,
+                    aSecureDebit(A_VISA, "")
+                        .replace("\"name\":\"a\"", "\"name\":\"a\",\"type\":\"I" + nul + "\""))
+                .body())
+        .isEqualTo(
+            "{\"error_code\":\"20004\",\"message\":\"JSON Schema mismatch: items.type must not"
+                + " contain a NUL character\"}");
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
+  @Test
+  void a_track_id_holding_a_nul_is_answered_as_a_challenge_nobody_opened() {
+    String unknown =
+        "{\"error_code\":900,\"message\":\"Transaction failed during 3D Secure validation\"}";
+    assertThat(signed(COMPLETE, aComplete("track-nobody-opened")).body()).isEqualTo(unknown);
+    for (String trackId : List.of("\\u0000", "track\\u0000", "\\u0000track")) {
+      assertThat(signed(COMPLETE, aComplete(trackId)).body()).as(trackId).isEqualTo(unknown);
+    }
+  }
+
+  @Test
+  void a_hosted_fields_value_holding_a_nul_is_answered_as_tranzila_answers_one_nobody_knows() {
+    String nul = String.valueOf((char) 0);
+    String noTerminal =
+        "{\"errors\":[{\"code\":10013,\"param\":\"terminal_name\",\"message\":\"TERMINAL NOT FOUND"
+            + " OR BAD CONFIGURATION\"}],\"transaction_response\":null,\"response_hash\":null}";
+    Map<String, String> byUnknownName = aHostedCharge(aHandshakeLocking("25"));
+    byUnknownName.put("terminal_name", "terminal-nobody-configured");
+    assertThat(post(PROCESS, byUnknownName).body()).isEqualTo(noTerminal);
+    Map<String, String> byName = aHostedCharge(aHandshakeLocking("25"));
+    byName.put("terminal_name", TERMINAL + nul);
+    assertThat(post(PROCESS, byName).body()).isEqualTo(noTerminal);
+
+    String noSupplier =
+        "{\"errors\":[{\"code\":10013,\"param\":\"supplier\",\"message\":\"TERMINAL NOT FOUND OR"
+            + " BAD CONFIGURATION\"}],\"transaction_response\":null,\"response_hash\":null}";
+    assertThat(
+            post(PROCESS, Map.of("track_id", "track-nobody-opened", "supplier", "nobody")).body())
+        .isEqualTo(noSupplier);
+    assertThat(
+            post(PROCESS, Map.of("track_id", "track-nobody-opened", "supplier", TERMINAL + nul))
+                .body())
+        .isEqualTo(noSupplier);
+
+    String unknownTrack =
+        post(PROCESS, Map.of("track_id", "track-nobody-opened", "supplier", TERMINAL)).body();
+    assertThat(unknownTrack)
+        .startsWith(
+            "{\"errors\":[{\"code\":900,\"param\":\"track_id\",\"message\":\"Transaction failed"
+                + " during 3D Secure validation\"}],\"transaction_response\":null,");
+    assertThat(post(PROCESS, Map.of("track_id", "track" + nul, "supplier", TERMINAL)).body())
+        .isEqualTo(unknownTrack);
+
+    String unknownThtk = post(PROCESS, aHostedCharge("thtk-nobody-shook")).body();
+    assertThat(unknownThtk)
+        .startsWith(
+            "{\"errors\":[{\"code\":912791,\"param\":\"thtk\",\"message\":\"Illegal Operation"
+                + " 912791\"}],\"transaction_response\":null,");
+    assertThat(post(PROCESS, aHostedCharge("thtk" + nul)).body()).isEqualTo(unknownThtk);
+  }
+
+  @Test
+  void a_hosted_fields_dc_disable_or_user_form_field_holding_a_nul_is_refused() {
+    String nul = String.valueOf((char) 0);
+    int heldBefore = objects().size();
+    Map<String, String> refusedOn = new LinkedHashMap<>();
+    refusedOn.put(
+        "DCdisable=a" + nul + "b",
+        "{\"errors\":[{\"code\":22103,\"param\":\"DCdisable\",\"message\":\"Invalid"
+            + " DCdisable\"}],\"transaction_response\":null,");
+    refusedOn.put(
+        "note=a" + nul + "b",
+        "{\"errors\":[{\"code\":912791,\"param\":\"user_form_data\",\"message\":\"Illegal"
+            + " Operation 912791\"}],\"transaction_response\":null,");
+    refusedOn.put(
+        "no" + nul + "te=v",
+        "{\"errors\":[{\"code\":912791,\"param\":\"user_form_data\",\"message\":\"Illegal"
+            + " Operation 912791\"}],\"transaction_response\":null,");
+
+    refusedOn.forEach(
+        (extra, refused) -> {
+          Map<String, String> charge = aHostedCharge(aHandshakeLocking("25"));
+          charge.put(
+              extra.substring(0, extra.indexOf('=')), extra.substring(extra.indexOf('=') + 1));
+          HttpResponse<String> answered = post(PROCESS, charge);
+          assertThat(answered.statusCode()).as(extra).isEqualTo(200);
+          assertThat(answered.body()).as(extra).startsWith(refused);
+        });
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
   private static String aSecureDebit(String card, String more) {
     return "{\"terminal_name\":\""
         + TERMINAL

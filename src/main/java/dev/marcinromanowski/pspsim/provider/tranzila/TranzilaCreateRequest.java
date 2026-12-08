@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -339,6 +340,11 @@ record TranzilaCreateRequest(
     if (text(described, TranzilaFields.NAME).isEmpty()) {
       throw required(TranzilaFields.ITEMS + "." + TranzilaFields.NAME);
     }
+    for (String kept : List.of(TranzilaFields.NAME, TranzilaFields.TYPE)) {
+      if (described.text(kept).filter(sent -> !ANulCharacter.isAbsentFrom(sent)).isPresent()) {
+        throw holdsANul(TranzilaFields.ITEMS + "." + kept);
+      }
+    }
     if (described.text(TranzilaFields.TYPE).filter(A_COUPON::equals).isPresent()) {
       throw new TranzilaSchemaMismatch(
           TranzilaFields.ITEMS
@@ -434,6 +440,12 @@ record TranzilaCreateRequest(
               .scalar(TranzilaFields.VALUE)
               .orElseThrow(
                   () -> required(TranzilaFields.USER_DEFINED_FIELDS + "." + TranzilaFields.VALUE));
+      if (!ANulCharacter.isAbsentFrom(name)) {
+        throw holdsANul(TranzilaFields.USER_DEFINED_FIELDS + "." + TranzilaFields.NAME);
+      }
+      if (!TranzilaFields.DC_DISABLE.equals(name) && !ANulCharacter.isAbsentFrom(value)) {
+        throw holdsANul(TranzilaFields.USER_DEFINED_FIELDS + "." + TranzilaFields.VALUE);
+      }
       read.add(new TranzilaUserField(name, value));
     }
     return List.copyOf(read);
@@ -487,6 +499,10 @@ record TranzilaCreateRequest(
 
   private static TranzilaSchemaMismatch required(String field) {
     return new TranzilaSchemaMismatch(field + " is required");
+  }
+
+  private static TranzilaSchemaMismatch holdsANul(String field) {
+    return new TranzilaSchemaMismatch(field + " must not contain a NUL character");
   }
 
   private static TranzilaSchemaMismatch notAString(String field) {

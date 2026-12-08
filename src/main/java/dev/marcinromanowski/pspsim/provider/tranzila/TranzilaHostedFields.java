@@ -158,7 +158,10 @@ final class TranzilaHostedFields {
       return continued(call, trackId);
     }
     String terminalName = call.parameter(TranzilaFields.TERMINAL_NAME);
-    List<TranzilaTerminal> named = terminalName == null ? List.of() : terminals.named(terminalName);
+    List<TranzilaTerminal> named =
+        terminalName == null
+            ? List.of()
+            : TheObjectATranzilaRequestNames.theTerminalsNamed(terminals, terminalName);
     TestRunResolution resolution = resolve(call, named, call.parameter(TranzilaFields.THTK));
     TestRunId testRunId = resolution.testRunId();
     Instant now = clock.now(testRunId);
@@ -206,8 +209,7 @@ final class TranzilaHostedFields {
   Charged chargedOn(TranzilaTerminal terminal, TranzilaHostedFieldsRequest request, Instant now) {
     TestRunId testRunId = terminal.testRunId();
     Optional<TranzilaHandshake> locking =
-        handshakes
-            .find(testRunId, request.thtk())
+        TheObjectATranzilaRequestNames.theHandshake(handshakes, testRunId, request.thtk())
             .filter(handshake -> handshake.isLiveAt(now))
             .filter(handshake -> handshake.locks(terminal.terminalName(), request.theAmount()));
     if (locking.isEmpty()) {
@@ -320,10 +322,12 @@ final class TranzilaHostedFields {
 
   TranzilaApiResponse continued(TranzilaPageCall call, String trackId) {
     String supplier = call.parameter(TranzilaFields.SUPPLIER);
-    List<TranzilaTerminal> named = supplier == null ? List.of() : terminals.named(supplier);
+    List<TranzilaTerminal> named =
+        supplier == null
+            ? List.of()
+            : TheObjectATranzilaRequestNames.theTerminalsNamed(terminals, supplier);
     Optional<TranzilaChallenge> found =
-        challenges
-            .find(trackId)
+        TheObjectATranzilaRequestNames.theChallenge(challenges, trackId)
             .filter(held -> held.terminalName().equals(supplier))
             .filter(TranzilaChallenge::isOnTheHostedFields);
     TestRunResolution resolution =
@@ -613,7 +617,10 @@ final class TranzilaHostedFields {
     if (thtk != null) {
       List<TestRunId> locked =
           holding.stream()
-              .filter(testRunId -> handshakes.find(testRunId, thtk).isPresent())
+              .filter(
+                  testRunId ->
+                      TheObjectATranzilaRequestNames.theHandshake(handshakes, testRunId, thtk)
+                          .isPresent())
               .toList();
       if (!locked.isEmpty()) {
         holding = locked;

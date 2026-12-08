@@ -120,6 +120,11 @@ Transactions"; DirectNG "DCdisable"):
 | duplicate messages "This payment has already been made, please contact the business" / "This payment has already been paid. Please contact customer service." | published rule | API: `200`, `error_code` `0`, the first message, and the original's `transaction_result`; no second transaction |
 | DCdisable is not a universal idempotency key for JSON calls                               | vendor correspondence | applied on create (to every `txn_type`), on the payment page, on the Hosted Fields and on 3-D Secure completion; no other route |
 
+A value holding a NUL character is answered as the route answers one it does not know (an unknown terminal, handshake or
+`track_id`), with `22103` for `DCdisable`, `20004` naming the field for an `items` or `user_defined_fields` value, the page's
+refusal for a page parameter, and `912791` under `user_form_data` on Hosted Fields (simulator decision: Tranzila publishes no
+answer for an unusable value).
+
 The idempotency inspector records the `DCdisable` value exactly as the client sent it, under a key name carrying its
 scope (`DCdisable debit`, `DCdisable verify 5`, `DCdisable reversal`, …), so a 254-character value is kept whole. Each
 request is kept with the answer its client received, withheld as the trail withholds it: the API's JSON; the page's

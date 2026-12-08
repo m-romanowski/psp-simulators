@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
@@ -133,6 +134,9 @@ final class CompleteThreeDSecure {
       boolean onTheHostedFields,
       Instant now,
       KeyedAnswering answering) {
+    if (!ANulCharacter.isAbsentFrom(trackId)) {
+      return new Reached.NoChallenge(Optional.empty());
+    }
     return transactions.together(
         () -> {
           Optional<TranzilaChallenge> locked =

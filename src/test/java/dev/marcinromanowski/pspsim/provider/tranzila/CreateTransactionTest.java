@@ -439,6 +439,16 @@ class CreateTransactionTest {
   }
 
   @Test
+  void a_dc_disable_holding_a_nul_is_refused_22103_and_stores_nothing() {
+    for (String held : List.of("\\u0000", "order\\u0000-1", "\\u0000order-1")) {
+      assertThat(wired.create(underDcDisable(held)).body().text())
+          .as(held)
+          .isEqualTo("{\"error_code\":22103,\"message\":\"Invalid DCdisable\"}");
+    }
+    assertThat(wired.stored()).isEmpty();
+  }
+
+  @Test
   void a_repeat_under_one_dc_disable_answers_the_original_result_and_charges_nothing_more() {
     String original = wired.answered(underDcDisable("order-1"));
 

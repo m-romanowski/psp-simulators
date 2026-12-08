@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -56,6 +57,13 @@ record TranzilaPageRequest(
       " is not an absolute http or https address a browser could be sent to or a notify posted"
           + " to";
 
+  static final String AN_ECHOED_FIELD_HOLDS_A_NUL =
+      "a field the page echoes back must not contain a NUL character in its name or its value;"
+          + " no page was opened and nothing was charged";
+
+  static final String THE_DC_DISABLE_HOLDS_A_NUL =
+      "Invalid DCdisable: DCdisable must not contain a NUL character";
+
   static final String THE_DC_DISABLE_IS_TOO_LONG =
       "Invalid DCdisable: DCdisable is limited to 254 characters, as the DCdisable section"
           + " publishes it";
@@ -108,6 +116,13 @@ record TranzilaPageRequest(
     String dcDisable = first(sent, TranzilaFields.DC_DISABLE);
     if (dcDisable != null && dcDisable.length() > CreateTransaction.LONGEST_DC_DISABLE) {
       return new Read.Refused(THE_DC_DISABLE_IS_TOO_LONG);
+    }
+    if (dcDisable != null && !ANulCharacter.isAbsentFrom(dcDisable)) {
+      return new Read.Refused(THE_DC_DISABLE_HOLDS_A_NUL);
+    }
+    if (theEchoedFieldsOf(sent).entrySet().stream()
+        .anyMatch(field -> !ANulCharacter.isAbsentFrom(field.getKey() + field.getValue()))) {
+      return new Read.Refused(AN_ECHOED_FIELD_HOLDS_A_NUL);
     }
     return new Read.Admitted(
         new TranzilaPageRequest(

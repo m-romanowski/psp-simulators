@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
@@ -253,7 +254,7 @@ final class CreateTransaction {
     if (dcDisable == null) {
       return transactions.together(() -> observedUnderTheReference(asked, answered(asked)));
     }
-    if (dcDisable.length() > LONGEST_DC_DISABLE) {
+    if (dcDisable.length() > LONGEST_DC_DISABLE || !ANulCharacter.isAbsentFrom(dcDisable)) {
       return TranzilaAnswers.applicationError(
           TranzilaErrors.INVALID_DC_DISABLE, TranzilaRefusals.theBodyWasRefused());
     }

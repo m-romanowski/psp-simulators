@@ -364,6 +364,43 @@ class TranzilaPaymentPageIntegrationTest extends PostgresBackedTest {
         .isEqualTo("{\"error_code\":401,\"message\":\"Unauthorized\"}");
   }
 
+  @Test
+  void a_page_request_value_holding_a_nul_is_refused_before_a_page_is_opened() {
+    String nul = String.valueOf((char) 0);
+    String page = "/tranzila/directng/myterminal/iframenew.php";
+    int heldBefore = objects().size();
+
+    HttpResponse<String> unknownThtk =
+        get(page, pageParameters("25", "A", "thtk", "thtk-nobody-shook"));
+    assertThat(unknownThtk.statusCode()).isEqualTo(400);
+    assertThat(unescaped(unknownThtk.body()))
+        .contains(
+            "Illegal Operation 912791: the thtk names no live handshake of this terminal locking"
+                + " this sum, so no transaction was executed");
+    for (String thtk : List.of(nul, "thtk" + nul, nul + "thtk")) {
+      HttpResponse<String> answered = get(page, pageParameters("25", "A", "thtk", thtk));
+      assertThat(answered.statusCode()).as("thtk").isEqualTo(400);
+      assertThat(answered.body()).as("thtk").isEqualTo(unknownThtk.body());
+    }
+    HttpResponse<String> dcDisable = get(page, pageParameters("25", "A", "DCdisable", "a" + nul));
+    assertThat(dcDisable.statusCode()).isEqualTo(400);
+    assertThat(unescaped(dcDisable.body()))
+        .contains("Invalid DCdisable: DCdisable must not contain a NUL character");
+    for (List<String> echoed :
+        List.of(List.of("contact", "Dana" + nul), List.of("con" + nul + "tact", "Dana"))) {
+      HttpResponse<String> answered =
+          get(page, pageParameters("25", "A", echoed.get(0), echoed.get(1)));
+      assertThat(answered.statusCode()).as(echoed.get(0)).isEqualTo(400);
+      assertThat(unescaped(answered.body()))
+          .as(echoed.get(0))
+          .contains(
+              "a field the page echoes back must not contain a NUL character in its name or its"
+                  + " value; no page was opened and nothing was charged")
+          .doesNotContain("payer/directng_");
+    }
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
   private Map<String, String> pageParameters(String sum, String tranmode, String... extra) {
     Map<String, String> parameters = new LinkedHashMap<>();
     parameters.put("sum", sum);

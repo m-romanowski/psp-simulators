@@ -142,6 +142,29 @@ class TranzilaPageRequestTest {
   }
 
   @Test
+  void a_dc_disable_or_an_echoed_field_holding_a_nul_is_refused_and_one_without_is_read() {
+    String nul = String.valueOf((char) 0);
+    Map<String, List<String>> dcDisable = minimal();
+    dcDisable.put("DCdisable", List.of("order" + nul));
+    Map<String, List<String>> echoedValue = minimal();
+    echoedValue.put("contact", List.of("Dana" + nul));
+    Map<String, List<String>> echoedName = minimal();
+    echoedName.put("con" + nul + "tact", List.of("Dana"));
+    Map<String, List<String>> clean = minimal();
+    clean.put("contact", List.of("Dana"));
+
+    assertThat(refused(dcDisable))
+        .isEqualTo("Invalid DCdisable: DCdisable must not contain a NUL character");
+    for (Map<String, List<String>> echoed : List.of(echoedValue, echoedName)) {
+      assertThat(refused(echoed))
+          .isEqualTo(
+              "a field the page echoes back must not contain a NUL character in its name or its"
+                  + " value; no page was opened and nothing was charged");
+    }
+    assertThat(admitted(clean).echoed()).containsEntry("contact", "Dana");
+  }
+
+  @Test
   void a_sum_is_compared_with_a_locked_one_by_value_and_not_by_spelling() {
     TranzilaPageRequest read = admitted(minimal());
 

@@ -260,8 +260,7 @@ final class TranzilaDirectNg {
     String thtk = request.thtk();
     if (thtk != null) {
       Optional<TranzilaHandshake> locking =
-          handshakes
-              .find(terminal.testRunId(), thtk)
+          TheObjectATranzilaRequestNames.theHandshake(handshakes, terminal.testRunId(), thtk)
               .filter(handshake -> handshake.isLiveAt(now))
               .filter(
                   handshake ->
@@ -610,7 +609,9 @@ final class TranzilaDirectNg {
     }
     String thtk = page.thtk();
     if (thtk != null
-        && handshakes.find(testRunId, thtk).filter(held -> held.isLiveAt(now)).isEmpty()) {
+        && TheObjectATranzilaRequestNames.theHandshake(handshakes, testRunId, thtk)
+            .filter(held -> held.isLiveAt(now))
+            .isEmpty()) {
       return new Step.Refused(THE_HANDSHAKE_NO_LONGER_HOLDS + "." + STILL_COMPLETABLE);
     }
     TranzilaNotify.Target target = notify.targetOf(testRunId, page.accountId(), page.notifyUrl());
@@ -744,7 +745,10 @@ final class TranzilaDirectNg {
     if (thtk != null) {
       List<TestRunId> locked =
           holding.stream()
-              .filter(testRunId -> handshakes.find(testRunId, thtk).isPresent())
+              .filter(
+                  testRunId ->
+                      TheObjectATranzilaRequestNames.theHandshake(handshakes, testRunId, thtk)
+                          .isPresent())
               .toList();
       if (!locked.isEmpty()) {
         holding = locked;

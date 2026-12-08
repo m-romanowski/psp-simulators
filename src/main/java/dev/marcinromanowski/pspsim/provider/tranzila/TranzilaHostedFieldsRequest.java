@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -181,12 +182,21 @@ record TranzilaHostedFieldsRequest(
               TranzilaFields.CARD_HOLDER_ID_NUMBER));
     }
     String dcDisable = first(sent, TranzilaFields.DC_DISABLE);
-    if (dcDisable != null && dcDisable.length() > CreateTransaction.LONGEST_DC_DISABLE) {
+    if (dcDisable != null
+        && (dcDisable.length() > CreateTransaction.LONGEST_DC_DISABLE
+            || !ANulCharacter.isAbsentFrom(dcDisable))) {
       refusals.add(
           new Refusal(
               TranzilaErrors.INVALID_DC_DISABLE,
               TranzilaFields.DC_DISABLE,
               TranzilaErrors.theTextOf(TranzilaErrors.INVALID_DC_DISABLE)));
+    }
+    if (theUserFormDataIn(sent).entrySet().stream()
+        .anyMatch(
+            field ->
+                !TranzilaFields.DC_DISABLE.equals(field.getKey())
+                    && !ANulCharacter.isAbsentFrom(field.getKey() + field.getValue()))) {
+      refusals.add(TranzilaHostedFieldsErrors.aUserFormDataFieldHoldsANul());
     }
     if (!refusals.isEmpty()) {
       return new Read.Refused(refusals);
