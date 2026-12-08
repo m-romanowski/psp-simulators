@@ -32,7 +32,8 @@ class AutraBoundariesTest {
           BANKING + ".AutraPixBanking",
           BANKING + ".PixBankingAccounts",
           BANKING + ".PixBankingAccounts$Account",
-          BANKING + ".PixBankingSecrets");
+          BANKING + ".PixBankingSecrets",
+          BANKING + ".PixBankingSecrets$Active");
 
   @ArchTest
   static final ArchRule banking_uses_only_protocol_within_autra =

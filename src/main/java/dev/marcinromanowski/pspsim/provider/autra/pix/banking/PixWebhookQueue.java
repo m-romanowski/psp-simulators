@@ -43,11 +43,7 @@ final class PixWebhookQueue {
       @Nullable Duration delay) {
     return subscriptions
         .find(run, owner)
-        .filter(PixSubscription::enabled)
-        .filter(
-            subscription ->
-                subscription.eventTypes().contains("*")
-                    || subscription.eventTypes().contains(eventType))
+        .filter(subscription -> subscription.delivers(eventType))
         .map(
             subscription ->
                 dispatcher

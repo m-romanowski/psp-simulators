@@ -68,6 +68,20 @@ final class AutraWebhookSigning implements AttemptRendering, PixBankingSecrets {
     return value;
   }
 
+  @Override
+  public Active theActiveSecret(TestRunId run, String accountId) {
+    Optional<AutraMerchant> merchant = merchants.find(run, accountId);
+    if (merchant.isEmpty()) {
+      return Active.NONE;
+    }
+    String configured = merchant.get().webhookSecret();
+    Optional<String> set = secrets.find(run, accountId);
+    if (set.isPresent() && !set.get().equals(configured)) {
+      return Active.ONE_A_SUBSCRIPTION_SET;
+    }
+    return configured == null ? Active.NONE : Active.THE_CONFIGURED_WEBHOOK_SECRET;
+  }
+
   private @Nullable String currentSecret(AutraMerchant merchant) {
     return secrets
         .find(merchant.testRunId(), merchant.accountId())

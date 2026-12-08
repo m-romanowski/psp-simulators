@@ -22,6 +22,7 @@ import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountProperty;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
 import dev.marcinromanowski.pspsim.kernel.spi.DisclosedAccount;
@@ -554,6 +555,9 @@ final class AutraProvider implements SimulatorProvider {
     if (AutraPixBanking.suggestsThePaymentsReceivedFor(fieldKey)) {
       return pixBanking.thePaymentsReceived(testRunId, accountId);
     }
+    if (AutraPixBanking.suggestsTheActiveKeysFor(fieldKey)) {
+      return pixBanking.theActiveKeys(testRunId, accountId);
+    }
     if (!AutraFields.PAYMENT_ID_LOWERCASE_D.equals(fieldKey)) {
       return SimulatorProvider.super.theValuesThisTestRunHasAlreadyProducedFor(
           testRunId, accountId, fieldKey);
@@ -693,6 +697,13 @@ final class AutraProvider implements SimulatorProvider {
   @Override
   public Optional<AccountBalance> accountBalance(TestRunId testRunId, String accountId) {
     return pixBanking.balance(testRunId, accountId, clock.now(testRunId));
+  }
+
+  @Override
+  public Optional<AccountSetup> accountSetup(TestRunId testRunId, String accountId) {
+    return merchants
+        .find(testRunId, accountId)
+        .map(merchant -> pixBanking.setup(testRunId, accountId));
   }
 
   @Override

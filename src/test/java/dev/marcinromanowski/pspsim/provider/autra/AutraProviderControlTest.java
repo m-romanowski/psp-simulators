@@ -42,6 +42,7 @@ import dev.marcinromanowski.pspsim.kernel.smoke.ContractExpectation;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.AnsweredRow;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
@@ -309,6 +310,29 @@ class AutraProviderControlTest {
         .isEqualTo(received);
     assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "endToEnd"))
         .isEmpty();
+  }
+
+  @Test
+  void the_pix_key_of_a_charge_offers_the_keys_the_banking_facade_holds_for_the_account() {
+    var keys =
+        List.of(new AValueAFieldOffers("key-1", "ACTIVE EVP key of bank, created 2026-12-08"));
+    when(pixBanking.theActiveKeys(RUN, ACCOUNT)).thenReturn(keys);
+
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "pixKey"))
+        .isEqualTo(keys);
+  }
+
+  @Test
+  void the_setup_of_a_configured_account_is_the_one_the_banking_facade_reads() {
+    configure(configuration(Map.of()));
+    var setup = new AccountSetup(ACCOUNT, "Nothing is configured.", List.of());
+    when(pixBanking.setup(RUN, ACCOUNT)).thenReturn(setup);
+
+    assertThat(provider.accountSetup(RUN, ACCOUNT)).containsSame(setup);
+    assertThat(provider.accountSetup(RUN, "nobody"))
+        .as("an account this run does not configure has no setup to read")
+        .isEmpty();
+    assertThat(provider.accountSetup(ANOTHER_RUN, ACCOUNT)).isEmpty();
   }
 
   @Test

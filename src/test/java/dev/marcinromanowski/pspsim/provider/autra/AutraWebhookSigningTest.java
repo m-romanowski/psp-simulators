@@ -20,6 +20,7 @@ import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDelivery;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDeliveryRequest;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookPayload;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixBankingSecrets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -66,6 +67,27 @@ class AutraWebhookSigningTest {
     assertThat(signing.reuseOrReplace(RUN, ACCOUNT, null)).isEqualTo(SEED);
     signing.clearAll();
     assertThat(signing.hasRuntime(OTHER, ACCOUNT)).isFalse();
+  }
+
+  @Test
+  void the_active_secret_is_named_by_where_it_came_from_and_never_by_its_value() {
+    merchant(RUN, ACCOUNT, Map.of("webhookSecret", SEED));
+    merchant(RUN, "unsigned", Map.of());
+    assertThat(signing.theActiveSecret(RUN, ACCOUNT))
+        .isEqualTo(PixBankingSecrets.Active.THE_CONFIGURED_WEBHOOK_SECRET);
+    assertThat(signing.theActiveSecret(RUN, "unsigned")).isEqualTo(PixBankingSecrets.Active.NONE);
+    assertThat(signing.theActiveSecret(RUN, "nobody")).isEqualTo(PixBankingSecrets.Active.NONE);
+    signing.reuseOrReplace(RUN, ACCOUNT, null);
+    assertThat(signing.theActiveSecret(RUN, ACCOUNT))
+        .as("a subscription that left secret out reuses the configured one")
+        .isEqualTo(PixBankingSecrets.Active.THE_CONFIGURED_WEBHOOK_SECRET);
+    signing.reuseOrReplace(RUN, ACCOUNT, ROTATED);
+    assertThat(signing.theActiveSecret(RUN, ACCOUNT))
+        .isEqualTo(PixBankingSecrets.Active.ONE_A_SUBSCRIPTION_SET);
+    signing.reuseOrReplace(RUN, "unsigned", null);
+    assertThat(signing.theActiveSecret(RUN, "unsigned"))
+        .as("a secret a subscription generated is one a subscription set")
+        .isEqualTo(PixBankingSecrets.Active.ONE_A_SUBSCRIPTION_SET);
   }
 
   @Test

@@ -7,6 +7,7 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.FailureCodes;
@@ -75,6 +76,7 @@ public final class AutraPixBanking {
   private final PixKeys keys;
   private final PixSubscriptions subscriptions;
   private final PutPixSubscription putSubscription;
+  private final PixBankingSecrets secrets;
   private final IdGenerator ids;
   private final UnitOfWork units;
 
@@ -108,6 +110,7 @@ public final class AutraPixBanking {
             reversals, charges, receipts, balances, log, ids, reversalWebhooks, this.scenarios);
     this.subscriptions = subscriptions;
     this.putSubscription = new PutPixSubscription(subscriptions, secrets, ids);
+    this.secrets = secrets;
     this.accounts = accounts;
     this.keys = keys;
     this.ids = ids;
@@ -316,6 +319,31 @@ public final class AutraPixBanking {
 
   public List<AValueAFieldOffers> thePaymentsReceived(TestRunId run, String accountId) {
     return PixBankingDeclarations.thePaymentsReceived(charges.paidTo(run, accountId));
+  }
+
+  public static boolean suggestsTheActiveKeysFor(String fieldKey) {
+    return PixBankingDeclarations.PIX_KEY.equals(fieldKey);
+  }
+
+  public List<AValueAFieldOffers> theActiveKeys(TestRunId run, String accountId) {
+    return PixBankingSetup.theActiveKeys(keys.of(run, accountId));
+  }
+
+  public AccountSetup setup(TestRunId run, String accountId) {
+    return units.keepingOnly(
+        result -> true,
+        () ->
+            accounts
+                .lock(run, accountId)
+                .map(
+                    account ->
+                        PixBankingSetup.of(
+                            accountId,
+                            account,
+                            keys.of(run, accountId),
+                            subscriptions.find(run, accountId).orElse(null),
+                            secrets.theActiveSecret(run, accountId)))
+                .orElseGet(() -> PixBankingSetup.notConfigured(accountId)));
   }
 
   public static List<ProviderOperation> operations() {

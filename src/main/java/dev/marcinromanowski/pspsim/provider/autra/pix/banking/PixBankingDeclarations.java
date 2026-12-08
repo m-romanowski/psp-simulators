@@ -30,6 +30,7 @@ final class PixBankingDeclarations {
   static final String PAY = "POST " + AutraPixBanking.PAYER_PATH;
   static final String GET = "GET " + AutraPixBanking.CHARGE_PATH;
   static final String REVERSE = "POST " + AutraPixBanking.REVERSALS_PATH;
+  static final String PIX_KEY = "pixKey";
   private static final String FLOW =
       "The Pix Banking charge scoped by simulator account, banking account and idempotencyKey.";
   private static final String REVERSAL_FLOW =
@@ -79,12 +80,14 @@ final class PixBankingDeclarations {
           "An ACTIVE immediate charge in BRL on the selected account. Repeating the same key and validated data returns the original charge. A different payload under that key is refused with IDEMPOTENCY_CONFLICT.",
           new ThePayerStep.APageThisSimulatorServes(AutraPixBanking.PAYER_PATH),
           List.of(
-              AFieldATesterFillsIn.typed(
-                  "pixKey",
+              AFieldATesterFillsIn.theValuesThisTestRunHasAlreadyProduced(
+                  PIX_KEY,
                   "active EVP key",
                   true,
-                  "An EVP key registered on the selected banking account.",
-                  null),
+                  "An EVP key registered on the selected banking account. The values suggested are"
+                      + " the ACTIVE keys this test run holds on the selected account, and any"
+                      + " other key is still sent for Autra to judge. Autra refuses one that is not"
+                      + " active on the account with INVALID_PIX_KEY."),
               AFieldATesterFillsIn.typed(
                   "amount",
                   "amount in BRL",

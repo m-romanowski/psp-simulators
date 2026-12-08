@@ -173,6 +173,22 @@ class PixBankingDeclarationsTest {
   }
 
   @Test
+  void the_pix_key_suggests_the_keys_this_run_registered_and_still_takes_any_typed_one() {
+    AFieldATesterFillsIn pixKey = AutraPixBanking.origination().field("pixKey").orElseThrow();
+
+    assertThat(pixKey.offering())
+        .isEqualTo(WhereAFieldsValuesComeFrom.THE_VALUES_THIS_TEST_RUN_HAS_ALREADY_PRODUCED);
+    assertThat(pixKey.required()).isTrue();
+    assertThat(pixKey.label()).isEqualTo("active EVP key");
+    assertThat(pixKey.whatItIsFor())
+        .isEqualTo(
+            "An EVP key registered on the selected banking account. The values suggested are the"
+                + " ACTIVE keys this test run holds on the selected account, and any other key is"
+                + " still sent for Autra to judge. Autra refuses one that is not active on the"
+                + " account with INVALID_PIX_KEY.");
+  }
+
+  @Test
   void the_original_end_to_end_suggests_what_this_run_received_and_still_takes_any_typed_one() {
     AFieldATesterFillsIn original =
         AutraPixBanking.reversalOrigination().field("originalEndToEnd").orElseThrow();

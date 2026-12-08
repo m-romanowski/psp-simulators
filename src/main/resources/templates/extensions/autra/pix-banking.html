@@ -13,6 +13,27 @@
       <div th:replace="~{fragments :: refusal}"></div>
       <div th:replace="~{fragments :: done}"></div>
       <div th:replace="~{fragments :: choose}"></div>
+      <section class="panel" th:if="${accountSetups != null}">
+        <h2>Pix Banking setup</h2>
+        <div class="body">
+          <p>Steps 1 and 2 of Autra's Pix Banking guide, done once per account. An app does both through Autra's Banking API, and this panel reads them and changes nothing.</p>
+          <p class="empty" th:if="${#lists.isEmpty(accountSetups)}">This test run configures no Autra account.</p>
+          <div th:each="setup : ${accountSetups}">
+            <h3 th:text="${setup.accountId}"></h3>
+            <p th:text="${setup.summary}"></p>
+            <div th:each="step : ${setup.steps}">
+              <h4 th:text="${step.title}"></h4>
+              <p th:text="${step.summary}"></p>
+              <dl class="pairs">
+                <dt>State</dt><dd class="id" th:text="${step.state}"></dd>
+              </dl>
+              <dl class="pairs" th:each="row : ${step.rows}">
+                <th:block th:each="fact : ${row.facts}"><dt th:text="${fact.name}"></dt><dd class="id" th:text="${fact.value}"></dd></th:block>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
       <section class="panel" th:if="${accountBalances != null}">
         <h2>Banking balances</h2>
         <div class="body" th:each="balance : ${accountBalances}">
@@ -24,7 +45,7 @@
       <section class="panel" th:if="${objects != null}">
         <h2>Start a Pix Banking charge</h2>
         <div class="body">
-          <p>Creates an immediate charge in BRL on the selected banking account. Register an EVP key through the Banking API before creating a charge.</p>
+          <p>Creates an immediate charge in BRL on the selected banking account. It needs an ACTIVE EVP key, step 1 of the Pix Banking setup panel.</p>
           <p class="empty" th:if="${#lists.isEmpty(accounts)}">Configure an Autra banking account on the Configuration screen.</p>
           <form class="form" method="post" th:unless="${#lists.isEmpty(accounts)}"
             th:action="@{/ui/objects/start(provider=${provider},testRunId=${testRunId})}">
@@ -38,7 +59,11 @@
             </div>
             <div>
               <label for="pixKey">Active EVP key</label>
-              <input id="pixKey" type="text" name="field.pixKey" th:value="${typed.valueTypedFor('POST /v1/banking/pix/charges/immediate', 'pixKey')}" />
+              <input id="pixKey" type="text" name="field.pixKey" list="activeKeys" th:value="${typed.valueTypedFor('POST /v1/banking/pix/charges/immediate', 'pixKey')}" />
+              <datalist id="activeKeys">
+                <option th:each="key : ${valuesThisRunProduced.?[startedAs == 'POST /v1/banking/pix/charges/immediate' and fieldKey == 'pixKey']}" th:value="${key.value}" th:label="|${key.accountId}: ${key.label}|"></option>
+              </datalist>
+              <span class="note">The box suggests the ACTIVE keys of every account the Pix Banking setup panel lists and takes any key you type instead.</span>
             </div>
             <div>
               <label for="amount">Amount in BRL</label>

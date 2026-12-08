@@ -18,6 +18,10 @@ record PixSubscription(
     eventTypes = List.copyOf(eventTypes);
   }
 
+  boolean delivers(String eventType) {
+    return enabled && (eventTypes.contains("*") || eventTypes.contains(eventType));
+  }
+
   AutraJson json(String secret) {
     Map<String, AutraJson> body = new LinkedHashMap<>();
     body.put("id", AutraJson.text(id));
