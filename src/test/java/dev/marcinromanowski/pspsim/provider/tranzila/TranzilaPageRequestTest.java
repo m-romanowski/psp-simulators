@@ -155,12 +155,14 @@ class TranzilaPageRequestTest {
 
     assertThat(refused(dcDisable))
         .isEqualTo("Invalid DCdisable: DCdisable must not contain a NUL character");
-    for (Map<String, List<String>> echoed : List.of(echoedValue, echoedName)) {
-      assertThat(refused(echoed))
-          .isEqualTo(
-              "Invalid parameter: a parameter kept with the transaction must not contain a NUL"
-                  + " character");
-    }
+    assertThat(refused(echoedValue))
+        .isEqualTo("Illegal Operation 912791: contact must not contain a NUL character");
+    assertThat(refused(echoedName))
+        .isEqualTo("Illegal Operation 912791: a parameter name must not contain a NUL character");
+    Map<String, List<String>> recordingNothing = minimal();
+    recordingNothing.put("tranmode", List.of("K"));
+    recordingNothing.put("contact", List.of("Dana" + nul));
+    assertThat(admitted(recordingNothing).echoed()).containsEntry("contact", "Dana" + nul);
     assertThat(admitted(clean).echoed()).containsEntry("contact", "Dana");
     Map<String, List<String>> displayed = minimal();
     displayed.put("pdesc", List.of("a" + nul));

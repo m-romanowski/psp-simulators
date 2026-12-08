@@ -191,9 +191,10 @@ record TranzilaHostedFieldsRequest(
               TranzilaFields.DC_DISABLE,
               TranzilaErrors.theTextOf(TranzilaErrors.INVALID_DC_DISABLE)));
     }
-    if (TranzilaUserField.aKeptOneHoldsANul(
-        TranzilaPageCharge.theUserDefinedFieldsOf(
-            null, theUserFormDataIn(sent), TranzilaHostedFieldsCharge.THE_KEYS_NO_SLOT_KEEPS))) {
+    if (TranzilaUserField.theKeptOneHoldingANul(
+            TranzilaPageCharge.theUserDefinedFieldsOf(
+                null, theUserFormDataIn(sent), TranzilaHostedFieldsCharge.THE_KEYS_NO_SLOT_KEEPS))
+        .isPresent()) {
       refusals.add(TranzilaHostedFieldsErrors.aUserFormDataFieldHoldsANul());
     }
     if (!refusals.isEmpty()) {

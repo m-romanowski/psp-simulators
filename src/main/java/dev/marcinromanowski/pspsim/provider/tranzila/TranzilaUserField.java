@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 record TranzilaUserField(String name, String value) {
 
@@ -13,9 +14,10 @@ record TranzilaUserField(String name, String value) {
     return sent.stream().filter(TranzilaUserField::namesNoIdentity).toList();
   }
 
-  static boolean aKeptOneHoldsANul(List<TranzilaUserField> kept) {
+  static Optional<TranzilaUserField> theKeptOneHoldingANul(List<TranzilaUserField> kept) {
     return kept.stream()
-        .anyMatch(field -> !ANulCharacter.isAbsentFrom(field.name() + field.value()));
+        .filter(field -> !ANulCharacter.isAbsentFrom(field.name() + field.value()))
+        .findFirst();
   }
 
   boolean namesNoIdentity() {
