@@ -116,7 +116,8 @@ class AutraBankingSetupIntegrationTest extends PostgresBackedTest {
         .isEqualTo(
             "Steps 1 and 2 of Autra's Pix Banking guide for Banking account "
                 + BANK
-                + ", each done once through Autra's Banking API.");
+                + ", each done once, through Autra's Banking API or as a setup step this"
+                + " simulator performs.");
     assertThat(setup.get("steps").size()).isEqualTo(2);
     JsonNode keys = setup.get("steps").get(0);
     assertThat(keys.get("title").stringValue()).isEqualTo(STEP_1);

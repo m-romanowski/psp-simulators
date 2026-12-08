@@ -25,7 +25,8 @@ class PixBankingSetupTest {
   private static final String SUMMARY =
       "Steps 1 and 2 of Autra's Pix Banking guide for Banking account "
           + BANK
-          + ", each done once through Autra's Banking API.";
+          + ", each done once, through Autra's Banking API or as a setup step this simulator"
+          + " performs.";
 
   @Test
   void an_account_without_banking_says_banking_is_not_configured_and_has_no_step() {

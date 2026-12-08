@@ -65,6 +65,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ReadRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
@@ -704,6 +706,14 @@ final class AutraProvider implements SimulatorProvider {
     return merchants
         .find(testRunId, accountId)
         .map(merchant -> pixBanking.setup(testRunId, accountId));
+  }
+
+  @Override
+  public SetupStepOutcome performSetupStep(SetupStepRequest request) {
+    if (merchants.find(request.testRunId(), request.accountId()).isEmpty()) {
+      return new SetupStepOutcome.NoSuchAccount();
+    }
+    return pixBanking.performSetupStep(request, clock.now(request.testRunId()));
   }
 
   @Override

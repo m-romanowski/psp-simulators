@@ -248,7 +248,6 @@ final class PixBankingDeclarations {
           String.valueOf(result.providerObjectId()), way.whatItLeavesBehind(), result.scenarioId());
     }
     return new OriginationOutcome.RefusedByTheProvider(
-        "Autra Banking answered HTTP " + result.body().httpStatus() + ": " + result.body().text(),
-        result.scenarioId());
+        BankingAnswers.inItsOwnWords(result), result.scenarioId());
   }
 }

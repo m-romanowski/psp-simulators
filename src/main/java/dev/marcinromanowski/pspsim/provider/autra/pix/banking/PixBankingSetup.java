@@ -18,12 +18,12 @@ final class PixBankingSetup {
 
   private PixBankingSetup() {}
 
+  static final String NOT_CONFIGURED =
+      "Pix Banking is not configured on this account. It names no bankingAccountUuid and"
+          + " tenantId, so there is no Pix key or webhook subscription to set up.";
+
   static AccountSetup notConfigured(String accountId) {
-    return new AccountSetup(
-        accountId,
-        "Pix Banking is not configured on this account. It names no bankingAccountUuid and"
-            + " tenantId, so there is no Pix key or webhook subscription to set up.",
-        List.of());
+    return new AccountSetup(accountId, NOT_CONFIGURED, List.of());
   }
 
   static AccountSetup of(
@@ -36,7 +36,8 @@ final class PixBankingSetup {
         accountId,
         "Steps 1 and 2 of Autra's Pix Banking guide for Banking account "
             + account.accountUuid()
-            + ", each done once through Autra's Banking API.",
+            + ", each done once, through Autra's Banking API or as a setup step this simulator"
+            + " performs.",
         List.of(keyStep(account, keys), subscriptionStep(subscription, secret)));
   }
 

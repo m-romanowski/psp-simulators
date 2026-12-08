@@ -53,19 +53,22 @@ final class AutraWebhookSigning implements AttemptRendering, PixBankingSecrets {
 
   @Override
   public String reuseOrReplace(TestRunId run, String accountId, @Nullable String proposed) {
-    AutraMerchant merchant =
-        merchants
-            .find(run, accountId)
-            .orElseThrow(
-                () ->
-                    new IllegalStateException(
-                        "A subscription requires a configured Autra account."));
-    String value = proposed == null ? currentSecret(merchant) : proposed;
+    String value = proposed == null ? currentSecret(configured(run, accountId)) : proposed;
     if (value == null) {
       value = ids.hex(64);
     }
     secrets.save(run, accountId, value);
     return value;
+  }
+
+  @Override
+  public boolean keepTheActive(TestRunId run, String accountId) {
+    String active = currentSecret(configured(run, accountId));
+    if (active == null) {
+      return false;
+    }
+    secrets.save(run, accountId, active);
+    return true;
   }
 
   @Override
@@ -80,6 +83,13 @@ final class AutraWebhookSigning implements AttemptRendering, PixBankingSecrets {
       return Active.ONE_A_SUBSCRIPTION_SET;
     }
     return configured == null ? Active.NONE : Active.THE_CONFIGURED_WEBHOOK_SECRET;
+  }
+
+  private AutraMerchant configured(TestRunId run, String accountId) {
+    return merchants
+        .find(run, accountId)
+        .orElseThrow(
+            () -> new IllegalStateException("A subscription requires a configured Autra account."));
   }
 
   private @Nullable String currentSecret(AutraMerchant merchant) {

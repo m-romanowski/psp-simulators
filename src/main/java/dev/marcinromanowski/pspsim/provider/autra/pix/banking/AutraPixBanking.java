@@ -2,6 +2,7 @@ package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
+import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
@@ -27,6 +28,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOperation;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.UnknownProviderObjectException;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -141,7 +144,7 @@ public final class AutraPixBanking {
 
   public AutraOperationResult createKey(
       AutraApiCall call, String accountUuid, AutraCallContext context) {
-    return owned(accountUuid, context, () -> create(call, accountUuid, context));
+    return owned(accountUuid, context, () -> create(call.body(), accountUuid, context));
   }
 
   private AutraOperationResult owned(
@@ -158,8 +161,7 @@ public final class AutraPixBanking {
   }
 
   private AutraOperationResult create(
-      AutraApiCall call, String accountUuid, AutraCallContext context) {
-    Optional<AutraJson.JsonObject> parsed = call.body();
+      Optional<AutraJson.JsonObject> parsed, String accountUuid, AutraCallContext context) {
     if (parsed.isEmpty()) {
       return BankingAnswers.badRequest("A JSON object containing type is required.");
     }
@@ -335,15 +337,68 @@ public final class AutraPixBanking {
         () ->
             accounts
                 .lock(run, accountId)
+                .map(account -> setupOf(run, accountId, account))
+                .orElseGet(() -> PixBankingSetup.notConfigured(accountId)));
+  }
+
+  public SetupStepOutcome performSetupStep(SetupStepRequest request, Instant now) {
+    if (!PixBankingSetupSteps.isOneOfItsSteps(request.step())) {
+      return new SetupStepOutcome.NoSuchStep(PixBankingSetupSteps.NO_SUCH_STEP);
+    }
+    if (PixBankingSetup.WEBHOOK.equals(request.step())
+        && request.fields().containsKey(PixBankingSetupSteps.SECRET)) {
+      return new SetupStepOutcome.RefusedByTheProvider(PixBankingSetupSteps.NEVER_A_SECRET);
+    }
+    return units.keepingOnly(
+        SetupStepOutcome.Performed.class::isInstance,
+        () ->
+            accounts
+                .lock(request.testRunId(), request.accountId())
                 .map(
                     account ->
-                        PixBankingSetup.of(
-                            accountId,
+                        performed(
+                            request,
                             account,
-                            keys.of(run, accountId),
-                            subscriptions.find(run, accountId).orElse(null),
-                            secrets.theActiveSecret(run, accountId)))
-                .orElseGet(() -> PixBankingSetup.notConfigured(accountId)));
+                            new AutraCallContext(
+                                request.testRunId(), request.accountId(), now, request.askedBy())))
+                .orElseGet(
+                    () ->
+                        new SetupStepOutcome.RefusedByTheProvider(PixBankingSetup.NOT_CONFIGURED)));
+  }
+
+  private SetupStepOutcome performed(
+      SetupStepRequest request, PixBankingAccounts.Account account, AutraCallContext context) {
+    Optional<String> refusal =
+        PixBankingSetup.KEY.equals(request.step())
+            ? refusalOf(
+                create(
+                    Optional.of(PixBankingSetupSteps.theKeyRequest(request.fields())),
+                    account.accountUuid(),
+                    context))
+            : putSubscription.keepingTheActiveSecret(
+                PixBankingSetupSteps.theSubscriptionRequest(request.fields()), account, context);
+    return refusal
+        .<SetupStepOutcome>map(SetupStepOutcome.RefusedByTheProvider::new)
+        .orElseGet(
+            () ->
+                new SetupStepOutcome.Performed(
+                    setupOf(context.testRunId(), context.accountId(), account)));
+  }
+
+  private static Optional<String> refusalOf(AutraOperationResult result) {
+    return result.outcome() == ProviderOutcome.SUCCESS
+        ? Optional.empty()
+        : Optional.of(BankingAnswers.inItsOwnWords(result));
+  }
+
+  private AccountSetup setupOf(
+      TestRunId run, String accountId, PixBankingAccounts.Account account) {
+    return PixBankingSetup.of(
+        accountId,
+        account,
+        keys.of(run, accountId),
+        subscriptions.find(run, accountId).orElse(null),
+        secrets.theActiveSecret(run, accountId));
   }
 
   public static List<ProviderOperation> operations() {

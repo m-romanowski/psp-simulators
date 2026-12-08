@@ -16,7 +16,7 @@
       <section class="panel" th:if="${accountSetups != null}">
         <h2>Pix Banking setup</h2>
         <div class="body">
-          <p>Steps 1 and 2 of Autra's Pix Banking guide, done once per account. An app does both through Autra's Banking API, and this panel reads them and changes nothing.</p>
+          <p>Steps 1 and 2 of Autra's Pix Banking guide, done once per account. An app does both through Autra's Banking API, and this panel does each for an account it lists. Create an EVP key does step 1 as POST pix-keys does. Subscribe does step 2 as PUT /v1/banking/webhooks/pix-payments does, and keeps the signing secret already active, so no secret is shown here. Where no secret is active it refuses and changes nothing, so set webhookSecret on the Configuration screen first.</p>
           <p class="empty" th:if="${#lists.isEmpty(accounts)}">This test run configures no Autra account.</p>
           <p class="empty" th:if="${!#lists.isEmpty(accounts) and #lists.isEmpty(accountSetups)}">Autra read no one-time setup for the accounts this test run configures.</p>
           <div th:each="setup : ${accountSetups}">
@@ -31,6 +31,30 @@
               <dl class="pairs" th:each="row : ${step.rows}">
                 <th:block th:each="fact : ${row.facts}"><dt th:text="${fact.name}"></dt><dd class="id" th:text="${fact.value}"></dd></th:block>
               </dl>
+              <form class="form" method="post" th:if="${step.key == 'pix-key'}"
+                th:action="@{/ui/accounts/setup(provider=${provider},testRunId=${testRunId})}">
+                <input type="hidden" name="accountId" th:value="${setup.accountId}" />
+                <input type="hidden" name="step" value="pix-key" />
+                <input type="hidden" name="returnTo" value="/ui/x/autra/pix-banking" />
+                <div class="actions"><button type="submit">Create an EVP key</button></div>
+              </form>
+              <form class="form" method="post" th:if="${step.key == 'pix-webhook'}"
+                th:action="@{/ui/accounts/setup(provider=${provider},testRunId=${testRunId})}"
+                th:with="retyped=${typed.theAccountChosenFor('pix-webhook', setup.accountId)}, current=${#lists.isEmpty(step.rows) ? null : step.rows[0].facts}">
+                <input type="hidden" name="accountId" th:value="${setup.accountId}" />
+                <input type="hidden" name="step" value="pix-webhook" />
+                <input type="hidden" name="returnTo" value="/ui/x/autra/pix-banking" />
+                <div>
+                  <label th:for="|webhookUrl-${setup.accountId}|">url</label>
+                  <input th:id="|webhookUrl-${setup.accountId}|" type="text" name="field.url" th:value="${retyped ? typed.valueOf('url') : (current == null ? '' : current.^[name == 'url']?.value)}" />
+                </div>
+                <div>
+                  <label th:for="|webhookEventTypes-${setup.accountId}|">eventTypes</label>
+                  <input th:id="|webhookEventTypes-${setup.accountId}|" type="text" name="field.eventTypes" placeholder="*" th:value="${retyped ? typed.valueOf('eventTypes') : (current == null ? '' : current.^[name == 'eventTypes']?.value)}" />
+                  <span class="note">Separated by commas. Left empty, the subscription takes every event, as [&quot;*&quot;] does. It is left enabled.</span>
+                </div>
+                <div class="actions"><button type="submit">Subscribe</button></div>
+              </form>
             </div>
           </div>
         </div>

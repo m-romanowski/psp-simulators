@@ -23,6 +23,12 @@ class APixBankingReversalIsOneFormOnItsOwnScreenTest {
   private static final Pattern A_VALUE_DRAWN_BACK =
       Pattern.compile("typed\\.valueTypedFor\\('([^']*)', '([^']*)'\\)");
 
+  private static final Pattern A_VALUE_A_STEP_DRAWS_BACK =
+      Pattern.compile("typed\\.valueOf\\('([^']*)'\\)");
+
+  private static final Pattern A_STEP_A_FORM_PERFORMS =
+      Pattern.compile("name=\"step\" value=\"([^\"]+)\"");
+
   private static final Pattern A_FIELD_A_FORM_SENDS = Pattern.compile("name=\"field\\.([^\"]+)\"");
 
   private static final Pattern A_SUGGESTED_REASON =
@@ -46,8 +52,7 @@ class APixBankingReversalIsOneFormOnItsOwnScreenTest {
 
   @Test
   void each_form_on_the_screen_sends_exactly_the_fields_its_way_of_starting_declares() {
-    String screen = theBankingScreenThisBuildShips();
-    List<String> forms = theFormsOf(screen);
+    List<String> forms = theStartFormsOf(theBankingScreenThisBuildShips());
 
     assertThat(forms).hasSize(2);
     assertThat(theFieldsSentBy(forms.get(0)))
@@ -61,7 +66,7 @@ class APixBankingReversalIsOneFormOnItsOwnScreenTest {
 
   @Test
   void every_value_drawn_back_into_a_form_is_read_for_the_way_that_form_starts() {
-    for (String form : theFormsOf(theBankingScreenThisBuildShips())) {
+    for (String form : theStartFormsOf(theBankingScreenThisBuildShips())) {
       Matcher drawn = A_VALUE_DRAWN_BACK.matcher(form);
       List<String> read = new ArrayList<>();
       while (drawn.find()) {
@@ -74,6 +79,37 @@ class APixBankingReversalIsOneFormOnItsOwnScreenTest {
       }
       assertThat(read).containsExactlyElementsOf(theFieldsSentBy(form));
     }
+  }
+
+  @Test
+  void a_setup_step_form_draws_back_only_what_it_sends_and_only_for_its_own_step_and_account() {
+    List<String> forms =
+        theFormsOf(theBankingScreenThisBuildShips()).stream()
+            .filter(form -> form.contains("name=\"step\""))
+            .toList();
+
+    assertThat(forms).hasSize(2);
+    List<String> steps = new ArrayList<>();
+    for (String form : forms) {
+      Matcher step = A_STEP_A_FORM_PERFORMS.matcher(form);
+      assertThat(step.find()).isTrue();
+      steps.add(step.group(1));
+      Matcher drawn = A_VALUE_A_STEP_DRAWS_BACK.matcher(form);
+      List<String> read = new ArrayList<>();
+      while (drawn.find()) {
+        read.add(drawn.group(1));
+      }
+      assertThat(read).containsExactlyElementsOf(theFieldsSentBy(form));
+      if (!read.isEmpty()) {
+        assertThat(form)
+            .as(
+                "every account on the screen draws this form, so a value read without naming the"
+                    + " step and the account fills the boxes of an account the tester never"
+                    + " submitted")
+            .contains("typed.theAccountChosenFor('" + step.group(1) + "', setup.accountId)");
+      }
+    }
+    assertThat(steps).containsExactly("pix-key", "pix-webhook");
   }
 
   @Test
@@ -96,6 +132,10 @@ class APixBankingReversalIsOneFormOnItsOwnScreenTest {
       forms.add(form.group());
     }
     return List.copyOf(forms);
+  }
+
+  private static List<String> theStartFormsOf(String screen) {
+    return theFormsOf(screen).stream().filter(form -> form.contains("name=\"startedAs\"")).toList();
   }
 
   private static List<String> theFieldsSentBy(String form) {

@@ -70,6 +70,13 @@ final class BankingAnswers {
                                     AutraJson.text("Invalid or expired bearer token.")))))))));
   }
 
+  static String inItsOwnWords(AutraOperationResult refused) {
+    return "Autra Banking answered HTTP "
+        + refused.body().httpStatus()
+        + ": "
+        + refused.body().text();
+  }
+
   static AutraOperationResult refused(
       int status, String code, String message, RefusalSubject subject) {
     Map<String, AutraJson> error = new LinkedHashMap<>();

@@ -18,6 +18,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
@@ -65,6 +66,123 @@ class ThePixBankingSetupPanelTest {
         .contains("<h4>Step 2. Subscribe to the Pix webhook</h4>")
         .contains("<dt>State</dt><dd class=\"id\">TO_DO</dd>")
         .doesNotContain("This test run configures no Autra account.");
+  }
+
+  private static final AccountSetup A_SETUP_SUBSCRIBED =
+      new AccountSetup(
+          "merchant-1",
+          "Steps 1 and 2 for Banking account bank-1.",
+          List.of(
+              new AccountSetup.SetupStep(
+                  "pix-key",
+                  "Step 1. Make sure your account has an active Pix key",
+                  AccountSetup.StepState.TO_DO,
+                  "The account has no ACTIVE key.",
+                  List.of()),
+              new AccountSetup.SetupStep(
+                  "pix-webhook",
+                  "Step 2. Subscribe to the Pix webhook",
+                  AccountSetup.StepState.DONE,
+                  "Subscribed.",
+                  List.of(
+                      new AccountSetup.SetupRow(
+                          List.of(
+                              new AccountSetup.SetupFact("url", "https://merchant.example/pix"),
+                              new AccountSetup.SetupFact(
+                                  "eventTypes", "pix_payment.received, pix_reversal.completed"),
+                              new AccountSetup.SetupFact(
+                                  "signing secret", "active, the configured webhookSecret")))))));
+
+  @Test
+  void the_key_step_posts_the_account_and_its_key_to_the_route_a_screen_performs_a_step_on() {
+    String drawn =
+        theBankingScreenOf(new ProviderModuleDouble("autra").settingUp(A_SETUP_HALF_DONE))
+            .replaceAll("\\s+", " ");
+
+    assertThat(drawn)
+        .contains(
+            "<form class=\"form\" method=\"post\""
+                + " action=\"/ui/accounts/setup?provider=autra&amp;testRunId=a-run\">"
+                + " <input type=\"hidden\" name=\"accountId\" value=\"merchant-1\" />"
+                + " <input type=\"hidden\" name=\"step\" value=\"pix-key\" />"
+                + " <input type=\"hidden\" name=\"returnTo\" value=\"/ui/x/autra/pix-banking\" />"
+                + " <div class=\"actions\"><button type=\"submit\">Create an EVP key</button></div>")
+        .contains("<input type=\"hidden\" name=\"step\" value=\"pix-webhook\" />")
+        .contains("<button type=\"submit\">Subscribe</button>")
+        .contains("this panel does each for an account it lists")
+        .doesNotContain("changes nothing.</p>");
+  }
+
+  @Test
+  void the_webhook_step_is_prefilled_with_the_subscription_the_account_holds() {
+    String drawn =
+        theBankingScreenOf(new ProviderModuleDouble("autra").settingUp(A_SETUP_SUBSCRIBED));
+
+    assertThat(drawn)
+        .contains(
+            "<input id=\"webhookUrl-merchant-1\" type=\"text\" name=\"field.url\""
+                + " value=\"https://merchant.example/pix\" />")
+        .contains(
+            "<input id=\"webhookEventTypes-merchant-1\" type=\"text\" name=\"field.eventTypes\""
+                + " placeholder=\"*\" value=\"pix_payment.received, pix_reversal.completed\" />")
+        .contains("<label for=\"webhookUrl-merchant-1\">url</label>");
+  }
+
+  @Test
+  void a_webhook_step_with_no_subscription_offers_empty_boxes() {
+    String drawn =
+        theBankingScreenOf(new ProviderModuleDouble("autra").settingUp(A_SETUP_HALF_DONE));
+
+    assertThat(drawn)
+        .contains(
+            "<input id=\"webhookUrl-merchant-1\" type=\"text\" name=\"field.url\" value=\"\" />")
+        .contains(
+            "<input id=\"webhookEventTypes-merchant-1\" type=\"text\" name=\"field.eventTypes\""
+                + " placeholder=\"*\" value=\"\" />");
+  }
+
+  @Test
+  void a_refused_webhook_step_comes_back_with_what_was_typed_on_its_own_account_only() {
+    Model model = new ConcurrentModel();
+    model.addAttribute(
+        WhatWasTyped.ATTRIBUTE,
+        WhatWasTyped.theFieldsTypedFor(
+            "merchant-1", "pix-webhook", Map.of("url", "ftp://typed.example", "eventTypes", "x")));
+
+    String drawn =
+        theScreenOf(
+            new ProviderModuleDouble("autra").settingUp(A_SETUP_SUBSCRIBED),
+            "pix-banking",
+            List.of("merchant-1"),
+            model);
+
+    assertThat(drawn)
+        .contains(
+            "<input id=\"webhookUrl-merchant-1\" type=\"text\" name=\"field.url\""
+                + " value=\"ftp://typed.example\" />")
+        .contains(
+            "<input id=\"webhookEventTypes-merchant-1\" type=\"text\" name=\"field.eventTypes\""
+                + " placeholder=\"*\" value=\"x\" />");
+  }
+
+  @Test
+  void what_was_typed_on_another_account_leaves_this_accounts_subscription_in_its_boxes() {
+    Model model = new ConcurrentModel();
+    model.addAttribute(
+        WhatWasTyped.ATTRIBUTE,
+        WhatWasTyped.theFieldsTypedFor(
+            "merchant-2", "pix-webhook", Map.of("url", "ftp://typed.example")));
+
+    String drawn =
+        theScreenOf(
+            new ProviderModuleDouble("autra").settingUp(A_SETUP_SUBSCRIBED),
+            "pix-banking",
+            List.of("merchant-1"),
+            model);
+
+    assertThat(drawn)
+        .contains("value=\"https://merchant.example/pix\"")
+        .doesNotContain("ftp://typed.example");
   }
 
   @Test
@@ -167,7 +285,11 @@ class ThePixBankingSetupPanelTest {
 
   private static String theScreenOf(
       ProviderModuleDouble module, String screen, List<String> configuredAccounts) {
-    Model model = new ConcurrentModel();
+    return theScreenOf(module, screen, configuredAccounts, new ConcurrentModel());
+  }
+
+  private static String theScreenOf(
+      ProviderModuleDouble module, String screen, List<String> configuredAccounts, Model model) {
     ContributedScreens screens = theScreensContributed();
     String view =
         new ContributedPage(

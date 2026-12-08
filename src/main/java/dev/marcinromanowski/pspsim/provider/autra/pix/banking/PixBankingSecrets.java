@@ -13,4 +13,6 @@ public interface PixBankingSecrets {
   String reuseOrReplace(TestRunId run, String accountId, @Nullable String proposed);
 
   Active theActiveSecret(TestRunId run, String accountId);
+
+  boolean keepTheActive(TestRunId run, String accountId);
 }

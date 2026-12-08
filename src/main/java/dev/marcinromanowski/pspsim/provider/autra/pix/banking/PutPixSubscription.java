@@ -49,23 +49,41 @@ final class PutPixSubscription {
     if (refusal != null) {
       return refusal;
     }
-    Instant now = context.now().truncatedTo(ChronoUnit.MICROS);
-    Optional<PixSubscription> existing =
-        subscriptions.find(context.testRunId(), context.accountId());
-    PixSubscription subscription =
-        new PixSubscription(
-            existing.map(PixSubscription::id).orElseGet(() -> AutraIdentifiers.uuidOf(ids)),
-            account.tenantId(),
-            body.text("url").orElseThrow(),
-            eventTypes(body),
-            body.member("enabled") instanceof AutraJson.JsonFlag flag ? flag.value() : true,
-            existing.map(PixSubscription::createdAt).orElse(now),
-            now);
+    PixSubscription subscription = subscriptionOf(body, account, context);
     String secret =
         secrets.reuseOrReplace(
             context.testRunId(), context.accountId(), body.text("secret").orElse(null));
     subscriptions.save(context.testRunId(), context.accountId(), subscription);
     return AutraOperationResult.succeeded(null, AutraBody.of(200, subscription.json(secret)));
+  }
+
+  Optional<String> keepingTheActiveSecret(
+      AutraJson.JsonObject body, PixBankingAccounts.Account account, AutraCallContext context) {
+    AutraOperationResult refusal = refusalOf(body);
+    if (refusal != null) {
+      return Optional.of(BankingAnswers.inItsOwnWords(refusal));
+    }
+    if (!secrets.keepTheActive(context.testRunId(), context.accountId())) {
+      return Optional.of(PixBankingSetupSteps.NO_SECRET_IS_ACTIVE);
+    }
+    subscriptions.save(
+        context.testRunId(), context.accountId(), subscriptionOf(body, account, context));
+    return Optional.empty();
+  }
+
+  private PixSubscription subscriptionOf(
+      AutraJson.JsonObject body, PixBankingAccounts.Account account, AutraCallContext context) {
+    Instant now = context.now().truncatedTo(ChronoUnit.MICROS);
+    Optional<PixSubscription> existing =
+        subscriptions.find(context.testRunId(), context.accountId());
+    return new PixSubscription(
+        existing.map(PixSubscription::id).orElseGet(() -> AutraIdentifiers.uuidOf(ids)),
+        account.tenantId(),
+        body.text("url").orElseThrow(),
+        eventTypes(body),
+        body.member("enabled") instanceof AutraJson.JsonFlag flag ? flag.value() : true,
+        existing.map(PixSubscription::createdAt).orElse(now),
+        now);
   }
 
   private static @Nullable AutraOperationResult refusalOf(AutraJson.JsonObject body) {

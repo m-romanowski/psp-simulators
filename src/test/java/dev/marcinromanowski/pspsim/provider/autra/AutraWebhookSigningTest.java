@@ -187,6 +187,42 @@ class AutraWebhookSigningTest {
         .isInstanceOf(IllegalStateException.class);
   }
 
+  @Test
+  void keeping_the_active_secret_keeps_the_one_a_subscription_set_over_the_configured_one() {
+    merchant(RUN, ACCOUNT, Map.of("webhookSecret", SEED));
+    signing.reuseOrReplace(RUN, ACCOUNT, ROTATED);
+
+    assertThat(signing.keepTheActive(RUN, ACCOUNT)).isTrue();
+
+    assertThat(secrets.find(RUN, ACCOUNT)).contains(ROTATED);
+    assertThat(signing.theActiveSecret(RUN, ACCOUNT))
+        .isEqualTo(PixBankingSecrets.Active.ONE_A_SUBSCRIPTION_SET);
+  }
+
+  @Test
+  void keeping_the_active_secret_keeps_the_configured_one_as_a_put_leaving_secret_out_does() {
+    merchant(RUN, ACCOUNT, Map.of("webhookSecret", SEED));
+
+    assertThat(signing.keepTheActive(RUN, ACCOUNT)).isTrue();
+
+    assertThat(secrets.find(RUN, ACCOUNT)).contains(SEED);
+    assertThat(signing.theActiveSecret(RUN, ACCOUNT))
+        .isEqualTo(PixBankingSecrets.Active.THE_CONFIGURED_WEBHOOK_SECRET);
+  }
+
+  @Test
+  void keeping_the_active_secret_where_none_is_active_generates_nothing_and_stores_nothing() {
+    merchant(RUN, ACCOUNT, Map.of());
+
+    assertThat(signing.keepTheActive(RUN, ACCOUNT)).isFalse();
+
+    assertThat(signing.hasRuntime(RUN, ACCOUNT)).isFalse();
+    assertThat(signing.theActiveSecret(RUN, ACCOUNT)).isEqualTo(PixBankingSecrets.Active.NONE);
+    assertThatThrownBy(() -> signing.keepTheActive(RUN, "nobody"))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("A subscription requires a configured Autra account.");
+  }
+
   private void merchant(TestRunId run, String account, Map<String, String> settings) {
     merchants.merge(run, List.of(AutraDoubles.merchant(run, account, "123", settings)));
   }

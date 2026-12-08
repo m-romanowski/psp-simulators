@@ -94,6 +94,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ReadRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.TheObjectsADeclarationPromises;
 import dev.marcinromanowski.pspsim.kernel.spi.TheSingleIdentifierFloor;
@@ -333,6 +335,37 @@ class AutraProviderControlTest {
         .as("an account this run does not configure has no setup to read")
         .isEmpty();
     assertThat(provider.accountSetup(ANOTHER_RUN, ACCOUNT)).isEmpty();
+  }
+
+  @Test
+  void a_setup_step_of_a_configured_account_is_the_one_the_banking_facade_performs() {
+    configure(configuration(Map.of()));
+    var request =
+        new SetupStepRequest(
+            RUN, ACCOUNT, "pix-key", new java.util.LinkedHashMap<>(), ObjectOrigin.CONTROL_API);
+    var performed = new SetupStepOutcome.Performed(new AccountSetup(ACCOUNT, "Done.", List.of()));
+    when(pixBanking.performSetupStep(request, NOW)).thenReturn(performed);
+
+    assertThat(provider.performSetupStep(request)).isSameAs(performed);
+    assertThat(
+            provider.performSetupStep(
+                new SetupStepRequest(
+                    RUN,
+                    "nobody",
+                    "pix-key",
+                    new java.util.LinkedHashMap<>(),
+                    ObjectOrigin.CONTROL_API)))
+        .as("an account this run does not configure has no setup to perform a step of")
+        .isEqualTo(new SetupStepOutcome.NoSuchAccount());
+    assertThat(
+            provider.performSetupStep(
+                new SetupStepRequest(
+                    ANOTHER_RUN,
+                    ACCOUNT,
+                    "pix-key",
+                    new java.util.LinkedHashMap<>(),
+                    ObjectOrigin.CONTROL_API)))
+        .isEqualTo(new SetupStepOutcome.NoSuchAccount());
   }
 
   @Test
