@@ -7,6 +7,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
@@ -27,6 +28,8 @@ public final class SmokeNamespace implements CheckTransport {
 
   private static final Pattern A_STRAY_PERCENT = Pattern.compile("%(?![0-9A-Fa-f]{2})");
 
+  private static final Pattern A_JSON_ESCAPE = Pattern.compile("\\\\u([0-9A-Fa-f]{4})");
+
   private final CheckTransport wire;
 
   public SmokeNamespace(CheckTransport wire) {
@@ -40,7 +43,8 @@ public final class SmokeNamespace implements CheckTransport {
 
   private static CheckRequest refused(CheckRequest request) {
     String body = request.body();
-    if (namesARunOfItsOwn(request.path()) || (body != null && body.contains(FIELD))) {
+    if (namesARunOfItsOwn(request.path())
+        || (body != null && decoded(unescaped(body)).contains(FIELD))) {
       throw new IllegalStateException(A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
     }
     return request;
@@ -75,6 +79,15 @@ public final class SmokeNamespace implements CheckTransport {
       }
     }
     return "/" + String.join("/", segments);
+  }
+
+  private static String unescaped(String body) {
+    return A_JSON_ESCAPE
+        .matcher(body)
+        .replaceAll(
+            escape ->
+                Matcher.quoteReplacement(
+                    Character.toString(Integer.parseInt(escape.group(1), 16))));
   }
 
   private static String decoded(String text) {

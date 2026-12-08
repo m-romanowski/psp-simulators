@@ -130,6 +130,39 @@ class SmokeNamespaceTest {
   }
 
   @Test
+  void a_body_naming_a_test_run_through_an_escape_is_refused_before_the_wire() {
+    for (CheckRequest naming :
+        List.of(
+            new CheckRequest(
+                "POST",
+                "/autra/pix-banking/pay?charge=a",
+                Map.of("Content-Type", "application/x-www-form-urlencoded"),
+                "testRun%49d=default"),
+            CheckRequest.json(
+                "POST", "/__simulator/grow/reset", "{\"testRun\\u0049d\":\"default\"}"))) {
+      assertThatThrownBy(() -> namespace.send(naming))
+          .as(naming.body())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_body_carrying_escapes_that_name_no_test_run_is_sent_as_it_reads() {
+    namespace.send(
+        new CheckRequest(
+            "POST",
+            "/autra/pix-banking/pay?charge=a",
+            Map.of("Content-Type", "application/x-www-form-urlencoded"),
+            "a=50%&b=%41"));
+    assertThat(sent().body()).isEqualTo("a=50%&b=%41");
+
+    namespace.send(CheckRequest.json("POST", "/v1/a", "{\"a\":\"\\u00e9\"}"));
+    assertThat(sent().body()).isEqualTo("{\"a\":\"\\u00e9\"}");
+  }
+
+  @Test
   void a_check_that_names_a_test_run_in_its_path_is_refused_before_anything_reaches_the_wire() {
     CheckRequest namingATestRunInItsPath =
         CheckRequest.get("/__simulator/grow/audit?testRunId=default");
