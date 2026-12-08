@@ -182,6 +182,67 @@ class SmokeNamespaceTest {
   }
 
   @Test
+  void a_query_name_spelt_with_an_escape_is_read_as_the_server_decodes_it() {
+    assertThatThrownBy(
+            () ->
+                namespace.send(
+                    CheckRequest.get("/autra/pix-banking/pay?testRun%49d=default&charge=a")))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_query_value_spelt_with_an_escape_is_read_as_the_server_decodes_it() {
+    namespace.send(CheckRequest.get("/autra/pix-banking/pay?testRunId=smok%65&charge=a"));
+    assertThat(sent().path()).isEqualTo("/autra/pix-banking/pay?testRunId=smok%65&charge=a");
+
+    assertThatThrownBy(
+            () -> namespace.send(CheckRequest.get("/autra/pix-banking/pay?testRunId=d%65fault")))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    assertThat(wire.sent()).hasSize(1);
+  }
+
+  @Test
+  void an_address_reaching_a_control_route_by_any_spelling_but_its_own_is_refused() {
+    for (String reaching :
+        List.of(
+            "/autra/../__simulator/autra/reset?testRunId=smoke",
+            "/autra/../__simulator/autra/reset",
+            "/../__simulator/autra/reset",
+            "/./__simulator/autra/reset",
+            "//__simulator/autra/reset",
+            "/autra/..;x/__simulator/autra/reset",
+            "/%5F%5Fsimulator/autra/reset",
+            "/autra/%2e%2e/__simulator/autra/reset",
+            "/__simulator")) {
+      assertThatThrownBy(() -> namespace.send(CheckRequest.json("POST", reaching, "{}")))
+          .as(reaching)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_control_route_spelt_to_leave_the_control_api_is_refused() {
+    assertThatThrownBy(() -> namespace.send(CheckRequest.get("/__simulator/../autra/v1/a")))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_provider_address_carrying_an_escaped_identifier_is_sent_as_it_reads() {
+    namespace.send(
+        CheckRequest.get("/v1/banking/pix/charges/pix-banking%3Acharge%3A1?a=50%&b=%zz"));
+
+    assertThat(sent().path())
+        .isEqualTo("/v1/banking/pix/charges/pix-banking%3Acharge%3A1?a=50%&b=%zz");
+  }
+
+  @Test
   void a_control_route_naming_the_check_run_itself_is_refused_because_the_namespace_stamps_it() {
     assertThatThrownBy(
             () -> namespace.send(CheckRequest.get("/__simulator/autra/webhooks?testRunId=smoke")))
