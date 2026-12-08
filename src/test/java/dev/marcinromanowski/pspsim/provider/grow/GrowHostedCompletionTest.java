@@ -388,6 +388,22 @@ class GrowHostedCompletionTest {
   }
 
   @Test
+  void a_link_holding_a_nul_reaches_no_process_even_one_the_store_holds_under_it() {
+    GrowHostedCheckout checkout = checkout();
+    GrowPaymentProcess held =
+        stored(GrowFields.CHARGE_TYPE_SUSPENDED, true, true, String.valueOf((char) 0));
+    GrowPaymentProcess clean = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+
+    assertThat(checkout.open(held.hostedLink()).httpStatus())
+        .isEqualTo(GrowHostedCheckout.NO_SUCH_LINK);
+    assertThat(checkout.submit(held.hostedLink(), "PAID", CARD, null).httpStatus())
+        .isEqualTo(GrowHostedCheckout.NO_SUCH_LINK);
+    assertThat(reread(held).normalizedStatus()).isEqualTo(NormalizedStatus.NOT_INITIALIZED);
+    assertThat(checkout.open(clean.hostedLink()).httpStatus())
+        .isEqualTo(GrowHostedCheckout.OFFERED);
+  }
+
+  @Test
   void every_document_this_page_answers_with_carries_four_defences_and_the_redirect_none() {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
@@ -685,6 +701,11 @@ class GrowHostedCompletionTest {
 
   private GrowPaymentProcess stored(
       String chargeType, boolean saveCardToken, boolean paymentIntentField) {
+    return stored(chargeType, saveCardToken, paymentIntentField, "");
+  }
+
+  private GrowPaymentProcess stored(
+      String chargeType, boolean saveCardToken, boolean paymentIntentField, String linkSuffix) {
     String processId = ids.digits(6);
     GrowPaymentProcess process =
         new GrowPaymentProcess(
@@ -705,7 +726,7 @@ class GrowHostedCompletionTest {
             paymentIntentField
                 ? Map.of("cField1", "session-abc", "cField2", "intent-99")
                 : Map.of("cField1", "session-abc"),
-            "link-" + processId,
+            "link-" + processId + linkSuffix,
             GrowNativeStatus.NOT_PAID_CODE,
             GrowNativeStatus.NOT_PAID,
             NormalizedStatus.NOT_INITIALIZED,

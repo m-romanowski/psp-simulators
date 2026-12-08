@@ -415,6 +415,44 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
         .containsEntry("cardTypeCode", "");
   }
 
+  @Test
+  void a_link_holding_a_nul_is_answered_as_a_link_the_page_does_not_hold() {
+    Map<String, Object> created = create(hold());
+    String link = linkOf((String) created.get("url"));
+    HttpResponse<String> unknownPage = openLink("nosuchlink");
+    HttpResponse<String> unknownPay = payLink("nosuchlink");
+    assertThat(unknownPage.statusCode()).isEqualTo(404);
+    assertThat(unknownPay.statusCode()).isEqualTo(404);
+
+    for (String held : List.of("%00", link + "%00", "%00" + link)) {
+      HttpResponse<String> page = openLink(held);
+      HttpResponse<String> paid = payLink(held);
+      assertThat(page.statusCode()).as(held).isEqualTo(404);
+      assertThat(page.body()).as(held).isEqualTo(unknownPage.body());
+      assertThat(paid.statusCode()).as(held).isEqualTo(404);
+      assertThat(paid.body()).as(held).isEqualTo(unknownPay.body());
+    }
+    assertThat(merchant.received()).isEmpty();
+  }
+
+  private HttpResponse<String> openLink(String encodedLink) {
+    return send(
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/far?l=" + encodedLink))
+            .GET()
+            .build());
+  }
+
+  private HttpResponse<String> payLink(String encodedLink) {
+    return send(
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/far"))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    "l=" + encodedLink + "&outcome=PAID&card=" + SANDBOX_CARD,
+                    StandardCharsets.UTF_8))
+            .build());
+  }
+
   private HttpResponse<String> open(String publishedUrl) {
     return send(HttpRequest.newBuilder(URI.create(payerUrlOf(publishedUrl))).GET().build());
   }

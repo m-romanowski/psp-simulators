@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.grow;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
@@ -142,7 +143,7 @@ final class GrowHostedCheckout {
   }
 
   private Optional<GrowPaymentProcess> theProcessOf(@Nullable String hostedLink) {
-    if (hostedLink == null || hostedLink.isBlank()) {
+    if (hostedLink == null || hostedLink.isBlank() || !ANulCharacter.isAbsentFrom(hostedLink)) {
       return Optional.empty();
     }
     return processes.findByHostedLink(hostedLink);
