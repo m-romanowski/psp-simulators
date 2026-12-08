@@ -2052,7 +2052,7 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
             return;
           }
           String filled = run.freshEveryRequest().contains(key) ? value + request : value;
-          String v = key.equals(nulIn) ? withANulInside(filled) : filled;
+          String v = key.equals(nulIn) ? TheNulReplaysOfARequest.withANulInside(filled) : filled;
           if (prefix.endsWith("=")) {
             sent.append("&").append(prefix).append(urlOf(key + between + v));
           } else {
@@ -2190,11 +2190,6 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
         .retrieve()
         .onStatus(s -> true, (q, r) -> {})
         .toEntity(String.class);
-  }
-
-  private static String withANulInside(String value) {
-    String around = value.length() < 2 ? value + value : value;
-    return around.charAt(0) + "\u0000" + around.substring(1);
   }
 
   private static ResponseEntity<String> setUp(String what, ResponseEntity<String> answered) {
