@@ -517,9 +517,16 @@ setup half is `400`.
 `GET /ui/smoke` shows the last run and `POST /ui/smoke/run` runs the checks. No control route starts them.
 
 - Each check drives this simulator's own provider routes over HTTP in test run `smoke`, which it resets first.
-- A check names no test run itself, the namespace stamps every request. The one exception is a query naming exactly
-  `testRunId=smoke`, such as a payer page's, on an address outside `/__simulator`, `/ui`, `/actuator` and `/`. The
-  address is judged as the server decodes and normalises it, and a control route is reached only by its own spelling.
+- A check sends only canonical addresses, with no `#`, `\`, `;`, `//`, `.` or `..` segment, or `%2e`, and no `%` in the
+  first segment. An address under `/__simulator` is a control route. Any other address this simulator answers itself,
+  such as `/ui`, `/actuator` or `/`, is refused. Every other address is a provider route.
+- Every request carries `X-Simulator-Test-Run-Id: smoke`. A control route also gets `testRunId=smoke` in its query and
+  as a member of its body, which must be a JSON object, or absent on `GET` and `DELETE`.
+- A field whose name contains `testrunid` in any case is refused in a query, in a form body and at any depth of a control
+  body, as is a control body `scope` other than `TEST_RUN`. The one exception is exactly `testRunId=smoke`, such as a
+  payer page's, in a provider route's query or form body. Query and form fields are form-decoded first.
+- A check sends at most one `Content-Type` and no multipart body. Other provider bodies are sent as written, and the
+  header decides their run.
 - After each check, the run removes every account it configured in `smoke`, so no credential outlives the check.
   A check whose objects would keep an account from being removed resets `smoke` and returns its clock to the host
   clock before it ends.
