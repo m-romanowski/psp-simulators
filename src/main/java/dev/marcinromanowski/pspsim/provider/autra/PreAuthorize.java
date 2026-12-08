@@ -152,7 +152,8 @@ final class PreAuthorize {
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
     }
     if (transactionalToken.isPresent()
-        && sessions.session(testRunId, transactionalToken.get()).isEmpty()) {
+        && TheSessionATransactionalTokenNames.find(sessions, testRunId, transactionalToken.get())
+            .isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.BAD_REQUEST, THE_SESSION_TOKEN_NAMES_NO_SESSION);
     }
