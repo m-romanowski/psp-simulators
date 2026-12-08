@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.ui;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.audit.ActionFacts;
 import dev.marcinromanowski.pspsim.kernel.audit.ActionTrail;
@@ -32,6 +33,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -201,8 +203,21 @@ class ObjectController {
       return render(provider, testRunId, providerObjectId, null, null, null, model);
     }
     String named = providerObjectId == null ? "" : providerObjectId.strip();
-    HostedCompletionOffer offered = chosen.module().hostedCompletion(chosen.testRunId(), named);
     WhatWasTyped chose = WhatWasTyped.thePayerStepChosenFor(named, outcome, card);
+    if (!ANulCharacter.isAbsentFrom(named)) {
+      String unheld = ObjectScreen.THE_RUN_HOLDS_NO_SUCH_OBJECT;
+      return turnAwayACompletion(
+          chosen,
+          named,
+          outcome,
+          card,
+          unheld,
+          chose,
+          returnTo,
+          attributes,
+          () -> render(provider, testRunId, providerObjectId, null, null, unheld, chose, model));
+    }
+    HostedCompletionOffer offered = chosen.module().hostedCompletion(chosen.testRunId(), named);
     if (!ObjectScreen.A_CHANGE_IS_CONFIRMED.equals(confirm)) {
       String caution = HostedCompletionForm.theCautionBefore(offered);
       record(
@@ -226,22 +241,14 @@ class ObjectController {
               offered, chosen.testRunId(), named, outcome, card, ObjectOrigin.UI);
     } catch (IllegalArgumentException refused) {
       String unreadable = String.valueOf(refused.getMessage());
-      actions.record(
-          TheTrailRowACompletedHostedPageLeaves.ofACompletionTurnedAwayBeforeTheProviderWasReached(
-              chosen.module().id(),
-              chosen.testRunId(),
-              ObjectOrigin.UI,
-              COMPLETE,
-              named,
-              outcome,
-              card,
-              unreadable));
-      return answers.aRefusalIsDrawnOn(
-          returnTo,
-          PATH,
-          unreadable,
+      return turnAwayACompletion(
           chosen,
+          named,
+          outcome,
+          card,
+          unreadable,
           chose,
+          returnTo,
           attributes,
           () ->
               render(provider, testRunId, providerObjectId, null, null, unreadable, chose, model));
@@ -481,8 +488,32 @@ class ObjectController {
     };
   }
 
+  private String turnAwayACompletion(
+      Selection.Chosen chosen,
+      String named,
+      @Nullable String outcome,
+      @Nullable String card,
+      String unreadable,
+      WhatWasTyped chose,
+      @Nullable String returnTo,
+      RedirectAttributes attributes,
+      Supplier<String> drawn) {
+    actions.record(
+        TheTrailRowACompletedHostedPageLeaves.ofACompletionTurnedAwayBeforeTheProviderWasReached(
+            chosen.module().id(),
+            chosen.testRunId(),
+            ObjectOrigin.UI,
+            COMPLETE,
+            named,
+            outcome,
+            card,
+            unreadable));
+    return answers.aRefusalIsDrawnOn(returnTo, PATH, unreadable, chosen, chose, attributes, drawn);
+  }
+
   private boolean holds(Selection.Chosen chosen, String providerObjectId) {
-    return chosen.module().state(chosen.testRunId(), providerObjectId).isPresent();
+    return AddressedProviderObject.read(chosen.module(), chosen.testRunId(), providerObjectId)
+        .isPresent();
   }
 
   private void record(
@@ -630,7 +661,7 @@ class ObjectController {
       model.addAttribute("refusal", String.valueOf(rejected.getMessage()));
       return false;
     }
-    switch (chosen.module().objects(query)) {
+    switch (ProviderObjectPage.of(chosen.module(), query)) {
       case ProviderObjectPage.NoSuchCursor _ -> {
         model.addAttribute(
             "refusal",

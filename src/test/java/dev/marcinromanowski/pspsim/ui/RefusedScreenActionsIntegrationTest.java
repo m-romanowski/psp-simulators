@@ -401,6 +401,29 @@ class RefusedScreenActionsIntegrationTest extends PostgresBackedTest {
         .isNotBlank();
   }
 
+  @Test
+  void a_payer_step_asked_of_an_object_id_holding_a_nul_is_turned_away_naming_no_object() {
+    HttpResponse<byte[]> answered =
+        post(
+            COMPLETE,
+            Map.of(
+                "providerObjectId",
+                "pp" + (char) 0 + "_1",
+                "outcome",
+                "PAID",
+                "confirm",
+                ObjectScreen.A_CHANGE_IS_CONFIRMED));
+
+    assertThat(answered.statusCode()).isEqualTo(200);
+    assertThat(new String(answered.body(), UTF_8))
+        .contains("this test run holds no object of this provider under that providerObjectId");
+    AuditRecord row = theRowAt(COMPLETE, 400);
+    assertThat(row.refusal()).isEqualTo(RefusalSubject.noObjectWasNamed(THE_COMPLETION));
+    assertThat(row.providerObjectId()).isNull();
+    assertThat(theWordsItWasTurnedAwayIn(row))
+        .isEqualTo("this test run holds no object of this provider under that providerObjectId");
+  }
+
   private static String theWordsItWasTurnedAwayIn(AuditRecord row) {
     List<String> said = row.sanitizedBody().get(ActionFacts.REFUSED_BECAUSE);
     return said == null ? "" : String.join("", said);

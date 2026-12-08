@@ -1800,7 +1800,7 @@ class SimulatorControlController {
     } catch (IllegalArgumentException rejected) {
       return badRequest(rejected);
     }
-    return switch (module.get().objects(query)) {
+    return switch (ProviderObjectPage.of(module.get(), query)) {
       case ProviderObjectPage.NoSuchCursor _ ->
           ResponseEntity.status(HttpStatus.NOT_FOUND)
               .body(new ControlError("after must name an object of this provider and test run"));

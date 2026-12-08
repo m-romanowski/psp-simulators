@@ -203,6 +203,10 @@ public final class ProviderDouble implements SimulatorProvider {
     return this;
   }
 
+  List<WebhookScheduleRequest> theRequestsItWasAsked() {
+    return List.copyOf(scheduled);
+  }
+
   WebhookScheduleRequest theOnlyRequestItWasAsked() {
     if (scheduled.size() != 1) {
       throw new IllegalStateException("this provider was asked to schedule " + scheduled.size());

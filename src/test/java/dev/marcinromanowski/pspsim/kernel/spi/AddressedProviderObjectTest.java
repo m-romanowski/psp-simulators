@@ -140,4 +140,15 @@ class AddressedProviderObjectTest {
         ObjectOrigin.PROVIDER_API,
         Instant.EPOCH);
   }
+
+  @Test
+  void an_identifier_holding_a_nul_addresses_no_object_and_the_provider_is_not_read() {
+    String nul = String.valueOf((char) 0);
+    ProviderDouble module = new ProviderDouble().holding(CREATED_UNDER);
+
+    assertThat(AddressedProviderObject.read(module, RUN, CREATED_UNDER + nul)).isEmpty();
+    assertThat(AddressedProviderObject.read(module, RUN, nul)).isEmpty();
+    assertThat(module.theIdentifiersItWasReadFor()).isEmpty();
+    assertThat(AddressedProviderObject.read(module, RUN, CREATED_UNDER)).isPresent();
+  }
 }

@@ -162,6 +162,34 @@ class WebhookControlTest {
         .containsExactly("whjob_1", "whjob_2");
   }
 
+  @Test
+  void a_callback_for_an_object_id_holding_a_nul_names_no_object_and_no_provider_is_asked() {
+    String nul = String.valueOf((char) 0);
+
+    assertThatThrownBy(
+            () ->
+                WebhookControl.send(
+                    provider, RUN, sending("9000001" + nul, null, null), ObjectOrigin.CONTROL_API))
+        .isInstanceOf(UnknownProviderObjectException.class)
+        .hasMessage(
+            "providerObjectId"
+                + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one"
+                + ", so it names no object");
+    assertThatThrownBy(
+            () ->
+                WebhookControl.send(
+                    provider,
+                    RUN,
+                    new DeclaredWebhookCall(
+                        null, "merchant-1", "9000001", null, null, null, "evt" + nul, null, null),
+                    ObjectOrigin.CONTROL_API))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "reuseEventId"
+                + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+    assertThat(provider.theRequestsItWasAsked()).isEmpty();
+  }
+
   private static DeclaredWebhookCall sending(
       @Nullable String providerObjectId, @Nullable String eventType, @Nullable Long delayMs) {
     return new DeclaredWebhookCall(

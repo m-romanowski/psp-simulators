@@ -61,6 +61,29 @@ class AuditedActionTest {
     assertThat(anAction().theAccountItActedFor(null).accountId()).isNull();
   }
 
+  @Test
+  void a_row_names_no_object_where_the_id_it_was_handed_holds_a_nul() {
+    String nul = String.valueOf((char) 0);
+
+    assertThat(anActionOn("pay_1" + nul).providerObjectId()).isNull();
+    assertThat(anActionOn(nul).providerObjectId()).isNull();
+    assertThat(anActionOn("pay_1").providerObjectId()).isEqualTo("pay_1");
+  }
+
+  private static AuditedAction anActionOn(String providerObjectId) {
+    return new AuditedAction(
+        ProviderId.of("grow"),
+        TestRunId.of("audited-action"),
+        ObjectOrigin.UI,
+        "POST",
+        "/ui/objects/act",
+        ActionVerdict.applied(302),
+        providerObjectId,
+        Map.of(),
+        null,
+        null);
+  }
+
   private static AuditedAction anAction() {
     return AuditedAction.applied(
         ProviderId.of("grow"),

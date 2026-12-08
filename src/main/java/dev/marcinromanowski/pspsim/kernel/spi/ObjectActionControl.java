@@ -1,5 +1,7 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
+
 public final class ObjectActionControl {
 
   private ObjectActionControl() {}
@@ -8,6 +10,9 @@ public final class ObjectActionControl {
     ObjectActions declared = module.objectActions();
     if (!declared.offers(request.action())) {
       return ObjectActionOutcome.notOffered(declared, request.action());
+    }
+    if (!ANulCharacter.isAbsentFrom(request.providerObjectId())) {
+      return new ObjectActionOutcome.NoSuchObject();
     }
     return module.act(request);
   }
