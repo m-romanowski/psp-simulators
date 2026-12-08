@@ -318,6 +318,22 @@ class SmokeNamespaceTest {
   }
 
   @Test
+  void an_address_carrying_a_fragment_is_refused_because_the_client_never_sends_what_follows_it() {
+    for (CheckRequest fragment :
+        List.of(
+            CheckRequest.delete("/__simulator/autra/config/accounts/acc#x"),
+            CheckRequest.get("/autra/pix-banking/pay?charge=a#testRunId=default"),
+            CheckRequest.get("/v1/a#"))) {
+      assertThatThrownBy(() -> namespace.send(fragment))
+          .as(fragment.path())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check sends a canonical address on a provider route or the control API");
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
   void a_provider_address_carrying_escapes_past_its_first_segment_is_sent_as_it_reads() {
     namespace.send(
         CheckRequest.get("/v1/banking/pix/charges/pix-banking%3Acharge%3A1?a=50%&b=%25"));

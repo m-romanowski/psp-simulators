@@ -53,7 +53,7 @@ public final class SmokeNamespace implements CheckTransport {
   private static boolean isAControlRoute(String path) {
     int opensTheQuery = path.indexOf('?');
     String route = opensTheQuery < 0 ? path : path.substring(0, opensTheQuery);
-    if (path.contains("\\") || !isCanonical(route)) {
+    if (path.contains("#") || path.contains("\\") || !isCanonical(route)) {
       throw new IllegalStateException(AN_ADDRESS_IT_CANNOT_STAMP);
     }
     boolean control = ThisSimulatorsOwnAddresses.isUnder(route, CONTROL_API);
