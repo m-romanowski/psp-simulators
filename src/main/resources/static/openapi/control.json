@@ -71,6 +71,66 @@
         }
       }
     },
+    "/__simulator/{provider}/accounts/{accountId}/setup": {
+      "get": {
+        "operationId": "accountSetup",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "testRunId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "2XX": {
+            "description": "the body this route answers on success, generated from dev.marcinromanowski.pspsim.kernel.spi.AccountSetup as this build compiled it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "every refusal of this API carries a message, and a refusal naming the properties it refused carries those too",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ControlError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ControlRefusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/__simulator/{provider}/address": {
       "get": {
         "operationId": "address",
@@ -2672,6 +2732,29 @@
           "provider",
           "removedAccount",
           "configuredAccounts"
+        ],
+        "additionalProperties": false
+      },
+      "AccountSetup": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupStep"
+            }
+          }
+        },
+        "required": [
+          "accountId",
+          "summary",
+          "steps"
         ],
         "additionalProperties": false
       },
@@ -6234,6 +6317,68 @@
           "provider",
           "priority",
           "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "SetupFact": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "additionalProperties": false
+      },
+      "SetupRow": {
+        "type": "object",
+        "properties": {
+          "facts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupFact"
+            }
+          }
+        },
+        "required": [
+          "facts"
+        ],
+        "additionalProperties": false
+      },
+      "SetupStep": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "DONE",
+              "TO_DO"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetupRow"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "state",
+          "summary",
+          "rows"
         ],
         "additionalProperties": false
       },

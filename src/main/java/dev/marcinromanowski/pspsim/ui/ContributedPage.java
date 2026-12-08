@@ -2,15 +2,20 @@ package dev.marcinromanowski.pspsim.ui;
 
 import dev.marcinromanowski.pspsim.kernel.clock.SimulatorClock;
 import dev.marcinromanowski.pspsim.kernel.credentials.ProviderAccounts;
+import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
+import dev.marcinromanowski.pspsim.kernel.spi.OriginationControl;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectPage;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderOriginationFields;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +32,11 @@ public final class ContributedPage {
   public static final String A_MOMENT_IN_WORDS = "inWords";
 
   public static final String THE_SCREENS_UNDER_ITS_TAB = "sharedTab";
+
+  public static final String THE_VALUES_THIS_RUN_PRODUCED = "valuesThisRunProduced";
+
+  public record AValueThisRunProduced(
+      String startedAs, String accountId, String fieldKey, String value, String label) {}
 
   static final int AS_MANY_AS_ONE_READ_CARRIES = 100;
 
@@ -98,10 +108,42 @@ public final class ContributedPage {
             .map(account -> module.accountBalance(run, account))
             .flatMap(Optional::stream)
             .toList());
+    model.addAttribute(
+        "accountSetups",
+        configuredAccounts.stream()
+            .map(account -> module.accountSetup(run, account))
+            .flatMap(Optional::stream)
+            .toList());
+    model.addAttribute(
+        THE_VALUES_THIS_RUN_PRODUCED, theValuesThisRunProduced(module, run, configuredAccounts));
     model.addAttribute("now", now);
     model.addAttribute(A_MOMENT_IN_WORDS, new AMomentInWords(now));
     model.addAttribute("objects", read.rows());
     model.addAttribute(THE_WHOLE_RUN_WAS_READ, read.theWholeRun());
+  }
+
+  static List<AValueThisRunProduced> theValuesThisRunProduced(
+      SimulatorProvider module, TestRunId run, List<String> configuredAccounts) {
+    ProviderOriginationFields declared = module.originationFields();
+    List<AValueThisRunProduced> produced = new ArrayList<>();
+    for (DeclaredOrigination way : declared.waysToStartAPayment()) {
+      for (String account : configuredAccounts) {
+        Map<String, List<AValueAFieldOffers>> offered =
+            OriginationControl.theValuesThisTestRunHasAlreadyProduced(
+                declared,
+                account,
+                way.name(),
+                (named, key) -> module.theValuesThisTestRunHasAlreadyProducedFor(run, named, key));
+        offered.forEach(
+            (key, values) ->
+                values.forEach(
+                    value ->
+                        produced.add(
+                            new AValueThisRunProduced(
+                                way.name(), account, key, value.value(), value.label()))));
+      }
+    }
+    return List.copyOf(produced);
   }
 
   static WhatWasTyped whatTheTesterTyped(Model model) {

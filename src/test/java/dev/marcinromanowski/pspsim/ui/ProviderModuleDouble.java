@@ -16,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeyLifetime;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfigurableField;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
@@ -105,6 +106,10 @@ final class ProviderModuleDouble implements SimulatorProvider {
   private final Map<String, List<AValueAFieldOffers>> produced = new LinkedHashMap<>();
 
   private final Map<String, AccountBalance> balances = new LinkedHashMap<>();
+
+  private final Map<String, AccountSetup> setups = new LinkedHashMap<>();
+
+  private @Nullable ProviderOriginationFields declaredWays;
 
   private @Nullable ProviderReads published;
 
@@ -329,8 +334,27 @@ final class ProviderModuleDouble implements SimulatorProvider {
     return Optional.ofNullable(balances.get(accountId));
   }
 
+  ProviderModuleDouble settingUp(AccountSetup setup) {
+    setups.put(setup.accountId(), setup);
+    return this;
+  }
+
+  @Override
+  public Optional<AccountSetup> accountSetup(TestRunId testRunId, String accountId) {
+    return Optional.ofNullable(setups.get(accountId));
+  }
+
+  ProviderModuleDouble declaringTheWays(ProviderOriginationFields ways) {
+    this.declaredWays = ways;
+    return this;
+  }
+
   @Override
   public ProviderOriginationFields originationFields() {
+    ProviderOriginationFields declared = declaredWays;
+    if (declared != null) {
+      return declared;
+    }
     return new ProviderOriginationFields(
         id,
         List.of(

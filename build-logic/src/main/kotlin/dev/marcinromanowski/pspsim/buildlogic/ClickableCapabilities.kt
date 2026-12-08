@@ -12,6 +12,11 @@ object ClickableCapabilities {
                 "dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider#accountBalance",
             ),
             Triple(
+                "GET " + controlRoutePrefix + "/accounts/{accountId}/setup",
+                "GET /ui/x/{provider}/{screen}",
+                "dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider#accountSetup",
+            ),
+            Triple(
                 "GET " + controlRoutePrefix + "/address",
                 "GET /ui/pairing",
                 "dev.marcinromanowski.pspsim.kernel.spi.ProviderPairing#providerBaseUrlWithin",

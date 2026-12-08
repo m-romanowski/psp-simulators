@@ -166,6 +166,7 @@ class SimulatorControlController {
   private final ActionTrail actions;
   private final TheReadsAProviderPublishes theReads;
   private final ThePaymentsAProviderStarts theOriginations;
+  private final TheSetupOfAnAccount theSetups;
   private final TestRunId defaultTestRun;
   private final String publicBaseUrl;
   private final RunResets resets;
@@ -189,6 +190,7 @@ class SimulatorControlController {
       ActionTrail actions,
       TheReadsAProviderPublishes theReads,
       ThePaymentsAProviderStarts theOriginations,
+      TheSetupOfAnAccount theSetups,
       @Value("${simulator.default-test-run-id}") String defaultTestRunId,
       @Value("${simulator.public-base-url}") String publicBaseUrl,
       RunResets resets) {
@@ -210,6 +212,7 @@ class SimulatorControlController {
     this.actions = actions;
     this.theReads = theReads;
     this.theOriginations = theOriginations;
+    this.theSetups = theSetups;
     this.defaultTestRun = TestRunId.of(defaultTestRunId);
     this.publicBaseUrl = publicBaseUrl;
     this.resets = resets;
@@ -1605,6 +1608,14 @@ class SimulatorControlController {
         .orElseGet(() -> notFound("This run has no modeled balance for that account."));
   }
 
+  @GetMapping(TheSetupOfAnAccount.THE_ROUTE_A_SETUP_IS_READ_ON)
+  ResponseEntity<Object> accountSetup(
+      @PathVariable String provider,
+      @PathVariable String accountId,
+      @RequestParam(required = false) @Nullable String testRunId) {
+    return answering(theSetups.of(provider, testRunId, accountId));
+  }
+
   @PostMapping("/hosted/{providerObjectId}/complete")
   ResponseEntity<Object> completeHostedPage(
       @PathVariable String provider,
@@ -1976,6 +1987,10 @@ class SimulatorControlController {
   }
 
   private static ResponseEntity<Object> answering(ThePaymentsAProviderStarts.Answer answer) {
+    return ResponseEntity.status(answer.status()).body(answer.body());
+  }
+
+  private static ResponseEntity<Object> answering(TheSetupOfAnAccount.Answer answer) {
     return ResponseEntity.status(answer.status()).body(answer.body());
   }
 

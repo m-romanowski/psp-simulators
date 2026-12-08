@@ -13,15 +13,22 @@ import dev.marcinromanowski.pspsim.kernel.credentials.ProviderConfigurationPlan;
 import dev.marcinromanowski.pspsim.kernel.credentials.WebhookTarget;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
+import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
+import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectIdentity;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderOriginationFields;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
+import dev.marcinromanowski.pspsim.kernel.spi.ThePayerStep;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -109,6 +116,71 @@ class ContributedPageTest {
     aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
     assertThat(model.getAttribute("accountBalances")).isEqualTo(List.of());
+  }
+
+  @Test
+  void a_contributed_screen_is_handed_the_one_time_setup_the_provider_reads_for_an_account() {
+    Model model = new ConcurrentModel();
+    AccountSetup setup =
+        new AccountSetup(
+            "merchant-1",
+            "One step.",
+            List.of(
+                new AccountSetup.SetupStep(
+                    "Step 1. Register a key",
+                    AccountSetup.StepState.TO_DO,
+                    "No key yet.",
+                    List.of())));
+
+    aPageServing(aPixScreen(), new ProviderModuleDouble("autra").settingUp(setup))
+        .render("autra", "pix-checkout", A_RUN, model);
+
+    assertThat(model.getAttribute("accountSetups")).isEqualTo(List.of(setup));
+  }
+
+  @Test
+  void a_contributed_screen_is_handed_no_setup_for_an_account_the_provider_declares_none_for() {
+    Model model = new ConcurrentModel();
+
+    aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
+
+    assertThat(model.getAttribute("accountSetups")).isEqualTo(List.of());
+  }
+
+  @Test
+  void a_contributed_screen_is_handed_the_values_this_run_produced_for_each_way_and_account() {
+    Model model = new ConcurrentModel();
+    ProviderModuleDouble module =
+        new ProviderModuleDouble("autra")
+            .declaringTheWays(
+                new ProviderOriginationFields(
+                    ProviderId.of("autra"),
+                    List.of(
+                        aWayAsking(
+                            "a charge",
+                            AFieldATesterFillsIn.theValuesThisTestRunHasAlreadyProduced(
+                                "pixKey", "active key", true, "a key this run registered."),
+                            AFieldATesterFillsIn.typed(
+                                "amount", "amount", true, "the amount.", "20.00")),
+                        aWayAsking(
+                            "a refund",
+                            AFieldATesterFillsIn.theValuesThisTestRunHasAlreadyProduced(
+                                "endToEnd", "the payment", true, "a payment this run took."))),
+                    new LinkedHashMap<>()))
+            .havingProduced(
+                "pixKey",
+                new AValueAFieldOffers("key-1", "the first key"),
+                new AValueAFieldOffers("key-2", "the second key"));
+
+    aPageServing(aPixScreen(), module).render("autra", "pix-checkout", A_RUN, model);
+
+    assertThat(model.getAttribute(ContributedPage.THE_VALUES_THIS_RUN_PRODUCED))
+        .isEqualTo(
+            List.of(
+                new ContributedPage.AValueThisRunProduced(
+                    "a charge", "merchant-1", "pixKey", "key-1", "the first key"),
+                new ContributedPage.AValueThisRunProduced(
+                    "a charge", "merchant-1", "pixKey", "key-2", "the second key")));
   }
 
   @Test
@@ -320,6 +392,15 @@ class ContributedPageTest {
             .contributedScreen("autra", "pix-checkout", A_RUN, model);
 
     assertThat(view).isEqualTo("extensions/autra/pix-checkout");
+  }
+
+  private static DeclaredOrigination aWayAsking(String name, AFieldATesterFillsIn... fields) {
+    return new DeclaredOrigination(
+        name,
+        "Start " + name,
+        name + " this double reports and never stores",
+        new ThePayerStep.NoPageThisSimulatorServes("this double serves no page a payer finishes."),
+        List.of(fields));
   }
 
   private static ContributedScreen aPixScreen() {

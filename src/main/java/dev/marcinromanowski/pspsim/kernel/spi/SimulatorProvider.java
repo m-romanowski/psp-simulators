@@ -76,6 +76,10 @@ public interface SimulatorProvider {
     return Optional.empty();
   }
 
+  default Optional<AccountSetup> accountSetup(TestRunId testRunId, String accountId) {
+    return Optional.empty();
+  }
+
   default List<ProviderObjectState> states(TestRunId testRunId, List<String> providerObjectIds) {
     return TheOrderOneAnswerIsIn.theObjectsAskedFor(
         providerObjectIds, theObjectsItHoldsUnder(testRunId, providerObjectIds));
