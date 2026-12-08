@@ -136,11 +136,17 @@ final class PayerOnTheHostedCardPage {
 
   private Rendered completed(
       AutraCardSession session, @Nullable String outcome, @Nullable String card) {
+    HostedCompletionOffer offer =
+        provider.hostedCompletion(session.testRunId(), session.cardSessionId());
+    if (offer instanceof HostedCompletionOffer.NotOffered
+        && sessions.findById(session.testRunId(), session.cardSessionId()).isEmpty()) {
+      return noSuchPage();
+    }
     HostedCompletionRequest request;
     try {
       request =
           HostedCompletionControl.asked(
-              provider.hostedCompletion(session.testRunId(), session.cardSessionId()),
+              offer,
               session.testRunId(),
               session.cardSessionId(),
               outcome,

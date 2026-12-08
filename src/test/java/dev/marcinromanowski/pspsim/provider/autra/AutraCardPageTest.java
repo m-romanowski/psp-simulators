@@ -658,6 +658,54 @@ class AutraCardPageTest {
     assertThat(audit.of(AutraIdentity.AUTRA, RUN)).hasSize(recorded + 2);
   }
 
+  @Test
+  void a_session_reset_before_its_offer_was_read_answers_its_request_with_a_row_naming_none() {
+    AutraCardSession session = aSessionOf(RUN);
+    SimulatorProvider resetOnItsWay =
+        Mockito.mock(SimulatorProvider.class, AdditionalAnswers.delegatesTo(provider));
+    Mockito.doAnswer(
+            asked -> {
+              cardSessions.clear(RUN);
+              return provider.hostedCompletion(asked.getArgument(0), asked.getArgument(1));
+            })
+        .when(resetOnItsWay)
+        .hostedCompletion(ArgumentMatchers.any(), ArgumentMatchers.any());
+    PayerOnTheHostedCardPage onItsWay =
+        new PayerOnTheHostedCardPage(
+            cardSessions,
+            resetOnItsWay,
+            new RecordedRefusals(audit, () -> new ProviderRegistry(List.of(provider))),
+            testRunId -> now.get(),
+            new AutraDoubles.CountingIds());
+    int recorded = audit.of(AutraIdentity.AUTRA, RUN).size();
+
+    PayerOnTheHostedCardPage.Rendered answered =
+        onItsWay.submit(
+            session.cardSessionId(),
+            tokenOf(session),
+            PayerOutcome.PAID.name(),
+            "published-4111",
+            null);
+
+    assertThat(answered.httpStatus()).isEqualTo(404);
+    assertThat(audit.of(AutraIdentity.AUTRA, RUN).subList(recorded, recorded + 2))
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::accountId,
+            AuditRecord::httpStatus,
+            AuditRecord::providerObjectId,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, ACCOUNT, null, null, null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                ACCOUNT,
+                404,
+                null,
+                new RefusalSubject.NoObjectAnsweredTo("token")));
+    assertThat(audit.of(AutraIdentity.AUTRA, RUN)).hasSize(recorded + 2);
+  }
+
   private static String theFormWhoseButtonIs(List<String> forms, String outcome) {
     return forms.stream()
         .filter(f -> f.contains("name=\"outcome\" value=\"" + outcome + "\""))

@@ -105,6 +105,12 @@ final class WorldlineHostedTokenizationCheckout {
     switch (offer) {
       case HostedCompletionOffer.Offered _ -> {}
       case HostedCompletionOffer.NotOffered _ -> {
+        if (sessions.findById(testRunId, hostedTokenizationId).isEmpty()) {
+          return answeredAsAnUnknownSession(
+              recordedUnder(session),
+              session.accountId(),
+              WorldlineHostedTokenizationPage.pathOf(hostedTokenizationId));
+        }
         recordOutbound(session, NO_LONGER_WAITING, ProviderOutcome.FAILURE);
         return noLongerWaiting(session);
       }

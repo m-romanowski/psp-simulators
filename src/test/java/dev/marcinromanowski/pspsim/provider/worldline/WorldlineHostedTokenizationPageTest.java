@@ -34,6 +34,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.mockito.AdditionalAnswers;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 class WorldlineHostedTokenizationPageTest {
 
@@ -623,9 +626,54 @@ class WorldlineHostedTokenizationPageTest {
     assertThat(trail.get(1).httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.NO_SUCH_SESSION);
     assertThat(trail.get(1).resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+    assertThat(trail.get(1).accountId()).isEqualTo("account-1");
     assertThat(trail.get(1).providerObjectId()).isNull();
     assertThat(trail.get(1).refusal())
         .isEqualTo(new RefusalSubject.NoObjectAnsweredTo("hostedTokenizationId"));
+  }
+
+  @Test
+  void a_session_reset_before_its_offer_was_read_is_answered_as_unknown() {
+    String id = aSessionIn(RUN);
+    SimulatorProvider resetOnItsWay =
+        Mockito.mock(SimulatorProvider.class, AdditionalAnswers.delegatesTo(provider));
+    Mockito.doAnswer(
+            asked -> {
+              sessions.clear(RUN);
+              return provider.hostedCompletion(asked.getArgument(0), asked.getArgument(1));
+            })
+        .when(resetOnItsWay)
+        .hostedCompletion(ArgumentMatchers.any(), ArgumentMatchers.any());
+
+    WorldlineHostedTokenizationCheckout.Rendered answered =
+        checkoutOver(resetOnItsWay, WHEN)
+            .submit(id, PayerOutcome.PAID.name(), PUBLISHED_CARD, null);
+
+    assertThat(answered.httpStatus()).isEqualTo(404);
+    List<AuditRecord> trail = audit.of(WorldlineApi.WORLDLINE, RUN);
+    assertThat(trail)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::resolutionRule,
+            AuditRecord::accountId,
+            AuditRecord::httpStatus,
+            AuditRecord::providerObjectId,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                "account-1",
+                null,
+                null,
+                null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                "account-1",
+                404,
+                null,
+                new RefusalSubject.NoObjectAnsweredTo("hostedTokenizationId")));
   }
 
   @Test
