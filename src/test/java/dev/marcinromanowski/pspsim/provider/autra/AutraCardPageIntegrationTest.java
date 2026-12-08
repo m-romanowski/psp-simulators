@@ -16,6 +16,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -185,6 +186,16 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
       assertThat(saved.body()).as(held).isEqualTo(unknownSave.body());
     }
     assertThat(stateOf(sessionId)).containsEntry("nativeStatus", AutraStatus.PENDING);
+    assertThat(thePageRowsOf(AutraCardPage.pathOf(sessionId)))
+        .containsExactlyElementsOf(
+            Collections.nCopies(
+                    4,
+                    List.of(
+                        "INBOUND_REQUEST autra none - false",
+                        "OUTBOUND_RESPONSE autra none 404 true"))
+                .stream()
+                .flatMap(List::stream)
+                .toList());
   }
 
   private HttpResponse<String> openWith(URI thePage, String encodedToken) {
