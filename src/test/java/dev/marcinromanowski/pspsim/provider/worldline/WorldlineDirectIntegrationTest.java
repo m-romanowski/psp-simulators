@@ -382,6 +382,32 @@ class WorldlineDirectIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void a_currency_code_holding_a_nul_is_refused_as_an_invalid_value() {
+    String token = aStoredToken();
+    int heldBefore = objects().size();
+
+    for (String currency : List.of("PL\\u0000", "\\u0000LN", "\\u0000\\u0000\\u0000")) {
+      HttpResponse<String> refused =
+          post(
+              thePayments(),
+              "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\""
+                  + currency
+                  + "\"}},\"cardPaymentMethodSpecificInput\":{\"token\":\""
+                  + token
+                  + "\"}}");
+
+      assertThat(refused.statusCode()).as(currency).isEqualTo(400);
+      assertThat(refused.body())
+          .as(currency)
+          .contains("INVALID_VALUE")
+          .contains(
+              "\"message\":\"order.amountOfMoney.currencyCode must not contain a NUL character\"")
+          .contains("\"propertyName\":\"order.amountOfMoney\"");
+    }
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
+  @Test
   void a_hosted_tokenization_naming_a_token_holding_a_nul_lists_it_as_an_invalid_token() {
     String token = aStoredToken();
     String nul = "\\u0000";

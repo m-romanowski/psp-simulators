@@ -438,8 +438,8 @@ Response (published schema, `createPaymentResponse`):
 - `amount` is minor units, `0` to `999999999999`; `amount` and `currencyCode` required; `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
 - A `merchantReference` or `merchantCustomerId` holding a NUL is answered `400` `INVALID_VALUE` naming that property,
-  and a `token` or `hostedTokenizationId` holding one names nothing (simulator decision: no rule for that value is
-  published).
+  a `currencyCode` holding one `400` `INVALID_VALUE` naming `order.amountOfMoney`, and a `token` or
+  `hostedTokenizationId` holding one names nothing (simulator decision: no rule for that value is published).
 - Every declared error of this operation is `paymentErrorResponse` (`errorId`, `errors[]`, `paymentResult`). A decline is
   `402` "Payment Rejected".
 - Wallets: `mobilePaymentMethodSpecificInput` with `paymentProductId`, `encryptedPaymentData` or `decryptedPaymentData`,

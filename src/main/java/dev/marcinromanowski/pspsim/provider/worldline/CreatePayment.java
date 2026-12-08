@@ -35,6 +35,9 @@ final class CreatePayment {
       "order.amountOfMoney.currencyCode is required and provider worldline publishes it as"
           + " exactly three characters";
 
+  static final String THE_CURRENCY_HOLDS_A_NUL =
+      "order.amountOfMoney.currencyCode must not contain a NUL character";
+
   static final String THE_REFERENCE_IS_TOO_LONG =
       "order.references.merchantReference is published with maxLength 40 and this one is longer";
 
@@ -151,6 +154,10 @@ final class CreatePayment {
     if (currency.filter(WorldlineAmounts::isAThreeLetterCode).isEmpty()) {
       return answers.refusedValue(
           WorldlineFields.ORDER + "." + WorldlineFields.AMOUNT_OF_MONEY, THE_CURRENCY_IS_REQUIRED);
+    }
+    if (!ANulCharacter.isAbsentFrom(currency.get())) {
+      return answers.refusedValue(
+          WorldlineFields.ORDER + "." + WorldlineFields.AMOUNT_OF_MONEY, THE_CURRENCY_HOLDS_A_NUL);
     }
     String reference = theMerchantReferenceIn(body);
     if (reference != null && reference.length() > LONGEST_MERCHANT_REFERENCE) {

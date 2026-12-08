@@ -309,6 +309,22 @@ class WorldlinePaymentTest {
   }
 
   @Test
+  void a_currency_code_holding_a_nul_is_refused_naming_the_amount_of_money() {
+    configure(Map.of());
+    String token = aStoredToken();
+
+    WorldlineApiResponse refused =
+        create(aPaymentReferencing("ref", token).replace("\"PLN\"", "\"PL\\u0000\""));
+
+    assertThat(refused.httpStatus()).isEqualTo(400);
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("\"id\":\"INVALID_VALUE\"")
+        .contains("\"propertyName\":\"order.amountOfMoney\"")
+        .contains(
+            "\"message\":\"order.amountOfMoney.currencyCode must not contain a NUL character\"");
+  }
+
+  @Test
   void a_merchant_reference_holding_a_nul_is_refused_naming_it() {
     configure(Map.of());
     String token = aStoredToken();
