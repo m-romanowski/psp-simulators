@@ -247,7 +247,7 @@ leaves query brackets unescaped (**example**, [expand], [java-form]). Stripe pub
 | Run bundle | Configuration and fixtures only, not API-created methods; reproduction evidence uses withheld records | decision |
 | Parameter comparison | Store a keyed fingerprint, not raw parameters, in keyed exchanges | decision |
 | Persisted text | No NUL; [400 refusal](#parameter-and-expansion-errors) before effects. Ignored parameters are not stored | decision |
-| Looked-up text | An id or API key holding a NUL names nothing: answered as one nobody created (`resource_missing`, an empty list, `401`) | decision |
+| Looked-up text | An id only looked up, or an API key, holding a NUL names nothing: answered as one nobody created (`resource_missing`, an empty list, `401`). An id that is also stored (`customer` on ephemeral keys, `payment_method` on confirm) gets the Persisted text 400 | decision |
 | Commit | Intent change, minted method, charge/ledger, scenario step and scheduled event form one unit; failed write discards it; delivery follows commit | decision |
 | Preempt | Keep the scenario transition for then-success presets, with no method, monetary effect or idempotent answer; explicitly discarding the unit also rolls back its story | decision |
 
