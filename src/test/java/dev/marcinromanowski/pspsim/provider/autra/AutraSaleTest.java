@@ -265,6 +265,27 @@ class AutraSaleTest {
   }
 
   @Test
+  void a_sale_whose_currency_or_order_holds_a_nul_is_refused_naming_the_field_and_sells_nothing() {
+    AutraApi api = apiFor(Map.of());
+
+    AutraApiResponse currency =
+        sell(api, body("150.00", null).replace("\"BRL\"", "\"BR\\u0000L\""));
+    AutraApiResponse order = sell(api, body("150.00", "ped\\u0000ido"));
+
+    assertThat(currency.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(currency))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"currency must be a string without NUL characters.\"}]}");
+    assertThat(order.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(order))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"orderId must be a string without NUL characters.\"}]}");
+    assertThat(payments.all()).isEmpty();
+  }
+
+  @Test
   void a_sale_naming_no_instalment_plan_is_refused_because_the_schema_requires_one() {
     AutraApi api = apiFor(Map.of());
 
