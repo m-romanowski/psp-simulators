@@ -14,7 +14,8 @@ class SmokeNamespaceTest {
       new CannedTransport()
           .answering("POST", "/", 200, "{}")
           .answering("GET", "/", 200, "{}")
-          .answering("PUT", "/", 200, "{}");
+          .answering("PUT", "/", 200, "{}")
+          .answering("DELETE", "/", 200, "{}");
 
   private final SmokeNamespace namespace = new SmokeNamespace(wire);
 
@@ -97,13 +98,6 @@ class SmokeNamespaceTest {
   }
 
   @Test
-  void a_json_body_that_is_not_an_object_is_sent_as_the_check_wrote_it() {
-    namespace.send(CheckRequest.json("POST", "/__simulator/grow/scenarios", "[]"));
-
-    assertThat(sent().body()).isEqualTo("[]");
-  }
-
-  @Test
   void a_control_route_with_no_body_gains_none_because_the_stamp_needs_an_object_to_go_in() {
     namespace.send(CheckRequest.get("/__simulator/grow/audit"));
 
@@ -116,6 +110,158 @@ class SmokeNamespaceTest {
     namespace.send(CheckRequest.get("/v1/payment_intents/pi_sim_1"));
 
     assertThat(sent().body()).isNull();
+  }
+
+  @Test
+  void a_control_body_the_stamp_cannot_go_into_is_refused_before_the_wire() {
+    for (CheckRequest unstampable :
+        List.of(
+            new CheckRequest("POST", "/__simulator/autra/reset", Map.of(), null),
+            new CheckRequest("PUT", "/__simulator/autra/config", Map.of(), null),
+            new CheckRequest(
+                "POST",
+                "/__simulator/autra/reset",
+                Map.of("Content-Type", "text/plain"),
+                "{\"scope\":\"TEST_RUN\"}"),
+            new CheckRequest(
+                "POST", "/__simulator/autra/reset", Map.of(), "{\"scope\":\"TEST_RUN\"}"),
+            CheckRequest.json("POST", "/__simulator/grow/scenarios", "[]"),
+            CheckRequest.json("POST", "/__simulator/grow/scenarios", "{"),
+            CheckRequest.json("POST", "/__simulator/grow/scenarios", ""))) {
+      assertThatThrownBy(() -> namespace.send(unstampable))
+          .as(unstampable.method() + " " + unstampable.headers() + " " + unstampable.body())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check sends the control API a JSON object, or no body on GET and DELETE");
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_control_body_is_stamped_whatever_case_its_content_type_is_spelt_in_or_charset_it_names() {
+    for (Map<String, String> json :
+        List.of(
+            Map.of("Content-Type", "application/json; charset=utf-8"),
+            Map.of("content-type", "application/json"),
+            Map.of("CONTENT-TYPE", "Application/JSON"))) {
+      namespace.send(
+          new CheckRequest("POST", "/__simulator/autra/reset", json, "{\"scope\":\"TEST_RUN\"}"));
+
+      assertThat(sent().body())
+          .as(json.toString())
+          .isEqualTo("{\"testRunId\":\"smoke\",\"scope\":\"TEST_RUN\"}");
+    }
+  }
+
+  @Test
+  void a_control_body_keeps_every_value_the_check_wrote_as_it_wrote_it() {
+    namespace.send(
+        CheckRequest.json(
+            "PUT",
+            "/__simulator/autra/config",
+            " {\"amount\":20.00,\"enabled\":true,\"note\":null,\"ids\":[1,\"a\"]} "));
+
+    assertThat(sent().body())
+        .isEqualTo(
+            "{\"testRunId\":\"smoke\",\"amount\":20.00,\"enabled\":true,\"note\":null,"
+                + "\"ids\":[1,\"a\"]}");
+  }
+
+  @Test
+  void a_control_route_read_or_removed_with_no_body_carries_the_run_in_its_query_alone() {
+    namespace.send(CheckRequest.delete("/__simulator/autra/config/accounts/merchant-1"));
+
+    assertThat(sent().path())
+        .isEqualTo("/__simulator/autra/config/accounts/merchant-1?testRunId=smoke");
+    assertThat(sent().body()).isNull();
+  }
+
+  @Test
+  void a_control_body_naming_a_run_at_any_depth_or_a_scope_wider_than_the_run_is_refused() {
+    for (String naming :
+        List.of(
+            "{\"scope\":\"ALL\"}",
+            "{\"Scope\":\"ALL\"}",
+            "{\"scope\":1}",
+            "{\"a\":{\"scope\":\"ALL\"}}",
+            "{\"a\":{\"forgetTestRunId\":\"x\"}}",
+            "{\"a\":[{\"TESTRUNID\":\"x\"}]}")) {
+      assertThatThrownBy(
+              () -> namespace.send(CheckRequest.json("POST", "/__simulator/autra/reset", naming)))
+          .as(naming)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check may not name a test run; the namespace stamps every request");
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_form_body_naming_any_run_but_the_check_run_is_refused_whatever_case_its_type_is_in() {
+    for (CheckRequest naming :
+        List.of(
+            new CheckRequest(
+                "POST",
+                "/autra/pix-banking/pay?charge=a",
+                Map.of("Content-Type", "application/x-www-form-urlencoded"),
+                "TestRunId=default"),
+            new CheckRequest(
+                "POST",
+                "/autra/pix-banking/pay?charge=a",
+                Map.of("content-type", "Application/X-WWW-Form-Urlencoded; charset=UTF-8"),
+                "a=1&testRunId=default"))) {
+      assertThatThrownBy(() -> namespace.send(naming))
+          .as(naming.body())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check may not name a test run; the namespace stamps every request");
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_form_body_naming_the_check_run_is_sent_as_it_reads() {
+    namespace.send(
+        new CheckRequest(
+            "POST",
+            "/autra/pix-banking/pay?charge=a",
+            Map.of("Content-Type", "application/x-www-form-urlencoded"),
+            "testRunId=smoke&a=1"));
+
+    assertThat(sent().body()).isEqualTo("testRunId=smoke&a=1");
+  }
+
+  @Test
+  void a_body_the_namespace_cannot_read_is_refused_before_the_wire() {
+    for (CheckRequest unreadable :
+        List.of(
+            new CheckRequest(
+                "POST",
+                "/v1/a",
+                Map.of("Content-Type", "multipart/form-data; boundary=x"),
+                "--x--"),
+            new CheckRequest(
+                "POST",
+                "/__simulator/autra/reset",
+                Map.of("Content-Type", "Multipart/Mixed"),
+                "{}"),
+            new CheckRequest(
+                "POST",
+                "/v1/a",
+                Map.of("Content-Type", "application/json", "content-type", "text/plain"),
+                "{}"),
+            new CheckRequest(
+                "POST",
+                "/autra/pix-banking/pay?charge=a",
+                Map.of("Content-Type", "application/x-www-form-urlencoded"),
+                "%zz=1"))) {
+      assertThatThrownBy(() -> namespace.send(unreadable))
+          .as(unreadable.headers() + " " + unreadable.body())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check sends a body the namespace can read, under one content type and never multipart");
+    }
+    assertThat(wire.sent()).isEmpty();
   }
 
   @Test
