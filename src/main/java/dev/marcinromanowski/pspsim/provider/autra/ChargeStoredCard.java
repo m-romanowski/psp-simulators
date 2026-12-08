@@ -167,6 +167,11 @@ final class ChargeStoredCard {
     if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, THE_CURRENCY_IS_REQUIRED);
     }
+    AutraOperationResult unstorable =
+        AutraAnswers.aNulRefusedIn(body, List.of(AutraFields.CURRENCY, AutraFields.ORDER_ID));
+    if (unstorable != null) {
+      return unstorable;
+    }
     Optional<String> amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT);
     if (amount.filter(ChargeStoredCard::isZeroOrAbove).isEmpty()) {
       return AutraAnswers.refusedRequest(

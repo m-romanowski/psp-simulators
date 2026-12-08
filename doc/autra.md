@@ -1585,6 +1585,9 @@ payment, not of the rendering, which is why no representation can contradict ano
 - No decimal-place rule and no minimum or maximum. `> 0` on pre-authorization, capture and void; `0` meaningful on the
   sale.
 - `currency` is never an enum; "Use `BRL`". Restricting to `BRL` is a simulator decision.
+- A NUL character in `orderId` or `currency` on the sale, pre-authorization and Pix Checkout, in `description` on Pix
+  Checkout, or in a card session's `nickname` returns `400 BAD_REQUEST` naming the field, as the Pix Banking routes do
+  (simulator decision).
 - `documentId`: CPF or CNPJ, digits only. Merchant on the sale, card sessions, pre-authorization, void, lookup, both Pix
   calls, and (live probe) the payment initialize. Cardholder on `tokenize-card` per the page, unobserved. The
   pre-authorization guide example sends a cardholder-shaped value.

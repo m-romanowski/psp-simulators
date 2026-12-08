@@ -77,6 +77,11 @@ final class OpenCardSession {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
+    AutraOperationResult unstorable =
+        AutraAnswers.aNulRefusedIn(body, List.of(AutraFields.NICKNAME));
+    if (unstorable != null) {
+      return unstorable;
+    }
     String cardSessionId = AutraIdentifiers.uuidOf(ids);
     return AutraAcquiringScenarios.decidedBy(
         scenarios.decide(requestOf(headers, testRunId, merchant, cardSessionId)),

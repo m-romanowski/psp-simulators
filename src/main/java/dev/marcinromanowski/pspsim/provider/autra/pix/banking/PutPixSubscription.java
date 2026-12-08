@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
@@ -75,7 +76,7 @@ final class PutPixSubscription {
       return BankingAnswers.refusedSetup("INVALID_URL", "A valid HTTP or HTTPS URL is required.");
     }
     if (body.has("secret")) {
-      Optional<String> secret = body.text("secret").filter(StorableText::admits);
+      Optional<String> secret = body.text("secret").filter(ANulCharacter::isAbsentFrom);
       if (secret.isEmpty()) {
         return BankingAnswers.badRequest("secret must be a string without NUL characters.");
       }

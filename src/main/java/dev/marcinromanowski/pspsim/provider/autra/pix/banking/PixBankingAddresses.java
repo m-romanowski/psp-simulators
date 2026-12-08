@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -53,7 +54,7 @@ final class PixBankingAddresses {
             .onUnmappableCharacter(CodingErrorAction.REPORT)
             .decode(ByteBuffer.wrap(Base64.getUrlDecoder().decode(part)))
             .toString();
-    if (value.isEmpty() || !StorableText.admits(value)) {
+    if (value.isEmpty() || !ANulCharacter.isAbsentFrom(value)) {
       throw new IllegalArgumentException("An address segment must be non-empty and free of NUL.");
     }
     return value;

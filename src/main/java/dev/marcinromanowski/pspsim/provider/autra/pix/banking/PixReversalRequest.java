@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
@@ -72,7 +73,7 @@ record PixReversalRequest(
         references.put(
             reference,
             body.text(reference)
-                .filter(value -> !value.isBlank() && StorableText.admits(value))
+                .filter(value -> !value.isBlank() && ANulCharacter.isAbsentFrom(value))
                 .orElseThrow(
                     () ->
                         new BankingInputRejected(
@@ -88,7 +89,7 @@ record PixReversalRequest(
     if (body.has("description")) {
       description =
           body.text("description")
-              .filter(StorableText::admits)
+              .filter(ANulCharacter::isAbsentFrom)
               .orElseThrow(
                   () ->
                       new BankingInputRejected(
@@ -120,7 +121,7 @@ record PixReversalRequest(
     }
     String key = sent.getFirst();
     if (key.isBlank()
-        || !StorableText.admits(key)
+        || !ANulCharacter.isAbsentFrom(key)
         || key.codePointCount(0, key.length()) > LONGEST_KEY
         || sent.stream().anyMatch(other -> !other.equals(key))) {
       throw new BankingInputRejected(
