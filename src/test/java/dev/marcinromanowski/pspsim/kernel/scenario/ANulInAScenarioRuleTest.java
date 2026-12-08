@@ -95,6 +95,26 @@ class ANulInAScenarioRuleTest {
     assertThat(asked).containsExactly("remove", "find");
   }
 
+  @Test
+  void a_scenario_id_without_a_nul_finds_and_removes_only_the_rule_the_store_holds_under_it() {
+    ScenarioRules rules = new InMemoryScenarioRules();
+    ScenarioRule held =
+        rules.add(
+            new NewScenarioRule(
+                PROVIDER,
+                RUN,
+                0,
+                ScenarioMatch.anyRequest(),
+                new ScenarioAction.FixedSuccess(),
+                null));
+
+    assertThat(held.scenarioId()).isEqualTo("scn_1");
+    assertThat(TheRuleAScenarioIdNames.find(rules, PROVIDER, RUN, "scn_1")).contains(held);
+    assertThat(TheRuleAScenarioIdNames.remove(rules, PROVIDER, RUN, "scn_2")).isFalse();
+    assertThat(TheRuleAScenarioIdNames.remove(rules, PROVIDER, RUN, "scn_1")).isTrue();
+    assertThat(TheRuleAScenarioIdNames.find(rules, PROVIDER, RUN, "scn_1")).isEmpty();
+  }
+
   private static ScenarioMatch matching(
       @Nullable String merchantId,
       @Nullable String orderId,
