@@ -226,6 +226,23 @@ class SmokeNamespaceTest {
   }
 
   @Test
+  void an_address_this_simulator_answers_itself_naming_the_check_run_is_refused() {
+    for (String own :
+        List.of(
+            "/ui/payments?testRunId=smoke",
+            "/ui?testRunId=smoke",
+            "/actuator/health?testRunId=smoke",
+            "/?testRunId=smoke",
+            "/autra/../ui/payments?testRunId=smoke")) {
+      assertThatThrownBy(() -> namespace.send(CheckRequest.get(own)))
+          .as(own)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
   void a_control_route_spelt_to_leave_the_control_api_is_refused() {
     assertThatThrownBy(() -> namespace.send(CheckRequest.get("/__simulator/../autra/v1/a")))
         .isInstanceOf(IllegalStateException.class)

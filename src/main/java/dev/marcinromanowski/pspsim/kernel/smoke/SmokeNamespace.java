@@ -47,16 +47,17 @@ public final class SmokeNamespace implements CheckTransport {
   }
 
   private static boolean namesARunOfItsOwn(String path) {
-    boolean control = path.startsWith(CONTROL_ROUTES);
-    if (control != ThisSimulatorsOwnAddresses.isUnder(routeOf(path), CONTROL_API)) {
+    String route = routeOf(path);
+    if (path.startsWith(CONTROL_ROUTES) != ThisSimulatorsOwnAddresses.isUnder(route, CONTROL_API)) {
       return true;
     }
+    boolean ownAddress = ThisSimulatorsOwnAddresses.thisSimulatorAnswersIt(route);
     for (String part : path.split("[?&]", -1)) {
       String[] pair = part.split("=", 2);
       String name = decoded(pair[0]);
       String value = pair.length == 1 ? "" : decoded(pair[1]);
       if ((name + "=" + value).contains(FIELD)
-          && (control || !name.equals(FIELD) || !value.equals(RUN.value()))) {
+          && (ownAddress || !name.equals(FIELD) || !value.equals(RUN.value()))) {
         return true;
       }
     }

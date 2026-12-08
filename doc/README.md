@@ -517,8 +517,9 @@ setup half is `400`.
 `GET /ui/smoke` shows the last run and `POST /ui/smoke/run` runs the checks. No control route starts them.
 
 - Each check drives this simulator's own provider routes over HTTP in test run `smoke`, which it resets first.
-- A check names no test run itself. It may follow a provider address this simulator handed out, such as a payer page,
-  whose query names `testRunId=smoke`, and no address naming another run.
+- A check names no test run itself, the namespace stamps every request. The one exception is a query naming exactly
+  `testRunId=smoke`, such as a payer page's, on an address outside `/__simulator`, `/ui`, `/actuator` and `/`. The
+  address is judged as the server decodes and normalises it, and a control route is reached only by its own spelling.
 - After each check, the run removes every account it configured in `smoke`, so no credential outlives the check.
   A check whose objects would keep an account from being removed resets `smoke` and returns its clock to the host
   clock before it ends.
