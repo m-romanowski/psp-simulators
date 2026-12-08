@@ -227,7 +227,7 @@ class PixBankingSetupStepsTest {
           url | ftp://merchant.example | Autra Banking answered HTTP 400: {"errors":[{"code":"INVALID_URL","msg":"A valid HTTP or HTTPS URL is required."}]}
           eventTypes | pix_payment.received,, | Autra Banking answered HTTP 400: {"errors":[{"code":"INVALID_EVENT_TYPE","msg":"Unsupported pix-payments event type."}]}
           enabled | yes | Autra Banking answered HTTP 400: {"errors":[{"code":"BAD_REQUEST","msg":"enabled must be a boolean."}]}
-          auth | NONE | Autra Banking answered HTTP 400: {"errors":[{"code":"UNSUPPORTED_AUTH","msg":"This simulator supports only auth NONE."}]}
+          auth | BASIC | Autra Banking answered HTTP 400: {"errors":[{"code":"UNSUPPORTED_AUTH","msg":"This simulator supports only auth NONE."}]}
           extra | x | Autra Banking answered HTTP 400: {"errors":[{"code":"BAD_REQUEST","msg":"Unsupported subscription field."}]}
           """)
   void the_webhook_step_refuses_what_the_put_refuses_and_writes_nothing(
@@ -245,6 +245,21 @@ class PixBankingSetupStepsTest {
   }
 
   @Test
+  void the_webhook_step_takes_auth_none_as_the_put_takes_its_auth_type() {
+    banking();
+    when(secrets.keepTheActive(RUN, ACCOUNT)).thenReturn(true);
+
+    assertThat(
+            banking.performSetupStep(step("pix-webhook", fields("url", URL, "auth", "NONE")), NOW))
+        .isInstanceOf(SetupStepOutcome.Performed.class);
+    verify(subscriptions)
+        .save(
+            RUN,
+            ACCOUNT,
+            new PixSubscription(GENERATED, TENANT, URL, List.of("*"), true, STORED, STORED));
+  }
+
+  @Test
   void the_webhook_step_never_takes_a_secret() {
     banking();
 
@@ -253,7 +268,7 @@ class PixBankingSetupStepsTest {
                 step("pix-webhook", fields("url", URL, "secret", "s".repeat(32))), NOW))
         .isEqualTo(
             new SetupStepOutcome.RefusedByTheProvider(
-                "The pix-webhook step takes url, eventTypes and enabled, and never a secret: it"
+                "The pix-webhook step takes url, eventTypes, enabled and auth, and never a secret: it"
                     + " keeps the signing secret already active. A different secret is set by PUT"
                     + " /v1/banking/webhooks/pix-payments through Autra's Banking API, which"
                     + " answers it once."));

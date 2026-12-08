@@ -16,7 +16,7 @@ final class PixBankingSetupSteps {
   static final String NEVER_A_SECRET =
       "The "
           + PixBankingSetup.WEBHOOK
-          + " step takes url, eventTypes and enabled, and never a secret: it keeps the signing"
+          + " step takes url, eventTypes, enabled and auth, and never a secret: it keeps the signing"
           + " secret already active. A different secret is set by PUT"
           + " /v1/banking/webhooks/pix-payments through Autra's Banking API, which answers it"
           + " once.";
@@ -29,6 +29,7 @@ final class PixBankingSetupSteps {
   private static final String TYPE = "type";
   private static final String EVENT_TYPES = "eventTypes";
   private static final String ENABLED = "enabled";
+  private static final String AUTH = "auth";
 
   private PixBankingSetupSteps() {}
 
@@ -62,6 +63,9 @@ final class PixBankingSetupSteps {
           Stream.of(value.split(",", -1))
               .<AutraJson>map(type -> AutraJson.text(type.strip()))
               .toList());
+    }
+    if (AUTH.equals(name)) {
+      return AutraJson.object(Map.of(TYPE, AutraJson.text(value)));
     }
     if (ENABLED.equals(name) && isOneOf(value, "true", "false")) {
       return AutraJson.flag(Boolean.parseBoolean(value));

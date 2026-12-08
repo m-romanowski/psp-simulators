@@ -272,7 +272,8 @@ class AutraBankingSetupStepsIntegrationTest extends PostgresBackedTest {
             Map.of("url", "https://merchant.example/pix", "secret", "s".repeat(32)));
     assertThat(aSecret.getStatusCode().value()).isEqualTo(422);
     assertThat(messageOf(aSecret))
-        .startsWith("The pix-webhook step takes url, eventTypes and enabled, and never a secret");
+        .startsWith(
+            "The pix-webhook step takes url, eventTypes, enabled and auth, and never a secret");
 
     ResponseEntity<String> aBadUrl =
         step(MERCHANT, "pix-webhook", Map.of("url", "ftp://x.example"));
