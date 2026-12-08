@@ -82,7 +82,7 @@ listing. `paymentSplit` is an optional field of the sale this simulator does ser
 ## Pix Banking Account Configuration
 
 `PUT /__simulator/autra/config` configures an already opened Pix Banking account. The provider is `autra`, with the same OAuth endpoint and
-credentials used by acquiring. Banking supports EVP keys, `pix-payments` webhook subscriptions and immediate charges. Reversals, onboarding, KYC and
+credentials used by acquiring. Banking supports EVP keys, `pix-payments` webhook subscriptions, immediate charges and reversals. Onboarding, KYC and
 device registration are not implemented.
 
 | Configuration field        | Requirement                           | Meaning                                                        |
