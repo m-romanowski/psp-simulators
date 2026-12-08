@@ -172,6 +172,7 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
     String sessionId = valueIn(opened.body(), AutraFields.HOSTED_CARD_SESSION_ID);
     URI thePage = URI.create("http://localhost:" + port + AutraCardPage.pathOf(sessionId));
     String unknown = "0".repeat(24);
+    int pageRowsBefore = everyRowOf(AutraCardPage.pathOf(sessionId)).size();
     HttpResponse<String> unknownPage = openWith(thePage, unknown);
     HttpResponse<String> unknownSave = saveWith(thePage, unknown);
     assertThat(unknownPage.statusCode()).isEqualTo(404);
@@ -186,16 +187,28 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
       assertThat(saved.body()).as(held).isEqualTo(unknownSave.body());
     }
     assertThat(stateOf(sessionId)).containsEntry("nativeStatus", AutraStatus.PENDING);
-    assertThat(thePageRowsOf(AutraCardPage.pathOf(sessionId)))
+    List<String> pageRows = everyRowOf(AutraCardPage.pathOf(sessionId));
+    assertThat(pageRows.subList(pageRowsBefore, pageRows.size()))
         .containsExactlyElementsOf(
             Collections.nCopies(
                     4,
                     List.of(
-                        "INBOUND_REQUEST autra none - false",
-                        "OUTBOUND_RESPONSE autra none 404 true"))
+                        RUN.value() + " POST INBOUND_REQUEST autra none - false",
+                        RUN.value() + " POST OUTBOUND_RESPONSE autra none 404 true"))
                 .stream()
                 .flatMap(List::stream)
                 .toList());
+  }
+
+  private List<String> everyRowOf(String path) {
+    return jdbc.sql(
+            "select test_run_id || ' ' || method || ' ' || direction || ' ' || provider || ' '"
+                + " || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where path = ? order by seq")
+        .param(path)
+        .query(String.class)
+        .list();
   }
 
   private HttpResponse<String> openWith(URI thePage, String encodedToken) {
