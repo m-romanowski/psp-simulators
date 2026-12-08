@@ -22,6 +22,7 @@ import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -988,14 +989,25 @@ class AzericardPayerPageIntegrationTest extends PostgresBackedTest {
 
   @Test
   void a_session_holding_a_nul_is_answered_as_a_page_this_simulator_never_opened() {
-    HttpResponse<String> unknown = post("/azericard/payer", Map.of("session", "nosuchsession"));
+    String page = AzericardPayerPage.PATH + "?testRunId=" + RUN.value();
+    HttpResponse<String> unknown = post(page, Map.of("session", "nosuchsession"));
     assertThat(unknown.statusCode()).isEqualTo(404);
 
     for (String session : List.of("\u0000", "nosuch\u0000session", "\u0000nosuchsession")) {
-      HttpResponse<String> answered = post("/azericard/payer", Map.of("session", session));
+      HttpResponse<String> answered = post(page, Map.of("session", session));
       assertThat(answered.statusCode()).as(session).isEqualTo(404);
       assertThat(answered.body()).as(session).isEqualTo(unknown.body());
     }
+    assertThat(thePageRowsOf(AzericardPayerPage.PATH))
+        .containsExactlyElementsOf(
+            Collections.nCopies(
+                    4,
+                    List.of(
+                        "INBOUND_REQUEST azericard none - false",
+                        "OUTBOUND_RESPONSE azericard none 404 true"))
+                .stream()
+                .flatMap(List::stream)
+                .toList());
   }
 
   private static String theSessionIn(String page) {
