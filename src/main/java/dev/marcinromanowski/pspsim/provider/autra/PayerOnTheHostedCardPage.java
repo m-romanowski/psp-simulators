@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
@@ -162,7 +163,7 @@ final class PayerOnTheHostedCardPage {
 
   private Optional<AutraCardSession> theSessionOf(
       String cardSessionId, @Nullable String pageToken) {
-    if (pageToken == null || pageToken.isBlank()) {
+    if (pageToken == null || pageToken.isBlank() || !ANulCharacter.isAbsentFrom(pageToken)) {
       return Optional.empty();
     }
     return sessions.findByPage(cardSessionId, pageToken);

@@ -163,6 +163,43 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
             "INBOUND_REQUEST autra none - false", "OUTBOUND_RESPONSE autra none 404 true");
   }
 
+  @Test
+  void a_link_whose_token_holds_a_nul_is_answered_as_a_token_no_session_was_minted_with() {
+    String token = anAccessToken();
+    HttpResponse<String> opened =
+        post("/v1/acquiring/card-sessions", token, "{\"documentId\":\"" + DOCUMENT + "\"}");
+    String sessionId = valueIn(opened.body(), AutraFields.HOSTED_CARD_SESSION_ID);
+    URI thePage = URI.create("http://localhost:" + port + AutraCardPage.pathOf(sessionId));
+    String unknown = "0".repeat(24);
+    HttpResponse<String> unknownPage = openWith(thePage, unknown);
+    HttpResponse<String> unknownSave = saveWith(thePage, unknown);
+    assertThat(unknownPage.statusCode()).isEqualTo(404);
+    assertThat(unknownSave.statusCode()).isEqualTo(404);
+
+    for (String held : List.of("%00", unknown + "%00", "%00" + unknown)) {
+      HttpResponse<String> page = openWith(thePage, held);
+      HttpResponse<String> saved = saveWith(thePage, held);
+      assertThat(page.statusCode()).as(held).isEqualTo(404);
+      assertThat(page.body()).as(held).isEqualTo(unknownPage.body());
+      assertThat(saved.statusCode()).as(held).isEqualTo(404);
+      assertThat(saved.body()).as(held).isEqualTo(unknownSave.body());
+    }
+    assertThat(stateOf(sessionId)).containsEntry("nativeStatus", AutraStatus.PENDING);
+  }
+
+  private HttpResponse<String> openWith(URI thePage, String encodedToken) {
+    return send(HttpRequest.newBuilder(URI.create(thePage + "?token=" + encodedToken)).GET());
+  }
+
+  private HttpResponse<String> saveWith(URI thePage, String encodedToken) {
+    return send(
+        HttpRequest.newBuilder(URI.create(thePage + "?testRunId=" + RUN.value()))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    "token=" + encodedToken + "&outcome=PAID&card=published-4111")));
+  }
+
   private URI onThisServer(URI published) {
     return URI.create(
         "http://localhost:" + port + published.getRawPath() + "?" + published.getRawQuery());

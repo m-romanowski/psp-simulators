@@ -391,6 +391,45 @@ class AutraCardPageTest {
   }
 
   @Test
+  void a_token_holding_a_nul_opens_no_page_even_one_the_store_holds_under_it() {
+    AutraCardSession session = aSessionOf(RUN);
+    String heldId = "00000000-0000-4000-8000-000000000000";
+    String heldToken = session.pageToken() + (char) 0;
+    assertThat(
+            cardSessions.insertIfAbsent(
+                new AutraCardSession(
+                    session.testRunId(),
+                    heldId,
+                    session.accountId(),
+                    session.documentId(),
+                    session.nickname(),
+                    session.nativeStatus(),
+                    heldToken,
+                    session.storedCard(),
+                    session.expiresAt(),
+                    session.origin(),
+                    session.createdAt(),
+                    session.updatedAt())))
+        .isTrue();
+
+    assertThat(page.open(heldId, heldToken).httpStatus())
+        .isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
+    assertThat(
+            page.submit(
+                    heldId,
+                    heldToken,
+                    PayerOutcome.PAID.name(),
+                    AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS,
+                    null)
+                .httpStatus())
+        .isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
+    assertThat(cardSessions.findById(RUN, heldId).orElseThrow().nativeStatus())
+        .isEqualTo(AutraStatus.PENDING);
+    assertThat(page.open(session.cardSessionId(), session.pageToken()).httpStatus())
+        .isEqualTo(PayerOnTheHostedCardPage.OFFERED);
+  }
+
+  @Test
   void the_token_of_one_session_opens_no_other_session() {
     AutraCardSession one = aSessionOf(RUN);
     AutraCardSession other = aSessionOf(RUN);
