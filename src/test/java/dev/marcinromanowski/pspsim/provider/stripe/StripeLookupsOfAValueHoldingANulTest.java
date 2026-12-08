@@ -56,6 +56,10 @@ class StripeLookupsOfAValueHoldingANulTest {
             StripeForm.of(Map.of(StripeFields.CUSTOMER, List.of("cus_" + NUL))), RUN, ACCOUNT);
 
     assertThat(listed.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(listed.httpStatus()).isEqualTo(200);
+    assertThat(StripeJsonWriter.toText(listed.body()))
+        .isEqualTo(
+            "{\"object\":\"list\",\"url\":\"/v1/payment_methods\",\"has_more\":false,\"data\":[]}");
     assertThat(asked).isEmpty();
     list.everyMethod(StripeForm.of(Map.of(StripeFields.CUSTOMER, List.of("cus_1"))), RUN, ACCOUNT);
     assertThat(asked).containsExactly("of");
