@@ -13,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -420,7 +421,8 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
   void a_link_holding_a_nul_is_answered_as_a_link_the_page_does_not_hold() {
     Map<String, Object> created = create(hold());
     String link = linkOf((String) created.get("url"));
-    int transactionsBefore = rowsOf("grow_transaction");
+    Map<String, Integer> growRowsBefore = everyGrowTableCounted();
+    int pageRowsBefore = everyRowOf("/far").size();
     HttpResponse<String> unknownPage = openLink("nosuchlink");
     HttpResponse<String> unknownPay = payLink("nosuchlink");
     assertThat(unknownPage.statusCode()).isEqualTo(404);
@@ -437,17 +439,45 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
     assertThat(merchant.received()).isEmpty();
     assertThat(state((String) created.get("processId")))
         .containsEntry("normalizedStatus", "NOT_INITIALIZED");
-    assertThat(rowsOf("grow_transaction")).isEqualTo(transactionsBefore);
-    assertThat(thePageRowsOf("/far"))
+    assertThat(growRowsBefore).isNotEmpty();
+    assertThat(everyGrowTableCounted()).isEqualTo(growRowsBefore);
+    List<String> pageRows = everyRowOf("/far");
+    assertThat(pageRows.subList(pageRowsBefore, pageRows.size()))
         .containsExactlyElementsOf(
             Collections.nCopies(
                     4,
                     List.of(
-                        "INBOUND_REQUEST grow none - false",
-                        "OUTBOUND_RESPONSE grow none 404 true"))
+                        RUN.value() + " POST INBOUND_REQUEST grow none - false",
+                        RUN.value() + " POST OUTBOUND_RESPONSE grow none 404 true"))
                 .stream()
                 .flatMap(List::stream)
                 .toList());
+  }
+
+  private Map<String, Integer> everyGrowTableCounted() {
+    Map<String, Integer> counted = new LinkedHashMap<>();
+    jdbc.sql(
+            "select table_name from information_schema.tables where table_schema = current_schema()"
+                + " and table_name like 'grow\\_%' order by table_name")
+        .query(String.class)
+        .list()
+        .forEach(
+            table ->
+                counted.put(
+                    table,
+                    jdbc.sql("select count(*) from " + table).query(Integer.class).single()));
+    return counted;
+  }
+
+  private List<String> everyRowOf(String path) {
+    return jdbc.sql(
+            "select test_run_id || ' ' || method || ' ' || direction || ' ' || provider || ' '"
+                + " || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where path = ? order by seq")
+        .param(path)
+        .query(String.class)
+        .list();
   }
 
   private HttpResponse<String> openLink(String encodedLink) {
@@ -753,13 +783,6 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
     form.add("pageField[email]", "payer@merchant.example");
     form.add("cField1", "session-abc");
     return form;
-  }
-
-  private int rowsOf(String table) {
-    return jdbc.sql("select count(*) from " + table + " where test_run_id = ?")
-        .param(RUN.value())
-        .query(Integer.class)
-        .single();
   }
 
   private List<String> thePageRowsOf(String path) {
