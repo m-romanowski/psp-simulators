@@ -137,8 +137,8 @@ final class GetTransactionInfo {
 
   private Optional<Addressed> addressed(
       TestRunId testRunId, String merchantId, String transactionId, String transactionToken) {
-    return transactions
-        .find(testRunId, merchantId, transactionId, transactionToken)
+    return TheObjectAGrowFormNames.theTransaction(
+            transactions, testRunId, merchantId, transactionId, transactionToken)
         .flatMap(transaction -> whatItWasCreatedBy(testRunId, transaction));
   }
 

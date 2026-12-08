@@ -263,6 +263,74 @@ class GrowStoredCardChargeIntegrationTest extends PostgresBackedTest {
     assertThat(theStoredCardCharges()).isEmpty();
   }
 
+  @Test
+  void an_id_or_token_holding_a_nul_is_answered_on_every_route_as_one_nobody_created() {
+    String nul = String.valueOf((char) 0);
+    String transactionId = transactionIdOf(charge(aChargeOf(aRegisteredCard(), "940")));
+    String transactionToken =
+        transactions.findByTransactionId(RUN, transactionId).orElseThrow().transactionToken();
+    String processId = createTheRegistration();
+    String processToken = processes.findByProcessId(RUN, processId).orElseThrow().processToken();
+    String invalidIdOrToken =
+        "{\"status\":0,\"err\":{\"id\":716,\"message\":\"פרמטר קוד עסקה או תוקן אינו תקין\"},\"data\":\"\"}";
+    Map<String, String> unknownOn =
+        Map.of(
+            "getTransactionInfo",
+            invalidIdOrToken,
+            "refundTransaction",
+            invalidIdOrToken,
+            "getPaymentProcessInfo",
+            invalidIdOrToken,
+            "settleSuspendedTransaction",
+            "{\"status\":0,\"err\":{\"id\":813,\"message\":\"לא ניתן לבצע חיוב לעסקה שלא בוצעה\"},\"data\":\"\"}",
+            "approveTransaction",
+            "{\"status\":0,\"err\":{\"id\":180,\"message\":\"פעולת עידכון לא בוצעה, רשומה לא נמצאה\"},\"data\":\"\"}");
+
+    unknownOn.forEach(
+        (route, unknown) -> {
+          boolean aProcess = route.equals("getPaymentProcessInfo");
+          List<String> named =
+              aProcess
+                  ? List.of("processId", "processToken")
+                  : List.of("transactionId", "transactionToken");
+          String id = aProcess ? processId : transactionId;
+          String token = aProcess ? processToken : transactionToken;
+          assertThat(bodyOf(onRoute(route, named, "999999990", token)))
+              .as(route)
+              .isEqualTo(unknown);
+          assertThat(bodyOf(onRoute(route, named, id, "0123456789abcdef01")))
+              .as(route)
+              .isEqualTo(unknown);
+          for (String held : List.of(nul, id + nul, nul + id)) {
+            assertThat(bodyOf(onRoute(route, named, held, token)))
+                .as(route + " " + named.get(0))
+                .isEqualTo(unknown);
+          }
+          for (String held : List.of(nul, token + nul, nul + token)) {
+            assertThat(bodyOf(onRoute(route, named, id, held)))
+                .as(route + " " + named.get(1))
+                .isEqualTo(unknown);
+          }
+        });
+  }
+
+  private ResponseEntity<byte[]> onRoute(
+      String route, List<String> named, String id, String token) {
+    MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+    form.add("userId", USER_ID);
+    form.add("pageCode", PAGE_CODE);
+    form.add(named.get(0), id);
+    form.add(named.get(1), token);
+    form.add("sum", "1.00");
+    form.add("refundSum", "1.00");
+    return http.post()
+        .uri("/api/light/server/1.0/" + route)
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(form)
+        .retrieve()
+        .toEntity(byte[].class);
+  }
+
   private ResponseEntity<byte[]> create(MultiValueMap<String, Object> form) {
     return http.post()
         .uri(CREATE)

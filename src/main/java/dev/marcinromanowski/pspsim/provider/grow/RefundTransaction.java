@@ -75,7 +75,8 @@ final class RefundTransaction {
     GrowAccount account = credentialMatches.get(0);
 
     Optional<GrowTransaction> found =
-        transactions.find(
+        TheObjectAGrowFormNames.theTransaction(
+            transactions,
             testRunId,
             account.accountId(),
             form.required(GrowFields.TRANSACTION_ID),

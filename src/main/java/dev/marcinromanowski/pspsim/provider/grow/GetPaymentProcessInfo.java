@@ -44,7 +44,8 @@ final class GetPaymentProcessInfo {
     GrowAccount account = credentialMatches.get(0);
 
     Optional<GrowPaymentProcess> found =
-        processes.find(
+        TheObjectAGrowFormNames.theProcess(
+            processes,
             testRunId,
             form.required(GrowFields.PROCESS_ID),
             form.required(GrowFields.PROCESS_TOKEN));
