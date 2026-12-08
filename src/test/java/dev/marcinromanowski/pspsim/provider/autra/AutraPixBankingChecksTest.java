@@ -154,6 +154,52 @@ class AutraPixBankingChecksTest {
   }
 
   @Test
+  void the_key_check_reads_the_listing_of_the_key_it_created_wherever_it_is_listed() {
+    CannedTransport transport =
+        keys()
+            .answeringInTurn(
+                "GET",
+                KEYS,
+                ok("{\"items\":[]}"),
+                ok(
+                    "{\"items\":[{\"type\":\"EVP\",\"value\":\"k-0\",\"status\":\"PENDING\"},"
+                        + "{\"type\":\"EVP\",\"value\":\"k-1\",\"status\":\"ACTIVE\"}]}"));
+
+    assertThat(runner.run(List.of(checks.get(0)), transport).verdicts())
+        .singleElement()
+        .isInstanceOf(SmokeVerdict.Passed.class);
+  }
+
+  @Test
+  void the_key_check_fails_when_another_key_is_listed_active_beside_the_one_it_created() {
+    CannedTransport transport =
+        keys()
+            .answeringInTurn(
+                "GET",
+                KEYS,
+                ok("{\"items\":[]}"),
+                ok(
+                    "{\"items\":[{\"type\":\"EVP\",\"value\":\"k-0\",\"status\":\"ACTIVE\"},"
+                        + "{\"type\":\"EVP\",\"value\":\"k-1\",\"status\":\"PENDING\"}]}"));
+
+    SmokeVerdict.Failed failed = theFailure(runner.run(List.of(checks.get(0)), transport));
+    assertThat(failed.field()).isEqualTo("listed.status");
+    assertThat(failed.kind()).isEqualTo(FailureKind.NOT_AS_PUBLISHED);
+  }
+
+  @Test
+  void the_key_check_fails_naming_the_listing_when_the_key_it_created_is_not_listed() {
+    CannedTransport transport =
+        keys()
+            .answeringInTurn(
+                "GET", KEYS, ok("{\"items\":[]}"), ok(THE_KEY_IS_LISTED.replace("k-1", "k-0")));
+
+    SmokeVerdict.Failed failed = theFailure(runner.run(List.of(checks.get(0)), transport));
+    assertThat(failed.field()).isEqualTo("listed.status");
+    assertThat(failed.kind()).isEqualTo(FailureKind.NOT_OBSERVED);
+  }
+
+  @Test
   void the_key_check_fails_naming_the_status_when_the_created_key_is_not_active() {
     CannedTransport transport =
         prepared()

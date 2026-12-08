@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -115,7 +116,10 @@ final class AutraPixBankingChecks {
                   Observed.put(read, "type", json.at(created.body(), "/type"));
                   Observed.put(read, "status", json.at(created.body(), "/status"));
                   CheckResponse listed = transport.send(bearing(aKeyList(), bearer));
-                  Observed.put(read, "listed.status", json.at(listed.body(), "/items/0/status"));
+                  Observed.put(
+                      read,
+                      "listed.status",
+                      theListedStatusOf(listed.body(), json.at(created.body(), "/value")));
                   return read;
                 }));
   }
@@ -242,6 +246,15 @@ final class AutraPixBankingChecks {
   record Merchant(String basic, String webhookSecret) {}
 
   record Paid(String bearer, @Nullable String endToEnd) {}
+
+  private @Nullable String theListedStatusOf(String listing, @Nullable String created) {
+    for (int at = 0; json.at(listing, "/items/" + at + "/value") != null; at++) {
+      if (Objects.equals(json.at(listing, "/items/" + at + "/value"), created)) {
+        return json.at(listing, "/items/" + at + "/status");
+      }
+    }
+    return null;
+  }
 
   private static Map<String, String> leavingNothingBehind(
       CheckTransport transport, Supplier<Map<String, String>> observation) {
