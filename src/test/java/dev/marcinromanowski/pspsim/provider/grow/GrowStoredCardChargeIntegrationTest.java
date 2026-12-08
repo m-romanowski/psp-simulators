@@ -35,6 +35,8 @@ class GrowStoredCardChargeIntegrationTest extends PostgresBackedTest {
   private static final String CREATE = "/api/light/server/1.0/createPaymentProcess";
   private static final String CHARGE = "/api/light/server/1.0/createTransactionWithToken";
   private static final String LOOK_UP = "/api/light/server/1.0/getTransactionInfo";
+  private static final String RETRACE =
+      "/api/light/server/1.0/getTokenTransactionsByExternalIdentifiers";
   private static final String REFUND = "/api/light/server/1.0/refundTransaction";
   private static final String CHARGED = "89.90";
 
@@ -183,6 +185,34 @@ class GrowStoredCardChargeIntegrationTest extends PostgresBackedTest {
 
     assertThat(charge(aChargeOf(again, "1001")).getStatusCode().value()).isEqualTo(200);
     assertThat(bodyOf(charge(aChargeOf(again, "1002")))).contains("\"status\":1");
+  }
+
+  @Test
+  void a_card_token_holding_a_nul_is_answered_as_a_token_this_business_never_saved() {
+    aRegisteredCard();
+    String nul = String.valueOf((char) 0);
+
+    String neverSaved = bodyOf(charge(aChargeOf("tok-never-saved", "910")));
+    assertThat(neverSaved).contains("140");
+    for (String cardToken : List.of(nul, "tok" + nul + "-1", "tok-1" + nul)) {
+      assertThat(bodyOf(charge(aChargeOf(cardToken, "911")))).as("charge").isEqualTo(neverSaved);
+      assertThat(bodyOf(retrace(cardToken)))
+          .as("retrace")
+          .isEqualTo(bodyOf(retrace("tok-never-saved")));
+    }
+  }
+
+  private ResponseEntity<byte[]> retrace(String cardToken) {
+    MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
+    form.add("userId", USER_ID);
+    form.add("cardToken", cardToken);
+    form.add("transactionUniqueIdentifier", "910");
+    return http.post()
+        .uri(RETRACE)
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(form)
+        .retrieve()
+        .toEntity(byte[].class);
   }
 
   @Test

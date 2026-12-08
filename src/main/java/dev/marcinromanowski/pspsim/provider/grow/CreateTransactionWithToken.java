@@ -139,8 +139,8 @@ final class CreateTransactionWithToken {
 
   private Optional<GrowRecordedCard> theCardTheTokenWasSavedFor(
       TestRunId testRunId, GrowAccount account, String cardToken) {
-    return processes
-        .findByCardToken(testRunId, account.accountId(), cardToken)
+    return GrowSavedCardToken.theProcessThatSavedIt(
+            processes, testRunId, account.accountId(), cardToken)
         .flatMap(saved -> Optional.ofNullable(saved.outcome()))
         .map(GrowProcessOutcome::cardCharged);
   }
