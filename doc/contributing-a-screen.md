@@ -151,7 +151,7 @@ provider at startup.
 | `theWholeRunWasRead` | `boolean` | false when the run holds more than 100 objects **or** when the provider refused the read; true for an empty run and for exactly 100. A screen that says "this run holds none" after a short read is stating something it did not read. |
 | `accounts` | `List<String>` | the accounts configured for this provider and run |
 | `accountBalances` | `List<AccountBalance>` | the balance the provider keeps for each configured account, none for an account it keeps none for |
-| `accountSetups` | `List<AccountSetup>` | the one-time setup the provider reads for each configured account, none for an account it declares none for. `GET /__simulator/{provider}/accounts/{accountId}/setup` answers the same. Read only when the page evaluates it, and once. A form performs a step by posting its `key` as `step` to `/ui/accounts/setup`, with `accountId`, `returnTo` and a `field.<name>` input per field, and the screen comes back with `done`, or with `refusal` and `typed` |
+| `accountSetups` | `List<AccountSetup>` | the one-time setup the provider reads for each configured account, none for an account it declares none for. `GET /__simulator/{provider}/accounts/{accountId}/setup` answers the same. Read only when the page evaluates it, and once. A form performs a step by posting to `/ui/accounts/setup` with `provider`, `testRunId`, `accountId`, the step's `key` as `step`, `returnTo` and a `field.<name>` input per field, and the screen comes back with `done`, or with `refusal` and `typed` |
 | `valuesThisRunProduced` | `List<AValueThisRunProduced>` | for each way of starting a payment, each configured account and each field drawn from the values this run produced, every value the provider offers, with `startedAs`, `accountId`, `fieldKey`, `value` and `label`. Read only when the page evaluates it, and once |
 | `now` | `Instant` | the run's own clock |
 | `inWords` | `AMomentInWords` | renders a moment relative to `now` |
@@ -187,9 +187,9 @@ convention.
 
 A contributed page has no controller. It posts to the core's own routes.
 
-All five of those routes read a `returnTo` field: `POST /ui/objects/start` (`OriginationController`), and
+These routes read a `returnTo` field: `POST /ui/objects/start` (`OriginationController`),
 `POST /ui/objects/complete`, `POST /ui/objects/follow-up`, `POST /ui/objects/act` and `POST /ui/objects/webhook`
-(`ObjectController`). Every one of them honours it on its refusals as well as on the answer it gives when the provider
+(`ObjectController`), and `POST /ui/accounts/setup` (`AccountSetupController`). Every one of them honours it on its refusals as well as on the answer it gives when the provider
 did the thing, so a contributed screen keeps the tester where they clicked.
 
 `TheRail.theScreenToReturnTo` checks `returnTo` against an allow-list by **exact string equality**: every core
@@ -206,6 +206,7 @@ model as `typed`. A page redraws a field from it, or the tester types the value 
 | Form | What `typed` carries | Read it as |
 | --- | --- | --- |
 | `/ui/objects/start` | every input the provider declared, under the bare field name, and the way of starting and the account the form named | `typed.valueOf('amount')`, or `typed.valueTypedFor(startedAs, 'amount')` and `typed.theAccountChosenFor(startedAs, account)` on a screen drawing several start forms |
+| `/ui/accounts/setup` | every `field.<name>` input under the bare name, and the step and the account the form named | `typed.valueOf('url')` once `typed.theAccountChosenFor(step, accountId)` holds, because a screen draws one form per account and step |
 | `/ui/objects/complete` | the payer step and the card, against the object they were chosen for | `typed.theStepChosenFor(id)`, `typed.theCardChosenFor(id)` |
 | `/ui/objects/act` | the amount, keyed by the action it was typed against | `ObjectScreen.Offered.amountDrawnFrom(typed)` |
 | `/ui/objects/webhook` | the event type | `typed.valueOf(DeliveryForm.THE_EVENT_TYPE_A_SEND_NAMES)` |
