@@ -202,6 +202,34 @@ class GrowStoredCardChargeIntegrationTest extends PostgresBackedTest {
     }
   }
 
+  @Test
+  void a_text_field_a_token_charge_keeps_holding_a_nul_is_answered_with_54_naming_it() {
+    String cardToken = aRegisteredCard();
+    String nul = String.valueOf((char) 0);
+    int uniqueId = 920;
+    for (String field :
+        List.of(
+            "description",
+            "pageField[fullName]",
+            "pageField[phone]",
+            "pageField[email]",
+            "transactionGroupIdentifier")) {
+      MultiValueMap<String, Object> form = aChargeOf(cardToken, String.valueOf(uniqueId++));
+      form.set(field, "a" + nul + "b");
+
+      ResponseEntity<byte[]> answered = charge(form);
+
+      assertThat(answered.getStatusCode().value()).as(field).isEqualTo(200);
+      assertThat(bodyOf(answered))
+          .as(field)
+          .isEqualTo(
+              "{\"status\":0,\"err\":{\"id\":54,\"message\":\"חסרים נתונים:"
+                  + field
+                  + "\"},\"data\":\"\"}");
+    }
+    assertThat(theStoredCardCharges()).isEmpty();
+  }
+
   private ResponseEntity<byte[]> retrace(String cardToken) {
     MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
     form.add("userId", USER_ID);

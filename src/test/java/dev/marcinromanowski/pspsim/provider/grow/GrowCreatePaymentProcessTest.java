@@ -186,6 +186,47 @@ class GrowCreatePaymentProcessTest {
                 + "\"},\"data\":\"\"}");
   }
 
+  @ParameterizedTest(
+      name = "answers a {0} holding a NUL as error 54 naming it, on either charge type")
+  @ValueSource(
+      strings = {
+        "description",
+        "successUrl",
+        "cancelUrl",
+        "notifyUrl",
+        "pageField[fullName]",
+        "pageField[phone]",
+        "pageField[email]"
+      })
+  void names_a_text_field_holding_a_nul_as_it_names_a_missing_one(String field) {
+    accounts.with(growAccount(E2E_RUN, "merchant-1"));
+    String nul = String.valueOf((char) 0);
+    for (String chargeType : List.of("2", "3")) {
+      for (String held : List.of(nul, "a" + nul + "b", "ab" + nul)) {
+        Map<String, String> form =
+            hold(
+                Map.of(
+                    GrowFields.CHARGE_TYPE,
+                    chargeType,
+                    GrowFields.SAVE_CARD_TOKEN,
+                    "1",
+                    GrowFields.USER_ID,
+                    "wrong-user"));
+        form.put(field, held);
+
+        GrowApiResponse response = api().createPaymentProcess(call(form));
+
+        assertThat(bodyOf(response))
+            .as("%s on chargeType %s", field, chargeType)
+            .isEqualTo(
+                "{\"status\":0,\"err\":{\"id\":54,"
+                    + "\"message\":\"חסרים נתונים:"
+                    + field
+                    + "\"},\"data\":\"\"}");
+      }
+    }
+  }
+
   @Test
   void treats_a_field_sent_empty_as_a_field_that_was_not_supplied() {
     accounts.with(growAccount(E2E_RUN, "merchant-1"));

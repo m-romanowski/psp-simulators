@@ -253,8 +253,12 @@ create-payment-process-10 (hold).
 - The token-only callback reports `statusCode` `11` with `sum` `1`, the same as a hold. Grow does not say whether that
   1-unit transaction can be settled or whether it expires. The simulator maps it to `SUCCEEDED` (card registered) and
   never expires it.
-- Order of checks in the simulator: amount (`707`), required fields (`54`), `saveCardToken` on token-only (`54`),
-  credentials (`701`), `chargeType` value (`54`), instalment pair (`736`).
+- A NUL in `description`, `successUrl`, `cancelUrl`, `notifyUrl` or a `pageField[...]` is answered `54` naming that
+  field, as if missing: Grow publishes no code for an unusable value, so the simulator answers `54` (decision).
+  `createTransactionWithToken` does the same for `description`, a `pageField[...]` and `transactionGroupIdentifier`,
+  right after its required fields.
+- Order of checks in the simulator: amount (`707`), required fields (`54`), a field holding a NUL (`54`),
+  `saveCardToken` on token-only (`54`), credentials (`701`), `chargeType` value (`54`), instalment pair (`736`).
 
 Success (example, delayed-payment-response):
 
