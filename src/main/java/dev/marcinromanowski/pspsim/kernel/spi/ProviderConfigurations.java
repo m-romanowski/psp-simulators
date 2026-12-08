@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.credentials.ProviderAccounts;
 import dev.marcinromanowski.pspsim.kernel.credentials.ProviderConfigurationPlan;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 public final class ProviderConfigurations {
@@ -63,6 +65,7 @@ public final class ProviderConfigurations {
 
   public Storable theWriteItWouldMake(
       SimulatorProvider provider, ProviderConfiguration configuration) {
+    rejectAConfiguredValueHoldingANul(configuration);
     ProviderConfigurationPlan plan = provider.parse(configuration);
     rejectAKeyTheProviderReadsNothingOf(provider, configuration, plan);
     rejectAStoryKeyTheSimulatorCouldNotStore(plan);
@@ -186,6 +189,19 @@ public final class ProviderConfigurations {
             + bound.testRunId().value()
             + " of provider "
             + bound.provider().value());
+  }
+
+  private static void rejectAConfiguredValueHoldingANul(ProviderConfiguration configuration) {
+    List<ConfiguredAccount> configured = configuration.accounts();
+    for (int index = 0; index < configured.size(); index++) {
+      for (Map.Entry<String, String> value :
+          new TreeMap<>(configured.get(index).configuration()).entrySet()) {
+        if (value.getValue() != null && !ANulCharacter.isAbsentFrom(value.getValue())) {
+          throw new ProviderConfigurationRejectedException(
+              AccountProperty.prefixOf(index) + value.getKey() + ANulCharacter.HOLDS_A_NUL);
+        }
+      }
+    }
   }
 
   private static void rejectAKeyTheProviderReadsNothingOf(

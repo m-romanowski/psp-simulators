@@ -42,8 +42,6 @@ Account settings that choose between vendor contradictions or supply what the ve
 | `autra.acquirer-transaction-identifier`  | `REPORTED`, `NOT_REPORTED`                                               | an acquirer that names the transaction, one that names none                  |
 | `webhookSecret`                          | none; 32+ characters                                                     | the tenant HMAC secret                                                      |
 
-Configuration refuses an account setting or credential containing NUL with `422`. PostgreSQL text cannot hold NUL.
-
 ## Sources
 
 All fetched on 2026-09-11; the four acquiring response schemas read field by field on 2026-10-06. Section names are

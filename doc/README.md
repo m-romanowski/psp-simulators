@@ -165,6 +165,8 @@ A provider request is assigned to a test run in this order:
 - `accounts[]`: `accountId` is a caller-chosen label, trimmed at both ends, case kept. It holds no NUL and at most 128
   code points, the width of every account column, or it is `400`. So does a webhook target's `accountId`
   (`TheAccountARowNames`). `configuration` is a flat map of strings the provider owns. An unknown key is `422` naming
+  `accounts[i].configuration.<key>`. So is a value holding a NUL, refused before the provider reads it, because
+  PostgreSQL text cannot hold one. A webhook target's `url` holding a NUL is `400`.
 - Accounts, callback targets, route aliases and settings **merge**: named ones are created or replaced, others are left
   alone. A payload naming one account twice is refused.
 - The `clock` block **replaces**: `"clock": {}` returns the run to the host clock, and no `clock` block leaves it alone.

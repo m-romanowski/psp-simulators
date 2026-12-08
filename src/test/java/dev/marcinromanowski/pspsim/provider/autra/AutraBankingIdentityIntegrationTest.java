@@ -353,7 +353,10 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
         assertThat(refused.getStatusCode().value()).as(property).isEqualTo(422);
         assertThat(refused.getBody())
             .as(property)
-            .contains("configuration." + property + AutraMerchant.A_VALUE_HOLDS_NO_NUL);
+            .contains(
+                "configuration."
+                    + property
+                    + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
       }
     }
     assertThat(merchants.find(RUN, ACCOUNT)).isEmpty();

@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import dev.marcinromanowski.pspsim.kernel.credentials.WebhookTarget;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -147,6 +148,7 @@ public final class ProviderConfigurationGrammar {
       if (url == null || url.isBlank()) {
         throw new IllegalArgumentException("webhooks[" + i + "].url is required");
       }
+      ANulCharacter.refuseIn("webhooks[" + i + "].url", url);
       converted.add(new WebhookTarget(identity, url));
     }
     return List.copyOf(converted);

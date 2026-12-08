@@ -559,8 +559,8 @@ Test-run resolution by credential never reads the label (`README.md`, "Common Si
 
 `SimulatorProvider.parse` returns a `ProviderConfigurationPlan` that holds the write, the keys read, and the longest
 story key each account could spell. `ProviderConfigurationPlan.store` is the only way to the write. The core refuses
-unknown keys and unstorable story keys before `store` runs, so a rejected configuration leaves the existing accounts
-alone.
+a configured value holding a NUL before `parse` runs, and unknown keys and unstorable story keys before `store` runs,
+so a rejected configuration leaves the existing accounts alone.
 
 Only the provider can spell its story key, so it answers with the longest key a value could produce, not with a list of
 fields. That check is a diagnostic, not the defence: `StoryKey` refuses an unstorable key wherever one arrives (non-blank,

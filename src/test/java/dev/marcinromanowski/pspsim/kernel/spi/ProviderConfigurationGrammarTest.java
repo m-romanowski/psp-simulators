@@ -313,6 +313,28 @@ class ProviderConfigurationGrammarTest {
   }
 
   @Test
+  void a_webhook_target_url_holding_a_nul_is_refused_because_no_row_could_carry_it() {
+    String nul = String.valueOf((char) 0);
+    for (String url :
+        List.of(nul + "https://merchant.example/hook", "https://merchant.example/hook" + nul)) {
+      assertThatThrownBy(
+              () ->
+                  ProviderConfigurationGrammar.configurationOf(
+                      RUN,
+                      declaring(
+                          null,
+                          List.of(
+                              new DeclaredWebhookTarget("account-1", "https://merchant.example/a"),
+                              new DeclaredWebhookTarget("account-1", url)),
+                          null)))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "webhooks[1].url"
+                  + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+    }
+  }
+
+  @Test
   void an_account_identity_is_bounded_in_code_points_by_the_widest_identity_a_row_holds() {
     String emoji = Character.toString(0x1F600);
     String widest = emoji.repeat(128);

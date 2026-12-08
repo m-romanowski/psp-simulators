@@ -415,16 +415,16 @@ class AzericardProviderControlTest {
   }
 
   @Test
-  void refuses_a_terminal_that_fits_the_column_but_spells_a_story_key_no_story_can_be_kept_under() {
+  void refuses_a_terminal_holding_a_nul_before_azericard_reads_it() {
     String holed = "7777\u000077777777";
 
     ProviderConfiguration namingAHoledTerminal = configurationOf(account("merchant-1", holed));
 
     assertThatThrownBy(() -> apply(namingAHoledTerminal))
         .isInstanceOf(ProviderConfigurationRejectedException.class)
-        .hasMessageContaining("accounts[0].configuration.terminalId")
-        .hasMessageContaining("story key")
-        .hasMessageNotContaining(holed);
+        .hasMessage(
+            "accounts[0].configuration.terminalId"
+                + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
   }
 
   @Test
