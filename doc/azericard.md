@@ -146,8 +146,9 @@ Both content types are fixed; no setting serves another format. Format facts:
   in XML and `signature` in status JSON.
 - The missing-field page reads: "Sorry, due to technical fault your request cannot be processed / Error message: Error in
   merchant terminal field / Please try once again or visit us later" (live probe, `TRTYPE=90` without `TERMINAL`).
-- A required field holding a NUL gets the missing-field page naming that field, and `EMAIL` holding a NUL gets it
-  only on a payment-creating `TRTYPE` (simulator decision: the gateway publishes no answer for an unusable value).
+- A required field holding a NUL gets the missing-field page naming that field, `TERMINAL` included, and `EMAIL` or
+  `BACKREF` holding a NUL gets it only on a payment-creating `TRTYPE` (simulator decision: the gateway publishes no
+  answer for an unusable value).
 - The missing-field page carries the same four defence headers as the payer page, in the same order (simulator
   decision: the payer's webview posts the signed form to these two routes, so this page is read by a browser like any
   other page these routes answer with).

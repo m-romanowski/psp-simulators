@@ -47,6 +47,12 @@ record AzericardMessage(AzericardRoute route, AzericardForm form) {
     if (exposed.get().createsThePayment() && email != null && !ANulCharacter.isAbsentFrom(email)) {
       return AzericardFields.THE_EMAIL;
     }
+    String backref = form.first(AzericardFields.BACKREF);
+    if (exposed.get().createsThePayment()
+        && backref != null
+        && !ANulCharacter.isAbsentFrom(backref)) {
+      return AzericardFields.REQUIRED_BACKREF;
+    }
     AzericardRequiredField unusableToken = theTokenFieldsItCannotUse();
     if (unusableToken != null) {
       return unusableToken;

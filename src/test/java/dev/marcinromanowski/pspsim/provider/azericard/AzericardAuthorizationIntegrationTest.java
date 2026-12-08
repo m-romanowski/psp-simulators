@@ -205,6 +205,32 @@ class AzericardAuthorizationIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void a_terminal_or_a_backref_holding_a_nul_is_answered_with_the_page_naming_that_field() {
+    String nul = String.valueOf((char) 0);
+    List<Map.Entry<String, String>> phrases =
+        List.of(
+            Map.entry(AzericardFields.TERMINAL, "merchant terminal"),
+            Map.entry(AzericardFields.BACKREF, "merchant URL for posting authorization result"));
+    int order = 70;
+    for (Map.Entry<String, String> field : phrases) {
+      for (String held :
+          List.of(nul, TERMINAL_ID + nul, nul + "https://merchant.example/callback")) {
+        order++;
+        Map<String, String> form = authorization("202609101200" + order);
+        form.put(field.getKey(), held);
+
+        HttpResponse<byte[]> response = post(signed(form));
+
+        assertThat(response.statusCode()).as(field.getKey()).isEqualTo(200);
+        assertThat(new String(response.body(), UTF_8))
+            .as(field.getKey())
+            .contains("Error message: Error in " + field.getValue() + " field")
+            .doesNotContain("<action>");
+      }
+    }
+  }
+
+  @Test
   void the_lost_response_preset_answers_the_first_authorization_without_running_it() {
     selectPreset("psp-5xx-then-success");
 
