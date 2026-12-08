@@ -426,6 +426,8 @@ Each row: `auditId`, `resolutionRule`, `direction`, `origin`, `outcome`, `method
 - `accountId` is set where exactly one account acted. Rows written before the column existed carry none. An
   `?accountId=` longer than 128 code points is `400`. A blank one is read as absent and filters nothing
   (`AuditQuery.givenOrAbsent`).
+- A narrowing holding a NUL, in `auditId`, `accountId`, `method`, `providerObjectId` or `scenarioId`, is `400`. No row
+  could carry it. An `after` holding one is a cursor the run does not hold.
 - Every state-changing control or screen action writes one `INBOUND_REQUEST` row. Its `status` is the verdict (`302`
   for a screen's success). Its body says what the action did. `sanitizedHeaders` is `{}`, `outcome` and
   `resolutionRule` are `null`.

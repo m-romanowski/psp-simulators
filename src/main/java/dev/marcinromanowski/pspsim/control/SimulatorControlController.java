@@ -1854,7 +1854,7 @@ class SimulatorControlController {
       return badRequest(rejected);
     }
     query = ProviderObjectAddressing.overEveryIdentifierOfTheSameObject(module.get(), query);
-    return switch (audit.pageOf(module.get().id(), query)) {
+    return switch (AuditPage.of(audit, module.get().id(), query)) {
       case AuditPage.NoSuchCursor _ ->
           ResponseEntity.status(HttpStatus.NOT_FOUND)
               .body(

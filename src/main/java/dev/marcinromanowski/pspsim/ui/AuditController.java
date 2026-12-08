@@ -128,7 +128,7 @@ class AuditController {
       model.addAttribute("refusal", String.valueOf(rejected.getMessage()));
       return;
     }
-    switch (audit.pageOf(chosen.module().id(), query)) {
+    switch (AuditPage.of(audit, chosen.module().id(), query)) {
       case AuditPage.NoSuchCursor _ ->
           model.addAttribute(
               "refusal",

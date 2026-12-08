@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.audit;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Instant;
@@ -30,6 +31,8 @@ public record AuditQuery(
 
   public static final int LONGEST_AUDIT_ID_A_ROW_HOLDS = 64;
 
+  private static final String PROVIDER_OBJECT_ID = "providerObjectId";
+
   private static final int LOWEST_HTTP_STATUS = 100;
 
   private static final int HIGHEST_HTTP_STATUS = 599;
@@ -43,6 +46,8 @@ public record AuditQuery(
     if (accountId != null) {
       TheAccountARowNames.refuseAnIdentityNoRowCouldCarry("accountId", accountId);
     }
+    refuseANulIn("method", method);
+    refuseANulIn("scenarioId", scenarioId);
     if (limit < 1 || limit > LARGEST_LIMIT) {
       throw new IllegalArgumentException("limit must be between 1 and " + LARGEST_LIMIT);
     }
@@ -89,6 +94,13 @@ public record AuditQuery(
               + " characters, which is the widest audit id a row holds, so a longer one names an"
               + " exchange no row could carry");
     }
+    ANulCharacter.refuseIn("auditId", auditId);
+  }
+
+  private static void refuseANulIn(String property, @Nullable String narrowedTo) {
+    if (narrowedTo != null) {
+      ANulCharacter.refuseIn(property, narrowedTo);
+    }
   }
 
   private static void refuseAnIdentifierNoRowCouldCarry(List<String> providerObjectIds) {
@@ -100,6 +112,7 @@ public record AuditQuery(
                 + named
                 + " is blank, so the narrowing would keep every row that names no object at all");
       }
+      refuseANulIn(PROVIDER_OBJECT_ID, providerObjectIds.get(named));
     }
   }
 
