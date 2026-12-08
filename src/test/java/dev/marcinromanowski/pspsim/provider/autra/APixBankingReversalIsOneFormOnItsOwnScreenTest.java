@@ -82,6 +82,20 @@ class APixBankingReversalIsOneFormOnItsOwnScreenTest {
   }
 
   @Test
+  void every_form_on_the_screen_starts_a_payment_or_performs_a_setup_step() {
+    assertThat(theFormsOf(theBankingScreenThisBuildShips()))
+        .as(
+            "the checks on this screen read start forms and setup-step forms, so a form of a third"
+                + " kind would be held to neither")
+        .hasSize(4)
+        .allSatisfy(
+            form ->
+                assertThat(form.contains("name=\"startedAs\"") != form.contains("name=\"step\""))
+                    .as(form)
+                    .isTrue());
+  }
+
+  @Test
   void a_setup_step_form_draws_back_only_what_it_sends_and_only_for_its_own_step_and_account() {
     List<String> forms =
         theFormsOf(theBankingScreenThisBuildShips()).stream()
