@@ -15,6 +15,8 @@ public final class TheNulReplaysOfARequest {
 
   public static final char NUL = '\u0000';
 
+  static final int THE_SHORTEST_VALUE_A_NUL_REPLACES_A_CHARACTER_INSIDE = 3;
+
   static final String ENCODED_IN_A_URL = "%00";
 
   static final String ESCAPED_IN_JSON = "\\u0000";
@@ -59,7 +61,13 @@ public final class TheNulReplaysOfARequest {
   }
 
   public static String withANulInside(String value) {
-    int middle = value.offsetByCodePoints(0, value.codePointCount(0, value.length()) / 2);
+    int characters = value.codePointCount(0, value.length());
+    int middle = value.offsetByCodePoints(0, characters / 2);
+    if (characters >= THE_SHORTEST_VALUE_A_NUL_REPLACES_A_CHARACTER_INSIDE) {
+      return value.substring(0, middle)
+          + NUL
+          + value.substring(value.offsetByCodePoints(middle, 1));
+    }
     String before = value.substring(0, middle);
     String after = value.substring(middle);
     return (before.isEmpty() ? "x" : before) + NUL + (after.isEmpty() ? "x" : after);

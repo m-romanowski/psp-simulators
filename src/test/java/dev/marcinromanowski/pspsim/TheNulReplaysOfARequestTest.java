@@ -17,14 +17,17 @@ class TheNulReplaysOfARequestTest {
       new TheNulReplaysOfARequest(JsonMapper.builder().build());
 
   @Test
-  void a_nul_goes_between_the_halves_of_a_value_and_never_at_either_end_where_a_strip_drops_it() {
+  void a_nul_takes_the_middle_character_so_a_length_check_passes_and_never_an_end_a_trim_drops() {
+    String aGrin = Character.toString(0x1F600);
+
     assertThat(TheNulReplaysOfARequest.withANulInside("")).isEqualTo("x\u0000x");
     assertThat(TheNulReplaysOfARequest.withANulInside("a")).isEqualTo("x\u0000a");
     assertThat(TheNulReplaysOfARequest.withANulInside("ab")).isEqualTo("a\u0000b");
-    assertThat(TheNulReplaysOfARequest.withANulInside("abc")).isEqualTo("a\u0000bc");
-    assertThat(TheNulReplaysOfARequest.withANulInside("😀😀"))
-        .as("a NUL placed between the halves of a surrogate pair would leave neither half whole")
-        .isEqualTo("😀\u0000😀");
+    assertThat(TheNulReplaysOfARequest.withANulInside("EUR")).isEqualTo("E\u0000R");
+    assertThat(TheNulReplaysOfARequest.withANulInside("abcd")).isEqualTo("ab\u0000d");
+    assertThat(TheNulReplaysOfARequest.withANulInside(aGrin + aGrin + aGrin))
+        .as("a NUL taking half of a surrogate pair would leave the other half unpaired")
+        .isEqualTo(aGrin + "\u0000" + aGrin);
   }
 
   @Test
@@ -33,7 +36,7 @@ class TheNulReplaysOfARequestTest {
         .extracting(ANulReplay::where, ANulReplay::path)
         .containsExactly(
             tuple("query parameter a", "/pay?a=x%001&&b=t%C3%B3w"),
-            tuple("query parameter b", "/pay?a=1&&b=t%00%C3%B3w"));
+            tuple("query parameter b", "/pay?a=1&&b=t%00w"));
   }
 
   @Test
@@ -48,7 +51,7 @@ class TheNulReplaysOfARequestTest {
         .containsExactly(
             tuple("query parameter q", "/pay?q=x%001", sent),
             tuple("form field x", "/pay?q=1", sent.replace("x=1", "x=x%001")),
-            tuple("form field card[no]", "/pay?q=1", sent.replace("%20", "%00+")));
+            tuple("form field card[no]", "/pay?q=1", sent.replace("%20", "%00")));
   }
 
   @Test
@@ -61,7 +64,7 @@ class TheNulReplaysOfARequestTest {
         .containsExactly(
             tuple("JSON string at /a/b/0", sent.replace("\"c\"", "\"x\\u0000c\"")),
             tuple("JSON string at /a/b/1", sent.replace("\"de\"", "\"d\\u0000e\"")),
-            tuple("JSON string at /s", sent.replace("\"q", "\"q\\u0000")));
+            tuple("JSON string at /s", sent.replace("q\\\"r", "q\\u0000r")));
   }
 
   @Test
