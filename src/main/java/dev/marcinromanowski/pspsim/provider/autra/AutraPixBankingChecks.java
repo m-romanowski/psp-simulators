@@ -245,12 +245,31 @@ final class AutraPixBankingChecks {
 
   private static Map<String, String> leavingNothingBehind(
       CheckTransport transport, Supplier<Map<String, String>> observation) {
+    Map<String, String> observed = Map.of();
+    RuntimeException first = null;
     try {
-      return observation.get();
-    } finally {
-      transport.send(CheckRequest.json("POST", RESET, "{\"scope\":\"TEST_RUN\"}"));
-      transport.send(CheckRequest.json("PUT", CONFIG, "{\"clock\":{}}"));
+      observed = observation.get();
+    } catch (RuntimeException notObserved) {
+      first = notObserved;
     }
+    for (CheckRequest undoing :
+        List.of(
+            CheckRequest.json("POST", RESET, "{\"scope\":\"TEST_RUN\"}"),
+            CheckRequest.json("PUT", CONFIG, "{\"clock\":{}}"))) {
+      try {
+        transport.send(undoing);
+      } catch (RuntimeException notUndone) {
+        if (first == null) {
+          first = notUndone;
+        } else {
+          first.addSuppressed(notUndone);
+        }
+      }
+    }
+    if (first != null) {
+      throw first;
+    }
+    return observed;
   }
 
   private Paid aPaidCharge(CheckTransport transport, Merchant merchant, Map<String, String> read) {

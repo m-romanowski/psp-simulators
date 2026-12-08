@@ -4,6 +4,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.PostgresBackedTest;
+import dev.marcinromanowski.pspsim.kernel.clock.FixedTimes;
 import dev.marcinromanowski.pspsim.kernel.credentials.ProviderAccounts;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckJson;
 import dev.marcinromanowski.pspsim.kernel.smoke.SmokeNamespace;
@@ -59,6 +60,8 @@ class SmokeUiIntegrationTest extends PostgresBackedTest {
   @Autowired private ProviderAccounts accounts;
 
   @Autowired private ProviderConfigurations configurations;
+
+  @Autowired private FixedTimes clock;
 
   private HttpClient wire;
 
@@ -184,6 +187,13 @@ class SmokeUiIntegrationTest extends PostgresBackedTest {
           .as("route aliases %s keeps in the check run", provider.id().value())
           .isEmpty();
     }
+  }
+
+  @Test
+  void a_press_leaves_the_check_run_on_the_host_clock_once_it_finishes() {
+    post(SCREEN + "/run", Map.of());
+
+    assertThat(clock.of(SmokeNamespace.RUN)).isEmpty();
   }
 
   @Test

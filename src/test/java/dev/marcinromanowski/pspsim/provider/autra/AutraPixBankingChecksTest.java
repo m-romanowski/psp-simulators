@@ -1,11 +1,13 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.marcinromanowski.pspsim.kernel.smoke.CannedTransport;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckJson;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckRequest;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckResponse;
+import dev.marcinromanowski.pspsim.kernel.smoke.CheckTransport;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.smoke.CountingIds;
 import dev.marcinromanowski.pspsim.kernel.smoke.FailureKind;
@@ -14,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.smoke.SmokeRunner;
 import dev.marcinromanowski.pspsim.kernel.smoke.SmokeVerdict;
 import dev.marcinromanowski.pspsim.kernel.smoke.VendorSamples;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -374,6 +377,68 @@ class AutraPixBankingChecksTest {
     assertThat(theLastTwoSent(transport))
         .containsExactly(
             "POST " + RESET + " {\"scope\":\"TEST_RUN\"}", "PUT " + CONFIG + " {\"clock\":{}}");
+  }
+
+  @Test
+  void a_reset_that_fails_once_the_check_is_done_still_returns_its_clock_to_the_host() {
+    CannedTransport canned = aPaidCharge();
+    List<String> resets = new ArrayList<>();
+    CheckTransport failingTheLastReset =
+        request -> {
+          if (request.path().equals(RESET) && resets.add(request.path()) && resets.size() == 2) {
+            throw new IllegalStateException("the reset failed");
+          }
+          return canned.send(request);
+        };
+
+    assertThatThrownBy(() -> checks.get(1).observe(failingTheLastReset))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("the reset failed")
+        .hasNoSuppressedExceptions();
+    CheckRequest last = canned.sent().get(canned.sent().size() - 1);
+    assertThat(last.method() + " " + last.path() + " " + last.body())
+        .isEqualTo("PUT " + CONFIG + " {\"clock\":{}}");
+  }
+
+  @Test
+  void a_failed_observation_is_the_failure_reported_with_each_failed_undoing_kept_beside_it() {
+    CannedTransport canned = aPaidCharge().answering("GET", KEYS, 200, "<html>");
+    List<String> resets = new ArrayList<>();
+    CheckTransport failingEveryUndoing =
+        request -> {
+          if (request.path().equals(RESET) && resets.add(request.path()) && resets.size() == 2) {
+            throw new IllegalStateException("the reset failed");
+          }
+          if (request.path().equals(CONFIG) && "{\"clock\":{}}".equals(request.body())) {
+            throw new IllegalStateException("the clock stayed pinned");
+          }
+          return canned.send(request);
+        };
+
+    assertThatThrownBy(() -> checks.get(1).observe(failingEveryUndoing))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("the answer is not the JSON it publishes")
+        .satisfies(
+            reported ->
+                assertThat(reported.getSuppressed())
+                    .extracting(Throwable::getMessage)
+                    .containsExactly("the reset failed", "the clock stayed pinned"));
+  }
+
+  @Test
+  void a_clock_that_fails_to_return_is_reported_even_when_the_check_observed_everything() {
+    CannedTransport canned = aPaidCharge();
+    CheckTransport failingTheClock =
+        request -> {
+          if (request.path().equals(CONFIG) && "{\"clock\":{}}".equals(request.body())) {
+            throw new IllegalStateException("the clock stayed pinned");
+          }
+          return canned.send(request);
+        };
+
+    assertThatThrownBy(() -> checks.get(1).observe(failingTheClock))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("the clock stayed pinned");
   }
 
   @Test
