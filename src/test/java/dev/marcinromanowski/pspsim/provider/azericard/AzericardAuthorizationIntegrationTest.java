@@ -183,6 +183,28 @@ class AzericardAuthorizationIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void an_email_holding_a_nul_is_answered_with_the_page_naming_that_field_on_either_type() {
+    String nul = String.valueOf((char) 0);
+    int order = 50;
+    for (String trtype : List.of("0", "1")) {
+      for (String held : List.of(nul, "payer" + nul + "@example.com", "payer@example.com" + nul)) {
+        order++;
+        Map<String, String> form = authorization("202609101200" + order);
+        form.put(AzericardFields.TRTYPE, trtype);
+        form.put(AzericardFields.EMAIL, held);
+
+        HttpResponse<byte[]> response = post(signed(form));
+
+        assertThat(response.statusCode()).as(trtype).isEqualTo(200);
+        assertThat(new String(response.body(), UTF_8))
+            .as(trtype)
+            .contains("Error message: Error in e-mail field")
+            .doesNotContain("<action>");
+      }
+    }
+  }
+
+  @Test
   void the_lost_response_preset_answers_the_first_authorization_without_running_it() {
     selectPreset("psp-5xx-then-success");
 

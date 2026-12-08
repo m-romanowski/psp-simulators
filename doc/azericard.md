@@ -82,7 +82,7 @@ MAC order the simulator uses is a simulator decision.
 Four orders are published. Each worked example below was reproduced byte for byte with Azericard's own calculator
 (published example plus live probe of the vendor tool).
 
-| Operation                          | Fields, in order                                                  | Not in the MAC though required               |
+| Operation                          | Fields, in order                                                  | Sent but not in the MAC                      |
 |------------------------------------|-------------------------------------------------------------------|----------------------------------------------|
 | `TRTYPE=0`, `TRTYPE=1` ("2.2.1")   | `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`, `MERCH_URL` | `ORDER`, `DESC`, `MERCH_NAME`, `EMAIL`, `COUNTRY`, `MERCH_GMT`, `BACKREF` |
 | `TRTYPE=21/22/24` ("2.2.2"–"2.2.4")| published: `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `ORDER`, `RRN`, `INT_REF`; live probe, 2026-10-12, against the gateway a real merchant reaches: `AMOUNT`, `CURRENCY`, `ORDER`, `RRN`, `INT_REF`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`. `azericard.settlement-mac` names which of the two a terminal is verified against, `LIVE_WIRE` by default | published: `TIMESTAMP`, `NONCE`; live probe: none |
@@ -146,6 +146,8 @@ Both content types are fixed; no setting serves another format. Format facts:
   in XML and `signature` in status JSON.
 - The missing-field page reads: "Sorry, due to technical fault your request cannot be processed / Error message: Error in
   merchant terminal field / Please try once again or visit us later" (live probe, `TRTYPE=90` without `TERMINAL`).
+- A required field holding a NUL gets the missing-field page naming that field, and `EMAIL` holding a NUL gets it
+  only on a payment-creating `TRTYPE` (simulator decision: the gateway publishes no answer for an unusable value).
 - The missing-field page carries the same four defence headers as the payer page, in the same order (simulator
   decision: the payer's webview posts the signed form to these two routes, so this page is read by a browser like any
   other page these routes answer with).
@@ -164,7 +166,7 @@ Sizes are the vendor's field tables (published rule). Where two tables disagree,
 | `MERCH_URL`  | 1-250         | "Merchant primary web site URL"                                                                                                                                                            |
 | `BACKREF`    | 1-250         | "Merchant URL for posting authorization result"                                                                                                                                            |
 | `TERMINAL`   | 8             | "Merchant Terminal ID assigned by bank"                                                                                                                                                    |
-| `EMAIL`      | 80            | "If this field is present Gateway may send transaction results notification to specified e-mail address"                                                                                   |
+| `EMAIL`      | 80            | "If this field is present Gateway may send transaction results notification to specified e-mail address". One holding a NUL is answered "Error in e-mail field" (decision: the published text gives no phrase for it). |
 | `TRTYPE`     |               | the operation                                                                                                                                                                              |
 | `COUNTRY`    | 02            | only "if merchant system is located in a country other than the gateway server`s country"                                                                                                 |
 | `MERCH_GMT`  | 1-5           | "Merchant UTC/GMT time zone offset (e.g. –3)"; required only if the merchant is in another time zone than the gateway; also spelled `MERCHANT_GMT` |

@@ -43,6 +43,10 @@ record AzericardMessage(AzericardRoute route, AzericardForm form) {
         return required;
       }
     }
+    String email = form.first(AzericardFields.EMAIL);
+    if (exposed.get().createsThePayment() && email != null && !ANulCharacter.isAbsentFrom(email)) {
+      return AzericardFields.THE_EMAIL;
+    }
     AzericardRequiredField unusableToken = theTokenFieldsItCannotUse();
     if (unusableToken != null) {
       return unusableToken;

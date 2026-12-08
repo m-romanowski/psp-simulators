@@ -100,6 +100,8 @@ final class AzericardFields {
 
   static final List<String> CVC2_REASON_CODES = List.of(CVC2_PRESENT, "0", "2");
 
+  static final AzericardRequiredField THE_EMAIL = new AzericardRequiredField(EMAIL, "e-mail");
+
   static final AzericardRequiredField REQUIRED_BACKREF =
       new AzericardRequiredField(BACKREF, "merchant URL for posting authorization result");
 
