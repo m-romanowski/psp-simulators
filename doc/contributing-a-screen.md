@@ -151,8 +151,8 @@ provider at startup.
 | `theWholeRunWasRead` | `boolean` | false when the run holds more than 100 objects **or** when the provider refused the read; true for an empty run and for exactly 100. A screen that says "this run holds none" after a short read is stating something it did not read. |
 | `accounts` | `List<String>` | the accounts configured for this provider and run |
 | `accountBalances` | `List<AccountBalance>` | the balance the provider keeps for each configured account, none for an account it keeps none for |
-| `accountSetups` | `List<AccountSetup>` | the one-time setup the provider reads for each configured account, none for an account it declares none for. `GET /__simulator/{provider}/accounts/{accountId}/setup` answers the same |
-| `valuesThisRunProduced` | `List<AValueThisRunProduced>` | for each way of starting a payment, each configured account and each field drawn from the values this run produced, every value the provider offers, with `startedAs`, `accountId`, `fieldKey`, `value` and `label` |
+| `accountSetups` | `List<AccountSetup>` | the one-time setup the provider reads for each configured account, none for an account it declares none for. `GET /__simulator/{provider}/accounts/{accountId}/setup` answers the same. Read only when the page evaluates it, and once |
+| `valuesThisRunProduced` | `List<AValueThisRunProduced>` | for each way of starting a payment, each configured account and each field drawn from the values this run produced, every value the provider offers, with `startedAs`, `accountId`, `fieldKey`, `value` and `label`. Read only when the page evaluates it, and once |
 | `now` | `Instant` | the run's own clock |
 | `inWords` | `AMomentInWords` | renders a moment relative to `now` |
 | `typed` | `WhatWasTyped` | never null; carries what a tester typed into a form that was refused |

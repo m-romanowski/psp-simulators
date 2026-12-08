@@ -109,6 +109,10 @@ final class ProviderModuleDouble implements SimulatorProvider {
 
   private final Map<String, AccountSetup> setups = new LinkedHashMap<>();
 
+  private final List<String> setupsAsked = new ArrayList<>();
+
+  private final List<String> producedAsked = new ArrayList<>();
+
   private @Nullable ProviderOriginationFields declaredWays;
 
   private @Nullable ProviderReads published;
@@ -341,7 +345,16 @@ final class ProviderModuleDouble implements SimulatorProvider {
 
   @Override
   public Optional<AccountSetup> accountSetup(TestRunId testRunId, String accountId) {
+    setupsAsked.add(accountId);
     return Optional.ofNullable(setups.get(accountId));
+  }
+
+  List<String> theSetupsItWasAskedFor() {
+    return List.copyOf(setupsAsked);
+  }
+
+  List<String> theValuesProducedItWasAskedFor() {
+    return List.copyOf(producedAsked);
   }
 
   ProviderModuleDouble declaringTheWays(ProviderOriginationFields ways) {
@@ -394,6 +407,7 @@ final class ProviderModuleDouble implements SimulatorProvider {
   @Override
   public List<AValueAFieldOffers> theValuesThisTestRunHasAlreadyProducedFor(
       TestRunId testRunId, String accountId, String fieldKey) {
+    producedAsked.add(accountId + " " + fieldKey);
     return produced.getOrDefault(fieldKey, List.of());
   }
 

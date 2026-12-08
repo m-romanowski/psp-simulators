@@ -31,9 +31,11 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
+import org.thymeleaf.context.LazyContextVariable;
 
 class ContributedPageTest {
 
@@ -135,7 +137,7 @@ class ContributedPageTest {
     aPageServing(aPixScreen(), new ProviderModuleDouble("autra").settingUp(setup))
         .render("autra", "pix-checkout", A_RUN, model);
 
-    assertThat(model.getAttribute("accountSetups")).isEqualTo(List.of(setup));
+    assertThat(theDrawnValueOf(model, "accountSetups")).isEqualTo(List.of(setup));
   }
 
   @Test
@@ -144,7 +146,7 @@ class ContributedPageTest {
 
     aPageServing(aPixScreen()).render("autra", "pix-checkout", A_RUN, model);
 
-    assertThat(model.getAttribute("accountSetups")).isEqualTo(List.of());
+    assertThat(theDrawnValueOf(model, "accountSetups")).isEqualTo(List.of());
   }
 
   @Test
@@ -174,7 +176,7 @@ class ContributedPageTest {
 
     aPageServing(aPixScreen(), module).render("autra", "pix-checkout", A_RUN, model);
 
-    assertThat(model.getAttribute(ContributedPage.THE_VALUES_THIS_RUN_PRODUCED))
+    assertThat(theDrawnValueOf(model, ContributedPage.THE_VALUES_THIS_RUN_PRODUCED))
         .isEqualTo(
             List.of(
                 new ContributedPage.AValueThisRunProduced(
@@ -498,5 +500,9 @@ class ContributedPageTest {
     public List<WebhookTarget> webhookTargetsOf(ProviderId provider, TestRunId testRunId) {
       return List.of();
     }
+  }
+
+  private static @Nullable Object theDrawnValueOf(Model model, String attribute) {
+    return ((LazyContextVariable<?>) model.getAttribute(attribute)).getValue();
   }
 }

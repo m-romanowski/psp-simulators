@@ -113,12 +113,58 @@ class ThePixBankingSetupPanelTest {
         .doesNotContain("other-1");
   }
 
+  @Test
+  void a_screen_that_draws_no_setup_and_no_value_this_run_produced_reads_neither() {
+    ProviderModuleDouble module = aModuleWithAChargeAskingForAKey().settingUp(A_SETUP_HALF_DONE);
+
+    String drawn = theScreenOf(module, "pix-checkout", List.of("merchant-1", "merchant-2"));
+
+    assertThat(drawn).doesNotContain("Pix Banking setup");
+    assertThat(module.theSetupsItWasAskedFor()).isEmpty();
+    assertThat(module.theValuesProducedItWasAskedFor()).isEmpty();
+  }
+
+  @Test
+  void the_screen_that_draws_them_reads_each_account_once_however_often_it_draws_them() {
+    ProviderModuleDouble module = aModuleWithAChargeAskingForAKey().settingUp(A_SETUP_HALF_DONE);
+
+    theScreenOf(module, "pix-banking", List.of("merchant-1", "merchant-2"));
+
+    assertThat(module.theSetupsItWasAskedFor()).containsExactly("merchant-1", "merchant-2");
+    assertThat(module.theValuesProducedItWasAskedFor())
+        .containsExactly("merchant-1 pixKey", "merchant-2 pixKey");
+  }
+
+  private static ProviderModuleDouble aModuleWithAChargeAskingForAKey() {
+    return new ProviderModuleDouble("autra")
+        .declaringTheWays(
+            new ProviderOriginationFields(
+                ProviderId.of("autra"),
+                List.of(
+                    new DeclaredOrigination(
+                        A_CHARGE,
+                        "Start a Pix Banking charge",
+                        "a charge this double reports and never stores",
+                        new ThePayerStep.NoPageThisSimulatorServes(
+                            "this double serves no page a payer finishes."),
+                        List.of(
+                            AFieldATesterFillsIn.theValuesThisTestRunHasAlreadyProduced(
+                                "pixKey", "active EVP key", true, "a key this run holds.")))),
+                new LinkedHashMap<>()))
+        .havingProduced("pixKey", new AValueAFieldOffers("key-1", "ACTIVE EVP key of bank-1"));
+  }
+
   private static String theBankingScreenOf(ProviderModuleDouble module) {
     return theBankingScreenOf(module, List.of("merchant-1"));
   }
 
   private static String theBankingScreenOf(
       ProviderModuleDouble module, List<String> configuredAccounts) {
+    return theScreenOf(module, "pix-banking", configuredAccounts);
+  }
+
+  private static String theScreenOf(
+      ProviderModuleDouble module, String screen, List<String> configuredAccounts) {
     Model model = new ConcurrentModel();
     ContributedScreens screens = theScreensContributed();
     String view =
@@ -128,7 +174,7 @@ class ThePixBankingSetupPanelTest {
                 new ConfiguredAccounts(configuredAccounts),
                 testRunId -> Instant.parse("2026-12-08T10:00:00Z"),
                 "default")
-            .render("autra", "pix-banking", "a-run", model);
+            .render("autra", screen, "a-run", model);
     return ScreensThisTestDraws.drawn(view, model, screens, "autra");
   }
 

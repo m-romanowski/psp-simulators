@@ -17,10 +17,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
+import org.thymeleaf.context.LazyContextVariable;
 
 @Component
 public final class ContributedPage {
@@ -110,16 +112,33 @@ public final class ContributedPage {
             .toList());
     model.addAttribute(
         "accountSetups",
-        configuredAccounts.stream()
-            .map(account -> module.accountSetup(run, account))
-            .flatMap(Optional::stream)
-            .toList());
+        new ReadWhenDrawn<>(
+            () ->
+                configuredAccounts.stream()
+                    .map(account -> module.accountSetup(run, account))
+                    .flatMap(Optional::stream)
+                    .toList()));
     model.addAttribute(
-        THE_VALUES_THIS_RUN_PRODUCED, theValuesThisRunProduced(module, run, configuredAccounts));
+        THE_VALUES_THIS_RUN_PRODUCED,
+        new ReadWhenDrawn<>(() -> theValuesThisRunProduced(module, run, configuredAccounts)));
     model.addAttribute("now", now);
     model.addAttribute(A_MOMENT_IN_WORDS, new AMomentInWords(now));
     model.addAttribute("objects", read.rows());
     model.addAttribute(THE_WHOLE_RUN_WAS_READ, read.theWholeRun());
+  }
+
+  static final class ReadWhenDrawn<T> extends LazyContextVariable<T> {
+
+    private final Supplier<T> read;
+
+    ReadWhenDrawn(Supplier<T> read) {
+      this.read = read;
+    }
+
+    @Override
+    protected T loadValue() {
+      return read.get();
+    }
   }
 
   static List<AValueThisRunProduced> theValuesThisRunProduced(
