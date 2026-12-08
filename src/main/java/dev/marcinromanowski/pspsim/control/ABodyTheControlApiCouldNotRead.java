@@ -10,7 +10,6 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
-import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -79,24 +78,20 @@ final class ABodyTheControlApiCouldNotRead {
       return false;
     }
     for (MethodParameter taken : route.getMethodParameters()) {
-      if (TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN.equals(
-          theQueryParameterARouteBindsFrom(taken))) {
+      if (theRunIsReadFromTheQueryAt(taken)) {
         return true;
       }
     }
     return false;
   }
 
-  private static @Nullable String theQueryParameterARouteBindsFrom(MethodParameter taken) {
+  private static boolean theRunIsReadFromTheQueryAt(MethodParameter taken) {
     RequestParam declared = taken.getParameterAnnotation(RequestParam.class);
     if (declared == null) {
-      return null;
+      return false;
     }
-    if (!declared.name().isEmpty()) {
-      return declared.name();
-    }
-    taken.initParameterNameDiscovery(new DefaultParameterNameDiscoverer());
-    return taken.getParameterName();
+    String bindsFrom = declared.name().isEmpty() ? taken.getParameterName() : declared.name();
+    return TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN.equals(bindsFrom);
   }
 
   private static List<String> theFieldsNamedBy(@Nullable Throwable whatTheReaderRaised) {
