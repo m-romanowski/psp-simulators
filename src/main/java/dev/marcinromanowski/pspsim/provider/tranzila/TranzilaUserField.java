@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.credentials.Redaction;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -10,6 +11,11 @@ record TranzilaUserField(String name, String value) {
 
   static List<TranzilaUserField> theOnesASlotKeeps(List<TranzilaUserField> sent) {
     return sent.stream().filter(TranzilaUserField::namesNoIdentity).toList();
+  }
+
+  static boolean aKeptOneHoldsANul(List<TranzilaUserField> kept) {
+    return kept.stream()
+        .anyMatch(field -> !ANulCharacter.isAbsentFrom(field.name() + field.value()));
   }
 
   boolean namesNoIdentity() {

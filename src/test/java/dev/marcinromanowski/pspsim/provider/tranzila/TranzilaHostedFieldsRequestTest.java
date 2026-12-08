@@ -259,6 +259,8 @@ class TranzilaHostedFieldsRequestTest {
     assertThat(refusalsWith("no" + (char) 0 + "te", "v"))
         .containsExactly("912791 user_form_data Illegal Operation 912791");
     assertThat(refusalsWith("note", "ab")).isEmpty();
+    assertThat(refusalsWith("pdesc", "a" + (char) 0 + "b")).isEmpty();
+    assertThat(refusalsWith("identity_number", "a" + (char) 0 + "b")).isEmpty();
   }
 
   @Test

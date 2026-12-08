@@ -237,6 +237,38 @@ class TranzilaHostedFieldsIntegrationTest extends PostgresBackedTest {
     }
   }
 
+  @Test
+  void a_nul_in_a_form_field_no_slot_keeps_is_charged_and_reaches_the_notify()
+      throws InterruptedException {
+    String nul = String.valueOf((char) 0);
+    try (LocalMerchantServer merchant = new LocalMerchantServer()) {
+      configure(List.of(anAccount()), List.of(Map.of("accountId", ACCOUNT, "url", merchant.url())));
+      for (String name :
+          List.of("pdesc", "json_purchase_data", "force_challenge", "identity_number")) {
+        HttpResponse<String> charged =
+            post(
+                PROCESS,
+                aCharge(
+                    aHandshakeLocking("42"),
+                    "42",
+                    "V",
+                    "notify_url",
+                    merchant.url(),
+                    name,
+                    "a" + nul + "b"));
+
+        assertThat(charged.statusCode()).as(name).isEqualTo(200);
+        assertThat(charged.body())
+            .as(name)
+            .contains("\"" + name + "\":\"a\\u0000b\"")
+            .contains("\"processor_response_code\":\"777\"");
+        LocalMerchantServer.ReceivedCallback notified =
+            theNotifyNaming(merchant, textIn(charged.body(), "transaction_id"));
+        assertThat(notified.fields()).as(name).containsEntry(name, "a" + nul + "b");
+      }
+    }
+  }
+
   private LocalMerchantServer.ReceivedCallback theNotifyNaming(
       LocalMerchantServer merchant, String transactionId) throws InterruptedException {
     for (int attempt = 0; attempt < 100; attempt++) {

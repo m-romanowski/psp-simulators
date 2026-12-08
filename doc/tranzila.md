@@ -121,9 +121,10 @@ Transactions"; DirectNG "DCdisable"):
 | DCdisable is not a universal idempotency key for JSON calls                               | vendor correspondence | applied on create (to every `txn_type`), on the payment page, on the Hosted Fields and on 3-D Secure completion; no other route |
 
 A value holding a NUL character is answered as the route answers one it does not know (an unknown terminal, handshake or
-`track_id`), with `22103` for `DCdisable`, `20004` naming the field for an `items` or `user_defined_fields` value, the page's
-refusal for a page parameter, and `912791` under `user_form_data` on Hosted Fields (simulator decision: Tranzila publishes no
-answer for an unusable value).
+`track_id`). Any `DCdisable` entry holding one is answered `22103` (on the page, "Invalid DCdisable"); `items[].name`, `items[].type` and a
+`user_defined_fields` name or value `20004` naming the field; and a payment-page parameter or Hosted Fields form field kept
+with the transaction "Invalid parameter" on the page or `912791` under `user_form_data`. Parameters the page reads,
+displays or keeps as a setting are taken as sent (simulator decision: Tranzila publishes no answer for an unusable value).
 
 The idempotency inspector records the `DCdisable` value exactly as the client sent it, under a key name carrying its
 scope (`DCdisable debit`, `DCdisable verify 5`, `DCdisable reversal`, …), so a 254-character value is kept whole. Each

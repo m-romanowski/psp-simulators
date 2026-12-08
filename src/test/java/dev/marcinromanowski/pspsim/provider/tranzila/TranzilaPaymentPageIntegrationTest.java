@@ -394,11 +394,34 @@ class TranzilaPaymentPageIntegrationTest extends PostgresBackedTest {
       assertThat(unescaped(answered.body()))
           .as(echoed.get(0))
           .contains(
-              "a field the page echoes back must not contain a NUL character in its name or its"
-                  + " value; no page was opened and nothing was charged")
+              "Invalid parameter: a parameter kept with the transaction must not contain a NUL"
+                  + " character")
           .doesNotContain("payer/directng_");
     }
     assertThat(objects()).hasSize(heldBefore);
+  }
+
+  @Test
+  void a_nul_in_a_parameter_no_slot_keeps_opens_the_page_and_reaches_the_notify()
+      throws InterruptedException {
+    String nul = String.valueOf((char) 0);
+    String page = "/tranzila/directng/myterminal/iframenew.php";
+    int deliveredBefore = deliveries().size();
+    for (String name : List.of("pdesc", "lang", "trBgColor", "card_number")) {
+      HttpResponse<String> opened = get(page, pageParameters("12", "A", name, "a" + nul + "b"));
+      assertThat(opened.statusCode()).as(name).isEqualTo(200);
+
+      HttpResponse<String> paid =
+          post(
+              theOnly(THE_PAYER_FORM, opened.body()),
+              Map.of("card", THE_PUBLISHED_CARD, "outcome", "PAID"));
+
+      assertThat(paid.statusCode()).as(name).isEqualTo(200);
+      LocalMerchantServer.ReceivedCallback notified =
+          theNotifyNaming(theHiddenFieldsOf(paid.body()).get("transaction_id"));
+      assertThat(notified.fields()).as(name).containsEntry(name, "a" + nul + "b");
+    }
+    assertThat(deliveries()).hasSize(deliveredBefore + 4);
   }
 
   private Map<String, String> pageParameters(String sum, String tranmode, String... extra) {

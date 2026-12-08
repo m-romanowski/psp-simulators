@@ -57,9 +57,8 @@ record TranzilaPageRequest(
       " is not an absolute http or https address a browser could be sent to or a notify posted"
           + " to";
 
-  static final String AN_ECHOED_FIELD_HOLDS_A_NUL =
-      "a field the page echoes back must not contain a NUL character in its name or its value;"
-          + " no page was opened and nothing was charged";
+  static final String A_KEPT_FIELD_HOLDS_A_NUL =
+      "Invalid parameter: a parameter kept with the transaction must not contain a NUL character";
 
   static final String THE_DC_DISABLE_HOLDS_A_NUL =
       "Invalid DCdisable: DCdisable must not contain a NUL character";
@@ -120,9 +119,10 @@ record TranzilaPageRequest(
     if (dcDisable != null && !ANulCharacter.isAbsentFrom(dcDisable)) {
       return new Read.Refused(THE_DC_DISABLE_HOLDS_A_NUL);
     }
-    if (theEchoedFieldsOf(sent).entrySet().stream()
-        .anyMatch(field -> !ANulCharacter.isAbsentFrom(field.getKey() + field.getValue()))) {
-      return new Read.Refused(AN_ECHOED_FIELD_HOLDS_A_NUL);
+    if (TranzilaUserField.aKeptOneHoldsANul(
+        TranzilaPageCharge.theUserDefinedFieldsOf(
+            null, theEchoedFieldsOf(sent), TranzilaPageCharge.THE_PARAMETERS_NO_SLOT_KEEPS))) {
+      return new Read.Refused(A_KEPT_FIELD_HOLDS_A_NUL);
     }
     return new Read.Admitted(
         new TranzilaPageRequest(

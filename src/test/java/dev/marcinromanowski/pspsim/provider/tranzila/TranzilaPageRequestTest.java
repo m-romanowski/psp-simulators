@@ -158,10 +158,16 @@ class TranzilaPageRequestTest {
     for (Map<String, List<String>> echoed : List.of(echoedValue, echoedName)) {
       assertThat(refused(echoed))
           .isEqualTo(
-              "a field the page echoes back must not contain a NUL character in its name or its"
-                  + " value; no page was opened and nothing was charged");
+              "Invalid parameter: a parameter kept with the transaction must not contain a NUL"
+                  + " character");
     }
     assertThat(admitted(clean).echoed()).containsEntry("contact", "Dana");
+    Map<String, List<String>> displayed = minimal();
+    displayed.put("pdesc", List.of("a" + nul));
+    Map<String, List<String>> anIdentity = minimal();
+    anIdentity.put("card_number", List.of("a" + nul));
+    assertThat(admitted(displayed).echoed()).containsEntry("pdesc", "a" + nul);
+    assertThat(admitted(anIdentity).echoed()).containsEntry("card_number", "a" + nul);
   }
 
   @Test
