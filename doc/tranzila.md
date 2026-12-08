@@ -120,12 +120,18 @@ Transactions"; DirectNG "DCdisable"):
 | duplicate messages "This payment has already been made, please contact the business" / "This payment has already been paid. Please contact customer service." | published rule | API: `200`, `error_code` `0`, the first message, and the original's `transaction_result`; no second transaction |
 | DCdisable is not a universal idempotency key for JSON calls                               | vendor correspondence | applied on create (to every `txn_type`), on the payment page, on the Hosted Fields and on 3-D Secure completion; no other route |
 
-A value holding a NUL character is answered as the route answers one it does not know (an unknown terminal, handshake or
-`track_id`). Any `DCdisable` entry holding one is answered `22103`, on the page "Invalid DCdisable". One in `items[].name`,
-`items[].type` or a `user_defined_fields` name or value is answered `20004` naming the field. One in a payment-page
-parameter or Hosted Fields form field kept with the transaction is answered "Invalid parameter" on the page, or `912791`
-under `user_form_data`. Parameters the page reads,
-displays or keeps as a setting are taken as sent (simulator decision: Tranzila publishes no answer for an unusable value).
+A terminal, handshake or `track_id` holding a NUL character is answered as one the route does not know. A parameter the
+page or Hosted Fields validate (`sum`, `currency`, `tranmode`, `cred_type`, an address, `notify_url`) answers its own
+refusal. The simulator chose these answers, as Tranzila publishes none for an unusable value:
+
+- On create, any `DCdisable` entry holding a NUL is answered `22103`, and `items[].name`, `items[].type` or a
+  `user_defined_fields` name or value `20004` naming the field.
+- The page and Hosted Fields read the first `DCdisable`. One holding a NUL is answered "Invalid DCdisable" on the page and
+  `22103` on Hosted Fields.
+- A page parameter kept with the transaction is answered "Illegal Operation 912791" naming it, on a `tranmode` that
+  records one. A Hosted Fields form field kept with the transaction is answered `912791` under `user_form_data`.
+- Display and setting parameters, identity parameters, the Hosted Fields keys not kept (`pdesc`, `json_purchase_data`,
+  `force_*`) and a kept parameter of a `tranmode=K` page are accepted as sent.
 
 The idempotency inspector records the `DCdisable` value exactly as the client sent it, under a key name carrying its
 scope (`DCdisable debit`, `DCdisable verify 5`, `DCdisable reversal`, …), so a 254-character value is kept whole. Each

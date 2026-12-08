@@ -266,6 +266,12 @@ class TranzilaHostedFieldsIntegrationTest extends PostgresBackedTest {
             theNotifyNaming(merchant, textIn(charged.body(), "transaction_id"));
         assertThat(notified.fields()).as(name).containsEntry(name, "a" + nul + "b");
       }
+      HttpResponse<String> unaddressed =
+          post(
+              PROCESS,
+              aCharge(aHandshakeLocking("42"), "42", "V", "notify_url", merchant.url() + nul));
+      assertThat(unaddressed.body())
+          .startsWith("{\"errors\":[{\"code\":400,\"param\":\"notify_url\",\"message\":\"");
     }
   }
 
