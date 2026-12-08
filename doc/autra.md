@@ -438,7 +438,8 @@ auth other than NONE, listing and deletion are not implemented.
 
 `GET /__simulator/autra/accounts/{accountId}/setup?testRunId=...` reads steps 1 and 2 of the Pix Banking guide for one account and changes
 nothing. The Pix Banking screen shows the same in its Pix Banking setup panel, one block per configured account. An app does both steps through
-the provider API, and so do the payer journeys.
+the provider API, and so do the payer journeys. A tester can also do each step from the panel, or through
+`POST /__simulator/autra/accounts/{accountId}/setup/{step}?testRunId=...`, which answers the setup as read after the step.
 
 - Step 1 lists each key with `value`, `type`, `status` and `createdAt`, oldest first. It is `DONE` when the account has a key. Every key the
   simulator creates is `ACTIVE`.
@@ -449,6 +450,23 @@ the provider API, and so do the payer journeys.
   that sent a secret and one that generated a secret both count as a subscription PUT. The value is never read back.
 - The route answers for every account the run configures, and an account without a Banking identity answers `200` saying Pix Banking is not
   configured, with no step. An account the run does not configure is `404`. The balance route answers `404` for an account without a Banking identity.
+
+Performing a step:
+
+- `pix-key` is step 1. It creates an EVP key through the path of `POST /v1/banking/accounts/{accountId}/pix-keys`, under the same account
+  lock and with its refusals. It needs no field, and a `type` field is sent as that route's `type`. The panel's Create an EVP key button sends
+  none.
+- `pix-webhook` is step 2. It subscribes `pix-payments` through the path of `PUT /v1/banking/webhooks/pix-payments`, with that route's
+  validation. It takes `url`, `eventTypes` and `enabled`. `eventTypes` is separated by commas, and left empty it is `*`. `enabled` is `true` or
+  `false`, and left out it is `true`, as on the PUT. Any other field is refused as the PUT refuses it. The panel's Subscribe form carries `url`
+  and `eventTypes`, filled in from the current subscription.
+- `pix-webhook` never takes, generates or answers a secret. It keeps the active signing secret, the one a subscription PUT set, otherwise the
+  configured `webhookSecret`, as a PUT that leaves `secret` out does. Where neither exists it refuses and writes nothing, because a PUT would
+  generate a secret that this route and the panel never show. Set `webhookSecret` on the Configuration screen, or subscribe through the
+  provider API, which answers the generated secret once. A `secret` field is refused.
+- An Autra refusal is `422` and reads `Autra Banking answered HTTP <status>: <body>`. An account without a Banking identity is refused `422`
+  with the not-configured summary. A step other than `pix-key` and `pix-webhook` is `404`, and the answer names both. The trail records the
+  step and the names of the fields sent, never their values.
 
 The Pix Banking screen's charge form suggests the `ACTIVE` keys of every account the run configures for `pixKey`, each labelled with its
 account. The Start a payment screen, and `GET /__simulator/autra/originations` with both `accountId` and a charge's `startedAs`, suggest the
