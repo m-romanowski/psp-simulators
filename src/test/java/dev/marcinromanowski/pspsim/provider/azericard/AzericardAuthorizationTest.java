@@ -287,6 +287,42 @@ class AzericardAuthorizationTest {
     assertThat(payments.all()).isEmpty();
   }
 
+  @ParameterizedTest(name = "answers an EMAIL holding a NUL on TRTYPE {0} with the e-mail page")
+  @ValueSource(strings = {"0", "1"})
+  void answers_an_email_holding_a_nul_on_a_payment_creating_type_with_the_page_naming_it(
+      String trtype) {
+    accounts.with(azericardAccount(E2E_RUN, MERCHANT, TERMINAL_ID));
+    Map<String, String> form =
+        signed(
+            authorization(
+                Map.of(
+                    AzericardFields.TRTYPE,
+                    trtype,
+                    AzericardFields.EMAIL,
+                    "payer" + (char) 0 + "@example.com")));
+
+    AzericardApiResponse response = gateway().cgiLink(call(form));
+
+    assertThat(response.httpStatus()).isEqualTo(200);
+    assertThat(response.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(bodyOf(response))
+        .contains("Error message: Error in e-mail field")
+        .doesNotContain("<action>");
+    assertThat(payments.all()).isEmpty();
+  }
+
+  @Test
+  void approves_a_payment_whose_email_holds_no_nul() {
+    accounts.with(azericardAccount(E2E_RUN, MERCHANT, TERMINAL_ID));
+    Map<String, String> form =
+        signed(authorization(Map.of(AzericardFields.EMAIL, "payer@example.com")));
+
+    AzericardApiResponse response = gateway().cgiLink(call(form));
+
+    assertThat(response.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(bodyOf(response)).contains("<action>0</action>").contains("<rc>00</rc>");
+  }
+
   @Test
   void treats_a_field_sent_as_nothing_but_spaces_as_a_field_that_was_never_sent() {
     accounts.with(azericardAccount(E2E_RUN, MERCHANT, TERMINAL_ID));
