@@ -232,7 +232,7 @@ The keys each provider reads (values listed default first):
 | `stripe`    | `webhookSecret`                         | optional, `whsec_...`, at most 255. Absent means no `Stripe-Signature`                                  |
 | `stripe`    | `webhookSignature`                      | `VALID` or `CORRUPTED`. Needs `webhookSecret`                                                           |
 | `stripe`    | `webhookTimestampAge`                   | ISO-8601 duration, `PT0S`, at most 365 days. Needs `webhookSecret`                                     |
-| `worldline` | `merchantId`                            | required, the PSPID in the path, one path segment (no `/`, `?` or `#`), at most 128 code points, unique in the run |
+| `worldline` | `merchantId`                            | required, the PSPID, one path segment (no `/`, `?` or `#`), at most 128 code points, unique in the run  |
 | `worldline` | `apiKey`                                | required, unique in the run                                                                             |
 | `worldline` | `apiSecret`                             | required, the HMAC-SHA256 key                                                                           |
 | `worldline` | `worldline.signed-path-version`         | `V2_AS_THE_SCHEMA_AND_THE_PROPERTY_TABLE_PUBLISH_IT` or `V1_AS_THE_WORKED_EXAMPLES_SIGN_IT`             |

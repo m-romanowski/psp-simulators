@@ -230,7 +230,7 @@ leaves query brackets unescaped (**example**, [expand], [java-form]). Stripe pub
 | PaymentMethod id | `pm_sim_` + 20 hexadecimal characters | decision; copying [probe R-attached][r-attached] |
 | Ephemeral key id | `ephkey_sim_` + 16 hexadecimal characters; never the secret's `ek_sim_` stem | example [ephemeral-object]; decision (marking, width/alphabet) |
 | Ephemeral secret | Opaque `ek_sim_` + 32 hexadecimal characters, drawn independently of its id; not `{id}_secret_{random}` | example [ephemeral-object], [android-sdk]; decision (shape) |
-| Accepted `customer` / `payment_method` ids | At most 128 code points, including fixtures; narrower than the generic 5000-character string bound in [spec-2026-10-28.endive] | decision |
+| Accepted `customer` / `payment_method` ids | At most 128 code points, including fixtures. Narrower than the generic 5000-character string bound in [spec-2026-10-28.endive] | decision |
 | Fixture Customer id | Refuse prefixes `pi_sim_`, `re_sim_`, `seti_sim_`, `ch_sim_`, `ephkey_sim_`; allow `cus_sim_` | decision: resource kinds must remain distinct |
 | Fixture PaymentMethod id | Refuse prefixes `pi_sim_`, `re_sim_`, `cus_sim_`, `seti_sim_`, `ch_sim_`, `ephkey_sim_` | decision: resource kinds must remain distinct |
 | Fixtures | Require an account matching `merchantId`; a fixture cannot reuse an id already held by a PaymentMethod (`422`, `providerIds.paymentMethodId`) | decision |
