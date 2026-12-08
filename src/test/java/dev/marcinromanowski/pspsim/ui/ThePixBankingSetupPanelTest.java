@@ -66,10 +66,21 @@ class ThePixBankingSetupPanelTest {
   }
 
   @Test
-  void a_run_with_no_setup_to_read_says_so_rather_than_drawing_an_empty_panel() {
+  void a_run_configuring_no_account_says_so_rather_than_drawing_an_empty_panel() {
+    assertThat(theBankingScreenOf(new ProviderModuleDouble("autra"), List.of()))
+        .contains("<h2>Pix Banking setup</h2>")
+        .contains("<p class=\"empty\">This test run configures no Autra account.</p>")
+        .doesNotContain("Autra read no one-time setup");
+  }
+
+  @Test
+  void a_run_whose_accounts_have_no_setup_read_says_that_and_not_that_it_configures_none() {
     assertThat(theBankingScreenOf(new ProviderModuleDouble("autra")))
         .contains("<h2>Pix Banking setup</h2>")
-        .contains("This test run configures no Autra account.");
+        .contains(
+            "<p class=\"empty\">Autra read no one-time setup for the accounts this test run"
+                + " configures.</p>")
+        .doesNotContain("This test run configures no Autra account.");
   }
 
   @Test
@@ -103,13 +114,18 @@ class ThePixBankingSetupPanelTest {
   }
 
   private static String theBankingScreenOf(ProviderModuleDouble module) {
+    return theBankingScreenOf(module, List.of("merchant-1"));
+  }
+
+  private static String theBankingScreenOf(
+      ProviderModuleDouble module, List<String> configuredAccounts) {
     Model model = new ConcurrentModel();
     ContributedScreens screens = theScreensContributed();
     String view =
         new ContributedPage(
                 screens,
                 new ProviderRegistry(List.of(module)),
-                new OneConfiguredAccount(),
+                new ConfiguredAccounts(configuredAccounts),
                 testRunId -> Instant.parse("2026-12-08T10:00:00Z"),
                 "default")
             .render("autra", "pix-banking", "a-run", model);
@@ -125,7 +141,7 @@ class ThePixBankingSetupPanelTest {
                 "autra", "pix-checkout", "Pix", RailGroup.DAILY_WORK, 15, "Pix Checkout")));
   }
 
-  private static final class OneConfiguredAccount implements ProviderAccounts {
+  private record ConfiguredAccounts(List<String> identities) implements ProviderAccounts {
 
     @Override
     public void merge(
@@ -145,7 +161,7 @@ class ThePixBankingSetupPanelTest {
 
     @Override
     public List<String> identitiesOf(ProviderId provider, TestRunId testRunId) {
-      return List.of("merchant-1");
+      return identities;
     }
 
     @Override

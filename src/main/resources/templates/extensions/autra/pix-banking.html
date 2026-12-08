@@ -17,7 +17,8 @@
         <h2>Pix Banking setup</h2>
         <div class="body">
           <p>Steps 1 and 2 of Autra's Pix Banking guide, done once per account. An app does both through Autra's Banking API, and this panel reads them and changes nothing.</p>
-          <p class="empty" th:if="${#lists.isEmpty(accountSetups)}">This test run configures no Autra account.</p>
+          <p class="empty" th:if="${#lists.isEmpty(accounts)}">This test run configures no Autra account.</p>
+          <p class="empty" th:if="${!#lists.isEmpty(accounts) and #lists.isEmpty(accountSetups)}">Autra read no one-time setup for the accounts this test run configures.</p>
           <div th:each="setup : ${accountSetups}">
             <h3 th:text="${setup.accountId}"></h3>
             <p th:text="${setup.summary}"></p>
