@@ -294,7 +294,11 @@ class WorldlineHostedTokenizationPageTest {
     assertThat(answered.httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.REFUSED)
         .isEqualTo(422);
-    assertThat(answered.body()).contains("does not offer in this test run");
+    assertThat(answered.body())
+        .contains(
+            "The card field of this completion names a card provider worldline does not offer in"
+                + " this test run.")
+        .doesNotContain("4111111111111111");
     assertThat(stillWaiting(RUN, id)).isTrue();
   }
 

@@ -43,9 +43,7 @@ public final class HostedCompletionControl {
       throw new IllegalArgumentException(
           "the payer of this page may name one of these cards and no other: "
               + offered.theCardsItOffers()
-              + ". This completion named "
-              + named
-              + ", which provider "
+              + ". The card field of this completion names a card provider "
               + offered.provider().value()
               + " does not offer in this test run. Seed it as a payment-method fixture of this run"
               + " if the payer is to have it.");
