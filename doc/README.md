@@ -164,6 +164,9 @@ A provider request is assigned to a test run in this order:
   `kernel/http/WhoeverWasAsked.java`). A route whose published parameters include `testRunId` reads it as
   that parameter, because the run is part of the object's address there. A verb that records nothing for a found page
   records nothing here either.
+- A `GET` that shows a hosted payer page, found or not, is not recorded, because it changes nothing, as a `GET` of a
+  screen is not ("Audit trail"). A `GET` that opens a page, such as tranzila's `iframenew.php`, is a provider request
+  and is recorded.
 - A run exists only once a call naming it has succeeded. `default` always exists.
 - A header naming a run that does not exist is refused. It does not fall through to credentials.
 - A header-routed request is still authenticated against that run's accounts. Its clock and its audit rows are that

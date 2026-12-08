@@ -324,70 +324,77 @@ final class TranzilaDirectNg {
     return showing(resolution, call, page, now, step);
   }
 
-  TranzilaApiResponse shown(TranzilaPageCall call, String terminalName, String pageId) {
+  TranzilaApiResponse shown(String terminalName, String pageId) {
     Optional<TranzilaPage> found =
         pages.find(pageId).filter(page -> page.terminalName().equals(terminalName));
     if (found.isEmpty()) {
-      return refusedAsNoSuchPage(call);
+      return viewedAsNoSuchPage(TranzilaDirectNgPage.NO_SUCH_PAGE);
     }
     TranzilaPage page = found.get();
-    Instant now = clock.now(page.testRunId());
-    TestRunResolution resolution = received(call, page, now);
     if (page.isSettled()) {
-      return showing(resolution, call, page, now, new Step.AlreadyReached(page));
+      return viewedAsRefused(page, NO_LONGER_WAITING, TranzilaDirectNgPage.ALREADY_REACHED);
     }
-    return answered(
-        resolution,
-        page.accountId(),
-        call,
-        now,
+    return viewed(
+        page,
         ProviderOutcome.SUCCESS,
-        page.pageId(),
-        null,
         SHOWN,
-        TranzilaDirectNgPage.offering(page, cards.asPayerCards(page.testRunId())),
-        TranzilaDirectNgPage.DEFENCE_HEADERS,
-        Map.of(),
-        null,
-        null);
+        TranzilaDirectNgPage.offering(page, cards.asPayerCards(page.testRunId())));
   }
 
-  TranzilaApiResponse sheet(
-      TranzilaPageCall call, String terminalName, String pageId, String walletNamed) {
+  TranzilaApiResponse sheet(String terminalName, String pageId, String walletNamed) {
     Optional<TranzilaPage> found =
         pages.find(pageId).filter(page -> page.terminalName().equals(terminalName));
     if (found.isEmpty()) {
-      return refusedAsNoSuchPage(call);
+      return viewedAsNoSuchPage(TranzilaDirectNgPage.NO_SUCH_PAGE);
     }
     TranzilaPage page = found.get();
-    Instant now = clock.now(page.testRunId());
-    TestRunResolution resolution = received(call, page, now);
     if (page.isSettled()) {
-      return showing(resolution, call, page, now, new Step.AlreadyReached(page));
+      return viewedAsRefused(page, NO_LONGER_WAITING, TranzilaDirectNgPage.ALREADY_REACHED);
     }
     Optional<TranzilaWallet> wallet = TranzilaWallet.named(walletNamed);
     if (wallet.isEmpty()) {
-      return refusal(
-          resolution, call, page, now, NO_SUCH_PAGE, TranzilaDirectNgPage.NO_SUCH_WALLET);
+      return viewedAsRefused(page, NO_SUCH_PAGE, TranzilaDirectNgPage.NO_SUCH_WALLET);
     }
     if (!wallet.get().isOfferedOn(page)) {
-      return refusal(
-          resolution, call, page, now, NOT_COMPLETED, wallet.get().label() + NOT_OFFERED_HERE);
+      return viewedAsRefused(page, NOT_COMPLETED, wallet.get().label() + NOT_OFFERED_HERE);
     }
-    return answered(
-        resolution,
-        page.accountId(),
-        call,
-        now,
+    return viewed(
+        page,
         ProviderOutcome.SUCCESS,
-        page.pageId(),
-        null,
         SHOWN,
-        TranzilaDirectNgPage.aWalletSheet(page, wallet.get(), cards.asPayerCards(page.testRunId())),
-        TranzilaDirectNgPage.DEFENCE_HEADERS,
-        Map.of(),
+        TranzilaDirectNgPage.aWalletSheet(
+            page, wallet.get(), cards.asPayerCards(page.testRunId())));
+  }
+
+  private static TranzilaApiResponse viewedAsNoSuchPage(String inItsOwnWords) {
+    return new TranzilaApiResponse(
+        TestRunId.UNKNOWN,
+        aPage(NO_SUCH_PAGE, TranzilaDirectNgPage.refusing(inItsOwnWords)),
+        ProviderOutcome.FAILURE,
         null,
-        null);
+        TranzilaDirectNgPage.DEFENCE_HEADERS);
+  }
+
+  private static TranzilaApiResponse viewedAsRefused(
+      TranzilaPage page, int httpStatus, String inItsOwnWords) {
+    return viewed(
+        page, ProviderOutcome.FAILURE, httpStatus, TranzilaDirectNgPage.refusing(inItsOwnWords));
+  }
+
+  private static TranzilaApiResponse viewed(
+      TranzilaPage page, ProviderOutcome outcome, int httpStatus, String shown) {
+    return new TranzilaApiResponse(
+        page.testRunId(),
+        aPage(httpStatus, shown),
+        outcome,
+        page.pageId(),
+        TranzilaDirectNgPage.DEFENCE_HEADERS);
+  }
+
+  private static FaultedDelivery aPage(int httpStatus, String page) {
+    return new RenderedResponse(
+            httpStatus, TranzilaDirectNgPage.CONTENT_TYPE, page.getBytes(StandardCharsets.UTF_8))
+        .asDelivered();
   }
 
   private TestRunResolution received(TranzilaPageCall call, TranzilaPage page, Instant now) {

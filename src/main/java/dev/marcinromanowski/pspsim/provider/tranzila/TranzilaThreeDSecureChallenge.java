@@ -12,6 +12,7 @@ import dev.marcinromanowski.pspsim.kernel.fault.DeliveredHeaders;
 import dev.marcinromanowski.pspsim.kernel.fault.FaultedDelivery;
 import dev.marcinromanowski.pspsim.kernel.fault.RenderedResponse;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -45,27 +46,44 @@ final class TranzilaThreeDSecureChallenge {
     this.ids = ids;
   }
 
-  TranzilaApiResponse show(TranzilaPageCall call, String trackId) {
+  TranzilaApiResponse show(String trackId) {
     Optional<TranzilaChallenge> found = challenges.find(trackId);
     if (found.isEmpty()) {
-      return refusedAsNoSuchChallenge(call);
+      return new TranzilaApiResponse(
+          TestRunId.UNKNOWN,
+          aPage(
+              NO_SUCH_CHALLENGE,
+              TranzilaChallengePage.refusing(TranzilaChallengePage.NO_SUCH_CHALLENGE)),
+          ProviderOutcome.FAILURE,
+          null,
+          TranzilaChallengePage.DEFENCE_HEADERS);
     }
     TranzilaChallenge challenge = found.get();
-    Instant now = clock.now(challenge.testRunId());
-    recordInbound(call, challenge, now);
     if (challenge.isAnswered()) {
-      return alreadyAnswered(call, challenge, now);
+      return viewed(
+          challenge,
+          ProviderOutcome.FAILURE,
+          NO_LONGER_WAITING,
+          TranzilaChallengePage.refusing(TranzilaChallengePage.ALREADY_ANSWERED));
     }
-    return answered(
-        call,
-        challenge,
-        now,
-        ProviderOutcome.SUCCESS,
-        null,
-        SHOWN,
-        TranzilaChallengePage.asking(challenge),
-        TranzilaChallengePage.DEFENCE_HEADERS,
-        Map.of());
+    return viewed(
+        challenge, ProviderOutcome.SUCCESS, SHOWN, TranzilaChallengePage.asking(challenge));
+  }
+
+  private static TranzilaApiResponse viewed(
+      TranzilaChallenge challenge, ProviderOutcome outcome, int httpStatus, String shown) {
+    return new TranzilaApiResponse(
+        challenge.testRunId(),
+        aPage(httpStatus, shown),
+        outcome,
+        challenge.trackId(),
+        TranzilaChallengePage.DEFENCE_HEADERS);
+  }
+
+  private static FaultedDelivery aPage(int httpStatus, String page) {
+    return new RenderedResponse(
+            httpStatus, TranzilaChallengePage.CONTENT_TYPE, page.getBytes(StandardCharsets.UTF_8))
+        .asDelivered();
   }
 
   TranzilaApiResponse answer(TranzilaPageCall call, String trackId) {

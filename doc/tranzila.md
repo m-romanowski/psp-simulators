@@ -77,10 +77,11 @@ and route aliases (`README.md`, "Route aliases") map the vendor's absolute URLs.
 (`/tranzila/directng`), `TRANZILA_HF_BASE_URL` (`/tranzila/hf`) and `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). The payer's own submission goes to `/tranzila/directng/{terminal}/payer/{pageId}`, a route of
 the simulator's page and not a vendor address; a `GET` there shows the waiting page again, and
 `/tranzila/directng/{terminal}/payer/{pageId}/wallet/{wallet}` is the stand-in wallet sheet ("Apple Pay and Google
-Pay"). Each of these three, and both verbs of the challenge page, is recorded as an inbound and an outbound row under
-the run of the page or challenge it found, with `OBJECT_CORRELATION`. A page or challenge no run holds, or a page named
+Pay"). A `POST` to the payer's route or to the challenge page is recorded as an inbound and an outbound row under the
+run of the page or challenge it found, with `OBJECT_CORRELATION`. A page or challenge no run holds, or a page named
 under another terminal, is recorded the same way, `404` naming no object, under the run its `testRunId` query
-parameter names, or `UNKNOWN`, with no rule.
+parameter names, or `UNKNOWN`, with no rule. A `GET` of the payer's route, the wallet sheet or the challenge page is not
+recorded, as on every other payer page, because it changes nothing.
 
 At the root, Tranzila claims the namespaces `/v1/transaction`, `/v1/transactions` (lookups) and the one route
 `/v2/handshake/create`; stripe and autra also answer under `/v1`, and worldline keeps the rest of `/v2`, including a

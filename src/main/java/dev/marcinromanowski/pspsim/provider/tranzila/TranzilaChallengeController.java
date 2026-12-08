@@ -18,9 +18,8 @@ class TranzilaChallengeController {
   }
 
   @GetMapping(TranzilaChallengePage.ROUTE)
-  Object shown(
-      @PathVariable(TranzilaChallengePage.TRACK) String trackId, HttpServletRequest request) {
-    return delivery.delivered(challenge.show(TranzilaWireRequest.pageCallOf(request), trackId));
+  Object shown(@PathVariable(TranzilaChallengePage.TRACK) String trackId) {
+    return delivery.delivered(challenge.show(trackId));
   }
 
   @PostMapping(TranzilaChallengePage.ROUTE)
