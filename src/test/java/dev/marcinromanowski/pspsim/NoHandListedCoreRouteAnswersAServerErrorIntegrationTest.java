@@ -1668,6 +1668,11 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
           if (!json("POST", completion, paid + "}").getStatusCode().is2xxSuccessful()) {
             json("POST", completion, paid + ",\"card\":\"saved-for-the-sweep\"}");
           }
+          Map<String, String> given =
+              new LinkedHashMap<>(
+                  theValuesTheirRunsWereGiven.getOrDefault(run.provider(), Map.of()));
+          run.aFinishedPayerPageSentInPlaceOf().keySet().forEach(key -> given.put(key, left));
+          theValuesTheirRunsWereGiven.put(run.provider(), given);
         }
       }
     }
@@ -1685,18 +1690,37 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
         String startedAs = String.valueOf(declared.get("startedAs"));
         Map<String, Object> way = theOneNamed(theWaysOf(run, startedAs), "startedAs", startedAs);
         Map<String, String> values = theValuesOf(run, way, "fields");
-        ResponseEntity<String> baseline = start(run, way, values);
-        if (baseline.getStatusCode().value() != 201) {
-          notPastTheirFirstRefusal.add(
-              run.provider()
-                  + " "
-                  + startedAs
-                  + " "
-                  + values
-                  + " "
-                  + baseline.getStatusCode().value()
-                  + " "
-                  + baseline.getBody());
+        List<String> shapes = new ArrayList<>();
+        shapes.add(null);
+        run.aFinishedPayerPageSentInPlaceOf().keySet().stream()
+            .filter(values::containsKey)
+            .forEach(shapes::add);
+        for (String inPlace : shapes) {
+          ResponseEntity<String> baseline =
+              raw(
+                  "POST",
+                  control
+                      + "/originations?testRunId="
+                      + RUN
+                      + "&accountId="
+                      + ACCOUNT
+                      + "&startedAs="
+                      + urlOf(startedAs)
+                      + fieldsOf(run, values, null, inPlace, "field=", "="));
+          if (baseline.getStatusCode().value() != 201) {
+            notPastTheirFirstRefusal.add(
+                run.provider()
+                    + " "
+                    + startedAs
+                    + " sending "
+                    + inPlace
+                    + " "
+                    + values
+                    + " "
+                    + baseline.getStatusCode().value()
+                    + " "
+                    + baseline.getBody());
+          }
         }
         String asked = "&accountId=" + ACCOUNT + "&startedAs=" + urlOf(startedAs);
         for (String key : values.keySet()) {
@@ -2003,12 +2027,23 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
       @Nullable String nulIn,
       String prefix,
       String between) {
+    return fieldsOf(run, values, nulIn, nulIn, prefix, between);
+  }
+
+  private String fieldsOf(
+      ADeepRun run,
+      Map<String, String> values,
+      @Nullable String nulIn,
+      @Nullable String sentInPlace,
+      String prefix,
+      String between) {
     int request = fresh++;
     StringBuilder sent = new StringBuilder();
-    List<String> leftOut = new ArrayList<>(run.sentOnlyInPlaceOf().keySet());
-    String inItsPlace = nulIn == null ? null : run.sentOnlyInPlaceOf().get(nulIn);
+    List<String> leftOut = new ArrayList<>(run.aFinishedPayerPageSentInPlaceOf().keySet());
+    String inItsPlace =
+        sentInPlace == null ? null : run.aFinishedPayerPageSentInPlaceOf().get(sentInPlace);
     if (inItsPlace != null) {
-      leftOut.remove(nulIn);
+      leftOut.remove(sentInPlace);
       leftOut.add(inItsPlace);
     }
     values.forEach(
@@ -2190,5 +2225,5 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
       Map<String, String> fixtureProviderIds,
       Map<String, String> typedValues,
       List<String> freshEveryRequest,
-      Map<String, String> sentOnlyInPlaceOf) {}
+      Map<String, String> aFinishedPayerPageSentInPlaceOf) {}
 }
