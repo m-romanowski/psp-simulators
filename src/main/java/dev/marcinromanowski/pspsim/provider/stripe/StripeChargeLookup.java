@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.stripe;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.Optional;
 
@@ -18,6 +19,9 @@ final class StripeChargeLookup {
 
   static Optional<StripeCharge> of(
       StripeCharges charges, TestRunId testRunId, StripeAccount account, String chargeId) {
+    if (!ANulCharacter.isAbsentFrom(chargeId)) {
+      return Optional.empty();
+    }
     return charges
         .find(testRunId, chargeId)
         .filter(charge -> charge.accountId().equals(account.accountId()));

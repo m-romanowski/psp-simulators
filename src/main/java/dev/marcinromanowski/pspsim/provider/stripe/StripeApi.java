@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.stripe;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
@@ -449,9 +450,11 @@ public final class StripeApi {
       StripeOperation operation) {
     StripeForm form = StripeForm.of(call.form());
     String secretKey = StripeAuthentication.secretKeyIn(call.headers());
-    List<StripeAccount> matches = accountsBySecretKey(secretKey);
-    List<StripeEphemeralKey> shortLived = shortLivedKeysBySecret(secretKey, matches);
-    List<StripeAccount> publishedTo = accountsByPublishableKey(secretKey, matches, shortLived);
+    String lookedUp =
+        secretKey == null || !ANulCharacter.isAbsentFrom(secretKey) ? null : secretKey;
+    List<StripeAccount> matches = accountsBySecretKey(lookedUp);
+    List<StripeEphemeralKey> shortLived = shortLivedKeysBySecret(lookedUp, matches);
+    List<StripeAccount> publishedTo = accountsByPublishableKey(lookedUp, matches, shortLived);
     TestRunResolution resolution = resolve(call, matches, shortLived, publishedTo);
     Instant now = clock.now(resolution.testRunId());
 

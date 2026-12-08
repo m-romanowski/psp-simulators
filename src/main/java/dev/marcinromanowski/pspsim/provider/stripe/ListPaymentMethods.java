@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.stripe;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.List;
@@ -48,6 +49,9 @@ final class ListPaymentMethods {
       StripeAccount account,
       @Nullable String customerId,
       String url) {
+    if (customerId != null && !ANulCharacter.isAbsentFrom(customerId)) {
+      return answered(List.of(), url);
+    }
     String declaredType = query.first(StripeFields.TYPE);
     if (declaredType == null) {
       return answered(methods.of(testRunId, account.accountId(), customerId, null), url);

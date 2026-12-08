@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -140,6 +141,59 @@ class StripeChargeIntegrationTest extends PostgresBackedTest {
 
     assertThat(bodyOf(retrieved)).doesNotContain(StripeFields.CLIENT_SECRET);
     assertThat(theTrailOf(charge)).noneMatch(body -> body.contains(StripeFields.CLIENT_SECRET));
+  }
+
+  @Test
+  void an_id_or_a_key_holding_a_nul_is_answered_as_one_nobody_created() {
+    String nul = String.valueOf((char) 0);
+
+    HttpResponse<byte[]> charge = post(REFUNDS, Map.of("charge", "ch_" + nul));
+    assertThat(charge.statusCode()).isEqualTo(404);
+    assertThat(bodyOf(charge))
+        .isEqualTo(
+            "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"resource_missing\","
+                + "\"doc_url\":\"https://docs.stripe.com/error-codes#resource-missing\","
+                + "\"message\":\"No such charge: 'ch_\\u0000'\",\"param\":\"charge\"}}");
+    HttpResponse<byte[]> intent = post(REFUNDS, Map.of("payment_intent", "pi_" + nul));
+    assertThat(intent.statusCode()).isEqualTo(404);
+    assertThat(bodyOf(intent))
+        .isEqualTo(
+            "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"resource_missing\","
+                + "\"doc_url\":\"https://docs.stripe.com/error-codes#resource-missing\","
+                + "\"message\":\"No such payment_intent: 'pi_\\u0000'\",\"param\":\"payment_intent\"}}");
+    for (String customer : List.of("cus_nothing", "cus_%00")) {
+      HttpResponse<byte[]> listed = get("/v1/payment_methods?type=card&customer=" + customer);
+      assertThat(listed.statusCode()).as(customer).isEqualTo(200);
+      assertThat(bodyOf(listed))
+          .as(customer)
+          .isEqualTo(
+              "{\"object\":\"list\",\"url\":\"/v1/payment_methods\",\"has_more\":false,\"data\":[]}");
+    }
+    for (String credentials :
+        List.of(
+            "sk_test_nobody:",
+            "sk_test_" + nul + ":",
+            "pk_test_" + nul + ":",
+            "ek_test_" + nul + ":")) {
+      HttpResponse<byte[]> refused = basic(credentials, CHARGES + "/ch_nothing");
+      assertThat(refused.statusCode()).as(credentials).isEqualTo(401);
+      assertThat(bodyOf(refused))
+          .as(credentials)
+          .isEqualTo(
+              "{\"error\":{\"type\":\"invalid_request_error\",\"message\":\"No valid API key"
+                  + " provided.\"}}");
+    }
+  }
+
+  private HttpResponse<byte[]> basic(String credentials, String path) {
+    return sent(
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+            .header(
+                "Authorization",
+                "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(UTF_8)))
+            .timeout(Duration.ofSeconds(20))
+            .GET()
+            .build());
   }
 
   private List<String> storedCharges() {
