@@ -180,10 +180,12 @@ record AutraMerchant(
               new ConfigurableField(
                   AutraWebhookSecret.SETTING,
                   "webhook secret",
-                  "The tenant callback secret every acquiring webhook of this account is signed"
-                      + " with, "
+                  "The tenant callback secret every webhook of this account is signed with,"
+                      + " acquiring and Pix Banking, "
                       + AutraWebhookSecret.SHORTEST_SECRET
-                      + " characters or more. Leaving it empty signs nothing.",
+                      + " characters or more. A Pix Banking subscription that sends its own secret"
+                      + " replaces it until the test run is reset. Leaving it empty signs nothing"
+                      + " until a Pix Banking subscription sets one.",
                   false,
                   true,
                   List.of(),
