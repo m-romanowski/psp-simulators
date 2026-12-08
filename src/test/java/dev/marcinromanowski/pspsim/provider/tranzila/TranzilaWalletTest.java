@@ -12,6 +12,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -241,6 +242,44 @@ class TranzilaWalletTest {
         .containsEntry("card", List.of(THE_PUBLISHED_CARD))
         .containsEntry(TranzilaFields.CVV, List.of("[redacted]"));
     assertThat(String.valueOf(recorded)).doesNotContain(A_CVV);
+  }
+
+  @Test
+  void a_page_gone_while_it_was_being_paid_answers_its_request_with_a_row_naming_none() {
+    open(parameters("5", "A", "apple_pay", "1"));
+    String pageId = thePage().pageId();
+    wired.pages.goneBeforeItIsLocked(pageId);
+    int recorded = wired.audit.all().size();
+
+    TranzilaApiResponse gone = pay(pageId, THE_PUBLISHED_CARD);
+
+    assertThat(gone.httpStatus()).isEqualTo(404);
+    assertThat(bodyOf(gone))
+        .contains(TranzilaDirectNgPage.escaped(TranzilaDirectNgPage.NO_SUCH_PAGE));
+    List<AuditRecord> ofThePayment = wired.audit.all().subList(recorded, wired.audit.all().size());
+    assertThat(ofThePayment)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::accountId,
+            AuditRecord::providerObjectId,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                new RefusalSubject.NoObjectAnsweredTo("pageId")));
   }
 
   @Test

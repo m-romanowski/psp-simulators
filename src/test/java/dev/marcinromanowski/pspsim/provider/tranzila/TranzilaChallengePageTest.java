@@ -206,6 +206,43 @@ class TranzilaChallengePageTest {
   }
 
   @Test
+  void a_challenge_gone_while_it_was_being_answered_answers_its_request_with_a_row_naming_none() {
+    challenged("");
+    wired.challenges.goneBeforeItIsAnswered(TRACK);
+    int recorded = wired.audit.all().size();
+
+    TranzilaApiResponse gone = answer("555");
+
+    assertThat(gone.httpStatus()).isEqualTo(404);
+    assertThat(bodyOf(gone))
+        .contains(TranzilaChallengePage.escaped(TranzilaChallengePage.NO_SUCH_CHALLENGE));
+    List<AuditRecord> ofTheAnswer = wired.audit.all().subList(recorded, wired.audit.all().size());
+    assertThat(ofTheAnswer)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::accountId,
+            AuditRecord::providerObjectId,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                new RefusalSubject.NoObjectAnsweredTo("trackId")));
+  }
+
+  @Test
   void a_challenge_is_answered_once_and_shown_no_more_after_it() {
     challenged("");
     answer("555");

@@ -614,9 +614,14 @@ class WorldlineHostedTokenizationPageTest {
         .isEqualTo(WorldlineHostedTokenizationCheckout.NO_SUCH_SESSION);
     assertThat(answered.body()).contains(WorldlineHostedTokenizationPage.NO_SUCH_SESSION);
     List<AuditRecord> trail = audit.of(WorldlineApi.WORLDLINE, RUN);
+    assertThat(trail).hasSize(2);
     assertThat(trail.get(1).outcome()).isEqualTo(ProviderOutcome.FAILURE);
     assertThat(trail.get(1).httpStatus())
         .isEqualTo(WorldlineHostedTokenizationCheckout.NO_SUCH_SESSION);
+    assertThat(trail.get(1).resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+    assertThat(trail.get(1).providerObjectId()).isNull();
+    assertThat(trail.get(1).refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo("hostedTokenizationId"));
   }
 
   @Test

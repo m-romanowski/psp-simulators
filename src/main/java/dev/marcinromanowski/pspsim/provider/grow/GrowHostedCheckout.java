@@ -85,18 +85,7 @@ final class GrowHostedCheckout {
     if (found.isEmpty()) {
       WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
       recordInbound(where, null, hostedLink, outcome, cardAlias);
-      audit.record(
-          record(
-              where,
-              null,
-              AuditDirection.OUTBOUND_RESPONSE,
-              ProviderOutcome.FAILURE,
-              POST,
-              NO_SUCH_LINK,
-              null,
-              RefusalSubject.noObjectAnsweredTo(GrowHostedPage.LINK),
-              Redaction.redact(Map.of(), GrowFields.SENSITIVE_RESPONSE_FIELDS)));
-      return unknownLink();
+      return answeredAsAnUnknownLink(where, null);
     }
     GrowPaymentProcess process = found.get();
     PayerOutcome payerOutcome;
@@ -124,8 +113,25 @@ final class GrowHostedCheckout {
             null,
             GrowHostedPage.refusing(refused.inItsOwnWords()));
       }
-      case CompleteHostedProcess.Result.NoSuchProcess _ -> unknownLink();
+      case CompleteHostedProcess.Result.NoSuchProcess _ ->
+          answeredAsAnUnknownLink(recordedUnder(process), process.merchantId());
     };
+  }
+
+  private Rendered answeredAsAnUnknownLink(
+      WhereAPayerPageIsRecorded where, @Nullable String merchantId) {
+    audit.record(
+        record(
+            where,
+            merchantId,
+            AuditDirection.OUTBOUND_RESPONSE,
+            ProviderOutcome.FAILURE,
+            POST,
+            NO_SUCH_LINK,
+            null,
+            RefusalSubject.noObjectAnsweredTo(GrowHostedPage.LINK),
+            Redaction.redact(Map.of(), GrowFields.SENSITIVE_RESPONSE_FIELDS)));
+    return unknownLink();
   }
 
   private Rendered refusal(

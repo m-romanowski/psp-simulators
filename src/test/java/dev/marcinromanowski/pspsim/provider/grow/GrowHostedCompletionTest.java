@@ -337,6 +337,57 @@ class GrowHostedCompletionTest {
   }
 
   @Test
+  void a_process_gone_while_it_was_reaching_its_outcome_is_reported_as_no_such_process() {
+    GrowPaymentProcess paid = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+    processes.whileReachingAnOutcome(() -> processes.clear(RUN));
+
+    assertThat(complete(paid, PayerOutcome.PAID, CARD))
+        .isInstanceOf(CompleteHostedProcess.Result.NoSuchProcess.class);
+
+    GrowPaymentProcess left = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+    processes.whileReachingAnOutcome(() -> processes.clear(RUN));
+
+    assertThat(complete(left, PayerOutcome.ABANDONED, null))
+        .isInstanceOf(CompleteHostedProcess.Result.NoSuchProcess.class);
+  }
+
+  @Test
+  void a_process_gone_while_the_page_completed_it_answers_its_request_with_a_row_naming_none() {
+    GrowHostedCheckout checkout = checkout();
+    GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+    processes.whileReachingAnOutcome(() -> processes.clear(RUN));
+
+    GrowHostedCheckout.Rendered answered =
+        checkout.submit(process.hostedLink(), "PAID", CARD, null);
+
+    assertThat(answered.httpStatus()).isEqualTo(404);
+    assertThat(answered.body()).contains("does not belong to any payment process");
+    List<AuditRecord> ofThePage = onThePage();
+    assertThat(ofThePage)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::accountId)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                process.merchantId()),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                process.merchantId()));
+    AuditRecord outbound = ofThePage.get(1);
+    assertThat(outbound.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(outbound.httpStatus()).isEqualTo(404);
+    assertThat(outbound.providerObjectId()).isNull();
+    assertThat(outbound.refusal()).isEqualTo(new RefusalSubject.NoObjectAnsweredTo("l"));
+  }
+
+  @Test
   void the_link_the_create_call_handed_out_reaches_the_process_that_issued_it() {
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 

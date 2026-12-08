@@ -64,12 +64,17 @@ final class GrowCallbacks {
     record AtTheOutcomeAsked(GrowPaymentProcess process) implements Reached {}
 
     record AtADifferentOutcome() implements Reached {}
+
+    record Gone() implements Reached {}
   }
 
   private static final DateTimeFormatter PAYMENT_DATE =
       DateTimeFormatter.ofPattern("dd/MM/yy", Locale.ROOT).withZone(ZoneOffset.UTC);
 
   static final int ID_ATTEMPTS = 5;
+
+  static final String NO_SUCH_PROCESS =
+      "no grow payment process with that providerObjectId in this test run";
 
   private static final int TRANSACTION_ID_DIGITS = 6;
 
@@ -122,10 +127,7 @@ final class GrowCallbacks {
   GrowPaymentProcess theProcess(TestRunId testRunId, String processId) {
     return processes
         .findByProcessId(testRunId, processId)
-        .orElseThrow(
-            () ->
-                new UnknownProviderObjectException(
-                    "no grow payment process with that providerObjectId in this test run"));
+        .orElseThrow(() -> new UnknownProviderObjectException(NO_SUCH_PROCESS));
   }
 
   Reached reach(
@@ -143,7 +145,10 @@ final class GrowCallbacks {
             : null;
     GrowPaymentProcess reaching = reaching(process, kind, transaction, card, now);
     write(reaching, transaction);
-    return whereItStands(theProcess(process.testRunId(), process.processId()), kind);
+    return processes
+        .findByProcessId(process.testRunId(), process.processId())
+        .map(current -> whereItStands(current, kind))
+        .orElseGet(Reached.Gone::new);
   }
 
   static GrowPaymentProcess theOutcomeAskedForOrRefused(Reached reached) {
@@ -151,6 +156,7 @@ final class GrowCallbacks {
       case Reached.AtTheOutcomeAsked asked -> asked.process();
       case Reached.AtADifferentOutcome _ ->
           throw new WebhookNotSchedulableException(A_DIFFERENT_OUTCOME_CANNOT_BE_CHANGED);
+      case Reached.Gone _ -> throw new UnknownProviderObjectException(NO_SUCH_PROCESS);
     };
   }
 

@@ -837,6 +837,32 @@ class AzericardPayerPageTest {
   }
 
   @Test
+  void
+      a_page_gone_while_its_submission_was_on_its_way_answers_its_request_with_a_row_naming_none() {
+    gateway.tokenLink(tokenCall(signed(cardSave())));
+    String session = theSession();
+    String merchant = sessions.all().get(0).merchantId();
+    sessions.runningBeforeTheNextLock(() -> sessions.clear(RUN));
+
+    AzericardApiResponse answer = submit(session, pay(A_PUBLISHED_PAN, "05/31", ITS_CVC));
+
+    assertThat(answer.httpStatus()).isEqualTo(404);
+    assertThat(pageRequests()).hasSize(1);
+    assertThat(pageAnswers())
+        .singleElement()
+        .satisfies(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+              assertThat(row.accountId()).isEqualTo(merchant);
+              assertThat(row.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+              assertThat(row.httpStatus()).isEqualTo(404);
+              assertThat(row.providerObjectId()).isNull();
+              assertThat(row.refusal()).isEqualTo(new RefusalSubject.NoObjectAnsweredTo("session"));
+            });
+  }
+
+  @Test
   void a_completion_of_a_page_reset_away_on_its_way_names_no_such_object() {
     gateway.tokenLink(tokenCall(signed(cardSave())));
     String session = theSession();

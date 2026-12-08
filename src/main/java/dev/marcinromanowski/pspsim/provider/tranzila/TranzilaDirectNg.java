@@ -436,7 +436,7 @@ final class TranzilaDirectNg {
           refusal(
               resolution, call, page, now, NO_LONGER_WAITING, TranzilaDirectNgPage.ALREADY_REACHED);
       case Step.Gone _ ->
-          refusal(resolution, call, page, now, NO_SUCH_PAGE, TranzilaDirectNgPage.NO_SUCH_PAGE);
+          answeredAsNoSuchPage(resolution.testRunId(), resolution.rule(), account, call, now);
       case Step.AnsweredInstead instead -> answeredInstead(resolution, call, page, now, instead);
       case Step.Left left ->
           answered(
@@ -826,17 +826,21 @@ final class TranzilaDirectNg {
         Redaction.redact(call.parameters(), TranzilaFields.SENSITIVE_REQUEST_FIELDS),
         null,
         now);
+    return answeredAsNoSuchPage(where.testRunId(), where.rule(), null, call, now);
+  }
+
+  private TranzilaApiResponse answeredAsNoSuchPage(
+      TestRunId testRunId,
+      @Nullable TestRunResolutionRule rule,
+      @Nullable String accountId,
+      TranzilaPageCall call,
+      Instant now) {
     FaultedDelivery delivery =
-        new RenderedResponse(
-                NO_SUCH_PAGE,
-                TranzilaDirectNgPage.CONTENT_TYPE,
-                TranzilaDirectNgPage.refusing(TranzilaDirectNgPage.NO_SUCH_PAGE)
-                    .getBytes(StandardCharsets.UTF_8))
-            .asDelivered();
+        aPage(NO_SUCH_PAGE, TranzilaDirectNgPage.refusing(TranzilaDirectNgPage.NO_SUCH_PAGE));
     record(
-        where.testRunId(),
-        where.rule(),
-        null,
+        testRunId,
+        rule,
+        accountId,
         call.method(),
         call.path(),
         AuditDirection.OUTBOUND_RESPONSE,
@@ -849,11 +853,7 @@ final class TranzilaDirectNg {
         null,
         now);
     return new TranzilaApiResponse(
-        where.testRunId(),
-        delivery,
-        ProviderOutcome.FAILURE,
-        null,
-        TranzilaDirectNgPage.DEFENCE_HEADERS);
+        testRunId, delivery, ProviderOutcome.FAILURE, null, TranzilaDirectNgPage.DEFENCE_HEADERS);
   }
 
   private void record(

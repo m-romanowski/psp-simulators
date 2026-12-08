@@ -100,7 +100,9 @@ final class TranzilaThreeDSecureChallenge {
         challenge.answered(
             passed ? TranzilaChallenge.Verdict.PASSED : TranzilaChallenge.Verdict.FAILED, now);
     if (challenges.answer(answered) != 1) {
-      return alreadyAnswered(call, challenge, now);
+      return challenges.find(challenge.testRunId(), trackId).isPresent()
+          ? alreadyAnswered(call, challenge, now)
+          : answeredAsNoSuchChallenge(recordedUnder(challenge), challenge.accountId(), call, now);
     }
     ProviderOutcome outcome = passed ? ProviderOutcome.SUCCESS : ProviderOutcome.FAILURE;
     RefusalSubject refusal = passed ? null : RefusalSubject.theObject(trackId);
@@ -175,16 +177,21 @@ final class TranzilaThreeDSecureChallenge {
         WhereAPayerPageIsRecorded.underTheRunItNamed(call.theRunItsQueryNames());
     Instant now = clock.now(where.testRunId());
     recordInbound(call, where, null, now);
+    return answeredAsNoSuchChallenge(where, null, call, now);
+  }
+
+  private TranzilaApiResponse answeredAsNoSuchChallenge(
+      WhereAPayerPageIsRecorded where,
+      @Nullable String accountId,
+      TranzilaPageCall call,
+      Instant now) {
     FaultedDelivery delivery =
-        new RenderedResponse(
-                NO_SUCH_CHALLENGE,
-                TranzilaChallengePage.CONTENT_TYPE,
-                TranzilaChallengePage.refusing(TranzilaChallengePage.NO_SUCH_CHALLENGE)
-                    .getBytes(StandardCharsets.UTF_8))
-            .asDelivered();
+        aPage(
+            NO_SUCH_CHALLENGE,
+            TranzilaChallengePage.refusing(TranzilaChallengePage.NO_SUCH_CHALLENGE));
     record(
         where,
-        null,
+        accountId,
         null,
         call,
         AuditDirection.OUTBOUND_RESPONSE,

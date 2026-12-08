@@ -96,6 +96,9 @@ final class PayerOnTheHostedCardPage {
     String path = AutraCardPage.pathOf(session.cardSessionId());
     audit.record(inbound(where, session.accountId(), path, outcome, card));
     Rendered rendered = completed(session, outcome, card);
+    if (rendered.httpStatus() == NO_SUCH_PAGE) {
+      return answeredAsNoSuchPage(where, session.accountId(), path);
+    }
     audit.record(
         outbound(
             where,
@@ -115,10 +118,15 @@ final class PayerOnTheHostedCardPage {
     WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
     String path = AutraCardPage.pathOf(cardSessionId);
     audit.record(inbound(where, null, path, outcome, card));
+    return answeredAsNoSuchPage(where, null, path);
+  }
+
+  private Rendered answeredAsNoSuchPage(
+      WhereAPayerPageIsRecorded where, @Nullable String accountId, String path) {
     audit.record(
         outbound(
             where,
-            null,
+            accountId,
             path,
             NO_SUCH_PAGE,
             null,

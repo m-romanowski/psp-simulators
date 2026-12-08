@@ -342,11 +342,7 @@ final class AzericardPayerCheckout {
               AzericardPayerPage.inProgress(BEING_COMPLETED),
               null);
       case Step.AlreadyReached reached -> showingTheOutcomeOf(reached.session(), now);
-      case Step.Gone _ ->
-          unanswered(
-              testRunId,
-              NO_SUCH_PAGE,
-              AzericardPayerPage.refusing(AzericardPayerPage.NO_SUCH_PAGE));
+      case Step.Gone _ -> answeredAsNoSuchPage(recordedUnder(session), session.merchantId(), now);
       case Step.Settled settled ->
           answered(
               settled.session(),
@@ -596,7 +592,6 @@ final class AzericardPayerCheckout {
   private AzericardApiResponse refusedAsNoSuchPage(
       AzericardApiCall call, WhereAPayerPageIsRecorded where) {
     Instant now = clock.now(where.testRunId());
-    AzericardBody page = AzericardPayerPage.refusing(AzericardPayerPage.NO_SUCH_PAGE);
     audit.record(
         record(
             where,
@@ -608,10 +603,16 @@ final class AzericardPayerCheckout {
             null,
             null,
             Redaction.redact(call.form(), WHAT_THE_PAYER_TYPED)));
+    return answeredAsNoSuchPage(where, null, now);
+  }
+
+  private AzericardApiResponse answeredAsNoSuchPage(
+      WhereAPayerPageIsRecorded where, @Nullable String merchantId, Instant now) {
+    AzericardBody page = AzericardPayerPage.refusing(AzericardPayerPage.NO_SUCH_PAGE);
     audit.record(
         record(
             where,
-            null,
+            merchantId,
             now,
             AuditDirection.OUTBOUND_RESPONSE,
             ProviderOutcome.FAILURE,

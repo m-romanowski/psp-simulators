@@ -634,6 +634,7 @@ final class TranzilaDoubles {
     private int takenIds;
     private final List<String> settledMeanwhile = new ArrayList<>();
     private final List<String> lockedMeanwhile = new ArrayList<>();
+    private final List<String> goneMeanwhile = new ArrayList<>();
 
     Pages(Transactions arrivals) {
       this.arrivals = arrivals;
@@ -651,6 +652,11 @@ final class TranzilaDoubles {
 
     Pages heldByAnotherSubmission(String pageId) {
       lockedMeanwhile.add(pageId);
+      return this;
+    }
+
+    Pages goneBeforeItIsLocked(String pageId) {
+      goneMeanwhile.add(pageId);
       return this;
     }
 
@@ -681,6 +687,10 @@ final class TranzilaDoubles {
 
     @Override
     public Optional<TranzilaPage> lockedWhileOpen(TestRunId testRunId, String pageId) {
+      if (goneMeanwhile.remove(pageId)) {
+        stored.removeIf(held -> held.pageId().equals(pageId));
+        return Optional.empty();
+      }
       if (lockedMeanwhile.remove(pageId)) {
         return Optional.empty();
       }
@@ -770,9 +780,15 @@ final class TranzilaDoubles {
     private final Map<String, Long> arrivedAt = new HashMap<>();
     private final Transactions arrivals;
     private int takenIds;
+    private final List<String> goneMeanwhile = new ArrayList<>();
 
     Challenges(Transactions arrivals) {
       this.arrivals = arrivals;
+    }
+
+    Challenges goneBeforeItIsAnswered(String trackId) {
+      goneMeanwhile.add(trackId);
+      return this;
     }
 
     Challenges theNextIdsAreTaken(int howMany) {
@@ -815,6 +831,10 @@ final class TranzilaDoubles {
 
     @Override
     public int answer(TranzilaChallenge answered) {
+      if (goneMeanwhile.remove(answered.trackId())) {
+        stored.removeIf(held -> held.trackId().equals(answered.trackId()));
+        return 0;
+      }
       Optional<TranzilaChallenge> waiting =
           find(answered.trackId()).filter(held -> !held.isAnswered());
       if (waiting.isEmpty()) {

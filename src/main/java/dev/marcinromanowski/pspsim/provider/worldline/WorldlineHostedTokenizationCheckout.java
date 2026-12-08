@@ -96,18 +96,7 @@ final class WorldlineHostedTokenizationCheckout {
       WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
       String path = WorldlineHostedTokenizationPage.pathOf(hostedTokenizationId);
       recordInbound(where, null, path, outcome, cardAlias);
-      audit.record(
-          record(
-              where,
-              null,
-              path,
-              AuditDirection.OUTBOUND_RESPONSE,
-              ProviderOutcome.FAILURE,
-              Integer.valueOf(NO_SUCH_SESSION),
-              null,
-              RefusalSubject.noObjectAnsweredTo(WorldlineHostedTokenizationPage.ID),
-              Redaction.redact(Map.of(), WorldlineFields.SENSITIVE_RESPONSE_FIELDS)));
-      return unknownSession();
+      return answeredAsAnUnknownSession(where, null, path);
     }
     WorldlineTokenization session = found.get();
     TestRunId testRunId = session.testRunId();
@@ -146,11 +135,28 @@ final class WorldlineHostedTokenizationCheckout {
               session, testRunId, hostedTokenizationId, refused.inItsOwnWords());
       case HostedCompletionOutcome.NotOffered notOffered ->
           refusal(session, notOffered.whatThisProviderHasInstead());
-      case HostedCompletionOutcome.NoSuchObject _ -> {
-        recordOutbound(session, NO_SUCH_SESSION, ProviderOutcome.FAILURE);
-        yield unknownSession();
-      }
+      case HostedCompletionOutcome.NoSuchObject _ ->
+          answeredAsAnUnknownSession(
+              recordedUnder(session),
+              session.accountId(),
+              WorldlineHostedTokenizationPage.pathOf(hostedTokenizationId));
     };
+  }
+
+  private Rendered answeredAsAnUnknownSession(
+      WhereAPayerPageIsRecorded where, @Nullable String accountId, String path) {
+    audit.record(
+        record(
+            where,
+            accountId,
+            path,
+            AuditDirection.OUTBOUND_RESPONSE,
+            ProviderOutcome.FAILURE,
+            Integer.valueOf(NO_SUCH_SESSION),
+            null,
+            RefusalSubject.noObjectAnsweredTo(WorldlineHostedTokenizationPage.ID),
+            Redaction.redact(Map.of(), WorldlineFields.SENSITIVE_RESPONSE_FIELDS)));
+    return unknownSession();
   }
 
   private Rendered refusedOrNoLongerWaiting(

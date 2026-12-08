@@ -164,6 +164,8 @@ A provider request is assigned to a test run in this order:
   `kernel/http/WhoeverWasAsked.java`). A route whose published parameters include `testRunId` reads it as
   that parameter, because the run is part of the object's address there. A verb that records nothing for a found page
   records nothing here either.
+- A hosted payer page request whose object a reset removes while it is answered is recorded under the object's run
+  with `OBJECT_CORRELATION`, `404` naming no object, as the request for an object no run holds is answered.
 - A `GET` that shows a hosted payer page, found or not, is not recorded, because it changes nothing, as a `GET` of a
   screen is not ("Audit trail"). A `GET` that opens a page, such as tranzila's `iframenew.php`, is a provider request
   and is recorded.

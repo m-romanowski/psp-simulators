@@ -127,6 +127,7 @@ final class CompleteHostedProcess {
       case GrowCallbacks.Reached.AtADifferentOutcome _ -> new Result.Refused(ALREADY_COMPLETED);
       case GrowCallbacks.Reached.AtTheOutcomeAsked left ->
           new Result.Completed(left.process(), PayerOutcome.ABANDONED, List.of());
+      case GrowCallbacks.Reached.Gone _ -> new Result.NoSuchProcess();
     };
   }
 
@@ -141,6 +142,7 @@ final class CompleteHostedProcess {
       case GrowCallbacks.Reached.AtTheOutcomeAsked reached ->
           new Result.Completed(
               reached.process(), outcome, callbacks.deliver(reached.process(), target, null, null));
+      case GrowCallbacks.Reached.Gone _ -> new Result.NoSuchProcess();
     };
   }
 
