@@ -48,6 +48,7 @@ class PixBankingSetupTest {
                 SUMMARY,
                 List.of(
                     new SetupStep(
+                        "pix-key",
                         STEP_1,
                         StepState.TO_DO,
                         "The account has no ACTIVE key. POST /v1/banking/accounts/"
@@ -55,6 +56,7 @@ class PixBankingSetupTest {
                             + "/pix-keys with {\"type\":\"EVP\"} creates one.",
                         List.of()),
                     new SetupStep(
+                        "pix-webhook",
                         STEP_2,
                         StepState.TO_DO,
                         "Not subscribed, so a received payment is delivered nowhere. PUT"
@@ -112,11 +114,13 @@ class PixBankingSetupTest {
     assertThat(setup.steps())
         .containsExactly(
             new SetupStep(
+                "pix-key",
                 STEP_1,
                 StepState.DONE,
                 "The account has an ACTIVE EVP key. A charge sends its value as pixKey.",
                 List.of(keyRow("key-1", CREATED), keyRow("key-2", UPDATED))),
             new SetupStep(
+                "pix-webhook",
                 STEP_2,
                 StepState.DONE,
                 "Subscribed. A received payment is delivered to the url below.",

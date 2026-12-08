@@ -1616,6 +1616,16 @@ class SimulatorControlController {
     return answering(theSetups.of(provider, testRunId, accountId));
   }
 
+  @PostMapping(TheSetupOfAnAccount.THE_ROUTE_A_STEP_IS_PERFORMED_ON)
+  ResponseEntity<Object> performASetupStep(
+      @PathVariable String provider,
+      @PathVariable String accountId,
+      @PathVariable String step,
+      @RequestParam(required = false) @Nullable String testRunId,
+      @RequestBody(required = false) @Nullable Map<String, String> fields) {
+    return answering(theSetups.performed(provider, testRunId, accountId, step, fields));
+  }
+
   @PostMapping("/hosted/{providerObjectId}/complete")
   ResponseEntity<Object> completeHostedPage(
       @PathVariable String provider,

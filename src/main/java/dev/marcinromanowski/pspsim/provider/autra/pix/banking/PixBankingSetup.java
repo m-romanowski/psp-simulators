@@ -11,6 +11,8 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 final class PixBankingSetup {
+  static final String KEY = "pix-key";
+  static final String WEBHOOK = "pix-webhook";
   private static final String KEY_STEP = "Step 1. Make sure your account has an active Pix key";
   private static final String SUBSCRIPTION_STEP = "Step 2. Subscribe to the Pix webhook";
 
@@ -52,6 +54,7 @@ final class PixBankingSetup {
   private static SetupStep keyStep(PixBankingAccounts.Account account, List<PixKey> keys) {
     if (keys.isEmpty()) {
       return new SetupStep(
+          KEY,
           KEY_STEP,
           StepState.TO_DO,
           "The account has no ACTIVE key. POST /v1/banking/accounts/"
@@ -70,6 +73,7 @@ final class PixBankingSetup {
                   new SetupFact("createdAt", key.createdAt().toString()))));
     }
     return new SetupStep(
+        KEY,
         KEY_STEP,
         StepState.DONE,
         "The account has an ACTIVE EVP key. A charge sends its value as pixKey.",
@@ -80,6 +84,7 @@ final class PixBankingSetup {
       @Nullable PixSubscription subscription, PixBankingSecrets.Active secret) {
     if (subscription == null) {
       return new SetupStep(
+          WEBHOOK,
           SUBSCRIPTION_STEP,
           StepState.TO_DO,
           "Not subscribed, so a received payment is delivered nowhere. PUT"
@@ -100,12 +105,14 @@ final class PixBankingSetup {
                 new SetupFact("signing secret", theSigningSecret(secret))));
     if (subscription.delivers(PixReceivedEvent.TYPE)) {
       return new SetupStep(
+          WEBHOOK,
           SUBSCRIPTION_STEP,
           StepState.DONE,
           "Subscribed. A received payment is delivered to the url below.",
           List.of(row));
     }
     return new SetupStep(
+        WEBHOOK,
         SUBSCRIPTION_STEP,
         StepState.TO_DO,
         subscription.enabled()

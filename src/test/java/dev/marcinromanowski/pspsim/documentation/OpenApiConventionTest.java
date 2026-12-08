@@ -302,6 +302,32 @@ class OpenApiConventionTest {
         .isEqualTo("java.util.List");
   }
 
+  @Test
+  void a_body_bound_to_a_string_keyed_map_is_published_as_an_object_of_that_value_type() {
+    RoutesInTheBuild.Route step =
+        one(
+            RoutesInTheBuild.under(COMPILED_MAIN),
+            "POST /__simulator/{provider}/accounts/{accountId}/setup/{step}");
+
+    assertThat(step.requestBodyClass())
+        .contains("Ljava/util/Map<Ljava/lang/String;Ljava/lang/String;>;");
+    assertThat(step.requestBodyRequired()).isFalse();
+    assertThat(JsonSchemaOfARecord.readable(step.requestBodyClass().orElseThrow()))
+        .isEqualTo("java.util.Map<java.lang.String, java.lang.String>");
+    assertThat(schemas().ofABody(step.requestBodyClass().orElseThrow()).toString())
+        .isEqualTo("{\"type\":\"object\",\"additionalProperties\":{\"type\":\"string\"}}");
+    assertThat(JsonSchemaOfARecord.readable(HOLDING))
+        .isEqualTo("dev.marcinromanowski.pspsim.documentation.OpenApiConventionTest.Holding");
+  }
+
+  @Test
+  void a_body_bound_to_a_map_keyed_by_anything_but_a_string_is_refused() {
+    assertThatThrownBy(
+            () -> schemas().ofABody("Ljava/util/Map<Ljava/lang/Integer;Ljava/lang/String;>;"))
+        .isInstanceOf(JsonSchemaOfARecord.UnpublishableShape.class)
+        .hasMessageContaining("a map keyed by something other than a string");
+  }
+
   private static Path committed(String name) {
     return Path.of("").toAbsolutePath().resolve(OpenApiConvention.PUBLISHED_UNDER).resolve(name);
   }

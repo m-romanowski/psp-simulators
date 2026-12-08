@@ -1,6 +1,9 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 public record AccountSetup(String accountId, String summary, List<AccountSetup.SetupStep> steps) {
 
@@ -33,9 +36,20 @@ public record AccountSetup(String accountId, String summary, List<AccountSetup.S
     }
   }
 
-  public record SetupStep(String title, StepState state, String summary, List<SetupRow> rows) {
+  public record SetupStep(
+      String key, String title, StepState state, String summary, List<SetupRow> rows) {
+
+    private static final Pattern WHAT_ONE_SEGMENT_OF_A_PATH_CARRIES_AS_WRITTEN =
+        Pattern.compile("[A-Za-z0-9._~-]+");
 
     public SetupStep {
+      if (!WHAT_ONE_SEGMENT_OF_A_PATH_CARRIES_AS_WRITTEN.matcher(key).matches()) {
+        throw new IllegalArgumentException(
+            "a step of a one-time setup carries a key made of letters, digits, '.', '_', '~' and"
+                + " '-', because a client and a screen perform the step by naming that key as one"
+                + " segment of a path, and this one is "
+                + key);
+      }
       if (title.isBlank()) {
         throw new IllegalArgumentException(
             "a step of a one-time setup must carry the title its provider gives it, because a"
@@ -59,6 +73,17 @@ public record AccountSetup(String accountId, String summary, List<AccountSetup.S
           "an account's one-time setup must say in the provider's own words what it sets up, or"
               + " why there is nothing to set up, because a screen and a client reading no step"
               + " would otherwise be left with an empty answer");
+    }
+    Set<String> keys = new HashSet<>();
+    for (SetupStep step : steps) {
+      if (!keys.add(step.key())) {
+        throw new IllegalArgumentException(
+            "the one-time setup of "
+                + accountId
+                + " carries two steps under the key "
+                + step.key()
+                + ", and a client performing a step names it by that key alone");
+      }
     }
     steps = List.copyOf(steps);
   }

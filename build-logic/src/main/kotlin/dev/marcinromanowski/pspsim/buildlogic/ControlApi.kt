@@ -10,6 +10,8 @@ object ControlApi {
                 ("OBJECT" to "dev.marcinromanowski.pspsim.kernel.spi.AccountBalance"),
             "GET " + controlRoutePrefix + "/accounts/{accountId}/setup" to
                 ("OBJECT" to "dev.marcinromanowski.pspsim.kernel.spi.AccountSetup"),
+            "POST " + controlRoutePrefix + "/accounts/{accountId}/setup/{step}" to
+                ("OBJECT" to "dev.marcinromanowski.pspsim.kernel.spi.AccountSetup"),
             "POST " + controlRoutePrefix + "/reset" to
                 ("OBJECT" to "dev.marcinromanowski.pspsim.control.ControlPayloads\$ResetResponse"),
             "PUT " + controlRoutePrefix + "/config" to

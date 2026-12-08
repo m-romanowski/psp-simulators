@@ -77,6 +77,40 @@ public final class JsonSchemaOfARecord {
     return proposed;
   }
 
+  public ObjectNode ofABody(String compiled) {
+    if (!isParameterized(compiled)) {
+      return referenceTo(compiled);
+    }
+    return schemaOf("the body of a route", new Descriptors(compiled).read());
+  }
+
+  public static String readable(String compiled) {
+    if (!isParameterized(compiled)) {
+      return CompiledRecords.readable(compiled);
+    }
+    return nameOf(new Descriptors(compiled).read());
+  }
+
+  private static boolean isParameterized(String compiled) {
+    return compiled.endsWith(">;");
+  }
+
+  private static String nameOf(Descriptors.JavaType type) {
+    return switch (type) {
+      case Descriptors.Primitive primitive -> String.valueOf(primitive.code());
+      case Descriptors.ArrayOf array -> nameOf(array.element()) + "[]";
+      case Descriptors.Variable variable -> variable.name();
+      case Descriptors.Parameterized named ->
+          named.arguments().isEmpty()
+              ? CompiledRecords.readable(named.binaryName())
+              : CompiledRecords.readable(named.binaryName())
+                  + "<"
+                  + String.join(
+                      ", ", named.arguments().stream().map(JsonSchemaOfARecord::nameOf).toList())
+                  + ">";
+    };
+  }
+
   public ObjectNode referenceTo(String recordClass) {
     ObjectNode reference = NODES.objectNode();
     reference.put("$ref", "#/components/schemas/" + define(recordClass));

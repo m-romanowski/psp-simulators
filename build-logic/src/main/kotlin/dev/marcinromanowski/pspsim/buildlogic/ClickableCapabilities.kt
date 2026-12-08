@@ -17,6 +17,11 @@ object ClickableCapabilities {
                 "dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider#accountSetup",
             ),
             Triple(
+                "POST " + controlRoutePrefix + "/accounts/{accountId}/setup/{step}",
+                "POST /ui/accounts/setup",
+                "dev.marcinromanowski.pspsim.kernel.spi.SetupStepControl#perform",
+            ),
+            Triple(
                 "GET " + controlRoutePrefix + "/address",
                 "GET /ui/pairing",
                 "dev.marcinromanowski.pspsim.kernel.spi.ProviderPairing#providerBaseUrlWithin",

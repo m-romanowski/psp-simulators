@@ -131,6 +131,88 @@
         }
       }
     },
+    "/__simulator/{provider}/accounts/{accountId}/setup/{step}": {
+      "post": {
+        "operationId": "performASetupStep",
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "testRunId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "generated from java.util.Map<java.lang.String, java.lang.String> as this build compiled it; a component that may be left out is typed to allow null and is not required",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "2XX": {
+            "description": "the body this route answers on success, generated from dev.marcinromanowski.pspsim.kernel.spi.AccountSetup as this build compiled it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountSetup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "every refusal of this API carries a message, and a refusal naming the properties it refused carries those too",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ControlError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ControlRefusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/__simulator/{provider}/address": {
       "get": {
         "operationId": "address",
@@ -6354,6 +6436,9 @@
       "SetupStep": {
         "type": "object",
         "properties": {
+          "key": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -6375,6 +6460,7 @@
           }
         },
         "required": [
+          "key",
           "title",
           "state",
           "summary",

@@ -3,8 +3,10 @@ package dev.marcinromanowski.pspsim.kernel.spi;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -15,7 +17,11 @@ class AccountSetupTest {
 
   private static final AccountSetup.SetupStep A_STEP =
       new AccountSetup.SetupStep(
-          "Step 1. Register a key", AccountSetup.StepState.DONE, "One key.", List.of(A_ROW));
+          "register-a-key",
+          "Step 1. Register a key",
+          AccountSetup.StepState.DONE,
+          "One key.",
+          List.of(A_ROW));
 
   @Test
   void a_module_that_declares_no_one_time_setup_answers_none_for_any_account() {
@@ -31,7 +37,11 @@ class AccountSetupTest {
     steps.add(A_STEP);
     steps.add(
         new AccountSetup.SetupStep(
-            "Step 2. Subscribe", AccountSetup.StepState.TO_DO, "Not subscribed.", List.of()));
+            "subscribe",
+            "Step 2. Subscribe",
+            AccountSetup.StepState.TO_DO,
+            "Not subscribed.",
+            List.of()));
 
     AccountSetup setup = new AccountSetup("merchant-1", "Two steps.", steps);
     AccountSetup.SetupRow row = new AccountSetup.SetupRow(facts);
@@ -64,7 +74,7 @@ class AccountSetupTest {
     assertThatThrownBy(
             () ->
                 new AccountSetup.SetupStep(
-                    "", AccountSetup.StepState.DONE, "One key.", List.of(A_ROW)))
+                    "register-a-key", "", AccountSetup.StepState.DONE, "One key.", List.of(A_ROW)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "a step of a one-time setup must carry the title its provider gives it, because a"
@@ -73,7 +83,11 @@ class AccountSetupTest {
     assertThatThrownBy(
             () ->
                 new AccountSetup.SetupStep(
-                    "Step 1. Register a key", AccountSetup.StepState.DONE, "\t", List.of(A_ROW)))
+                    "register-a-key",
+                    "Step 1. Register a key",
+                    AccountSetup.StepState.DONE,
+                    "\t",
+                    List.of(A_ROW)))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(
             "step Step 1. Register a key must say in its provider's words where it stands, because"
@@ -93,5 +107,71 @@ class AccountSetupTest {
         .hasMessage(
             "a fact of a setup step must carry the name its provider gives it, because a screen"
                 + " prints that name beside the value");
+  }
+
+  @Test
+  void a_module_that_declares_no_one_time_setup_answers_that_it_declares_none_to_a_step() {
+    assertThat(
+            new ProviderDouble()
+                .performSetupStep(
+                    new SetupStepRequest(
+                        TestRunId.of("run-a"),
+                        "merchant-1",
+                        "register-a-key",
+                        new LinkedHashMap<>(),
+                        ObjectOrigin.CONTROL_API)))
+        .isEqualTo(new SetupStepOutcome.NoSetupDeclared());
+  }
+
+  @Test
+  void a_step_key_is_what_one_path_segment_carries_as_written() {
+    for (String key : List.of("pix-key", "A.b_c~1")) {
+      assertThat(
+              new AccountSetup.SetupStep(
+                      key,
+                      "Step 1. Register a key",
+                      AccountSetup.StepState.DONE,
+                      "One key.",
+                      List.of())
+                  .key())
+          .isEqualTo(key);
+    }
+    for (String key : List.of("", "pix key", "pix/key", "pix%2Fkey", "klucz-\u00f3")) {
+      assertThatThrownBy(
+              () ->
+                  new AccountSetup.SetupStep(
+                      key,
+                      "Step 1. Register a key",
+                      AccountSetup.StepState.DONE,
+                      "One key.",
+                      List.of()))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "a step of a one-time setup carries a key made of letters, digits, '.', '_', '~' and"
+                  + " '-', because a client and a screen perform the step by naming that key as one"
+                  + " segment of a path, and this one is "
+                  + key);
+    }
+  }
+
+  @Test
+  void two_steps_of_one_setup_never_share_a_key() {
+    assertThatThrownBy(
+            () ->
+                new AccountSetup(
+                    "merchant-1",
+                    "Two steps.",
+                    List.of(
+                        A_STEP,
+                        new AccountSetup.SetupStep(
+                            "register-a-key",
+                            "Step 2. Subscribe",
+                            AccountSetup.StepState.TO_DO,
+                            "Not subscribed.",
+                            List.of()))))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "the one-time setup of merchant-1 carries two steps under the key register-a-key, and"
+                + " a client performing a step names it by that key alone");
   }
 }

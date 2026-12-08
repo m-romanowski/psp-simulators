@@ -32,6 +32,7 @@ class ThePixBankingSetupPanelTest {
           "Steps 1 and 2 for Banking account bank-1.",
           List.of(
               new AccountSetup.SetupStep(
+                  "pix-key",
                   "Step 1. Make sure your account has an active Pix key",
                   AccountSetup.StepState.DONE,
                   "The account has an ACTIVE EVP key.",
@@ -41,6 +42,7 @@ class ThePixBankingSetupPanelTest {
                               new AccountSetup.SetupFact("value", "key-1"),
                               new AccountSetup.SetupFact("status", "ACTIVE"))))),
               new AccountSetup.SetupStep(
+                  "pix-webhook",
                   "Step 2. Subscribe to the Pix webhook",
                   AccountSetup.StepState.TO_DO,
                   "Not subscribed, so a received payment is delivered nowhere.",

@@ -30,15 +30,49 @@ public final class TheScreenAFormIsAnsweredOn {
       WhatWasTyped typed,
       RedirectAttributes attributes,
       Supplier<String> theScreenThatPostReached) {
-    String where = rail.theScreenToReturnTo(returnTo, theScreenTheFormPostedTo);
-    if (where.equals(theScreenTheFormPostedTo)) {
+    if (rail.theScreenToReturnTo(returnTo, theScreenTheFormPostedTo)
+        .equals(theScreenTheFormPostedTo)) {
       return theScreenThatPostReached.get();
     }
+    return aRefusalIsCarriedTo(
+        returnTo, theScreenTheFormPostedTo, refusal, chosen, typed, attributes);
+  }
+
+  public String aRefusalIsCarriedTo(
+      @Nullable String returnTo,
+      String whenItNamesNoScreen,
+      String refusal,
+      Selection.Chosen chosen,
+      WhatWasTyped typed,
+      RedirectAttributes attributes) {
     attributes.addFlashAttribute(THE_REFUSAL, refusal);
     attributes.addFlashAttribute(WhatWasTyped.ATTRIBUTE, typed);
     attributes.addAttribute(THE_PROVIDER, chosen.provider());
     attributes.addAttribute(THE_TEST_RUN, chosen.testRunId().value());
-    return IT_SENDS_THE_TESTER_ELSEWHERE + where;
+    return IT_SENDS_THE_TESTER_ELSEWHERE + rail.theScreenToReturnTo(returnTo, whenItNamesNoScreen);
+  }
+
+  public String aSelectionThatChoseNothingIsCarriedTo(
+      @Nullable String returnTo,
+      String whenItNamesNoScreen,
+      Selection selection,
+      RedirectAttributes attributes) {
+    if (selection instanceof Selection.Refused refused) {
+      attributes.addFlashAttribute(THE_REFUSAL, refused.message());
+    }
+    return IT_SENDS_THE_TESTER_ELSEWHERE + rail.theScreenToReturnTo(returnTo, whenItNamesNoScreen);
+  }
+
+  public String aDoneStepIsAnnouncedOn(
+      @Nullable String returnTo,
+      String whenItNamesNoScreen,
+      String done,
+      Selection.Chosen chosen,
+      RedirectAttributes attributes) {
+    attributes.addFlashAttribute(Done.ATTRIBUTE, done);
+    attributes.addAttribute(THE_PROVIDER, chosen.provider());
+    attributes.addAttribute(THE_TEST_RUN, chosen.testRunId().value());
+    return IT_SENDS_THE_TESTER_ELSEWHERE + rail.theScreenToReturnTo(returnTo, whenItNamesNoScreen);
   }
 
   public String aStartedPaymentIsAnnouncedOn(

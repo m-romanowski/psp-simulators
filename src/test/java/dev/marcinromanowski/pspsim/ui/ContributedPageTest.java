@@ -129,6 +129,7 @@ class ContributedPageTest {
             "One step.",
             List.of(
                 new AccountSetup.SetupStep(
+                    "register-a-key",
                     "Step 1. Register a key",
                     AccountSetup.StepState.TO_DO,
                     "No key yet.",

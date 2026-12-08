@@ -80,6 +80,10 @@ public interface SimulatorProvider {
     return Optional.empty();
   }
 
+  default SetupStepOutcome performSetupStep(SetupStepRequest request) {
+    return new SetupStepOutcome.NoSetupDeclared();
+  }
+
   default List<ProviderObjectState> states(TestRunId testRunId, List<String> providerObjectIds) {
     return TheOrderOneAnswerIsIn.theObjectsAskedFor(
         providerObjectIds, theObjectsItHoldsUnder(testRunId, providerObjectIds));

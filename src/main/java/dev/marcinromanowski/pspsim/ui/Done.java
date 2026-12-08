@@ -46,6 +46,10 @@ public final class Done {
     return "This payer step is taken: " + asATesterReadsIt + ".";
   }
 
+  public static String theSetupStepIsPerformed(String step, String accountId) {
+    return "The provider performed setup step " + step + " for account " + accountId + ".";
+  }
+
   public static String theStartIsAnswered(String provider, String providerObjectId) {
     return "The provider answered this start: "
         + provider

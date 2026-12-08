@@ -61,6 +61,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ReadRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.TestKeyClaims;
 import dev.marcinromanowski.pspsim.kernel.spi.ThePayerStep;
@@ -110,6 +112,10 @@ final class ProviderModuleDouble implements SimulatorProvider {
   private final Map<String, AccountSetup> setups = new LinkedHashMap<>();
 
   private final List<String> setupsAsked = new ArrayList<>();
+
+  private final List<SetupStepRequest> stepsAsked = new ArrayList<>();
+
+  private SetupStepOutcome theOutcomeOfAStep = new SetupStepOutcome.NoSetupDeclared();
 
   private final List<String> producedAsked = new ArrayList<>();
 
@@ -347,6 +353,21 @@ final class ProviderModuleDouble implements SimulatorProvider {
   public Optional<AccountSetup> accountSetup(TestRunId testRunId, String accountId) {
     setupsAsked.add(accountId);
     return Optional.ofNullable(setups.get(accountId));
+  }
+
+  ProviderModuleDouble performingSteps(SetupStepOutcome outcome) {
+    this.theOutcomeOfAStep = outcome;
+    return this;
+  }
+
+  @Override
+  public SetupStepOutcome performSetupStep(SetupStepRequest request) {
+    stepsAsked.add(request);
+    return theOutcomeOfAStep;
+  }
+
+  List<SetupStepRequest> theStepsItWasAskedToPerform() {
+    return List.copyOf(stepsAsked);
   }
 
   List<String> theSetupsItWasAskedFor() {
