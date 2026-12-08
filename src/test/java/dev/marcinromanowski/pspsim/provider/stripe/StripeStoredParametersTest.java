@@ -8,6 +8,19 @@ import org.junit.jupiter.api.Test;
 
 class StripeStoredParametersTest {
   @Test
+  void an_identifier_is_as_wide_as_its_code_points_however_many_utf16_units_they_span() {
+    String emoji = Character.toString(0x1F600);
+    for (String parameter : List.of("customer", "payment_method")) {
+      assertThat(StripeStoredParameters.refusalOf(parameter, emoji.repeat(128))).isNull();
+      StripeError refused = StripeStoredParameters.refusalOf(parameter, emoji.repeat(129));
+      assertThat(refused).isNotNull();
+      assertThat(refused.message())
+          .isEqualTo(
+              "A parameter carries a value this API does not accept. It accepts an identifier of at most 128 characters.");
+    }
+  }
+
+  @Test
   void both_identifier_bounds_refuse_the_first_unstoreable_character_without_echoing_the_value() {
     for (String parameter : List.of("customer", "payment_method")) {
       assertThat(StripeStoredParameters.refusalOf(parameter, "x".repeat(128))).isNull();

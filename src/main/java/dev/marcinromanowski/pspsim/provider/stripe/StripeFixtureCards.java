@@ -192,7 +192,8 @@ final class StripeFixtureCards {
   static StripeAccount theAccountThatWillServeTheMethod(
       NewPaymentMethodFixture fixture, @Nullable StripeAccount account) {
     String paymentMethodId = paymentMethodIdOf(fixture);
-    if (paymentMethodId.length() > StripePaymentMethod.LONGEST_PAYMENT_METHOD_ID) {
+    if (paymentMethodId.codePointCount(0, paymentMethodId.length())
+        > StripePaymentMethod.LONGEST_PAYMENT_METHOD_ID) {
       throw new ProviderFixtureRejectedException(
           PAYMENT_METHOD_PROPERTY, A_PAYMENT_METHOD_ID_IS_AS_LONG_AS_STRIPE_CARRIES);
     }
@@ -218,7 +219,7 @@ final class StripeFixtureCards {
 
   static StripeAccount theAccountThatWillAnswerForIt(
       String customerId, @Nullable StripeAccount account) {
-    if (customerId.length() > StripeCustomer.LONGEST_CUSTOMER_ID) {
+    if (customerId.codePointCount(0, customerId.length()) > StripeCustomer.LONGEST_CUSTOMER_ID) {
       throw new ProviderFixtureRejectedException(
           CUSTOMER_PROPERTY, A_CUSTOMER_ID_IS_AS_LONG_AS_STRIPE_CARRIES);
     }

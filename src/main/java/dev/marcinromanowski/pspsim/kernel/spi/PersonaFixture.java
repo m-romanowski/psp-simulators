@@ -112,7 +112,7 @@ public record PersonaFixture(
       throw new IllegalArgumentException(
           property + " of a persona instrument must name what the tester will see it filed under");
     }
-    if (stripped.length() > LONGEST_ALIAS) {
+    if (stripped.codePointCount(0, stripped.length()) > LONGEST_ALIAS) {
       throw new IllegalArgumentException(
           property + " of a persona instrument must be at most " + LONGEST_ALIAS + " characters");
     }

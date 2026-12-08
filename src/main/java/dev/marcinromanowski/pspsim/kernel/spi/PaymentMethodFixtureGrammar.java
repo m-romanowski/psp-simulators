@@ -97,7 +97,7 @@ public final class PaymentMethodFixtureGrammar {
       }
       String id = value.strip();
       ANulCharacter.refuseIn(PROVIDER_IDS + entry.getKey(), id);
-      if (id.length() > LONGEST_PROVIDER_NATIVE_ID) {
+      if (id.codePointCount(0, id.length()) > LONGEST_PROVIDER_NATIVE_ID) {
         throw new IllegalArgumentException(
             "providerIds."
                 + entry.getKey()
@@ -113,7 +113,7 @@ public final class PaymentMethodFixtureGrammar {
 
   private static String identityOf(String property, @Nullable String declared) {
     String named = required(property, declared);
-    if (named.length() > LONGEST_IDENTITY) {
+    if (named.codePointCount(0, named.length()) > LONGEST_IDENTITY) {
       throw new IllegalArgumentException(
           property + " must be at most " + LONGEST_IDENTITY + " characters");
     }

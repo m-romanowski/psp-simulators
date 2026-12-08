@@ -29,7 +29,7 @@ final class StripeStoredParameters {
           case StripeFields.PAYMENT_METHOD -> StripePaymentMethod.LONGEST_PAYMENT_METHOD_ID;
           default -> Integer.MAX_VALUE;
         };
-    return value.length() > longest
+    return value.codePointCount(0, value.length()) > longest
         ? StripeErrors.unreadableParameter(
             parameter, "an identifier of at most " + longest + " characters")
         : null;
