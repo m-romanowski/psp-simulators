@@ -4,9 +4,12 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import org.jspecify.annotations.Nullable;
+import java.util.Map;
+import java.util.SequencedMap;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.databind.json.JsonMapper;
@@ -15,11 +18,11 @@ public final class TheNulReplaysOfARequest {
 
   public static final char NUL = '\u0000';
 
+  public static final String AUTHORIZATION = "Authorization";
+
+  public static final String BASIC = "basic ";
+
   static final int THE_SHORTEST_VALUE_A_NUL_REPLACES_A_CHARACTER_INSIDE = 3;
-
-  static final String ENCODED_IN_A_URL = "%00";
-
-  static final String ESCAPED_IN_JSON = "\\u0000";
 
   static final String A_FORM = "application/x-www-form-urlencoded";
 
@@ -35,27 +38,19 @@ public final class TheNulReplaysOfARequest {
   }
 
   public List<ANulReplay> of(ARecordedWireRequest recorded) {
-    List<ANulReplay> replays = new ArrayList<>();
+    List<ANulReplay> replays = new ArrayList<>(theCredentialReplaysOf(recorded));
     String query = recorded.query();
     if (query != null) {
-      for (int at = 0; at < thePairsOf(query).size(); at++) {
-        replays.add(withANulInTheQuery(recorded, query, at));
+      for (APair pair : thePairsOf(query)) {
+        replays.add(inTheQuery(recorded, query, pair, "query parameter name ", true));
+        if (pair.carriesAValue()) {
+          replays.add(inTheQuery(recorded, query, pair, "query parameter ", false));
+        }
       }
     }
     String body = recorded.body();
     if (body != null && !body.isEmpty()) {
       replays.addAll(theBodyReplaysOf(recorded, body));
-    }
-    for (ANulReplay replay : replays) {
-      if (theNulsIn(replay.path(), replay.body())
-          != theNulsIn(recorded.path(), recorded.body()) + 1) {
-        throw new IllegalStateException(
-            "the replay of "
-                + replay.where()
-                + " of "
-                + recorded.said()
-                + " does not carry exactly one NUL more than the request it replays");
-      }
     }
     return List.copyOf(replays);
   }
@@ -82,17 +77,75 @@ public final class TheNulReplaysOfARequest {
     return media.equals("application/json") || media.endsWith("+json");
   }
 
+  private static String theMediaTypeOf(ARecordedWireRequest recorded) {
+    String type = recorded.header("Content-Type");
+    return type == null ? "" : type.toLowerCase(Locale.ROOT).split(";", 2)[0].strip();
+  }
+
+  private static List<ANulReplay> theCredentialReplaysOf(ARecordedWireRequest recorded) {
+    String sent = recorded.header(AUTHORIZATION);
+    if (sent == null || !sent.toLowerCase(Locale.ROOT).startsWith(BASIC)) {
+      return List.of();
+    }
+    String credentials;
+    try {
+      credentials =
+          new String(
+              Base64.getDecoder().decode(sent.substring(BASIC.length()).strip()),
+              StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException notBase64) {
+      return List.of();
+    }
+    String scheme = sent.substring(0, BASIC.length());
+    int colon = credentials.indexOf(':');
+    if (colon < 0) {
+      return List.of(
+          withCredentials(recorded, "Basic credentials", scheme, withANulInside(credentials)));
+    }
+    String userId = credentials.substring(0, colon);
+    String password = credentials.substring(colon + 1);
+    return List.of(
+        withCredentials(recorded, "Basic user id", scheme, withANulInside(userId) + ":" + password),
+        withCredentials(
+            recorded, "Basic password", scheme, userId + ":" + withANulInside(password)));
+  }
+
+  private static ANulReplay withCredentials(
+      ARecordedWireRequest recorded, String where, String scheme, String credentials) {
+    SequencedMap<String, String> headers = new LinkedHashMap<>();
+    for (Map.Entry<String, String> carried : recorded.headers().entrySet()) {
+      headers.put(
+          carried.getKey(),
+          carried.getKey().equalsIgnoreCase(AUTHORIZATION)
+              ? scheme
+                  + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8))
+              : carried.getValue());
+    }
+    return new ANulReplay(where, recorded.method(), recorded.path(), headers, recorded.body());
+  }
+
   private List<ANulReplay> theBodyReplaysOf(ARecordedWireRequest recorded, String body) {
     List<ANulReplay> replays = new ArrayList<>();
     if (isAForm(recorded)) {
-      for (int at = 0; at < thePairsOf(body).size(); at++) {
-        replays.add(withANulInTheForm(recorded, body, at));
+      for (APair pair : thePairsOf(body)) {
+        replays.add(inTheForm(recorded, body, pair, "form field name ", true));
+        if (pair.carriesAValue()) {
+          replays.add(inTheForm(recorded, body, pair, "form field ", false));
+        }
       }
       return List.copyOf(replays);
     }
     if (isJson(recorded)) {
       for (AJsonString string : theStringsOf(body)) {
-        replays.add(withANulInTheJson(recorded, body, string));
+        replays.add(
+            new ANulReplay(
+                string.where(),
+                recorded.method(),
+                recorded.path(),
+                recorded.headers(),
+                body.substring(0, string.from())
+                    + json.writeValueAsString(withANulInside(string.value()))
+                    + body.substring(string.to())));
       }
       return List.copyOf(replays);
     }
@@ -103,127 +156,104 @@ public final class TheNulReplaysOfARequest {
             + recorded.said());
   }
 
-  private static String theMediaTypeOf(ARecordedWireRequest recorded) {
-    String type = recorded.header("Content-Type");
-    return type == null ? "" : type.toLowerCase(Locale.ROOT).split(";", 2)[0].strip();
-  }
-
-  private static int theNulsIn(String path, @Nullable String body) {
-    int nuls = theOccurrencesOf(ENCODED_IN_A_URL, path);
-    if (body != null) {
-      nuls += theOccurrencesOf(ENCODED_IN_A_URL, body) + theOccurrencesOf(ESCAPED_IN_JSON, body);
-    }
-    return nuls;
-  }
-
-  private static int theOccurrencesOf(String encoded, String in) {
-    int occurrences = 0;
-    for (int at = in.indexOf(encoded); at >= 0; at = in.indexOf(encoded, at + encoded.length())) {
-      occurrences++;
-    }
-    return occurrences;
-  }
-
-  private static ANulReplay withANulInTheQuery(
-      ARecordedWireRequest recorded, String query, int at) {
+  private static ANulReplay inTheQuery(
+      ARecordedWireRequest recorded, String query, APair pair, String where, boolean inTheName) {
     return new ANulReplay(
-        "query parameter " + theNameOf(thePairsOf(query).get(at)),
+        where + pair.name(),
         recorded.method(),
-        recorded.route() + "?" + withANulInPair(query, at),
+        recorded.route() + "?" + withANulIn(query, pair, inTheName),
         recorded.headers(),
         recorded.body());
   }
 
-  private static ANulReplay withANulInTheForm(ARecordedWireRequest recorded, String body, int at) {
+  private static ANulReplay inTheForm(
+      ARecordedWireRequest recorded, String body, APair pair, String where, boolean inTheName) {
     return new ANulReplay(
-        "form field " + theNameOf(thePairsOf(body).get(at)),
+        where + pair.name(),
         recorded.method(),
         recorded.path(),
         recorded.headers(),
-        withANulInPair(body, at));
+        withANulIn(body, pair, inTheName));
   }
 
-  private ANulReplay withANulInTheJson(
-      ARecordedWireRequest recorded, String body, AJsonString placed) {
-    return new ANulReplay(
-        "JSON string at " + placed.pointer(),
-        recorded.method(),
-        recorded.path(),
-        recorded.headers(),
-        body.substring(0, placed.from())
-            + json.writeValueAsString(withANulInside(placed.value()))
-            + body.substring(placed.to()));
+  private record APair(int at, String raw) {
+
+    boolean carriesAValue() {
+      return raw.indexOf('=') >= 0;
+    }
+
+    String rawName() {
+      int equals = raw.indexOf('=');
+      return equals < 0 ? raw : raw.substring(0, equals);
+    }
+
+    String rawValue() {
+      int equals = raw.indexOf('=');
+      return equals < 0 ? "" : raw.substring(equals + 1);
+    }
+
+    String name() {
+      return URLDecoder.decode(rawName(), StandardCharsets.UTF_8);
+    }
+
+    String value() {
+      return URLDecoder.decode(rawValue(), StandardCharsets.UTF_8);
+    }
+
+    String withANulInItsName() {
+      String name = URLEncoder.encode(withANulInside(name()), StandardCharsets.UTF_8);
+      return carriesAValue() ? name + "=" + rawValue() : name;
+    }
+
+    String withANulInItsValue() {
+      return rawName() + "=" + URLEncoder.encode(withANulInside(value()), StandardCharsets.UTF_8);
+    }
   }
 
-  private static List<String> thePairsOf(String pairs) {
-    List<String> carried = new ArrayList<>();
-    for (String pair : pairs.split("&", -1)) {
-      if (!pair.isEmpty()) {
-        carried.add(pair);
+  private static List<APair> thePairsOf(String pairs) {
+    List<APair> carried = new ArrayList<>();
+    String[] split = pairs.split("&", -1);
+    for (int at = 0; at < split.length; at++) {
+      if (!split[at].isEmpty()) {
+        carried.add(new APair(at, split[at]));
       }
     }
     return List.copyOf(carried);
   }
 
-  private static String withANulInPair(String pairs, int at) {
-    List<String> placed = new ArrayList<>();
-    int carried = 0;
-    for (String pair : pairs.split("&", -1)) {
-      if (pair.isEmpty() || carried++ != at) {
-        placed.add(pair);
-        continue;
-      }
-      placed.add(
-          theRawNameOf(pair)
-              + "="
-              + URLEncoder.encode(withANulInside(theValueOf(pair)), StandardCharsets.UTF_8));
-    }
-    return String.join("&", placed);
+  private static String withANulIn(String pairs, APair placed, boolean inTheName) {
+    String[] split = pairs.split("&", -1);
+    split[placed.at()] = inTheName ? placed.withANulInItsName() : placed.withANulInItsValue();
+    return String.join("&", split);
   }
 
-  private static String theRawNameOf(String pair) {
-    int equals = pair.indexOf('=');
-    return equals < 0 ? pair : pair.substring(0, equals);
-  }
-
-  private static String theNameOf(String pair) {
-    return URLDecoder.decode(theRawNameOf(pair), StandardCharsets.UTF_8);
-  }
-
-  private static String theValueOf(String pair) {
-    int equals = pair.indexOf('=');
-    return equals < 0 ? "" : URLDecoder.decode(pair.substring(equals + 1), StandardCharsets.UTF_8);
-  }
-
-  private record AJsonString(String pointer, String value, int from, int to) {}
+  private record AJsonString(String where, String value, int from, int to) {}
 
   private List<AJsonString> theStringsOf(String body) {
     List<AJsonString> strings = new ArrayList<>();
     try (JsonParser parser = json.createParser(body)) {
       for (JsonToken token = parser.nextToken(); token != null; token = parser.nextToken()) {
-        if (token != JsonToken.VALUE_STRING) {
+        if (token != JsonToken.VALUE_STRING && token != JsonToken.PROPERTY_NAME) {
           continue;
         }
         int from = Math.toIntExact(parser.currentTokenLocation().getCharOffset());
-        String value = parser.getString();
         String pointer = parser.streamReadContext().pathAsPointer().toString();
-        int to = Math.toIntExact(parser.currentLocation().getCharOffset());
-        String literal = body.substring(from, to);
-        if (!value.equals(json.readValue(literal, String.class))) {
-          throw new IllegalStateException(
-              "the JSON string at "
-                  + pointer
-                  + " was located at characters "
-                  + from
-                  + " to "
-                  + to
-                  + ", which hold "
-                  + literal
-                  + " rather than the value the parser read");
-        }
-        strings.add(new AJsonString(pointer, value, from, to));
+        strings.add(
+            new AJsonString(
+                (token == JsonToken.PROPERTY_NAME ? "JSON key at " : "JSON string at ") + pointer,
+                parser.getString(),
+                from,
+                theEndOfTheLiteralAt(body, from)));
       }
     }
     return List.copyOf(strings);
+  }
+
+  private static int theEndOfTheLiteralAt(String body, int opening) {
+    int at = opening + 1;
+    while (body.charAt(at) != '"') {
+      at += body.charAt(at) == '\\' ? 2 : 1;
+    }
+    return at + 1;
   }
 }

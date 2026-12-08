@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.ThisSimulatorsOwnAddresses;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditTrail;
-import dev.marcinromanowski.pspsim.kernel.credentials.ProviderAccounts;
 import dev.marcinromanowski.pspsim.kernel.smoke.Applicability;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckRequest;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckResponse;
@@ -14,6 +13,9 @@ import dev.marcinromanowski.pspsim.kernel.smoke.CheckTransport;
 import dev.marcinromanowski.pspsim.kernel.smoke.CompatibilityChecks;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.smoke.SmokeNamespace;
+import dev.marcinromanowski.pspsim.kernel.smoke.SmokeRunner;
+import dev.marcinromanowski.pspsim.kernel.smoke.SmokeVerdict;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderConfigurations;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderWireRoutes;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
@@ -23,15 +25,18 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +46,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -53,7 +59,8 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
 
   private static final int THE_CONTAINERS_REFUSAL = 400;
 
-  private static final String THE_CONTAINERS_OWN_ERROR_PAGE = "<title>HTTP Status 400";
+  private static final String THE_CONTAINERS_OWN_ERROR_PAGE =
+      "<title>HTTP Status 400 – Bad Request</title>";
 
   private static final int NO_POSITION = -1;
 
@@ -68,9 +75,11 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
 
   @Autowired private CompatibilityChecks checks;
 
+  @Autowired private SmokeRunner smoke;
+
   @Autowired private ProviderRegistry providers;
 
-  @Autowired private ProviderAccounts accounts;
+  @Autowired private ProviderConfigurations configurations;
 
   @Autowired private RunResets resets;
 
@@ -92,20 +101,28 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
 
   private final List<String> serverErrors = new ArrayList<>();
 
+  private final List<String> checksTheRecordingDidNotPass = new ArrayList<>();
+
   private final List<String> rerunsThatDidNotReproduceTheRecording = new ArrayList<>();
 
   private final List<String> pathSegmentsTheContainerLetThrough = new ArrayList<>();
 
-  private final Map<ProviderId, Integer> nulReplaysSentFor = new LinkedHashMap<>();
+  private final Map<ProviderId, Map<Integer, Integer>> theStatusesNulReplaysOf =
+      new LinkedHashMap<>();
 
   private int replaysSent;
 
   private int pathSegmentsProbed;
 
-  private Map<String, Long> theRowsBeforeTheSweep = Map.of();
+  private TheNulReplaysOfARequest replays;
+
+  private Map<String, Long> theRowsBeforeTheSweep;
+
+  private record AnExchange(ARecordedWireRequest request, int answeredWith) {}
 
   @BeforeEach
   void theSmokeRunHoldsNothingBeforeTheSweep() {
+    replays = new TheNulReplaysOfARequest(json);
     forgetTheSmokeRun();
     theRowsBeforeTheSweep = theRowsEveryTableHolds();
   }
@@ -127,21 +144,36 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
       if (check.applicability() instanceof Applicability.DoesNotApply) {
         continue;
       }
-      List<ARecordedWireRequest> sentByTheCheck =
-          ran(check, List.of(), NO_POSITION, NO_POSITION).theProviderRequests();
-      recorded.addAll(sentByTheCheck);
-      ran(check, sentByTheCheck, NO_POSITION, NO_POSITION);
-      for (int position = 0; position < sentByTheCheck.size(); position++) {
-        int places = theReplays().of(sentByTheCheck.get(position)).size();
-        for (int place = 0; place < places; place++) {
-          ran(check, sentByTheCheck, position, place);
+      List<AnExchange> recording = ran(check, List.of(), NO_POSITION, NO_POSITION, "").exchanges();
+      for (AnExchange exchange : recording) {
+        recorded.add(exchange.request());
+      }
+      ran(check, recording, NO_POSITION, NO_POSITION, "");
+      for (int position = 0; position < recording.size(); position++) {
+        List<ANulReplay> ofTheRecording = replays.of(recording.get(position).request());
+        for (int place = 0; place < ofTheRecording.size(); place++) {
+          ran(check, recording, position, place, ofTheRecording.get(place).where());
         }
       }
     }
-    for (ARecordedWireRequest request : recorded) {
+    for (ARecordedWireRequest request : theRequestsOfDistinctRoutes()) {
       probedEverySegmentOfThePathOf(request);
     }
 
+    System.out.println(
+        "recorded provider requests "
+            + recorded.size()
+            + ", replays sent "
+            + replaysSent
+            + ", path segments probed "
+            + pathSegmentsProbed
+            + ", the statuses the NUL replays were answered with, by provider: "
+            + theStatusesNulReplaysOf);
+    assertThat(checksTheRecordingDidNotPass)
+        .as(
+            "compatibility checks whose recording did not pass as the smoke runner judges it, so"
+                + " the requests recorded from them are not the ones the check is built to send")
+        .isEmpty();
     assertThat(theProvidersNoReplayWasSentFor())
         .as(
             "provider modules whose compatibility checks send no provider request with a value"
@@ -150,20 +182,21 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
         .isEmpty();
     assertThat(serverErrors)
         .as(
-            "provider requests a compatibility check sends, each answered with a server error"
-                + " once a NUL was placed inside one value, with the request that reproduces it")
+            "requests answered with a server error once a NUL was placed inside one value of a"
+                + " provider request a compatibility check sends, or after it, with the request"
+                + " that reproduces it")
         .isEmpty();
     assertThat(rerunsThatDidNotReproduceTheRecording)
         .as(
-            "requests a rerun of a check sent unmodified and that were not answered with the"
-                + " status the recording was answered with, so a NUL replay after them did not"
-                + " meet the state the recording met")
+            "requests a rerun of a check sent before its NUL replay that were not answered as"
+                + " the recording was, or a replay that does not stand where the recording put it,"
+                + " so the NUL replay did not meet the state the recording met")
         .isEmpty();
     assertThat(replaysSent)
         .as(
             "the replays sent, against one unmodified replay of every recorded provider request"
-                + " and one NUL replay of every query parameter, form field and JSON string it"
-                + " carries, counted from the recording")
+                + " and one NUL replay of every Basic credential, parameter name, parameter value,"
+                + " JSON key and JSON string it carries, counted from the recording")
         .isEqualTo(theReplaysTheRecordingCallsFor());
     assertThat(pathSegmentsTheContainerLetThrough)
         .as(
@@ -172,95 +205,81 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
                 + " refused one there with its own error page")
         .isEmpty();
     assertThat(pathSegmentsProbed)
-        .as("the path segments probed, against the segments of every recorded provider route")
-        .isEqualTo(theSegmentsOfEveryRecordedRoute());
-  }
-
-  private TheNulReplaysOfARequest theReplays() {
-    return new TheNulReplaysOfARequest(json);
+        .as("the path segments probed, against the segments of every distinct recorded route")
+        .isEqualTo(theSegmentsOfEveryDistinctRecordedRoute());
   }
 
   private ARun ran(
-      ContractCheck check, List<ARecordedWireRequest> recording, int replacing, int place) {
+      ContractCheck check, List<AnExchange> recording, int replacing, int place, String where) {
     forget(check.provider());
-    ARun run = new ARun(check, recording, replacing, place);
-    try {
-      check.observe(new SmokeNamespace(run));
-    } catch (RuntimeException failed) {
-      if (!run.theNulReplayWasSent) {
-        throw new AssertionError(
-            "check "
-                + check.operation()
-                + " failed before the request this run was for, so the sweep could not record or"
-                + " replay it",
-            failed);
+    ARun run = new ARun(check, recording, replacing, place, where);
+    SmokeVerdict verdict = smoke.run(List.of(check), new SmokeNamespace(run)).verdicts().get(0);
+    if (replacing == NO_POSITION && !(verdict instanceof SmokeVerdict.Passed)) {
+      if (recording.isEmpty()) {
+        checksTheRecordingDidNotPass.add(check.operation() + ": " + verdict);
+      } else {
+        rerunsThatDidNotReproduceTheRecording.add(
+            "the unmodified rerun of check " + check.operation() + ": " + verdict);
       }
     }
-    forget(check.provider());
     if (replacing != NO_POSITION && !run.theNulReplayWasSent) {
       throw new AssertionError(
           "check "
               + check.operation()
               + " ended on a rerun without sending provider request "
               + replacing
-              + " of its recording, so the NUL replay of it was never sent");
+              + " of its recording, so the NUL replay of it was never sent: "
+              + verdict);
     }
     return run;
-  }
-
-  private static final class TheRunEndsAtItsNulReplay extends RuntimeException {
-
-    private static final long serialVersionUID = 1L;
-
-    TheRunEndsAtItsNulReplay() {
-      super("a rerun ends at the NUL replay it was started for", null, false, false);
-    }
   }
 
   private final class ARun implements CheckTransport {
 
     private final ContractCheck check;
 
-    private final List<ARecordedWireRequest> recording;
+    private final List<AnExchange> recording;
 
     private final int replacing;
 
     private final int place;
 
-    private final List<ARecordedWireRequest> providerRequests = new ArrayList<>();
+    private final String where;
+
+    private final List<AnExchange> exchanges = new ArrayList<>();
 
     private boolean theNulReplayWasSent;
 
-    ARun(ContractCheck check, List<ARecordedWireRequest> recording, int replacing, int place) {
+    ARun(ContractCheck check, List<AnExchange> recording, int replacing, int place, String where) {
       this.check = check;
       this.recording = List.copyOf(recording);
       this.replacing = replacing;
       this.place = place;
+      this.where = where;
     }
 
-    List<ARecordedWireRequest> theProviderRequests() {
-      return List.copyOf(providerRequests);
+    List<AnExchange> exchanges() {
+      return List.copyOf(exchanges);
     }
 
     @Override
     public CheckResponse send(CheckRequest request) {
-      if (theNulReplayWasSent) {
-        throw new TheRunEndsAtItsNulReplay();
-      }
       String route = ARecordedWireRequest.theRouteOf(request.path());
+      if (theNulReplayWasSent) {
+        return afterTheNulReplay(request);
+      }
       if (ThisSimulatorsOwnAddresses.thisSimulatorAnswersIt(route)) {
         return overTheWire(request.method(), request.path(), request.headers(), request.body());
       }
       ARecordedWireRequest asTheCheckSendsIt =
-          new ARecordedWireRequest(theOwnerOf(route).id(), request, NO_POSITION);
-      int position = providerRequests.size();
+          new ARecordedWireRequest(theOwnerOf(route).id(), request);
+      int position = exchanges.size();
       if (position == replacing) {
         return theNulReplayOf(asTheCheckSendsIt);
       }
       CheckResponse answered =
           overTheWire(request.method(), request.path(), request.headers(), request.body());
-      providerRequests.add(
-          new ARecordedWireRequest(asTheCheckSendsIt.provider(), request, answered.status()));
+      exchanges.add(new AnExchange(asTheCheckSendsIt, answered.status()));
       if (recording.isEmpty()) {
         if (answered.status() >= THE_FIRST_SERVER_ERROR) {
           serverErrors.add(
@@ -296,6 +315,46 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
       return answered;
     }
 
+    private CheckResponse afterTheNulReplay(CheckRequest request) {
+      CheckResponse answered =
+          answeredOnceTheNulWasSent(
+              request.method(), request.path(), request.headers(), request.body());
+      if (answered.status() >= THE_FIRST_SERVER_ERROR) {
+        serverErrors.add(
+            "check "
+                + check.operation()
+                + ", after its NUL replay of "
+                + where
+                + " in provider request "
+                + replacing
+                + ": "
+                + request.method()
+                + " "
+                + request.path()
+                + " answered "
+                + answered.status());
+      }
+      return answered;
+    }
+
+    private CheckResponse answeredOnceTheNulWasSent(
+        String method, String path, Map<String, String> headers, @Nullable String body) {
+      try {
+        return overTheWire(method, path, headers, body);
+      } catch (IllegalStateException unanswered) {
+        serverErrors.add(
+            "check "
+                + check.operation()
+                + ", once its NUL replay of "
+                + where
+                + " in provider request "
+                + replacing
+                + " was sent: "
+                + unanswered.getMessage());
+        throw unanswered;
+      }
+    }
+
     private SimulatorProvider theOwnerOf(String route) {
       return ProviderWireRoutes.theDeepestClaimOn(providers.modules(), route)
           .orElseThrow(
@@ -309,12 +368,33 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
     }
 
     private CheckResponse theNulReplayOf(ARecordedWireRequest asTheCheckSendsIt) {
-      ANulReplay replay = theReplays().of(asTheCheckSendsIt).get(place);
-      CheckResponse answered =
-          overTheWire(replay.method(), replay.path(), replay.headers(), replay.body());
-      replaysSent++;
-      nulReplaysSentFor.merge(asTheCheckSendsIt.provider(), 1, Integer::sum);
       theNulReplayWasSent = true;
+      replaysSent++;
+      List<ANulReplay> ofThisRun = replays.of(asTheCheckSendsIt);
+      if (place >= ofThisRun.size() || !ofThisRun.get(place).where().equals(where)) {
+        rerunsThatDidNotReproduceTheRecording.add(
+            "check "
+                + check.operation()
+                + ", provider request "
+                + replacing
+                + ": "
+                + asTheCheckSendsIt.said()
+                + " carries no value where the recording carried the one its NUL replay of "
+                + where
+                + " was placed in");
+        return overTheWire(
+            asTheCheckSendsIt.method(),
+            asTheCheckSendsIt.path(),
+            asTheCheckSendsIt.headers(),
+            asTheCheckSendsIt.body());
+      }
+      ANulReplay replay = ofThisRun.get(place);
+      CheckResponse answered =
+          answeredOnceTheNulWasSent(
+              replay.method(), replay.path(), replay.headers(), replay.body());
+      theStatusesNulReplaysOf
+          .computeIfAbsent(asTheCheckSendsIt.provider(), provider -> new TreeMap<>())
+          .merge(answered.status(), 1, Integer::sum);
       if (answered.status() >= THE_FIRST_SERVER_ERROR) {
         serverErrors.add(
             "check "
@@ -332,6 +412,17 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
     }
   }
 
+  private List<ARecordedWireRequest> theRequestsOfDistinctRoutes() {
+    Set<String> probed = new LinkedHashSet<>();
+    List<ARecordedWireRequest> distinct = new ArrayList<>();
+    for (ARecordedWireRequest request : recorded) {
+      if (probed.add(request.method() + " " + request.route())) {
+        distinct.add(request);
+      }
+    }
+    return List.copyOf(distinct);
+  }
+
   private void probedEverySegmentOfThePathOf(ARecordedWireRequest request) {
     String route = request.route();
     String query = request.query();
@@ -343,7 +434,8 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
       }
       String probed =
           route.substring(0, from + 1)
-              + TheNulReplaysOfARequest.withANulInside(segment).replace("\u0000", "%00")
+              + UriUtils.encodePathSegment(
+                  TheNulReplaysOfARequest.withANulInside(UriUtils.decode(segment, UTF_8)), UTF_8)
               + (to < 0 ? "" : route.substring(to))
               + (query == null ? "" : "?" + query);
       CheckResponse answered =
@@ -360,7 +452,7 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
   private List<ProviderId> theProvidersNoReplayWasSentFor() {
     List<ProviderId> unswept = new ArrayList<>();
     for (SimulatorProvider module : providers.modules()) {
-      if (nulReplaysSentFor.getOrDefault(module.id(), 0) == 0) {
+      if (!theStatusesNulReplaysOf.containsKey(module.id())) {
         unswept.add(module.id());
       }
     }
@@ -371,46 +463,67 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
     int replays = 0;
     for (ARecordedWireRequest request : recorded) {
       replays++;
+      replays += theBasicCredentialsIn(request.header("authorization"));
       String query = request.query();
       if (query != null) {
-        replays += theValuesIn(query);
+        replays += theNamesAndValuesIn(query);
       }
       String body = request.body();
       if (body != null && TheNulReplaysOfARequest.isAForm(request)) {
-        replays += theValuesIn(body);
+        replays += theNamesAndValuesIn(body);
       }
       if (body != null && TheNulReplaysOfARequest.isJson(request)) {
-        replays += theStringsIn(json.readTree(body));
+        replays += theKeysAndStringsIn(json.readTree(body));
       }
     }
     return replays;
   }
 
-  private static int theValuesIn(String pairs) {
-    MultiValueMap<String, String> parameters =
-        UriComponentsBuilder.newInstance().query(pairs).build().getQueryParams();
-    int values = 0;
-    for (List<String> named : parameters.values()) {
-      values += named.size();
+  private static int theBasicCredentialsIn(@Nullable String authorization) {
+    if (authorization == null
+        || !authorization.regionMatches(true, 0, "Basic ", 0, "Basic ".length())) {
+      return 0;
     }
-    return values;
+    byte[] decoded;
+    try {
+      decoded = Base64.getMimeDecoder().decode(authorization.substring("Basic ".length()));
+    } catch (IllegalArgumentException notBase64) {
+      return 0;
+    }
+    return new String(decoded, UTF_8).contains(":") ? 2 : 1;
   }
 
-  private static int theStringsIn(JsonNode node) {
+  private static int theNamesAndValuesIn(String pairs) {
+    MultiValueMap<String, String> parameters =
+        UriComponentsBuilder.newInstance().query(pairs).build().getQueryParams();
+    int namesAndValues = 0;
+    for (List<String> named : parameters.values()) {
+      for (String value : named) {
+        namesAndValues += value == null ? 1 : 2;
+      }
+    }
+    return namesAndValues;
+  }
+
+  private static int theKeysAndStringsIn(JsonNode node) {
     if (node.isString()) {
       return 1;
     }
-    int strings = 0;
+    int keysAndStrings = node.isObject() ? node.size() : 0;
     for (JsonNode inside : node.values()) {
-      strings += theStringsIn(inside);
+      keysAndStrings += theKeysAndStringsIn(inside);
     }
-    return strings;
+    return keysAndStrings;
   }
 
-  private int theSegmentsOfEveryRecordedRoute() {
-    int segments = 0;
+  private int theSegmentsOfEveryDistinctRecordedRoute() {
+    Set<String> routes = new LinkedHashSet<>();
     for (ARecordedWireRequest request : recorded) {
-      for (String segment : request.route().split("/", -1)) {
+      routes.add(request.method() + " " + request.route());
+    }
+    int segments = 0;
+    for (String route : routes) {
+      for (String segment : route.substring(route.indexOf(' ') + 1).split("/", -1)) {
         if (!segment.isEmpty()) {
           segments++;
         }
@@ -424,19 +537,8 @@ class NoRecordedProviderRequestAnswersAServerErrorForANulIntegrationTest
         providers
             .find(provider.value())
             .orElseThrow(() -> new AssertionError("no module is registered as " + provider));
-    for (String accountId : accounts.identitiesOf(provider, SmokeNamespace.RUN)) {
-      overTheWire(
-          "DELETE",
-          SmokeNamespace.CONTROL_ROUTES
-              + provider.value()
-              + "/config/accounts/"
-              + URLEncoder.encode(accountId, UTF_8).replace("+", "%20")
-              + "?"
-              + SmokeNamespace.FIELD
-              + "="
-              + SmokeNamespace.RUN.value(),
-          Map.of(),
-          null);
+    for (String accountId : configurations.identitiesOf(module, SmokeNamespace.RUN)) {
+      configurations.remove(module, SmokeNamespace.RUN, accountId);
     }
     resets.ofOne(module, SmokeNamespace.RUN, ResetScope.TEST_RUN);
     trail.clear(provider, SmokeNamespace.RUN);

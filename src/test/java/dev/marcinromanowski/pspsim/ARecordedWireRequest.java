@@ -13,21 +13,14 @@ public record ARecordedWireRequest(
     String method,
     String path,
     SequencedMap<String, String> headers,
-    @Nullable String body,
-    int answeredWith) {
+    @Nullable String body) {
 
   public ARecordedWireRequest {
     headers = Collections.unmodifiableSequencedMap(new LinkedHashMap<>(headers));
   }
 
-  public ARecordedWireRequest(ProviderId provider, CheckRequest sent, int answeredWith) {
-    this(
-        provider,
-        sent.method(),
-        sent.path(),
-        new LinkedHashMap<>(sent.headers()),
-        sent.body(),
-        answeredWith);
+  public ARecordedWireRequest(ProviderId provider, CheckRequest sent) {
+    this(provider, sent.method(), sent.path(), new LinkedHashMap<>(sent.headers()), sent.body());
   }
 
   public static String theRouteOf(String path) {
