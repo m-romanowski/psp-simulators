@@ -322,6 +322,9 @@ A rule has `priority`, `match` and `action`, and optionally `story`, `keyedOn`, 
 `match` fields: `merchantId`, `orderId`, `providerObjectId`, `customerId`, `paymentMethodId`, `amount` (exact string),
 `currency`, `operation` (spelled as the provider spells it on the wire), `eventType` and `header`.
 
+A `match` field other than `header`, a `story`, a `whenState` or a `thenState` holding a NUL is `400`. A scenario id
+holding one finds no rule.
+
 | `action.type`                          | Effect                                                                                                    |
 |----------------------------------------|-----------------------------------------------------------------------------------------------------------|
 | `FIXED_SUCCESS`                        | the operation succeeds                                                                                    |

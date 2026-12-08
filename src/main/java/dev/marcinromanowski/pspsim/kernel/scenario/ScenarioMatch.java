@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.scenario;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -22,7 +23,22 @@ public record ScenarioMatch(
     Map<String, String> header) {
 
   public ScenarioMatch {
+    refuseANulIn("match.merchantId", merchantId);
+    refuseANulIn("match.orderId", orderId);
+    refuseANulIn("match.providerObjectId", providerObjectId);
+    refuseANulIn("match.customerId", customerId);
+    refuseANulIn("match.paymentMethodId", paymentMethodId);
+    refuseANulIn("match.amount", amount == null ? null : amount.value());
+    refuseANulIn("match.currency", currency);
+    refuseANulIn("match.operation", operation);
+    refuseANulIn("match.eventType", eventType);
     header = copied(header);
+  }
+
+  private static void refuseANulIn(String property, @Nullable String matched) {
+    if (matched != null) {
+      ANulCharacter.refuseIn(property, matched);
+    }
   }
 
   private static SequencedMap<String, String> copied(Map<String, String> header) {

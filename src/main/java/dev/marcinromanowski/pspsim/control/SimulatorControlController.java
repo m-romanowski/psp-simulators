@@ -50,6 +50,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDocument;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRefusal;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.TheRuleAScenarioIdNames;
 import dev.marcinromanowski.pspsim.kernel.spi.AddressedProviderObject;
 import dev.marcinromanowski.pspsim.kernel.spi.BundleAdmission;
 import dev.marcinromanowski.pspsim.kernel.spi.ClockAdvanceAdmission;
@@ -1132,11 +1133,13 @@ class SimulatorControlController {
     } catch (IllegalArgumentException rejected) {
       return badRequest(rejected);
     }
-    Optional<ScenarioRule> onTheLeft = scenarios.find(module.get().id(), run, scenarioId);
+    Optional<ScenarioRule> onTheLeft =
+        TheRuleAScenarioIdNames.find(scenarios, module.get().id(), run, scenarioId);
     if (onTheLeft.isEmpty()) {
       return notFound(ControlRefusals.noScenarioRuleCalled(provider, run, scenarioId));
     }
-    Optional<ScenarioRule> onTheRight = scenarios.find(other.get().id(), otherRun, against);
+    Optional<ScenarioRule> onTheRight =
+        TheRuleAScenarioIdNames.find(scenarios, other.get().id(), otherRun, against);
     if (onTheRight.isEmpty()) {
       return notFound(
           ControlRefusals.noScenarioRuleCalled(other.get().id().value(), otherRun, against));
@@ -1177,7 +1180,8 @@ class SimulatorControlController {
           asked,
           new ControlError(String.valueOf(rejected.getMessage())));
     }
-    Optional<ScenarioRule> source = scenarios.find(module.get().id(), run, scenarioId);
+    Optional<ScenarioRule> source =
+        TheRuleAScenarioIdNames.find(scenarios, module.get().id(), run, scenarioId);
     if (source.isEmpty()) {
       return refusing(
           module.get(),
@@ -1296,8 +1300,10 @@ class SimulatorControlController {
           asked,
           new ControlError(String.valueOf(rejected.getMessage())));
     }
-    Optional<ScenarioRule> doomed = scenarios.find(module.get().id(), run, scenarioId);
-    if (doomed.isEmpty() || !scenarios.remove(module.get().id(), run, scenarioId)) {
+    Optional<ScenarioRule> doomed =
+        TheRuleAScenarioIdNames.find(scenarios, module.get().id(), run, scenarioId);
+    if (doomed.isEmpty()
+        || !TheRuleAScenarioIdNames.remove(scenarios, module.get().id(), run, scenarioId)) {
       return refusing(
           module.get(),
           run,

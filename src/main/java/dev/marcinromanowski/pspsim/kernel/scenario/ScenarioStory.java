@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.scenario;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import org.jspecify.annotations.Nullable;
 
 public record ScenarioStory(
@@ -41,6 +42,7 @@ public record ScenarioStory(
     if (label.isBlank()) {
       throw new IllegalArgumentException(property + " must name something, or be absent");
     }
+    ANulCharacter.refuseIn(property, label);
     if (label.codePointCount(0, label.length()) > LONGEST_NAME) {
       throw new IllegalArgumentException(
           property + " must be at most " + LONGEST_NAME + " characters");

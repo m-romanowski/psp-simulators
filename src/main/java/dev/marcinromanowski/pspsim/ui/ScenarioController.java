@@ -15,6 +15,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDocument;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKey;
+import dev.marcinromanowski.pspsim.kernel.scenario.TheRuleAScenarioIdNames;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.ScenarioAdmission;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
@@ -385,7 +386,8 @@ class ScenarioController {
 
   private void removeAndRecord(
       Selection.Chosen deleting, String scenarioId, RedirectAttributes attributes) {
-    if (!scenarios.remove(deleting.module().id(), deleting.testRunId(), scenarioId)) {
+    if (!TheRuleAScenarioIdNames.remove(
+        scenarios, deleting.module().id(), deleting.testRunId(), scenarioId)) {
       recordTheRefusal(
           deleting,
           PATH + "/delete",
