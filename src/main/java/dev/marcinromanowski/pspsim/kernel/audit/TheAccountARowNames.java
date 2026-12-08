@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.audit;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -32,5 +33,6 @@ public final class TheAccountARowNames {
               + " characters, which is the widest identity a row holds, so a longer one names an"
               + " account no row could carry");
     }
+    ANulCharacter.refuseIn(property, accountId);
   }
 }

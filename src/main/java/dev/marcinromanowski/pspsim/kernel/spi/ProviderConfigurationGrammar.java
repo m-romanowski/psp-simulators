@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import dev.marcinromanowski.pspsim.kernel.credentials.WebhookTarget;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.ArrayList;
@@ -125,7 +126,9 @@ public final class ProviderConfigurationGrammar {
     if (declared == null || declared.isBlank()) {
       throw new IllegalArgumentException(property + " is required");
     }
-    return declared.strip();
+    String identity = declared.strip();
+    TheAccountARowNames.refuseAnIdentityNoRowCouldCarry(property, identity);
+    return identity;
   }
 
   private static List<WebhookTarget> webhookTargetsOf(

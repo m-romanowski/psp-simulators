@@ -83,4 +83,17 @@ class TheAccountARowNamesTest {
             "accountId must be at most 128 characters, which is the widest identity a row holds,"
                 + " so a longer one names an account no row could carry");
   }
+
+  @Test
+  void an_identity_holding_a_nul_names_an_account_no_row_could_carry() {
+    String nul = String.valueOf((char) 0);
+    for (String identity : List.of(nul + MERCHANT, MERCHANT + nul)) {
+      assertThatThrownBy(
+              () -> TheAccountARowNames.refuseAnIdentityNoRowCouldCarry("accountId", identity))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "accountId"
+                  + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+    }
+  }
 }

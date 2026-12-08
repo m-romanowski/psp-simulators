@@ -285,6 +285,73 @@ class ProviderConfigurationGrammarTest {
   }
 
   @Test
+  void an_account_identity_holding_a_nul_is_refused_because_no_row_could_carry_it() {
+    String nul = String.valueOf((char) 0);
+    for (String identity : List.of(nul + "account-1", "account" + nul + "1", "account-1" + nul)) {
+      assertThatThrownBy(
+              () ->
+                  ProviderConfigurationGrammar.configurationOf(
+                      RUN, declaring(List.of(account(identity)), null, null)))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "accounts[0].accountId"
+                  + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+      assertThatThrownBy(
+              () ->
+                  ProviderConfigurationGrammar.configurationOf(
+                      RUN,
+                      declaring(
+                          null,
+                          List.of(
+                              new DeclaredWebhookTarget(identity, "https://merchant.example/hook")),
+                          null)))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "webhooks[0].accountId"
+                  + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+    }
+  }
+
+  @Test
+  void an_account_identity_is_bounded_in_code_points_by_the_widest_identity_a_row_holds() {
+    String emoji = Character.toString(0x1F600);
+    String widest = emoji.repeat(128);
+
+    assertThat(
+            ProviderConfigurationGrammar.configurationOf(
+                    RUN,
+                    declaring(
+                        List.of(account(widest)),
+                        List.of(new DeclaredWebhookTarget(widest, "https://merchant.example/hook")),
+                        null))
+                .accounts())
+        .singleElement()
+        .satisfies(account -> assertThat(account.accountId()).isEqualTo(widest));
+    assertThatThrownBy(
+            () ->
+                ProviderConfigurationGrammar.configurationOf(
+                    RUN, declaring(List.of(account(widest + emoji)), null, null)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "accounts[0].accountId must be at most 128 characters, which is the widest identity a"
+                + " row holds, so a longer one names an account no row could carry");
+    assertThatThrownBy(
+            () ->
+                ProviderConfigurationGrammar.configurationOf(
+                    RUN,
+                    declaring(
+                        null,
+                        List.of(
+                            new DeclaredWebhookTarget(
+                                widest + emoji, "https://merchant.example/hook")),
+                        null)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "webhooks[0].accountId must be at most 128 characters, which is the widest identity a"
+                + " row holds, so a longer one names an account no row could carry");
+  }
+
+  @Test
   void a_configuration_that_sets_no_setting_leaves_the_provider_on_what_it_declared() {
     ProviderConfiguration configuration =
         ProviderConfigurationGrammar.configurationOf(RUN, declaring(null, null, null));
