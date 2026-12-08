@@ -93,7 +93,7 @@ class SmokeNamespaceTest {
                 + " pinning the body whole is what says so rather than naming the two values"
                 + " separately, which a pinned body can no longer fail over")
         .isEqualTo("{\"amountOfMoney\":{\"amount\":1099,\"currencyCode\":\"EUR\"}}");
-    assertThat(sent().headers()).containsEntry(TestRunHeader.NAME, SmokeNamespace.RUN.value());
+    assertThat(sent().headers()).containsEntry(TestRunHeader.NAME, "smoke");
   }
 
   @Test
@@ -125,7 +125,8 @@ class SmokeNamespaceTest {
 
     assertThatThrownBy(() -> namespace.send(namingATestRunInItsBody))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+        .hasMessage(
+            "a compatibility check may not name a test run; the namespace stamps every request");
     assertThat(wire.sent()).isEmpty();
   }
 
@@ -143,7 +144,8 @@ class SmokeNamespaceTest {
       assertThatThrownBy(() -> namespace.send(naming))
           .as(naming.body())
           .isInstanceOf(IllegalStateException.class)
-          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+          .hasMessage(
+              "a compatibility check may not name a test run; the namespace stamps every request");
     }
     assertThat(wire.sent()).isEmpty();
   }
@@ -169,7 +171,8 @@ class SmokeNamespaceTest {
 
     assertThatThrownBy(() -> namespace.send(namingATestRunInItsPath))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+        .hasMessage(
+            "a compatibility check may not name a test run; the namespace stamps every request");
     assertThat(wire.sent()).isEmpty();
   }
 
@@ -196,7 +199,7 @@ class SmokeNamespaceTest {
   }
 
   @Test
-  void a_provider_address_naming_another_run_in_its_query_is_refused_before_the_wire() {
+  void a_provider_address_naming_any_run_but_the_check_run_in_its_query_is_refused() {
     for (String naming :
         List.of(
             "/autra/pix-banking/pay?testRunId=default&charge=a",
@@ -205,11 +208,12 @@ class SmokeNamespaceTest {
             "/autra/pix-banking/pay?testRunId=",
             "/autra/pix-banking/pay?testRunId",
             "/autra/pix-banking/pay?xtestRunId=smoke",
-            "/autra/testRunId/pay?testRunId=smoke")) {
+            "/autra/pix-banking/pay?testRunId=smoke+")) {
       assertThatThrownBy(() -> namespace.send(CheckRequest.get(naming)))
           .as(naming)
           .isInstanceOf(IllegalStateException.class)
-          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+          .hasMessage(
+              "a compatibility check may not name a test run; the namespace stamps every request");
     }
     assertThat(wire.sent()).isEmpty();
   }
@@ -221,7 +225,8 @@ class SmokeNamespaceTest {
                 namespace.send(
                     CheckRequest.get("/autra/pix-banking/pay?testRun%49d=default&charge=a")))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+        .hasMessage(
+            "a compatibility check may not name a test run; the namespace stamps every request");
     assertThat(wire.sent()).isEmpty();
   }
 
@@ -233,63 +238,99 @@ class SmokeNamespaceTest {
     assertThatThrownBy(
             () -> namespace.send(CheckRequest.get("/autra/pix-banking/pay?testRunId=d%65fault")))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+        .hasMessage(
+            "a compatibility check may not name a test run; the namespace stamps every request");
     assertThat(wire.sent()).hasSize(1);
   }
 
   @Test
-  void an_address_reaching_a_control_route_by_any_spelling_but_its_own_is_refused() {
-    for (String reaching :
+  void a_run_field_spelt_in_any_case_is_refused_on_a_control_route_and_on_a_provider_route() {
+    for (String naming :
+        List.of(
+            "/__simulator/autra/scenarios/x/diff?against=y&againstTestRunId=alice",
+            "/__simulator/autra/audit?TESTRUNID=smoke",
+            "/autra/pix-banking/pay?TestRunId=default&charge=a",
+            "/autra/pix-banking/pay?testrunid=smoke",
+            "/autra/pix-banking/pay?test%52unid=smoke",
+            "/autra/pix-banking/pay?testRunId=smoke&forgetTestRunId=alice")) {
+      assertThatThrownBy(() -> namespace.send(CheckRequest.get(naming)))
+          .as(naming)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check may not name a test run; the namespace stamps every request");
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void an_address_this_simulator_answers_itself_is_refused_whatever_it_names() {
+    for (CheckRequest own :
+        List.of(
+            new CheckRequest(
+                "POST",
+                "/ui/dashboard/forget",
+                Map.of("Content-Type", "application/x-www-form-urlencoded"),
+                "forgetTestRunId=alice&confirm=yes"),
+            new CheckRequest("POST", "/ui/dashboard/reset", Map.of(), null),
+            CheckRequest.get("/ui/payments?testRunId=smoke"),
+            CheckRequest.get("/ui"),
+            CheckRequest.get("/actuator/health"),
+            CheckRequest.get("/"),
+            CheckRequest.get("/?testRunId=smoke"))) {
+      assertThatThrownBy(() -> namespace.send(own))
+          .as(own.path())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check sends a canonical address on a provider route or the control API");
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void an_address_spelt_other_than_canonically_is_refused_before_the_wire() {
+    for (String spelt :
         List.of(
             "/autra/../__simulator/autra/reset?testRunId=smoke",
             "/autra/../__simulator/autra/reset",
+            "/__simulator/../autra/v1/a",
             "/../__simulator/autra/reset",
             "/./__simulator/autra/reset",
+            "/autra/./v1/a",
+            "/autra/v1/..",
             "//__simulator/autra/reset",
+            "/v1//a",
             "/autra/..;x/__simulator/autra/reset",
+            "/v1/a;jsessionid=x",
             "/%5F%5Fsimulator/autra/reset",
+            "/v%31/a",
             "/autra/%2e%2e/__simulator/autra/reset",
-            "/__simulator")) {
-      assertThatThrownBy(() -> namespace.send(CheckRequest.json("POST", reaching, "{}")))
-          .as(reaching)
+            "/autra/%2E/a",
+            "/v1/a\\b",
+            "/v1/a?b=\\",
+            "/v1/a?%zz=1")) {
+      assertThatThrownBy(() -> namespace.send(CheckRequest.json("POST", spelt, "{}")))
+          .as(spelt)
           .isInstanceOf(IllegalStateException.class)
-          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+          .hasMessage(
+              "a compatibility check sends a canonical address on a provider route or the control API");
     }
     assertThat(wire.sent()).isEmpty();
   }
 
   @Test
-  void an_address_this_simulator_answers_itself_naming_the_check_run_is_refused() {
-    for (String own :
-        List.of(
-            "/ui/payments?testRunId=smoke",
-            "/ui?testRunId=smoke",
-            "/actuator/health?testRunId=smoke",
-            "/?testRunId=smoke",
-            "/autra/../ui/payments?testRunId=smoke")) {
-      assertThatThrownBy(() -> namespace.send(CheckRequest.get(own)))
-          .as(own)
-          .isInstanceOf(IllegalStateException.class)
-          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
-    }
-    assertThat(wire.sent()).isEmpty();
-  }
-
-  @Test
-  void a_control_route_spelt_to_leave_the_control_api_is_refused() {
-    assertThatThrownBy(() -> namespace.send(CheckRequest.get("/__simulator/../autra/v1/a")))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
-    assertThat(wire.sent()).isEmpty();
-  }
-
-  @Test
-  void a_provider_address_carrying_an_escaped_identifier_is_sent_as_it_reads() {
+  void a_provider_address_carrying_escapes_past_its_first_segment_is_sent_as_it_reads() {
     namespace.send(
-        CheckRequest.get("/v1/banking/pix/charges/pix-banking%3Acharge%3A1?a=50%&b=%zz"));
+        CheckRequest.get("/v1/banking/pix/charges/pix-banking%3Acharge%3A1?a=50%&b=%25"));
 
     assertThat(sent().path())
-        .isEqualTo("/v1/banking/pix/charges/pix-banking%3Acharge%3A1?a=50%&b=%zz");
+        .isEqualTo("/v1/banking/pix/charges/pix-banking%3Acharge%3A1?a=50%&b=%25");
+  }
+
+  @Test
+  void a_bare_control_api_address_is_a_control_route_and_carries_the_run() {
+    namespace.send(CheckRequest.get("/__simulator"));
+
+    assertThat(sent().path()).isEqualTo("/__simulator?testRunId=smoke");
   }
 
   @Test
@@ -297,7 +338,8 @@ class SmokeNamespaceTest {
     assertThatThrownBy(
             () -> namespace.send(CheckRequest.get("/__simulator/autra/webhooks?testRunId=smoke")))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+        .hasMessage(
+            "a compatibility check may not name a test run; the namespace stamps every request");
     assertThat(wire.sent()).isEmpty();
   }
 

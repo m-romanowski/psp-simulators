@@ -5,8 +5,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
@@ -24,6 +23,11 @@ public final class SmokeNamespace implements CheckTransport {
   static final String A_CHECK_NAMES_NO_RUN_OF_ITS_OWN =
       "a compatibility check may not name a test run; the namespace stamps every request";
 
+  static final String AN_ADDRESS_IT_CANNOT_STAMP =
+      "a compatibility check sends a canonical address on a provider route or the control API";
+
+  private static final String A_RUN_FIELD = "testrunid";
+
   private static final String JSON = "application/json";
 
   private static final Pattern A_STRAY_PERCENT = Pattern.compile("%(?![0-9A-Fa-f]{2})");
@@ -38,47 +42,68 @@ public final class SmokeNamespace implements CheckTransport {
 
   @Override
   public CheckResponse send(CheckRequest request) {
-    return wire.send(stamped(refused(request)));
-  }
-
-  private static CheckRequest refused(CheckRequest request) {
+    boolean control = isAControlRoute(request.path());
     String body = request.body();
-    if (namesARunOfItsOwn(request.path())
-        || (body != null && decoded(unescaped(body)).contains(FIELD))) {
+    if (body != null && decoded(unescaped(body)).contains(FIELD)) {
       throw new IllegalStateException(A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
     }
-    return request;
+    return wire.send(stamped(request, control));
   }
 
-  private static boolean namesARunOfItsOwn(String path) {
-    String route = routeOf(path);
-    if (path.startsWith(CONTROL_ROUTES) != ThisSimulatorsOwnAddresses.isUnder(route, CONTROL_API)) {
-      return true;
+  private static boolean isAControlRoute(String path) {
+    int opensTheQuery = path.indexOf('?');
+    String route = opensTheQuery < 0 ? path : path.substring(0, opensTheQuery);
+    if (path.contains("\\") || !isCanonical(route)) {
+      throw new IllegalStateException(AN_ADDRESS_IT_CANNOT_STAMP);
     }
-    boolean ownAddress = ThisSimulatorsOwnAddresses.thisSimulatorAnswersIt(route);
-    for (String part : path.split("[?&]", -1)) {
-      String[] pair = part.split("=", 2);
-      String name = decoded(pair[0]);
-      String value = pair.length == 1 ? "" : decoded(pair[1]);
-      if ((name + "=" + value).contains(FIELD)
-          && (ownAddress || !name.equals(FIELD) || !value.equals(RUN.value()))) {
-        return true;
-      }
+    boolean control = ThisSimulatorsOwnAddresses.isUnder(route, CONTROL_API);
+    if (!control && ThisSimulatorsOwnAddresses.thisSimulatorAnswersIt(route)) {
+      throw new IllegalStateException(AN_ADDRESS_IT_CANNOT_STAMP);
     }
-    return false;
+    if (opensTheQuery >= 0) {
+      refuseAnyRunNamedIn(path.substring(opensTheQuery + 1), control, AN_ADDRESS_IT_CANNOT_STAMP);
+    }
+    return control;
   }
 
-  private static String routeOf(String path) {
-    Deque<String> segments = new ArrayDeque<>();
-    for (String segment : decoded(path.split("\\?", 2)[0]).split("/", -1)) {
-      String named = segment.split(";", 2)[0];
-      if (named.equals("..")) {
-        segments.pollLast();
-      } else if (!named.isEmpty() && !named.equals(".")) {
-        segments.addLast(named);
+  private static boolean isCanonical(String route) {
+    if (route.contains(";")
+        || route.contains("//")
+        || route.toLowerCase(Locale.ROOT).contains("%2e")) {
+      return false;
+    }
+    String[] segments = route.substring(1).split("/", -1);
+    if (segments[0].contains("%")) {
+      return false;
+    }
+    for (String segment : segments) {
+      if (segment.equals(".") || segment.equals("..")) {
+        return false;
       }
     }
-    return "/" + String.join("/", segments);
+    return true;
+  }
+
+  private static void refuseAnyRunNamedIn(String fields, boolean control, String undecodable) {
+    for (String field : fields.split("&", -1)) {
+      String[] pair = field.split("=", 2);
+      String name = formDecoded(pair[0], undecodable);
+      if (name.toLowerCase(Locale.ROOT).contains(A_RUN_FIELD)
+          && (control
+              || !name.equals(FIELD)
+              || pair.length == 1
+              || !formDecoded(pair[1], undecodable).equals(RUN.value()))) {
+        throw new IllegalStateException(A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+      }
+    }
+  }
+
+  private static String formDecoded(String text, String undecodable) {
+    try {
+      return URLDecoder.decode(text, StandardCharsets.UTF_8);
+    } catch (IllegalArgumentException notAnEscape) {
+      throw new IllegalStateException(undecodable, notAnEscape);
+    }
   }
 
   private static String unescaped(String body) {
@@ -95,22 +120,23 @@ public final class SmokeNamespace implements CheckTransport {
         A_STRAY_PERCENT.matcher(text).replaceAll("%25"), StandardCharsets.UTF_8);
   }
 
-  private static CheckRequest stamped(CheckRequest request) {
-    return new CheckRequest(request.method(), pathOf(request), request.headers(), bodyOf(request))
+  private static CheckRequest stamped(CheckRequest request, boolean control) {
+    return new CheckRequest(
+            request.method(), pathOf(request, control), request.headers(), bodyOf(request, control))
         .carrying(TestRunHeader.NAME, RUN.value());
   }
 
-  private static String pathOf(CheckRequest request) {
-    if (!request.path().startsWith(CONTROL_ROUTES)) {
+  private static String pathOf(CheckRequest request, boolean control) {
+    if (!control) {
       return request.path();
     }
     String separator = request.path().contains("?") ? "&" : "?";
     return request.path() + separator + FIELD + "=" + RUN.value();
   }
 
-  private static @Nullable String bodyOf(CheckRequest request) {
+  private static @Nullable String bodyOf(CheckRequest request, boolean control) {
     String body = request.body();
-    if (!request.path().startsWith(CONTROL_ROUTES)) {
+    if (!control) {
       return body;
     }
     if (body == null || !JSON.equals(request.headers().get("Content-Type"))) {
