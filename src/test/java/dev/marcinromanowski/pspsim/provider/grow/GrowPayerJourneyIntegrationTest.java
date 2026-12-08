@@ -12,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -419,6 +420,7 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
   void a_link_holding_a_nul_is_answered_as_a_link_the_page_does_not_hold() {
     Map<String, Object> created = create(hold());
     String link = linkOf((String) created.get("url"));
+    int transactionsBefore = rowsOf("grow_transaction");
     HttpResponse<String> unknownPage = openLink("nosuchlink");
     HttpResponse<String> unknownPay = payLink("nosuchlink");
     assertThat(unknownPage.statusCode()).isEqualTo(404);
@@ -433,6 +435,19 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
       assertThat(paid.body()).as(held).isEqualTo(unknownPay.body());
     }
     assertThat(merchant.received()).isEmpty();
+    assertThat(state((String) created.get("processId")))
+        .containsEntry("normalizedStatus", "NOT_INITIALIZED");
+    assertThat(rowsOf("grow_transaction")).isEqualTo(transactionsBefore);
+    assertThat(thePageRowsOf("/far"))
+        .containsExactlyElementsOf(
+            Collections.nCopies(
+                    4,
+                    List.of(
+                        "INBOUND_REQUEST grow none - false",
+                        "OUTBOUND_RESPONSE grow none 404 true"))
+                .stream()
+                .flatMap(List::stream)
+                .toList());
   }
 
   private HttpResponse<String> openLink(String encodedLink) {
@@ -444,7 +459,8 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
 
   private HttpResponse<String> payLink(String encodedLink) {
     return send(
-        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/far"))
+        HttpRequest.newBuilder(
+                URI.create("http://localhost:" + port + "/far?testRunId=" + RUN.value()))
             .header("Content-Type", "application/x-www-form-urlencoded")
             .POST(
                 HttpRequest.BodyPublishers.ofString(
@@ -737,6 +753,13 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
     form.add("pageField[email]", "payer@merchant.example");
     form.add("cField1", "session-abc");
     return form;
+  }
+
+  private int rowsOf(String table) {
+    return jdbc.sql("select count(*) from " + table + " where test_run_id = ?")
+        .param(RUN.value())
+        .query(Integer.class)
+        .single();
   }
 
   private List<String> thePageRowsOf(String path) {
