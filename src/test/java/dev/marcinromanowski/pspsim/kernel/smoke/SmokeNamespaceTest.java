@@ -141,6 +141,56 @@ class SmokeNamespaceTest {
   }
 
   @Test
+  void a_provider_address_this_simulator_handed_out_naming_the_check_run_is_sent_as_it_reads() {
+    namespace.send(
+        CheckRequest.form(
+            "POST",
+            "/autra/pix-banking/pay?testRunId=smoke&charge=pix-banking:charge:a",
+            Map.of()));
+
+    assertThat(sent().path())
+        .isEqualTo("/autra/pix-banking/pay?testRunId=smoke&charge=pix-banking:charge:a");
+    assertThat(sent().headers()).containsEntry(TestRunHeader.NAME, "smoke");
+  }
+
+  @Test
+  void a_provider_address_naming_the_check_run_first_or_alone_is_sent_as_it_reads() {
+    namespace.send(CheckRequest.get("/autra/pix-banking/pay?charge=a&testRunId=smoke"));
+    assertThat(sent().path()).isEqualTo("/autra/pix-banking/pay?charge=a&testRunId=smoke");
+
+    namespace.send(CheckRequest.get("/autra/pix-banking/pay?testRunId=smoke"));
+    assertThat(sent().path()).isEqualTo("/autra/pix-banking/pay?testRunId=smoke");
+  }
+
+  @Test
+  void a_provider_address_naming_another_run_in_its_query_is_refused_before_the_wire() {
+    for (String naming :
+        List.of(
+            "/autra/pix-banking/pay?testRunId=default&charge=a",
+            "/autra/pix-banking/pay?charge=a&testRunId=smoke-2",
+            "/autra/pix-banking/pay?testRunId=smoke&testRunId=default",
+            "/autra/pix-banking/pay?testRunId=",
+            "/autra/pix-banking/pay?testRunId",
+            "/autra/pix-banking/pay?xtestRunId=smoke",
+            "/autra/testRunId/pay?testRunId=smoke")) {
+      assertThatThrownBy(() -> namespace.send(CheckRequest.get(naming)))
+          .as(naming)
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    }
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
+  void a_control_route_naming_the_check_run_itself_is_refused_because_the_namespace_stamps_it() {
+    assertThatThrownBy(
+            () -> namespace.send(CheckRequest.get("/__simulator/autra/webhooks?testRunId=smoke")))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(SmokeNamespace.A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
+    assertThat(wire.sent()).isEmpty();
+  }
+
+  @Test
   void the_answer_the_wire_gave_is_the_one_the_check_reads() {
     CheckResponse answer = namespace.send(CheckRequest.get("/v1/payment_intents/pi_sim_1"));
 

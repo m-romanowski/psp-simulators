@@ -30,10 +30,22 @@ public final class SmokeNamespace implements CheckTransport {
 
   private static CheckRequest refused(CheckRequest request) {
     String body = request.body();
-    if (request.path().contains(FIELD) || (body != null && body.contains(FIELD))) {
+    if (namesARunOfItsOwn(request.path()) || (body != null && body.contains(FIELD))) {
       throw new IllegalStateException(A_CHECK_NAMES_NO_RUN_OF_ITS_OWN);
     }
     return request;
+  }
+
+  private static boolean namesARunOfItsOwn(String path) {
+    if (path.startsWith(CONTROL_ROUTES)) {
+      return path.contains(FIELD);
+    }
+    for (String part : path.split("[?&]", -1)) {
+      if (part.contains(FIELD) && !part.equals(FIELD + "=" + RUN.value())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static CheckRequest stamped(CheckRequest request) {

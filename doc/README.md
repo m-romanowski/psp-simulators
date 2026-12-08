@@ -517,6 +517,8 @@ setup half is `400`.
 `GET /ui/smoke` shows the last run and `POST /ui/smoke/run` runs the checks. No control route starts them.
 
 - Each check drives this simulator's own provider routes over HTTP in test run `smoke`, which it resets first.
+- A check names no test run itself. It may follow a provider address this simulator handed out, such as a payer page,
+  whose query names `testRunId=smoke`, and no address naming another run.
 - After each check, the run removes every account it configured in `smoke`, so no credential outlives the check.
 - Every expected value comes from a vendor sample under `src/main/resources/vendor-samples/<provider>/`, declared in
   `samples.json` with its evidence class and source. The control API's own samples are under `simulator/`.
