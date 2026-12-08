@@ -447,12 +447,13 @@ the provider API, and so do the payer journeys.
   Without a subscription it is `TO_DO` and names the secret a PUT that leaves out `secret` would sign with.
 - `signing secret` says only whether a secret is active and where it came from, the configured `webhookSecret` or a subscription PUT. A PUT
   that sent a secret and one that generated a secret both count as a subscription PUT. The value is never read back.
-- An account without a Banking identity answers `200` saying Pix Banking is not configured, with no step. An account the run does not configure
-  is `404`.
+- The route answers for every account the run configures, and an account without a Banking identity answers `200` saying Pix Banking is not
+  configured, with no step. An account the run does not configure is `404`. The balance route answers `404` for an account without a Banking identity.
 
-The charge form's key box, the Start a payment screen and `GET /__simulator/autra/originations` with a charge's `startedAs` suggest the
-account's `ACTIVE` keys for `pixKey`. Any other value is still sent, and Autra answers `400 INVALID_PIX_KEY` for a key that is not active on
-the account.
+The Pix Banking screen's charge form suggests the `ACTIVE` keys of every account the run configures for `pixKey`, each labelled with its
+account. The Start a payment screen, and `GET /__simulator/autra/originations` with both `accountId` and a charge's `startedAs`, suggest the
+`ACTIVE` keys of that one account. Any other value is still sent, and Autra answers `400 INVALID_PIX_KEY` for a key that is not active on the
+account.
 
 ## Pix Banking Compatibility Checks
 
