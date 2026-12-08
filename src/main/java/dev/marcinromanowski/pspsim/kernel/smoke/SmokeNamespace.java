@@ -78,8 +78,8 @@ public final class SmokeNamespace implements CheckTransport {
   }
 
   private static boolean isAControlRoute(String path) {
-    int opensTheQuery = path.indexOf('?');
-    String route = opensTheQuery < 0 ? path : path.substring(0, opensTheQuery);
+    String[] routeAndQuery = path.split("\\?", 2);
+    String route = routeAndQuery[0];
     if (path.contains("#") || path.contains("\\") || !isCanonical(route)) {
       throw new IllegalStateException(AN_ADDRESS_IT_CANNOT_STAMP);
     }
@@ -87,8 +87,8 @@ public final class SmokeNamespace implements CheckTransport {
     if (!control && ThisSimulatorsOwnAddresses.thisSimulatorAnswersIt(route)) {
       throw new IllegalStateException(AN_ADDRESS_IT_CANNOT_STAMP);
     }
-    if (opensTheQuery >= 0) {
-      refuseAnyRunNamedIn(path.substring(opensTheQuery + 1), control, AN_ADDRESS_IT_CANNOT_STAMP);
+    if (routeAndQuery.length == 2) {
+      refuseAnyRunNamedIn(routeAndQuery[1], control, AN_ADDRESS_IT_CANNOT_STAMP);
     }
     return control;
   }
