@@ -222,7 +222,7 @@ GET returns COMPLETED after payment, including after expiry. Replaying charge cr
 
 Balances start at 0 BRL and are scoped by run, simulator account and Banking account UUID. GET
 `/__simulator/autra/accounts/{accountId}/balance?testRunId=...` returns accountId, accountReference, currency and balance. accountReference is the
-Banking account UUID. The Banking screen shows the same balance. Reset removes receipts, events and balances. The charge ledger records one CAPTURE
+Banking account UUID. The Pix Banking screen shows the same balance. Reset removes receipts, events and balances. The charge ledger records one CAPTURE
 for the received amount, and one REFUND per completed reversal, described in "Pix Banking Reversals".
 
 The simulator uses a synthetic payer, name Simulator Payer, document 00000000000, bank 00000000, branch 0001 and account 00000001. The receipt
@@ -433,6 +433,26 @@ Simulator error choices are `400 INVALID_URL`, `SECRET_TOO_SHORT`, `INVALID_EVEN
 Extra fields and wrong JSON types are refused. A NUL character in `secret` returns `400 BAD_REQUEST`. PostgreSQL text cannot hold NUL. An
 account without Banking identity returns `404 ACCOUNT_NOT_FOUND`. Bearer failures use the same `401` response as the EVP routes. Subscription
 auth other than NONE, listing and deletion are not implemented.
+
+## Pix Banking One-Time Setup
+
+`GET /__simulator/autra/accounts/{accountId}/setup?testRunId=...` reads steps 1 and 2 of the Pix Banking guide for one account and changes
+nothing. The Pix Banking screen shows the same in its Pix Banking setup panel, one block per configured account. An app does both steps through
+the provider API, and so do the payer journeys.
+
+- Step 1 lists each key with `value`, `type`, `status` and `createdAt`, oldest first. It is `DONE` when the account has a key. Every key the
+  simulator creates is `ACTIVE`.
+- Step 2 lists the subscription's `url`, `eventTypes`, `enabled`, `createdAt`, `updatedAt` and `signing secret`. It is `DONE` when the
+  subscription is enabled and its `eventTypes` hold `*` or `pix_payment.received`, the condition under which a received payment is delivered.
+  Without a subscription it is `TO_DO` and names the secret a PUT that leaves out `secret` would sign with.
+- `signing secret` says only whether a secret is active and where it came from, the configured `webhookSecret` or a subscription PUT. A PUT
+  that sent a secret and one that generated a secret both count as a subscription PUT. The value is never read back.
+- An account without a Banking identity answers `200` saying Pix Banking is not configured, with no step. An account the run does not configure
+  is `404`.
+
+The charge form's key box, the Start a payment screen and `GET /__simulator/autra/originations` with a charge's `startedAs` suggest the
+account's `ACTIVE` keys for `pixKey`. Any other value is still sent, and Autra answers `400 INVALID_PIX_KEY` for a key that is not active on
+the account.
 
 ## Pix Banking Compatibility Checks
 
