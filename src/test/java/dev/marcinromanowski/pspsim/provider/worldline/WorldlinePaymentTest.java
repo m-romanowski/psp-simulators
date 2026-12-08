@@ -309,6 +309,58 @@ class WorldlinePaymentTest {
   }
 
   @Test
+  void a_merchant_reference_holding_a_nul_is_refused_naming_it() {
+    configure(Map.of());
+    String token = aStoredToken();
+
+    WorldlineApiResponse refused = create(aPaymentReferencing("ref\\u0000erence", token));
+
+    assertThat(refused.httpStatus()).isEqualTo(400);
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("\"id\":\"INVALID_VALUE\"")
+        .contains("\"propertyName\":\"order.references.merchantReference\"")
+        .contains(
+            "\"message\":\"order.references.merchantReference must not contain a NUL character\"");
+  }
+
+  @Test
+  void a_merchant_customer_id_holding_a_nul_is_refused_naming_it() {
+    configure(Map.of());
+    String token = aStoredToken();
+
+    WorldlineApiResponse refused =
+        create(
+            "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\"PLN\"},"
+                + "\"customer\":{\"merchantCustomerId\":\"cust\\u0000omer\"}},"
+                + "\"cardPaymentMethodSpecificInput\":{\"token\":\""
+                + token
+                + "\",\"authorizationMode\":\"SALE\"}}");
+
+    assertThat(refused.httpStatus()).isEqualTo(400);
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("\"id\":\"INVALID_VALUE\"")
+        .contains("\"propertyName\":\"order.customer.merchantCustomerId\"")
+        .contains(
+            "\"message\":\"order.customer.merchantCustomerId must not contain a NUL character\"");
+  }
+
+  @Test
+  void a_merchant_customer_id_holding_no_nul_is_taken() {
+    configure(Map.of());
+    String token = aStoredToken();
+
+    WorldlineApiResponse created =
+        create(
+            "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\"PLN\"},"
+                + "\"customer\":{\"merchantCustomerId\":\"customer-1\"}},"
+                + "\"cardPaymentMethodSpecificInput\":{\"token\":\""
+                + token
+                + "\",\"authorizationMode\":\"SALE\"}}");
+
+    assertThat(created.httpStatus()).isEqualTo(201);
+  }
+
+  @Test
   void a_merchant_reference_of_exactly_the_published_maximum_is_taken() {
     configure(Map.of());
     String token = aStoredToken();

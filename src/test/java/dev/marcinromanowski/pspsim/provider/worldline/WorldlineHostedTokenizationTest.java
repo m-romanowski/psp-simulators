@@ -161,6 +161,31 @@ class WorldlineHostedTokenizationTest {
   }
 
   @Test
+  void a_token_holding_a_nul_is_listed_invalid_and_a_token_the_run_holds_is_not() {
+    String held = String.valueOf(open().providerObjectId());
+    complete(held, PayerOutcome.PAID);
+    String token = sessions.findById(RUN, held).orElseThrow().token();
+
+    WorldlineApiResponse answered =
+        api()
+            .createHostedTokenization(
+                WorldlineWire.call(
+                    WorldlineWire.POST,
+                    WorldlineApiController.theHostedTokenizationsOf(WorldlineWire.MERCHANT),
+                    "{\"tokens\":[\"\\u0000\",\""
+                        + token
+                        + "\\u0000\",\""
+                        + token
+                        + "\",\"token-nobody-minted\"]}"),
+                WorldlineWire.MERCHANT);
+
+    assertThat(answered.httpStatus()).isEqualTo(200);
+    assertThat(WorldlineWire.bodyOf(answered))
+        .contains(
+            "\"invalidTokens\":[\"\\u0000\",\"" + token + "\\u0000\",\"token-nobody-minted\"]");
+  }
+
+  @Test
   void a_create_carrying_no_tokens_answers_no_invalid_tokens_member_at_all() {
     assertThat(WorldlineWire.bodyOf(open())).doesNotContain(WorldlineFields.INVALID_TOKENS);
   }
