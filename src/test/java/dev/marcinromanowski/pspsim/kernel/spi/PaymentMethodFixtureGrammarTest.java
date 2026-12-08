@@ -381,6 +381,45 @@ class PaymentMethodFixtureGrammarTest {
         .isInstanceOf(SequencedMap.class);
   }
 
+  @Test
+  void a_value_holding_a_nul_is_refused_by_the_property_that_carried_it() {
+    String nul = String.valueOf((char) 0);
+    Map<String, DeclaredPaymentMethodFixture> holding = new LinkedHashMap<>();
+    holding.put(
+        "merchantId",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant" + nul, "customer-123", "card", "a", aVisa(), Map.of(), null));
+    holding.put(
+        "ownerId",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant-1", nul + "c", "card", "a", aVisa(), Map.of(), null));
+    holding.put(
+        "alias",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant-1", "customer-123", "card", "a" + nul, aVisa(), Map.of(), null));
+    holding.put(
+        "card.brand", aCard(new DeclaredCard("vi" + nul + "sa", "1111", 12, 2030, "credit")));
+    holding.put("card.funding", aCard(new DeclaredCard("visa", "1111", 12, 2030, "credit" + nul)));
+    holding.put(
+        "providerIds.paymentMethodId", aCardCarrying(Map.of("paymentMethodId", "pm" + nul)));
+    holding.put(
+        "defaultScenario",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant-1", "customer-123", "card", "a", aVisa(), Map.of(), "s" + nul));
+
+    holding.forEach(
+        (property, declared) ->
+            assertThatThrownBy(
+                    () ->
+                        PaymentMethodFixtureGrammar.fixtureOf(
+                            PROVIDER, RUN, declared, ObjectOrigin.CONTROL_API))
+                .as(property)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(
+                    property
+                        + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one"));
+  }
+
   private static DeclaredPaymentMethodFixture aCardCarrying(Map<String, String> providerIds) {
     return new DeclaredPaymentMethodFixture(
         RUN.value(),

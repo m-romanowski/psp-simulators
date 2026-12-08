@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ARefusedProperty;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
@@ -209,6 +210,9 @@ public final class PaymentMethodFixtureAdmission {
       return new Removal.Rejected(A_FIXTURE_IS_REMOVED_BY_ITS_IDENTITY);
     }
     String named = fixtureId.strip();
+    if (!ANulCharacter.isAbsentFrom(named)) {
+      return new Removal.NotSeeded(A_FIXTURE_IS_REMOVED_BY_ITS_IDENTITY);
+    }
     Optional<PaymentMethodFixture> doomed = fixtures.find(provider.id(), testRunId, named);
     if (doomed.isEmpty()) {
       return new Removal.NotSeeded(A_FIXTURE_IS_REMOVED_BY_ITS_IDENTITY);

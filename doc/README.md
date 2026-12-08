@@ -287,6 +287,8 @@ attempt, none negative, at most 20.
 - The core owns the `fx_...` id, `merchantId`, `ownerId`, `type`, `alias` and the card facts (`brand`, `last4`,
   `expMonth`, `expYear`, `funding`). `last4` must be exactly four digits, so a PAN there is `400`. No fixture holds a
   PAN or a CVC.
+- A fixture value holding a NUL, in any of those, a `providerIds` value or `defaultScenario`, is `400`. Removing a
+  fixture by an id holding one finds no fixture.
 - `providerIds` keys each provider reads. A key it does not read is `422`:
 
 | Provider    | Reads                                                 |
