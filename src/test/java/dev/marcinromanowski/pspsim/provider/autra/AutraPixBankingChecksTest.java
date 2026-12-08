@@ -104,6 +104,21 @@ class AutraPixBankingChecksTest {
   }
 
   @Test
+  void the_key_check_credits_the_banking_references_create_example_and_the_guide_its_secret() {
+    assertThat(creditedBy(checks.get(0)))
+        .containsExactly(
+            "type from autra/pix-key-active, published example, https://autra.readme.io/reference/banking",
+            "status from autra/pix-key-active, published example, https://autra.readme.io/reference/banking",
+            "listed.status from autra/pix-key-active, published example, "
+                + "https://autra.readme.io/reference/banking");
+    assertThat(creditedBy(checks.get(1)).get(0))
+        .isEqualTo(
+            "subscription.secret from autra/pix-subscription-secret, published rule, "
+                + "the Pix Banking guide supplied by Autra, step 2, and "
+                + "https://autra.readme.io/reference/put_v1-banking-webhooks-domain");
+  }
+
+  @Test
   void every_value_a_pix_banking_check_expects_is_the_one_the_guide_publishes() {
     assertThat(expectedBy(checks.get(0)))
         .containsExactly("type=EVP", "status=ACTIVE", "listed.status=ACTIVE");
@@ -731,6 +746,20 @@ class AutraPixBankingChecksTest {
 
   private static CheckResponse ok(String body) {
     return new CheckResponse(200, Map.of(), body);
+  }
+
+  private static List<String> creditedBy(ContractCheck check) {
+    return check.expectations().stream()
+        .map(
+            expectation ->
+                expectation.field()
+                    + " from "
+                    + expectation.published().provenance().sample()
+                    + ", "
+                    + expectation.published().provenance().evidence().rendered()
+                    + ", "
+                    + expectation.published().provenance().source())
+        .toList();
   }
 
   private static List<String> expectedBy(ContractCheck check) {

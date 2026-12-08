@@ -43,19 +43,16 @@
     }
   },
   "pix-key-active": {
-    "evidence": "published rule",
-    "note": "step 1 creates a random EVP key when the account lists none with status ACTIVE",
-    "source": "the Pix Banking guide supplied by Autra, step 1",
+    "evidence": "published example",
+    "note": "the 200 example of POST /v1/banking/accounts/{accountId}/pix-keys under 7. Criar chave Pix, whose status the listing shows for the same key",
+    "source": "https://autra.readme.io/reference/banking",
     "reference": "autra.md, Pix Banking EVP Keys",
-    "rules": {
-      "type": "EVP",
-      "status": "ACTIVE"
-    }
+    "body": "pix-key-created.json"
   },
   "pix-subscription-secret": {
     "evidence": "published rule",
-    "note": "a subscription that leaves secret out reuses the signing secret of the acquiring webhook",
-    "source": "the Pix Banking guide supplied by Autra, step 2",
+    "note": "a subscription that leaves secret out reuses the acquiring signing secret, and the PUT answers the secret it holds. The check reads that answer, which shows the secret held, not that a delivery was signed with it",
+    "source": "the Pix Banking guide supplied by Autra, step 2, and https://autra.readme.io/reference/put_v1-banking-webhooks-domain",
     "reference": "autra.md, Pix Banking Webhook Subscription",
     "rules": {
       "secret": "the acquiring webhook secret"

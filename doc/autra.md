@@ -438,7 +438,9 @@ auth other than NONE, listing and deletion are not implemented.
 
 `/ui/smoke` walks the Pix Banking guide supplied by Autra through the provider API in run `smoke`.
 
-- `POST /v1/banking/accounts/{accountId}/pix-keys` lists the keys, creates an EVP key and finds it listed `ACTIVE`, step 1.
+- `POST /v1/banking/accounts/{accountId}/pix-keys` lists the keys, creates an EVP key, expects the `type` and `status` of
+  the [Banking reference](https://autra.readme.io/reference/banking)'s create example and finds the key it created, by
+  `value`, listed with that status, step 1.
 - `POST /v1/banking/pix/charges/immediate paid through its qrCode` subscribes `pix-payments` without a secret, creates the
   guide's charge, opens its `qrCode` on this simulator, presses Pay, reads the charge back `COMPLETED` and reads the
   `pix_payment.received` delivery, steps 2 to 4.
@@ -449,8 +451,8 @@ auth other than NONE, listing and deletion are not implemented.
 
 A check runs no receiver, so deliveries are read from this simulator's webhook record, `GET /__simulator/autra/webhooks`.
 It sees that an attempt left signed with a `sha256=` signature, not that a receiver got it. It cannot recompute the
-HMAC, because the record keeps a flattened payload and not the bytes sent. The reuse of the acquiring signing secret is
-read from the `secret` the subscription answers.
+HMAC, because the record keeps a flattened payload and not the bytes sent. For the reuse of the acquiring signing
+secret it reads the `secret` the subscription answers, which shows the secret held, not that a delivery was signed with it.
 
 ## Authentication and Transport
 

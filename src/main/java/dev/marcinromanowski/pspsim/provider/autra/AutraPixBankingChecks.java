@@ -101,9 +101,9 @@ final class AutraPixBankingChecks {
         THE_KEY_IS_ACTIVE,
         published.provenance(),
         List.of(
-            new ContractExpectation("type", published.rule("type")),
-            new ContractExpectation("status", published.rule("status")),
-            new ContractExpectation("listed.status", published.rule("status"))),
+            new ContractExpectation("type", published.json("/type")),
+            new ContractExpectation("status", published.json("/status")),
+            new ContractExpectation("listed.status", published.json("/status"))),
         transport ->
             leavingNothingBehind(
                 transport,
