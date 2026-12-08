@@ -230,6 +230,48 @@ class GrowStoredCardChargeIntegrationTest extends PostgresBackedTest {
     assertThat(theStoredCardCharges()).isEmpty();
   }
 
+  @Test
+  void a_user_id_or_page_code_holding_a_nul_is_answered_as_credentials_naming_no_business() {
+    String cardToken = aRegisteredCard();
+    String nul = String.valueOf((char) 0);
+
+    MultiValueMap<String, Object> chargedByNobody = aChargeOf(cardToken, "930");
+    chargedByNobody.set("userId", "grow-user-nobody-configured");
+    String noBusiness = bodyOf(charge(chargedByNobody));
+    assertThat(noBusiness).contains("\"id\":880");
+    MultiValueMap<String, Object> createdByNobody = registration();
+    createdByNobody.set("userId", "grow-user-nobody-configured");
+    String invalidCredentials = bodyOf(create(createdByNobody));
+    assertThat(invalidCredentials).contains("\"id\":701");
+    MultiValueMap<String, Object> createdOnNoPage = registration();
+    createdOnNoPage.set("pageCode", "grow-page-nobody-configured");
+    String noPage = bodyOf(create(createdOnNoPage));
+
+    for (String held : List.of(nul, USER_ID + nul, nul + USER_ID)) {
+      MultiValueMap<String, Object> charged = aChargeOf(cardToken, "931");
+      charged.set("userId", held);
+      assertThat(bodyOf(charge(charged))).as("charge").isEqualTo(noBusiness);
+      MultiValueMap<String, Object> created = registration();
+      created.set("userId", held);
+      assertThat(bodyOf(create(created))).as("create by userId").isEqualTo(invalidCredentials);
+    }
+    for (String held : List.of(nul, PAGE_CODE + nul, nul + PAGE_CODE)) {
+      MultiValueMap<String, Object> created = registration();
+      created.set("pageCode", held);
+      assertThat(bodyOf(create(created))).as("create by pageCode").isEqualTo(noPage);
+    }
+    assertThat(theStoredCardCharges()).isEmpty();
+  }
+
+  private ResponseEntity<byte[]> create(MultiValueMap<String, Object> form) {
+    return http.post()
+        .uri(CREATE)
+        .contentType(MediaType.MULTIPART_FORM_DATA)
+        .body(form)
+        .retrieve()
+        .toEntity(byte[].class);
+  }
+
   private ResponseEntity<byte[]> retrace(String cardToken) {
     MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
     form.add("userId", USER_ID);

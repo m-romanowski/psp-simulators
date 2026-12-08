@@ -257,6 +257,8 @@ create-payment-process-10 (hold).
   field, as if missing: Grow publishes no code for an unusable value, so the simulator answers `54` (decision).
   `createTransactionWithToken` does the same for `description`, a `pageField[...]` and `transactionGroupIdentifier`,
   right after its required fields.
+- A `userId` or `pageCode` holding a NUL names no business, so it is answered as an unknown credential on every route
+  (decision).
 - Order of checks in the simulator: amount (`707`), required fields (`54`), a field holding a NUL (`54`),
   `saveCardToken` on token-only (`54`), credentials (`701`), `chargeType` value (`54`), instalment pair (`736`).
 
