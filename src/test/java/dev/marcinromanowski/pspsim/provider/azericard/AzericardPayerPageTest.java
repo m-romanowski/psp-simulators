@@ -1614,6 +1614,15 @@ class AzericardPayerPageTest {
   }
 
   @Test
+  void a_session_holding_a_nul_reaches_no_page_even_one_the_store_holds_under_it() {
+    String held = "0".repeat(31) + (char) 0;
+    sessions.open(aPageHolding(held));
+
+    assertThat(submit(held, Map.of()).httpStatus()).isEqualTo(AzericardPayerCheckout.NO_SUCH_PAGE);
+    assertThat(sessions.find(held)).isPresent();
+  }
+
+  @Test
   void a_page_opens_under_the_first_session_id_no_other_page_holds() {
     for (int held = 1; held <= 4; held++) {
       sessions.open(aPageHolding("0".repeat(31) + held));

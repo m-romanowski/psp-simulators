@@ -986,6 +986,18 @@ class AzericardPayerPageIntegrationTest extends PostgresBackedTest {
         .isEqualTo(404);
   }
 
+  @Test
+  void a_session_holding_a_nul_is_answered_as_a_page_this_simulator_never_opened() {
+    HttpResponse<String> unknown = post("/azericard/payer", Map.of("session", "nosuchsession"));
+    assertThat(unknown.statusCode()).isEqualTo(404);
+
+    for (String session : List.of("\u0000", "nosuch\u0000session", "\u0000nosuchsession")) {
+      HttpResponse<String> answered = post("/azericard/payer", Map.of("session", session));
+      assertThat(answered.statusCode()).as(session).isEqualTo(404);
+      assertThat(answered.body()).as(session).isEqualTo(unknown.body());
+    }
+  }
+
   private static String theSessionIn(String page) {
     String marker = "name=\"session\" value=\"";
     int start = page.indexOf(marker) + marker.length();

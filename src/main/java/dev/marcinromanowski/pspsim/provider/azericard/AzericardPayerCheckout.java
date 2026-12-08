@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.azericard;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
@@ -293,7 +294,9 @@ final class AzericardPayerCheckout {
     AzericardForm form = AzericardForm.of(call.form());
     String sessionId = form.first(AzericardPayerPage.SESSION);
     Optional<AzericardPayerSession> found =
-        sessionId == null ? Optional.empty() : sessions.find(sessionId);
+        sessionId == null || !ANulCharacter.isAbsentFrom(sessionId)
+            ? Optional.empty()
+            : sessions.find(sessionId);
     if (found.isEmpty()) {
       return refusedAsNoSuchPage(call, WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed));
     }
