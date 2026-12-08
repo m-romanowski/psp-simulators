@@ -74,7 +74,7 @@ final class AzericardPayerCheckout {
           + " second completion would authorize a card the merchant has already been told about;"
           + " a repeated callback for it is what POST /__simulator/azericard/webhooks is for";
 
-  static final String NO_SUCH_CARD = "no published azericard test card is named ";
+  static final String NO_SUCH_CARD = "the card field names no published azericard test card";
 
   static final String THE_CARDS_OFFERED = ". The cards a payer may name here are: ";
 
@@ -385,7 +385,7 @@ final class AzericardPayerCheckout {
           alias == null ? Optional.empty() : AzericardTestCard.byAlias(alias);
       if (card.isEmpty()) {
         return new HostedCompletionOutcome.RefusedByTheProvider(
-            NO_SUCH_CARD + alias + THE_CARDS_OFFERED + AzericardTestCard.aliases());
+            NO_SUCH_CARD + THE_CARDS_OFFERED + AzericardTestCard.aliases());
       }
       presented = AzericardCardCheck.ofATestCard(card.get(), now);
     }

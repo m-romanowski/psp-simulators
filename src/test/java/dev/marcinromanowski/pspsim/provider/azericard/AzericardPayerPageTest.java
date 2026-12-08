@@ -1431,21 +1431,22 @@ class AzericardPayerPageTest {
   }
 
   @Test
-  void a_completion_naming_no_published_card_lists_the_cards_it_may_name() {
+  void a_completion_naming_no_published_card_names_the_field_lists_the_cards_and_not_its_value() {
     gateway.tokenLink(tokenCall(signed(cardSave())));
 
     HostedCompletionOutcome outcome =
         provider.complete(
             new HostedCompletionRequest(
-                RUN, theSession(), PayerOutcome.PAID, "azericard-0000", ObjectOrigin.UI));
+                RUN, theSession(), PayerOutcome.PAID, "4169741234567890", ObjectOrigin.UI));
 
     assertThat(outcome)
         .isInstanceOfSatisfying(
             HostedCompletionOutcome.RefusedByTheProvider.class,
             refused ->
                 assertThat(refused.inItsOwnWords())
-                    .endsWith(
-                        "The cards a payer may name here are: azericard-2601, azericard-0780,"
+                    .isEqualTo(
+                        "the card field names no published azericard test card. The cards a payer"
+                            + " may name here are: azericard-2601, azericard-0780,"
                             + " azericard-0724"));
   }
 

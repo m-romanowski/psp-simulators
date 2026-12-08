@@ -312,14 +312,19 @@ class GrowHostedCompletionTest {
   }
 
   @Test
-  void a_card_the_run_does_not_offer_is_refused_and_the_refusal_names_what_it_does() {
+  void
+      a_card_the_run_does_not_offer_is_refused_naming_the_field_and_what_it_offers_not_the_value() {
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    CompleteHostedProcess.Result refused = complete(process, PayerOutcome.PAID, "no-such-card");
+    CompleteHostedProcess.Result refused = complete(process, PayerOutcome.PAID, "4580000000000001");
 
     assertThat(refused).isInstanceOf(CompleteHostedProcess.Result.Refused.class);
     String words = ((CompleteHostedProcess.Result.Refused) refused).inItsOwnWords();
-    assertThat(words).contains("no-such-card").contains(CARD);
+    assertThat(words)
+        .startsWith(
+            "the card field names no card of this test run. The cards a payer may name here are: ")
+        .contains(CARD)
+        .doesNotContain("4580000000000001");
     assertThat(processes.findByProcessId(RUN, process.processId()).orElseThrow().outcome())
         .isNull();
   }

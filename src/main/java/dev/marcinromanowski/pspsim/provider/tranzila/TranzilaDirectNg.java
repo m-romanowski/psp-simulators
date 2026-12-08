@@ -77,7 +77,7 @@ final class TranzilaDirectNg {
       "the terminal this payment page was opened for is no longer configured in this test run, so"
           + " there is no terminal to charge the card against";
 
-  static final String NO_SUCH_CARD = "no card this page offers is named ";
+  static final String NO_SUCH_CARD = "the card field names no card this page offers";
 
   static final String THE_CARDS_OFFERED = ". The cards a payer may name here are: ";
 
@@ -611,8 +611,7 @@ final class TranzilaDirectNg {
     Optional<TranzilaPageCards.Offered> card =
         Optional.ofNullable(cardAlias).flatMap(alias -> cards.resolve(testRunId, alias));
     if (card.isEmpty()) {
-      return new Step.Refused(
-          NO_SUCH_CARD + cardAlias + THE_CARDS_OFFERED + cards.aliasesOffered(testRunId));
+      return new Step.Refused(NO_SUCH_CARD + THE_CARDS_OFFERED + cards.aliasesOffered(testRunId));
     }
     String thtk = page.thtk();
     if (thtk != null
