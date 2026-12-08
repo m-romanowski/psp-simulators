@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.azericard;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
@@ -131,6 +132,9 @@ final class Authorize {
 
   private Optional<AzericardStoredCard> theCardItWasSent(
       AzericardMessage message, TestRunId testRunId, AzericardTerminal terminal) {
+    if (!ANulCharacter.isAbsentFrom(message.token())) {
+      return Optional.empty();
+    }
     return cards
         .findByToken(testRunId, message.token())
         .filter(card -> terminal.mayUseStoredCardFrom(card.terminalId()));
