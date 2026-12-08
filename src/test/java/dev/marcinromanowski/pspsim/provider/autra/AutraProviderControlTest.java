@@ -2815,7 +2815,7 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void the_compatibility_checks_autra_publishes_name_six_operations_and_withhold_none() {
+  void the_compatibility_checks_autra_publishes_name_ten_operations_and_withhold_none() {
     List<ContractCheck> checks = provider.compatibilityChecks(new CheckJson(), ids);
 
     assertThat(checks)
@@ -2828,7 +2828,15 @@ class AutraProviderControlTest {
             tuple(AutraCompatibilityChecks.THE_SALE_IS_APPROVED, "autra/sale-approved"),
             tuple(AutraCompatibilityChecks.THE_SALE_IS_DECLINED, "autra/sale-declined"),
             tuple(AutraCompatibilityChecks.THE_CALLBACK_CARRIES, "autra/acquiring-webhook-headers"),
-            tuple(AutraCompatibilityChecks.THE_TRAIL_RECORDS, "simulator/audit-record"));
+            tuple(AutraCompatibilityChecks.THE_TRAIL_RECORDS, "simulator/audit-record"),
+            tuple("POST /v1/banking/accounts/{accountId}/pix-keys", "autra/pix-key-active"),
+            tuple(
+                "POST /v1/banking/pix/charges/immediate paid through its qrCode",
+                "autra/pix-charge-request"),
+            tuple("POST /v1/banking/pix/reversals", "autra/pix-reversal-completed"),
+            tuple(
+                "POST /v1/banking/pix/reversals 91 days after the payment",
+                "autra/pix-reversal-window-expired"));
     assertThat(checks)
         .filteredOn(check -> check.applicability() instanceof Applicability.DoesNotApply)
         .isEmpty();

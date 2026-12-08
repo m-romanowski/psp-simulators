@@ -434,6 +434,24 @@ Extra fields and wrong JSON types are refused. A NUL character in `secret` retur
 account without Banking identity returns `404 ACCOUNT_NOT_FOUND`. Bearer failures use the same `401` response as the EVP routes. Subscription
 auth other than NONE, listing and deletion are not implemented.
 
+## Pix Banking Compatibility Checks
+
+`/ui/smoke` walks the Pix Banking guide supplied by Autra through the provider API in run `smoke`.
+
+- `POST /v1/banking/accounts/{accountId}/pix-keys` lists the keys, creates an EVP key and finds it listed `ACTIVE`, step 1.
+- `POST /v1/banking/pix/charges/immediate paid through its qrCode` subscribes `pix-payments` without a secret, creates the
+  guide's charge, opens its `qrCode` on this simulator, presses Pay, reads the charge back `COMPLETED` and reads the
+  `pix_payment.received` delivery, steps 2 to 4.
+- `POST /v1/banking/pix/reversals` refunds that payment by the delivered `endToEnd`, reads the refund back `COMPLETED`
+  and finds its `pix_reversal.completed` delivery, step 5.
+- `POST /v1/banking/pix/reversals 91 days after the payment` pins the run clock, pays, advances the clock 91 days and
+  expects `409 REFUND_WINDOW_EXPIRED`.
+
+A check runs no receiver, so deliveries are read from this simulator's webhook record, `GET /__simulator/autra/webhooks`.
+It sees that an attempt left signed with a `sha256=` signature, not that a receiver got it. It cannot recompute the
+HMAC, because the record keeps a flattened payload and not the bytes sent. The reuse of the acquiring signing secret is
+read from the `secret` the subscription answers.
+
 ## Authentication and Transport
 
 - Base URL `https://api.autra.io` ("Resumo dos endpoints"; the schema's single "Production" server). Hosted card page

@@ -41,5 +41,77 @@
       "User-Agent": "Autra-Webhooks/1.0",
       "X-Autra-Signature": "sha256=<hex lowercase>"
     }
+  },
+  "pix-key-active": {
+    "evidence": "published rule",
+    "note": "step 1 creates a random EVP key when the account lists none with status ACTIVE",
+    "source": "the Pix Banking guide supplied by Autra, step 1",
+    "reference": "autra.md, Pix Banking EVP Keys",
+    "rules": {
+      "type": "EVP",
+      "status": "ACTIVE"
+    }
+  },
+  "pix-subscription-secret": {
+    "evidence": "published rule",
+    "note": "a subscription that leaves secret out reuses the signing secret of the acquiring webhook",
+    "source": "the Pix Banking guide supplied by Autra, step 2",
+    "reference": "autra.md, Pix Banking Webhook Subscription",
+    "rules": {
+      "secret": "the acquiring webhook secret"
+    }
+  },
+  "pix-charge-request": {
+    "evidence": "published example",
+    "note": "the step 3 request, whose idempotencyKey the charge answers as its txId",
+    "source": "the Pix Banking guide supplied by Autra, step 3",
+    "reference": "autra.md, Pix Banking Immediate Charges",
+    "body": "pix-charge-request.json"
+  },
+  "pix-charge-status": {
+    "evidence": "published rule",
+    "note": "a charge is ACTIVE when it is ready to be paid and COMPLETED once paid",
+    "source": "the Pix Banking guide supplied by Autra, steps 3 and 4",
+    "reference": "autra.md, Pix Banking Immediate Charges",
+    "rules": {
+      "unpaid": "ACTIVE",
+      "paid": "COMPLETED"
+    }
+  },
+  "pix-payment-received": {
+    "evidence": "published example",
+    "note": "read from this simulator's record of the delivery, because a check runs no receiver",
+    "source": "the Pix Banking guide supplied by Autra, step 4",
+    "reference": "autra.md, Pix Banking Received Payments",
+    "body": "pix-payment-received.json"
+  },
+  "pix-payments-webhook-signature": {
+    "evidence": "published rule",
+    "note": "the X-Autra-Signature validation of the acquiring webhook keeps working on the pix-payments subscription",
+    "source": "the Pix Banking guide supplied by Autra, step 2, and https://autra.readme.io/reference/outbound-webhooks",
+    "reference": "autra.md, Pix Banking Webhook Subscription",
+    "rules": {
+      "X-Autra-Signature": "sha256=<hex lowercase>"
+    }
+  },
+  "pix-reversal-completed": {
+    "evidence": "published rule",
+    "note": "a settled refund is announced by pix_reversal.completed on the step 2 subscription and read back COMPLETED",
+    "source": "the Pix Banking guide supplied by Autra, step 5, and https://autra.readme.io/reference/get_v1-banking-pix-reversals-id",
+    "reference": "autra.md, Pix Banking Reversals",
+    "rules": {
+      "status": "COMPLETED",
+      "eventType": "pix_reversal.completed"
+    }
+  },
+  "pix-reversal-window-expired": {
+    "evidence": "published rule",
+    "note": "a Pix is refunded up to 90 days after the payment, and a refund past that window is refused",
+    "source": "the Pix Banking guide supplied by Autra, and https://autra.readme.io/reference/post_v1-banking-pix-reversals",
+    "reference": "autra.md, Pix Banking Reversals",
+    "rules": {
+      "httpStatus": "409",
+      "errors.code": "REFUND_WINDOW_EXPIRED"
+    }
   }
 }

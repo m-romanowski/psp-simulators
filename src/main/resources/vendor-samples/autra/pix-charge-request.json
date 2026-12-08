@@ -1,0 +1,7 @@
+{
+  "accountUuid": "00000000-00000000-00000000-00000000",
+  "pixKey": "<your Pix key from step 1>",
+  "amount": 20.00,
+  "expirationSeconds": 1800,
+  "idempotencyKey": "EMOB0000000000000000000000000123"
+}

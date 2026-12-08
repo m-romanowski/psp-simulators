@@ -520,6 +520,8 @@ setup half is `400`.
 - A check names no test run itself. It may follow a provider address this simulator handed out, such as a payer page,
   whose query names `testRunId=smoke`, and no address naming another run.
 - After each check, the run removes every account it configured in `smoke`, so no credential outlives the check.
+  A check whose objects would keep an account from being removed resets `smoke` and returns its clock to the host
+  clock before it ends.
 - Every expected value comes from a vendor sample under `src/main/resources/vendor-samples/<provider>/`, declared in
   `samples.json` with its evidence class and source. The control API's own samples are under `simulator/`.
 - A malformed manifest or a value a check reads that its sample lacks stops the application at startup.
