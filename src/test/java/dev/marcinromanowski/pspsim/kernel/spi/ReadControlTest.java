@@ -120,6 +120,38 @@ class ReadControlTest {
   }
 
   @Test
+  void a_read_asked_on_an_account_no_row_could_carry_is_refused_before_the_provider_is_reached() {
+    String nul = String.valueOf((char) 0);
+    Map<String, String> submitted =
+        submitted("cardToken", "tok_1", "myOwnIdentifier", "1001", "myOwnGroup", "group-1");
+
+    assertThatThrownBy(
+            () ->
+                ReadControl.asked(
+                    DECLARED, RUN, ACCOUNT + nul, A_RETRACE, submitted, ObjectOrigin.UI))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "accountId"
+                + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+    assertThatThrownBy(
+            () ->
+                ReadControl.asked(
+                    DECLARED, RUN, "a".repeat(128 + 1), A_RETRACE, submitted, ObjectOrigin.UI))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageStartingWith("accountId must be at most 128 characters");
+    assertThat(
+            ReadControl.asked(
+                    DECLARED,
+                    RUN,
+                    " " + "a".repeat(128) + " ",
+                    A_RETRACE,
+                    submitted,
+                    ObjectOrigin.UI)
+                .accountId())
+        .hasSize(128);
+  }
+
+  @Test
   void a_read_asked_on_no_account_is_refused_before_the_provider_is_reached() {
     assertThatThrownBy(
             () -> ReadControl.asked(DECLARED, RUN, " ", A_RETRACE, Map.of(), ObjectOrigin.UI))
@@ -229,6 +261,35 @@ class ReadControlTest {
 
     assertThat(produced).containsOnlyKeys("cardToken");
     assertThat(produced.get("cardToken")).containsExactly(THE_CARD_THIS_RUN_SAVED);
+  }
+
+  @Test
+  void an_account_no_row_could_carry_asks_the_run_for_nothing() {
+    List<String> asked = new ArrayList<>();
+
+    for (String account : List.of(ACCOUNT + (char) 0, "a".repeat(128 + 1))) {
+      assertThat(
+              ReadControl.theValuesThisTestRunHasAlreadyProduced(
+                  DECLARED,
+                  account,
+                  A_RETRACE,
+                  (named, key) -> {
+                    asked.add(named);
+                    return List.of(THE_CARD_THIS_RUN_SAVED);
+                  }))
+          .isEmpty();
+    }
+    assertThat(
+            ReadControl.theValuesThisTestRunHasAlreadyProduced(
+                DECLARED,
+                " " + ACCOUNT + " ",
+                A_RETRACE,
+                (named, key) -> {
+                  asked.add(named);
+                  return List.of(THE_CARD_THIS_RUN_SAVED);
+                }))
+        .isNotEmpty();
+    assertThat(asked).containsExactly(ACCOUNT);
   }
 
   @Test

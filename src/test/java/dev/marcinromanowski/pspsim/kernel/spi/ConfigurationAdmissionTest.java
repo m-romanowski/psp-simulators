@@ -463,6 +463,36 @@ class ConfigurationAdmissionTest {
   }
 
   @Test
+  void a_removal_naming_an_account_holding_a_nul_is_answered_as_one_naming_no_account() {
+    ProviderDouble provider = new ProviderDouble().reading("userId");
+    admission().apply(provider, configuring("account-1"));
+    ConfigurationAdmission.Removal unknown = admission().forget(provider, RUN.value(), "account-9");
+
+    for (String accountId :
+        List.of(String.valueOf((char) 0), "account-1" + (char) 0, "account" + (char) 0 + "-1")) {
+      assertThat(admission().forget(provider, RUN.value(), accountId)).isEqualTo(unknown);
+    }
+    assertThat(unknown).isInstanceOf(ConfigurationAdmission.Removal.NotConfigured.class);
+    assertThat(provider.theAccountsItWasAskedToForget()).containsExactly("account-9");
+    assertThat(provider.itForgot()).isEmpty();
+    assertThat(accounts.identitiesOf(ProviderDouble.ID, RUN)).containsExactly("account-1");
+  }
+
+  @Test
+  void a_removal_naming_an_account_longer_than_any_identity_is_answered_as_one_naming_no_account() {
+    ProviderDouble provider = new ProviderDouble().reading("userId");
+    admission().apply(provider, configuring("account-1"));
+
+    assertThat(admission().forget(provider, RUN.value(), "a".repeat(129)))
+        .isEqualTo(
+            new ConfigurationAdmission.Removal.NotConfigured(
+                "accountId must name an account configured for this provider and test run; a"
+                    + " configuration that leaves an account out no longer removes it"));
+    assertThat(provider.itForgot()).isEmpty();
+    assertThat(accounts.identitiesOf(ProviderDouble.ID, RUN)).containsExactly("account-1");
+  }
+
+  @Test
   void a_removal_naming_a_test_run_the_simulator_could_not_store_is_rejected_by_name() {
     ConfigurationAdmission.Removal removal =
         admission().forget(new ProviderDouble(), "not a test run id", "account-1");

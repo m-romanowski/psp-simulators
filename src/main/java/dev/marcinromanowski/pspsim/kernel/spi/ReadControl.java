@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -22,7 +23,8 @@ public final class ReadControl {
       @Nullable String accountId,
       @Nullable String readNamed,
       TheValuesARunHasAlreadyProduced theRunHolds) {
-    if (accountId == null || accountId.isBlank() || readNamed == null) {
+    String account = TheAccountARowNames.theIdentityARowCanCarryOrNone(accountId);
+    if (account == null || readNamed == null) {
       return Map.of();
     }
     DeclaredRead read = declared.readNamed(readNamed.strip()).orElse(null);
@@ -32,7 +34,7 @@ public final class ReadControl {
     LinkedHashMap<String, List<AValueAFieldOffers>> produced = new LinkedHashMap<>();
     for (AFieldATesterFillsIn field : read.fields()) {
       if (field.namesAValueThisTestRunHasAlreadyProduced()) {
-        produced.put(field.key(), theRunHolds.ofTheField(accountId.strip(), field.key()));
+        produced.put(field.key(), theRunHolds.ofTheField(account, field.key()));
       }
     }
     return Collections.unmodifiableSequencedMap(produced);
@@ -48,6 +50,8 @@ public final class ReadControl {
     if (accountId.isBlank()) {
       throw new IllegalArgumentException(AN_ACCOUNT_IS_REQUIRED);
     }
+    TheAccountARowNames.refuseAnIdentityNoRowCouldCarry(
+        AccountProperty.ACCOUNT_ID, accountId.strip());
     DeclaredRead read =
         declared
             .readNamed(readNamed.strip())

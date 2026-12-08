@@ -218,6 +218,35 @@ class OriginationControlTest {
   }
 
   @Test
+  void an_account_no_row_could_carry_asks_the_run_for_nothing() {
+    List<String> asked = new ArrayList<>();
+
+    for (String account : List.of("merchant-1" + (char) 0, "a".repeat(128 + 1))) {
+      assertThat(
+              OriginationControl.theValuesThisTestRunHasAlreadyProduced(
+                  A_PROVIDER_THAT_CHARGES_WHAT_IT_SAVED,
+                  account,
+                  A_SAVED_CARD_CHARGE,
+                  (named, key) -> {
+                    asked.add(named);
+                    return List.of(THE_CARD_THIS_RUN_SAVED);
+                  }))
+          .isEmpty();
+    }
+    assertThat(
+            OriginationControl.theValuesThisTestRunHasAlreadyProduced(
+                A_PROVIDER_THAT_CHARGES_WHAT_IT_SAVED,
+                " merchant-1 ",
+                A_SAVED_CARD_CHARGE,
+                (named, key) -> {
+                  asked.add(named);
+                  return List.of(THE_CARD_THIS_RUN_SAVED);
+                }))
+        .isNotEmpty();
+    assertThat(asked).containsExactly("merchant-1");
+  }
+
+  @Test
   void a_way_whose_fields_the_provider_declares_the_values_of_asks_the_run_for_nothing() {
     List<String> asked = new ArrayList<>();
 
@@ -233,6 +262,22 @@ class OriginationControlTest {
 
     assertThat(produced).isEmpty();
     assertThat(asked).isEmpty();
+  }
+
+  @Test
+  void a_payment_on_an_account_no_row_could_carry_is_refused_before_any_provider_is_asked() {
+    String nul = String.valueOf((char) 0);
+    Map<String, String> submitted = Map.of("sum", "10.00");
+
+    assertThatThrownBy(() -> asked(nul + "merchant-1", A_HOLD, submitted))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "accountId"
+                + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+    assertThatThrownBy(() -> asked("a".repeat(128 + 1), A_HOLD, submitted))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageStartingWith("accountId must be at most 128 characters");
+    assertThat(asked(" " + "a".repeat(128) + " ", A_HOLD, submitted).accountId()).hasSize(128);
   }
 
   @Test

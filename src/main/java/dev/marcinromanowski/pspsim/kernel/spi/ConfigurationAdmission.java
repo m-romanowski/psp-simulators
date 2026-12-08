@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ActionVerdict;
 import dev.marcinromanowski.pspsim.kernel.clock.ClockChange;
@@ -204,6 +205,9 @@ public final class ConfigurationAdmission {
       return new Removal.Rejected(AN_ACCOUNT_IS_REMOVED_BY_ITS_IDENTITY);
     }
     String named = accountId.strip();
+    if (!ANulCharacter.isAbsentFrom(named)) {
+      return new Removal.NotConfigured(AN_ACCOUNT_IS_REMOVED_BY_ITS_IDENTITY);
+    }
     try {
       if (!configurations.remove(provider, testRunId, named)) {
         return new Removal.NotConfigured(AN_ACCOUNT_IS_REMOVED_BY_ITS_IDENTITY);

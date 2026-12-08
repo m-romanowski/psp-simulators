@@ -14,6 +14,16 @@ public final class TheAccountARowNames {
     return named == null || named.isBlank() ? null : named.strip();
   }
 
+  public static @Nullable String theIdentityARowCanCarryOrNone(@Nullable String named) {
+    String identity = theIdentityOrNone(named);
+    return identity != null && aRowCanCarry(identity) ? identity : null;
+  }
+
+  private static boolean aRowCanCarry(String identity) {
+    return identity.codePointCount(0, identity.length()) <= LONGEST_IDENTITY_A_ROW_HOLDS
+        && ANulCharacter.isAbsentFrom(identity);
+  }
+
   public static @Nullable String amongTheAccountsTheCredentialsMatched(List<String> accountIds) {
     return accountIds.size() == 1 ? accountIds.get(0) : null;
   }

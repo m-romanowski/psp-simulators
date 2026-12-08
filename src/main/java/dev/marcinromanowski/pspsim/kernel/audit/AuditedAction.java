@@ -28,7 +28,7 @@ public record AuditedAction(
           + " never why, and the trail is where they look once the answer is off their screen: ";
 
   public AuditedAction {
-    accountId = TheAccountARowNames.theIdentityOrNone(accountId);
+    accountId = TheAccountARowNames.theIdentityARowCanCarryOrNone(accountId);
     if (origin == ObjectOrigin.PROVIDER_API) {
       throw new IllegalArgumentException(
           "a provider request is recorded as the exchange it is, an inbound row and the outbound"

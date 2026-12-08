@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -28,7 +29,8 @@ public final class OriginationControl {
       @Nullable String accountId,
       @Nullable String startedAs,
       TheValuesARunHasAlreadyProduced theRunHolds) {
-    if (accountId == null || accountId.isBlank() || startedAs == null) {
+    String account = TheAccountARowNames.theIdentityARowCanCarryOrNone(accountId);
+    if (account == null || startedAs == null) {
       return Map.of();
     }
     DeclaredOrigination way = declared.wayNamed(startedAs.strip()).orElse(null);
@@ -38,7 +40,7 @@ public final class OriginationControl {
     LinkedHashMap<String, List<AValueAFieldOffers>> produced = new LinkedHashMap<>();
     for (AFieldATesterFillsIn field : way.fields()) {
       if (field.namesAValueThisTestRunHasAlreadyProduced()) {
-        produced.put(field.key(), theRunHolds.ofTheField(accountId.strip(), field.key()));
+        produced.put(field.key(), theRunHolds.ofTheField(account, field.key()));
       }
     }
     return Collections.unmodifiableSequencedMap(produced);
@@ -55,6 +57,8 @@ public final class OriginationControl {
     if (accountId.isBlank()) {
       throw new IllegalArgumentException(AN_ACCOUNT_IS_REQUIRED);
     }
+    TheAccountARowNames.refuseAnIdentityNoRowCouldCarry(
+        AccountProperty.ACCOUNT_ID, accountId.strip());
     DeclaredOrigination way =
         declared
             .wayNamed(startedAs.strip())

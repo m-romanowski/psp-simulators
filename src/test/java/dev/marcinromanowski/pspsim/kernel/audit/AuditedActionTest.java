@@ -48,6 +48,13 @@ class AuditedActionTest {
   }
 
   @Test
+  void an_action_for_an_account_no_row_could_carry_names_no_account() {
+    assertThat(anAction().theAccountItActedFor("merchant-1" + (char) 0).accountId()).isNull();
+    assertThat(anAction().theAccountItActedFor("a".repeat(129)).accountId()).isNull();
+    assertThat(anAction().theAccountItActedFor(" merchant-1 ").accountId()).isEqualTo("merchant-1");
+  }
+
+  @Test
   void an_action_that_named_no_account_carries_none_rather_than_a_blank_no_filter_could_match() {
     assertThat(anAction().accountId()).isNull();
     assertThat(anAction().theAccountItActedFor("   ").accountId()).isNull();

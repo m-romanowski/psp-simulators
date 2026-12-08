@@ -96,4 +96,18 @@ class TheAccountARowNamesTest {
                   + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
     }
   }
+
+  @Test
+  void a_row_names_no_account_where_the_identity_it_was_handed_is_one_no_row_could_carry() {
+    String nul = String.valueOf((char) 0);
+    String widest = EMOJI.repeat(128);
+
+    assertThat(TheAccountARowNames.theIdentityARowCanCarryOrNone(MERCHANT + nul)).isNull();
+    assertThat(TheAccountARowNames.theIdentityARowCanCarryOrNone(nul)).isNull();
+    assertThat(TheAccountARowNames.theIdentityARowCanCarryOrNone(widest + EMOJI)).isNull();
+    assertThat(TheAccountARowNames.theIdentityARowCanCarryOrNone(" " + widest + " "))
+        .isEqualTo(widest);
+    assertThat(TheAccountARowNames.theIdentityARowCanCarryOrNone(" ")).isNull();
+    assertThat(TheAccountARowNames.theIdentityOrNone(widest + EMOJI)).isEqualTo(widest + EMOJI);
+  }
 }
