@@ -453,6 +453,9 @@ A check runs no receiver, so deliveries are read from this simulator's webhook r
 It sees that an attempt left signed with a `sha256=` signature, not that a receiver got it. It cannot recompute the
 HMAC, because the record keeps a flattened payload and not the bytes sent. For the reuse of the acquiring signing
 secret it reads the `secret` the subscription answers, which shows the secret held, not that a delivery was signed with it.
+The refund check reads the refund back once, right after creating it. It relies on this simulator landing a refund
+`COMPLETED` at acceptance by default, while Autra settles it a few seconds later, so the check fails rather than waits
+when the landing moment is later.
 
 ## Authentication and Transport
 
