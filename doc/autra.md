@@ -457,8 +457,10 @@ Performing a step:
   lock and with its refusals. It needs no field, and a `type` field is sent as that route's `type`. The panel's Create an EVP key button sends
   none.
 - `pix-webhook` is step 2. It subscribes `pix-payments` through the path of `PUT /v1/banking/webhooks/pix-payments`, with that route's
-  validation. It takes `url`, `eventTypes` and `enabled`. `eventTypes` is separated by commas, and left empty it is `*`. `enabled` is `true` or
-  `false`, and left out it is `true`, as on the PUT. Any other field is refused as the PUT refuses it. The panel's Subscribe form carries `url`
+  validation. It takes `url`, `eventTypes`, `enabled` and `auth`. `eventTypes` is separated by commas, the whitespace around each type is
+  stripped, and left empty it is `*`. `enabled` is `true` or `false`, and left out it is `true`, as on the PUT. `auth` names the auth type and
+  is sent as the PUT's `{"type": ...}`, so `NONE`, the only one this simulator supports, is accepted and left out it is no auth, as on the PUT.
+  Any other field is refused as the PUT refuses it. The panel's Subscribe form carries `url`
   and `eventTypes`, filled in from the current subscription.
 - `pix-webhook` never takes, generates or answers a secret. It keeps the active signing secret, the one a subscription PUT set, otherwise the
   configured `webhookSecret`, as a PUT that leaves `secret` out does. Where neither exists it refuses and writes nothing, because a PUT would
