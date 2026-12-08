@@ -254,7 +254,7 @@ final class CreateTransaction {
     if (dcDisable == null) {
       return transactions.together(() -> observedUnderTheReference(asked, answered(asked)));
     }
-    if (dcDisable.length() > LONGEST_DC_DISABLE || !ANulCharacter.isAbsentFrom(dcDisable)) {
+    if (dcDisable.length() > LONGEST_DC_DISABLE || aDcDisableHoldsANul(request)) {
       return TranzilaAnswers.applicationError(
           TranzilaErrors.INVALID_DC_DISABLE, TranzilaRefusals.theBodyWasRefused());
     }
@@ -1115,5 +1115,13 @@ final class CreateTransaction {
 
   private static Answered applicationError(int code, RefusalSubject refusal) {
     return Answered.refused(TranzilaAnswers.applicationError(code, refusal));
+  }
+
+  private static boolean aDcDisableHoldsANul(TranzilaCreateRequest request) {
+    return request.userDefinedFields().stream()
+        .anyMatch(
+            field ->
+                TranzilaFields.DC_DISABLE.equals(field.name())
+                    && !ANulCharacter.isAbsentFrom(field.value()));
   }
 }

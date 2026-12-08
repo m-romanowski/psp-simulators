@@ -437,6 +437,11 @@ class TranzilaThreeDSecureIntegrationTest extends PostgresBackedTest {
         ",\"user_defined_fields\":[{\"name\":\"DCdisable\",\"value\":\"a" + nul + "b\"}]",
         "{\"error_code\":22103,\"message\":\"Invalid DCdisable\"}");
     refusedOn.put(
+        ",\"user_defined_fields\":[{\"name\":\"DCdisable\",\"value\":\"a"
+            + nul
+            + "\"},{\"name\":\"DCdisable\",\"value\":\"order-1\"}]",
+        "{\"error_code\":22103,\"message\":\"Invalid DCdisable\"}");
+    refusedOn.put(
         ",\"user_defined_fields\":[{\"name\":\"a" + nul + "b\",\"value\":\"v\"}]",
         "{\"error_code\":\"20004\",\"message\":\"JSON Schema mismatch: user_defined_fields.name"
             + " must not contain a NUL character\"}");
