@@ -138,10 +138,11 @@ class SmokeNamespaceTest {
   }
 
   @Test
-  void a_control_body_is_stamped_whatever_case_its_content_type_is_spelt_in_or_charset_it_names() {
+  void a_control_body_is_stamped_whatever_case_its_content_type_and_utf_8_charset_are_spelt_in() {
     for (Map<String, String> json :
         List.of(
             Map.of("Content-Type", "application/json; charset=utf-8"),
+            Map.of("Content-Type", "application/json;Charset=UTF-8"),
             Map.of("content-type", "application/json"),
             Map.of("CONTENT-TYPE", "Application/JSON"))) {
       namespace.send(
@@ -151,6 +152,35 @@ class SmokeNamespaceTest {
           .as(json.toString())
           .isEqualTo("{\"testRunId\":\"smoke\",\"scope\":\"TEST_RUN\"}");
     }
+  }
+
+  @Test
+  void a_body_declaring_a_charset_other_than_utf_8_is_refused_before_the_wire() {
+    for (CheckRequest declaring :
+        List.of(
+            new CheckRequest(
+                "PUT",
+                "/autra/pix-banking/pay?charge=a",
+                Map.of("Content-Type", "application/x-www-form-urlencoded; charset=UTF-16BE"),
+                "a=1"),
+            new CheckRequest(
+                "POST",
+                "/__simulator/autra/reset",
+                Map.of("Content-Type", "application/json; charset=ISO-8859-1"),
+                "{\"scope\":\"TEST_RUN\"}"),
+            new CheckRequest(
+                "POST",
+                "/v1/a",
+                Map.of("Content-Type", "application/json; boundary=x; CHARSET=utf-16"),
+                "{}"))) {
+      assertThatThrownBy(() -> namespace.send(declaring))
+          .as(declaring.headers().toString())
+          .isInstanceOf(IllegalStateException.class)
+          .hasMessage(
+              "a compatibility check sends a body the namespace can read, under one content type, in"
+                  + " UTF-8 and never multipart");
+    }
+    assertThat(wire.sent()).isEmpty();
   }
 
   @Test
@@ -259,7 +289,7 @@ class SmokeNamespaceTest {
           .as(unreadable.headers() + " " + unreadable.body())
           .isInstanceOf(IllegalStateException.class)
           .hasMessage(
-              "a compatibility check sends a body the namespace can read, under one content type and never multipart");
+              "a compatibility check sends a body the namespace can read, under one content type, in UTF-8 and never multipart");
     }
     assertThat(wire.sent()).isEmpty();
   }

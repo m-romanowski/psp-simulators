@@ -37,8 +37,8 @@ public final class SmokeNamespace implements CheckTransport {
       "a compatibility check sends the control API a JSON object, or no body on GET and DELETE";
 
   static final String A_BODY_IT_CANNOT_READ =
-      "a compatibility check sends a body the namespace can read, under one content type and"
-          + " never multipart";
+      "a compatibility check sends a body the namespace can read, under one content type, in"
+          + " UTF-8 and never multipart";
 
   private static final String CONTENT_TYPE = "Content-Type";
 
@@ -47,6 +47,10 @@ public final class SmokeNamespace implements CheckTransport {
   private static final String FORM = "application/x-www-form-urlencoded";
 
   private static final String MULTIPART = "multipart/";
+
+  private static final String CHARSET = "charset";
+
+  private static final String UTF_8 = "utf-8";
 
   private static final String SCOPE = "scope";
 
@@ -148,7 +152,15 @@ public final class SmokeNamespace implements CheckTransport {
         if (named != null) {
           throw new IllegalStateException(A_BODY_IT_CANNOT_READ);
         }
-        named = header.getValue().split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+        String[] typeAndParameters = header.getValue().toLowerCase(Locale.ROOT).split(";", -1);
+        named = typeAndParameters[0].strip();
+        for (String parameter : typeAndParameters) {
+          String[] nameAndValue = parameter.split("=", 2);
+          if (nameAndValue[0].strip().equals(CHARSET)
+              && !nameAndValue[nameAndValue.length - 1].strip().equals(UTF_8)) {
+            throw new IllegalStateException(A_BODY_IT_CANNOT_READ);
+          }
+        }
       }
     }
     if (named != null && named.startsWith(MULTIPART)) {
