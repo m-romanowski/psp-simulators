@@ -124,6 +124,7 @@ Rules for every route:
   provider's. The trail row recording such a refusal names no object.
 - An `after` cursor holding a NUL is a cursor the run does not hold.
 - A `reuseEventId` holding a NUL is `400`. The provider sends it as the event's own id, and no row can hold one.
+- A webhook delivery id holding a NUL finds no delivery, so a retry naming one is `404`.
 - Status codes: `200` read or update, `201` created, `400` malformed request, `404` unknown provider, run or object,
   `409` conflict, `422` valid JSON the provider cannot apply.
 - A body a reader of this API could not parse is `400` carrying `message`, the `properties` the reading stopped at
