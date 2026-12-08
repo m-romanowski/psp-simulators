@@ -259,10 +259,10 @@ final class AutraPixBankingChecks {
   private static Map<String, String> leavingNothingBehind(
       CheckTransport transport, Supplier<Map<String, String>> observation) {
     Map<String, String> observed = Map.of();
-    RuntimeException first = null;
+    Throwable first = null;
     try {
       observed = observation.get();
-    } catch (RuntimeException notObserved) {
+    } catch (Throwable notObserved) {
       first = notObserved;
     }
     for (CheckRequest undoing :
@@ -270,8 +270,12 @@ final class AutraPixBankingChecks {
             CheckRequest.json("POST", RESET, "{\"scope\":\"TEST_RUN\"}"),
             CheckRequest.json("PUT", CONFIG, "{\"clock\":{}}"))) {
       try {
-        transport.send(undoing);
-      } catch (RuntimeException notUndone) {
+        int status = transport.send(undoing).status();
+        if (status / 100 != 2) {
+          throw new IllegalStateException(
+              "undoing " + undoing.method() + " " + undoing.path() + " answered " + status);
+        }
+      } catch (Throwable notUndone) {
         if (first == null) {
           first = notUndone;
         } else {
@@ -279,8 +283,14 @@ final class AutraPixBankingChecks {
         }
       }
     }
+    if (first instanceof Error error) {
+      throw error;
+    }
+    if (first instanceof RuntimeException failure) {
+      throw failure;
+    }
     if (first != null) {
-      throw first;
+      throw new IllegalStateException(first);
     }
     return observed;
   }

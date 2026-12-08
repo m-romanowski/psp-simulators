@@ -487,6 +487,70 @@ class AutraPixBankingChecksTest {
   }
 
   @Test
+  void an_error_thrown_while_observing_still_lets_the_run_reset_and_its_clock_return() {
+    CannedTransport canned = aPaidCharge();
+    AssertionError broke = new AssertionError("the wire broke");
+    CheckTransport breakingOnTheKeys =
+        request -> {
+          if (request.method().equals("GET") && request.path().equals(KEYS)) {
+            throw broke;
+          }
+          return canned.send(request);
+        };
+
+    assertThatThrownBy(() -> checks.get(1).observe(breakingOnTheKeys)).isSameAs(broke);
+    assertThat(theLastTwoSent(canned))
+        .containsExactly(
+            "POST " + RESET + " {\"scope\":\"TEST_RUN\"}", "PUT " + CONFIG + " {\"clock\":{}}");
+  }
+
+  @Test
+  void a_clock_release_the_control_api_refuses_is_reported_as_a_failure() {
+    CannedTransport canned =
+        aPaidCharge()
+            .answeringInTurn(
+                "PUT", CONFIG, ok("{}"), new CheckResponse(500, Map.of(), "{\"error\":\"x\"}"));
+
+    assertThatThrownBy(() -> checks.get(1).observe(canned))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("undoing PUT /__simulator/autra/config answered 500");
+  }
+
+  @Test
+  void a_reset_the_control_api_refuses_is_reported_and_the_clock_still_returns() {
+    CannedTransport canned =
+        aPaidCharge()
+            .answeringInTurn("POST", RESET, ok("{}"), new CheckResponse(404, Map.of(), "{}"));
+
+    assertThatThrownBy(() -> checks.get(1).observe(canned))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("undoing POST /__simulator/autra/reset answered 404");
+    assertThat(theLastTwoSent(canned))
+        .containsExactly(
+            "POST " + RESET + " {\"scope\":\"TEST_RUN\"}", "PUT " + CONFIG + " {\"clock\":{}}");
+  }
+
+  @Test
+  void a_failure_the_compiler_never_declared_is_reported_wrapped_once_both_undoings_ran() {
+    CannedTransport canned = aPaidCharge();
+    Exception closed = new java.io.IOException("the socket closed");
+    CheckTransport closingOnTheKeys =
+        request -> {
+          if (request.method().equals("GET") && request.path().equals(KEYS)) {
+            return AutraPixBankingChecksTest.<RuntimeException>thrownUndeclared(closed);
+          }
+          return canned.send(request);
+        };
+
+    assertThatThrownBy(() -> checks.get(1).observe(closingOnTheKeys))
+        .isInstanceOf(IllegalStateException.class)
+        .hasCause(closed);
+    assertThat(theLastTwoSent(canned))
+        .containsExactly(
+            "POST " + RESET + " {\"scope\":\"TEST_RUN\"}", "PUT " + CONFIG + " {\"clock\":{}}");
+  }
+
+  @Test
   void a_clock_that_fails_to_return_is_reported_even_when_the_check_observed_everything() {
     CannedTransport canned = aPaidCharge();
     CheckTransport failingTheClock =
@@ -742,6 +806,11 @@ class AutraPixBankingChecksTest {
             REVERSALS,
             409,
             "{\"errors\":[{\"code\":\"REFUND_WINDOW_EXPIRED\",\"msg\":\"late\"}]}");
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T extends Throwable> CheckResponse thrownUndeclared(Throwable thrown) throws T {
+    throw (T) thrown;
   }
 
   private static CheckResponse ok(String body) {
