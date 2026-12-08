@@ -479,6 +479,18 @@ class TranzilaThreeDSecureTest {
   }
 
   @Test
+  void a_track_id_holding_a_nul_answers_900_as_an_unknown_one_and_keeps_nothing() {
+    TranzilaApiResponse answered = completeAnswering("3ds_\\u0000unknown");
+
+    assertThat(bodyOf(answered))
+        .isEqualTo(
+            "{\"error_code\":900,\"message\":\"Transaction failed during 3D Secure validation\"}");
+    assertThat(underTheTrack("3ds_" + (char) 0 + "unknown")).isEmpty();
+    assertThat(wired.audit.all().get(1).refusal())
+        .isEqualTo(RefusalSubject.noObjectAnsweredTo("track_id"));
+  }
+
+  @Test
   void a_challenge_the_payer_has_not_answered_answers_900_and_stays_open() {
     wired.create(aSecureDebit(CHALLENGED, ""));
 
