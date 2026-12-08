@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditTrail;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredRead;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
 import dev.marcinromanowski.pspsim.kernel.spi.RunResets;
@@ -65,7 +67,8 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
               Map.of("userId", "u-nul", "pageCode", "p-nul"),
               Map.of(),
               Map.of(),
-              List.of("transactionUniqueIdentifier", "transactionGroupIdentifier")),
+              List.of("transactionUniqueIdentifier", "transactionGroupIdentifier"),
+              Map.of()),
           new ADeepRun(
               "azericard",
               Map.of(
@@ -77,19 +80,22 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
                   pem("PRIVATE KEY", AZERICARD_KEYS.getPrivate().getEncoded())),
               Map.of("token", "0123456789ABCDEF0123456789AB"),
               Map.of(),
-              List.of("ORDER")),
+              List.of("ORDER"),
+              Map.of()),
           new ADeepRun(
               "tranzila",
               Map.of("terminalName", "myterminal", "appKey", "k-nul", "appSecret", "s-nul"),
               Map.of("token", "T0123456789abcd1111"),
               Map.of("card_number", "4111111111111111"),
-              List.of()),
+              List.of(),
+              Map.of()),
           new ADeepRun(
               "worldline",
               Map.of("merchantId", "pspid-nul", "apiKey", "k-nul", "apiSecret", "s-nul"),
               Map.of("token", WORLDLINE_TOKEN),
-              Map.of("token", WORLDLINE_TOKEN, "hostedTokenizationId", ""),
-              List.of()),
+              Map.of("token", WORLDLINE_TOKEN),
+              List.of(),
+              Map.of("hostedTokenizationId", "token")),
           new ADeepRun(
               "autra",
               Map.of(
@@ -105,13 +111,15 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
                   A_BANKING_UUID),
               Map.of("token", "slug-token-abc", "paymentMethodId", "slug-stored-card-xyz"),
               Map.of(),
-              List.of("orderId", "idempotencyKey")),
+              List.of("orderId", "idempotencyKey"),
+              Map.of()),
           new ADeepRun(
               "stripe",
               Map.of("secretKey", "sk_test_51Nulsweepprobes", "captureWindow", "P3D"),
               Map.of("customerId", "cus_simulated", "paymentMethodId", "pm_card_visa"),
               Map.of(),
-              List.of()));
+              List.of(),
+              Map.of()));
 
   private static final String A_SCREEN_A_FORM_RETURNS_TO = "/ui/dashboard";
 
@@ -150,8 +158,6 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
   private final List<String> drawnElsewhere = new ArrayList<>();
 
   private final List<String> notPastTheirFirstRefusal = new ArrayList<>();
-
-  private int theDeclaredRequestsThisSweepSends;
 
   private int fresh = 100;
 
@@ -268,11 +274,44 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
         .extracting(ADeepRun::provider)
         .containsExactlyInAnyOrderElementsOf(
             providers.modules().stream().map(module -> module.id().value()).toList());
+    for (ADeepRun run : THE_RUNS_EVERY_DECLARED_WAY_IS_PROBED_ON) {
+      SimulatorProvider module = theModuleOf(run);
+      assertThat(theWaysOf(run, null))
+          .as("the ways %s declares, as the sweep reads them", run.provider())
+          .extracting(way -> String.valueOf(way.get("startedAs")))
+          .containsExactlyInAnyOrderElementsOf(module.originationFields().names());
+      assertThat(theReadsOf(run, null))
+          .as("the reads %s declares, as the sweep reads them", run.provider())
+          .extracting(read -> String.valueOf(read.get("readNamed")))
+          .containsExactlyInAnyOrderElementsOf(module.reads().names());
+    }
+  }
+
+  private SimulatorProvider theModuleOf(ADeepRun run) {
+    return providers.modules().stream()
+        .filter(module -> module.id().value().equals(run.provider()))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError("no module is registered as " + run.provider()));
+  }
+
+  private int theRequestsTheDeclarationsCall() {
+    int requests = 0;
+    for (ADeepRun run : THE_RUNS_EVERY_DECLARED_WAY_IS_PROBED_ON) {
+      SimulatorProvider module = theModuleOf(run);
+      for (DeclaredOrigination way : module.originationFields().waysToStartAPayment()) {
+        requests += 2 * way.fields().size() + 4;
+      }
+      for (DeclaredRead read : module.reads().reads()) {
+        requests += 2 * read.fields().size() + 4;
+      }
+    }
+    return requests;
   }
 
   @Test
   void
       no_hand_listed_core_route_answers_a_server_error_for_a_nul_or_an_account_id_no_row_can_carry() {
+    int theRequestsTheDeclarationsCallFor = theRequestsTheDeclarationsCall();
     MultiValueMap<String, Object> hold = new LinkedMultiValueMap<>();
     hold.add("pageCode", "p-nul");
     hold.add("userId", "u-nul");
@@ -1537,7 +1576,7 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
                 + " them never reached what they keep")
         .isEmpty();
     assertThat(sent)
-        .hasSize(THE_HAND_LISTED_REQUESTS_THIS_SWEEP_SENDS + theDeclaredRequestsThisSweepSends);
+        .hasSize(THE_HAND_LISTED_REQUESTS_THIS_SWEEP_SENDS + theRequestsTheDeclarationsCallFor);
     assertThat(answeredAServerError)
         .as(
             "of %d requests carrying a NUL or an account id no row can carry, these answered a"
@@ -1646,7 +1685,6 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
         String startedAs = String.valueOf(declared.get("startedAs"));
         Map<String, Object> way = theOneNamed(theWaysOf(run, startedAs), "startedAs", startedAs);
         Map<String, String> values = theValuesOf(run, way, "fields");
-        theDeclaredRequestsThisSweepSends += 2 * values.size() + 4;
         ResponseEntity<String> baseline = start(run, way, values);
         if (baseline.getStatusCode().value() != 201) {
           notPastTheirFirstRefusal.add(
@@ -1729,7 +1767,6 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
         String named = String.valueOf(declared.get("readNamed"));
         Map<String, Object> read = theOneNamed(theReadsOf(run, named), "readNamed", named);
         Map<String, String> values = theValuesOf(run, read, "fields");
-        theDeclaredRequestsThisSweepSends += 2 * values.size() + 4;
         String asked = "&readNamed=" + urlOf(named);
         ResponseEntity<String> baseline =
             raw(
@@ -1930,8 +1967,8 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
                         + narrowedTo))
             .retrieve()
             .body(new ParameterizedTypeReference<Map<String, Object>>() {});
-    assertThat(declared).as("%s %s", run.provider(), path).isNotNull();
-    return (List<Map<String, Object>>) declared.getOrDefault(listedUnder, List.of());
+    assertThat(declared).as("%s %s", run.provider(), path).isNotNull().containsKey(listedUnder);
+    return (List<Map<String, Object>>) declared.get(listedUnder);
   }
 
   @SuppressWarnings("unchecked")
@@ -1940,12 +1977,13 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
     Map<String, String> typed = new LinkedHashMap<>(run.typedValues());
     typed.putAll(theValuesTheirRunsWereGiven.getOrDefault(run.provider(), Map.of()));
     Map<String, String> values = new LinkedHashMap<>();
-    for (Map<String, Object> field :
-        (List<Map<String, Object>>) declared.getOrDefault(listedUnder, List.of())) {
+    assertThat(declared).as("%s %s", run.provider(), listedUnder).containsKey(listedUnder);
+    for (Map<String, Object> field : (List<Map<String, Object>>) declared.get(listedUnder)) {
+      assertThat(field).as("a field %s declares", run.provider()).containsKey("theValuesItOffers");
       String key = String.valueOf(field.get("key"));
       Object suggestion = field.get("theValueItSuggests");
       List<Map<String, Object>> offered =
-          (List<Map<String, Object>>) field.getOrDefault("theValuesItOffers", List.of());
+          (List<Map<String, Object>>) field.get("theValuesItOffers");
       if (typed.containsKey(key)) {
         values.put(key, typed.get(key));
       } else if (suggestion != null) {
@@ -1956,7 +1994,6 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
         values.put(key, "x");
       }
     }
-    values.values().removeIf(String::isEmpty);
     return values;
   }
 
@@ -1968,8 +2005,17 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
       String between) {
     int request = fresh++;
     StringBuilder sent = new StringBuilder();
+    List<String> leftOut = new ArrayList<>(run.sentOnlyInPlaceOf().keySet());
+    String inItsPlace = nulIn == null ? null : run.sentOnlyInPlaceOf().get(nulIn);
+    if (inItsPlace != null) {
+      leftOut.remove(nulIn);
+      leftOut.add(inItsPlace);
+    }
     values.forEach(
         (key, value) -> {
+          if (leftOut.contains(key)) {
+            return;
+          }
           String filled = run.freshEveryRequest().contains(key) ? value + request : value;
           String v = key.equals(nulIn) ? withANulInside(filled) : filled;
           if (prefix.endsWith("=")) {
@@ -2143,5 +2189,6 @@ class NoHandListedCoreRouteAnswersAServerErrorIntegrationTest extends PostgresBa
       Map<String, Object> configuration,
       Map<String, String> fixtureProviderIds,
       Map<String, String> typedValues,
-      List<String> freshEveryRequest) {}
+      List<String> freshEveryRequest,
+      Map<String, String> sentOnlyInPlaceOf) {}
 }
