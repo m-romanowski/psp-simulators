@@ -155,6 +155,35 @@ class AccountSetupTest {
   }
 
   @Test
+  void a_step_key_is_never_a_dot_segment_a_path_resolves_away() {
+    for (String key : List.of(".", "..")) {
+      assertThatThrownBy(
+              () ->
+                  new AccountSetup.SetupStep(
+                      key,
+                      "Step 1. Register a key",
+                      AccountSetup.StepState.DONE,
+                      "One key.",
+                      List.of()))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessage(
+              "a step of a one-time setup carries a key other than '.' and '..', because a path"
+                  + " resolves those segments away and no client could name the step, and this"
+                  + " one is "
+                  + key);
+    }
+    assertThat(
+            new AccountSetup.SetupStep(
+                    "...",
+                    "Step 1. Register a key",
+                    AccountSetup.StepState.DONE,
+                    "One key.",
+                    List.of())
+                .key())
+        .isEqualTo("...");
+  }
+
+  @Test
   void two_steps_of_one_setup_never_share_a_key() {
     assertThatThrownBy(
             () ->

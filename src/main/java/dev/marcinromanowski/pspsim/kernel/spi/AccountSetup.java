@@ -50,6 +50,12 @@ public record AccountSetup(String accountId, String summary, List<AccountSetup.S
                 + " segment of a path, and this one is "
                 + key);
       }
+      if (key.equals(".") || key.equals("..")) {
+        throw new IllegalArgumentException(
+            "a step of a one-time setup carries a key other than '.' and '..', because a path"
+                + " resolves those segments away and no client could name the step, and this one is "
+                + key);
+      }
       if (title.isBlank()) {
         throw new IllegalArgumentException(
             "a step of a one-time setup must carry the title its provider gives it, because a"
