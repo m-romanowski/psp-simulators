@@ -310,4 +310,34 @@ class PixBankingSetupStepsTest {
     verifyNoInteractions(accounts);
     assertThat(units.endings()).isEmpty();
   }
+
+  @Test
+  void a_step_holding_a_nul_is_one_autra_does_not_have() {
+    assertThat(banking.performSetupStep(step("pix\u0000key", Map.of()), NOW))
+        .isEqualTo(
+            new SetupStepOutcome.NoSuchStep(
+                "Autra's Pix Banking setup has no step under that key. Its steps are pix-key,"
+                    + " which creates an EVP key, and pix-webhook, which subscribes to the Pix"
+                    + " webhook."));
+    verifyNoInteractions(accounts);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          pix-key | Autra Banking answered HTTP 400: {"errors":[{"code":"BAD_REQUEST","msg":"This simulator accepts only the type field."}]}
+          pix-webhook | Autra Banking answered HTTP 400: {"errors":[{"code":"BAD_REQUEST","msg":"Unsupported subscription field."}]}
+          """)
+  void a_field_key_holding_a_nul_is_refused_as_a_field_the_route_does_not_take(
+      String step, String words) {
+    banking();
+
+    assertThat(banking.performSetupStep(step(step, fields("t\u0000ype", "EVP")), NOW))
+        .isEqualTo(new SetupStepOutcome.RefusedByTheProvider(words));
+    verify(keys, never()).insertIfAbsent(any(), anyString(), any());
+    verify(subscriptions, never()).save(any(), anyString(), any());
+    assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.DISCARDED);
+  }
 }

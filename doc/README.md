@@ -91,7 +91,7 @@ All paths are under `/__simulator/{provider}`. The screen is the one `verifyClic
 | `GET /personas`, `POST /personas/preview`, `POST /personas` | persona catalogue, preview and seeding ("Seeded Personas")                                           | `/ui/personas`, `/ui/personas/seed`             |
 | `GET /accounts/{accountId}/balance`                   | the balance the provider keeps for one account. `404` when it keeps none for it                            | `/ui/x/{provider}/{screen}`                     |
 | `GET /accounts/{accountId}/setup`                     | the one-time setup of one account as the provider reads it: what it sets up, then each step in order with its `key`, title, `DONE` or `TO_DO`, a summary and rows of named facts. No fact carries a secret's value. `404` when the provider declares none or the run configures no such account | `/ui/x/{provider}/{screen}` |
-| `POST /accounts/{accountId}/setup/{step}`             | perform the step of one account's one-time setup that the read names by `key`, with an optional JSON object of string fields the provider judges. `200` answers the setup as read after it. The provider's refusal is `422` in its own words. `404` when the provider declares no setup, the run configures no such account or the setup has no such step. `400` for a test-run id, account, step or field name that cannot be read. The trail records the names of the fields, never their values | `/ui/accounts/setup` |
+| `POST /accounts/{accountId}/setup/{step}`             | perform the step of one account's one-time setup that the read names by `key`, with an optional JSON object of string fields the provider judges. `200` answers the setup as read after it. The provider's refusal is `422` in its own words. `404` when the provider declares no setup, the run configures no such account or the setup has no such step. `400` for a test-run id, account or step that cannot be read, or a field whose value is not a string. The trail records the names of the fields, never their values | `/ui/accounts/setup` |
 | `POST /hosted/{providerObjectId}/complete`            | complete a payer's page as the payer would                                                                 | `/ui/objects/complete`                          |
 | `POST /objects/{providerObjectId}/follow-ups/{name}`  | perform a provider-side step the object offers now ("Follow-ups")                                          | `/ui/objects/follow-up`                         |
 | `POST /webhooks`                                      | `SEND` a callback now or after `delayMs`, or `RETRY` a delivery                                            | `/ui/webhooks/send`, `/ui/webhooks/retry`       |
@@ -128,6 +128,8 @@ Rules for every route:
 - An `after` cursor holding a NUL is a cursor the run does not hold.
 - A `reuseEventId` holding a NUL is `400`. The provider sends it as the event's own id, and no row can hold one.
 - A webhook delivery id holding a NUL finds no delivery, so a retry naming one is `404`.
+- A setup step or field name holding a NUL reaches the provider, which judges it. The trail row keeps both as written,
+  in its JSON text body.
 - Status codes: `200` read or update, `201` created, `400` malformed request, `404` unknown provider, run or object,
   `409` conflict, `422` valid JSON the provider cannot apply.
 - A body a reader of this API could not parse is `400` carrying `message`, the `properties` the reading stopped at

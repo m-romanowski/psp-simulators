@@ -91,7 +91,7 @@ class SetupStepRequestTest {
   }
 
   @Test
-  void a_request_names_a_step_and_field_keys_a_row_can_carry() {
+  void a_request_names_a_step() {
     assertThatThrownBy(
             () -> SetupStepRequest.of(RUN, "merchant-1", " ", Map.of(), ObjectOrigin.CONTROL_API))
         .isInstanceOf(IllegalArgumentException.class)
@@ -102,26 +102,20 @@ class SetupStepRequestTest {
             () -> SetupStepRequest.of(RUN, "merchant-1", null, Map.of(), ObjectOrigin.CONTROL_API))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageStartingWith("name the step to perform");
-    assertThatThrownBy(
-            () ->
-                SetupStepRequest.of(
-                    RUN, "merchant-1", "pix\u0000key", Map.of(), ObjectOrigin.CONTROL_API))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage(
-            "step contains a NUL character (U+0000), and no PostgreSQL text column this simulator"
-                + " keeps a value in can hold one");
-    assertThatThrownBy(
-            () ->
-                SetupStepRequest.of(
-                    RUN,
-                    "merchant-1",
-                    "pix-webhook",
-                    Map.of("u\u0000rl", "https://merchant.example"),
-                    ObjectOrigin.CONTROL_API))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage(
-            "the key of a field contains a NUL character (U+0000), and no PostgreSQL text column"
-                + " this simulator keeps a value in can hold one");
+  }
+
+  @Test
+  void a_step_and_a_field_key_holding_a_nul_are_left_to_the_provider_that_judges_them() {
+    SetupStepRequest request =
+        SetupStepRequest.of(
+            RUN,
+            "merchant-1",
+            "pix\u0000key",
+            Map.of("u\u0000rl", "https://merchant.example"),
+            ObjectOrigin.CONTROL_API);
+
+    assertThat(request.step()).isEqualTo("pix\u0000key");
+    assertThat(request.fields().keySet()).containsExactly("u\u0000rl");
   }
 
   @Test

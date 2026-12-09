@@ -1,6 +1,5 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
-import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.audit.TheAccountARowNames;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -21,8 +20,6 @@ public record SetupStepRequest(
 
   public static final String STEP = "step";
 
-  public static final String A_FIELD_KEY = "the key of a field";
-
   public SetupStepRequest {
     if (accountId.isBlank()) {
       throw new IllegalArgumentException(
@@ -34,10 +31,6 @@ public record SetupStepRequest(
       throw new IllegalArgumentException(
           "name the step to perform by the key the setup read gives it, and this request names"
               + " none");
-    }
-    ANulCharacter.refuseIn(STEP, step);
-    for (String key : fields.keySet()) {
-      ANulCharacter.refuseIn(A_FIELD_KEY, key);
     }
     if (askedBy == ObjectOrigin.PROVIDER_API) {
       throw new IllegalArgumentException(

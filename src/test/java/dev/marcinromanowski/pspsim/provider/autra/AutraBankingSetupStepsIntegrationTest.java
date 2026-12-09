@@ -2,9 +2,13 @@ package dev.marcinromanowski.pspsim.provider.autra;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.groups.Tuple.tuple;
 
 import dev.marcinromanowski.pspsim.PostgresBackedTest;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.ProviderId;
+import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
+import dev.marcinromanowski.pspsim.kernel.audit.AuditTrail;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
@@ -63,6 +67,7 @@ class AutraBankingSetupStepsIntegrationTest extends PostgresBackedTest {
   @LocalServerPort private int port;
   @Autowired private ObjectMapper json;
   @Autowired private AutraProvider provider;
+  @Autowired private AuditTrail trail;
   private RestClient http;
   private final HttpClient wire =
       HttpClient.newBuilder()
@@ -301,6 +306,56 @@ class AutraBankingSetupStepsIntegrationTest extends PostgresBackedTest {
     JsonNode read = json.readTree(setupOf(MERCHANT).getBody());
     assertThat(stateOf(read, 0)).isEqualTo("TO_DO");
     assertThat(stateOf(read, 1)).isEqualTo("TO_DO");
+  }
+
+  @Test
+  void a_nul_in_a_step_or_a_field_key_is_judged_by_the_provider_and_recorded_as_written() {
+    String onlyTheType =
+        "Autra Banking answered HTTP 400: {\"errors\":[{\"code\":\"BAD_REQUEST\",\"msg\":\"This"
+            + " simulator accepts only the type field.\"}]}";
+    ResponseEntity<String> aKeyField = step(MERCHANT, "pix-key", Map.of("t\u0000ype", "EVP"));
+    assertThat(aKeyField.getStatusCode().value()).isEqualTo(422);
+    assertThat(messageOf(aKeyField)).isEqualTo(onlyTheType);
+
+    String aStep = follow(post(aStepOf(MERCHANT, "pix\u0000key", Map.of())));
+    assertThat(aStep)
+        .contains("<div class=\"refusal\">")
+        .contains("Pix Banking setup has no step under that key.");
+    String aFormField = follow(post(aStepOf(MERCHANT, "pix-key", Map.of("t\u0000ype", "EVP"))));
+    assertThat(aFormField)
+        .contains("<div class=\"refusal\">")
+        .contains("This simulator accepts only the type field.");
+
+    ResponseEntity<String> aStepInTheUrl =
+        http.post()
+            .uri(
+                URI.create(
+                    "http://localhost:"
+                        + port
+                        + "/__simulator/autra/accounts/merchant/setup/pix%00key?testRunId="
+                        + RUN.value()))
+            .retrieve()
+            .onStatus(status -> true, (sent, received) -> {})
+            .toEntity(String.class);
+    assertThat(aStepInTheUrl.getStatusCode().value()).isEqualTo(400);
+
+    assertThat(trail.of(ProviderId.of("autra"), RUN))
+        .filteredOn(row -> String.valueOf(row.path()).contains("setup"))
+        .extracting(
+            AuditRecord::path,
+            AuditRecord::httpStatus,
+            row -> row.sanitizedBody().get("step"),
+            row -> row.sanitizedBody().get("fieldsSupplied"))
+        .containsExactly(
+            tuple(
+                "/__simulator/autra/accounts/merchant/setup/pix-key",
+                422,
+                List.of("pix-key"),
+                List.of("t\u0000ype")),
+            tuple("/ui/accounts/setup", 404, List.of("pix\u0000key"), null),
+            tuple("/ui/accounts/setup", 422, List.of("pix-key"), List.of("t\u0000ype")));
+    JsonNode read = json.readTree(setupOf(MERCHANT).getBody());
+    assertThat(stateOf(read, 0)).isEqualTo("TO_DO");
   }
 
   private String aPaymentReceivedUnder(String key, LocalMerchantServer endpoint) {

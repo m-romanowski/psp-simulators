@@ -1,6 +1,5 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
-import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
@@ -74,7 +73,7 @@ public final class TheTrailRowASetupStepLeaves {
             ActionVerdict.rejected(theSubjectOfARefusal()),
             ActionFacts.none()
                 .and(ACCOUNT_ID, carried)
-                .and(STEP, step == null || !ANulCharacter.isAbsentFrom(step) ? null : step)
+                .and(STEP, step)
                 .and(REFUSED_BECAUSE, inItsOwnWords)
                 .asRecorded())
         .theAccountItActedFor(carried);

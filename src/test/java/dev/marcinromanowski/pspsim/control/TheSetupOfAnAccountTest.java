@@ -203,24 +203,20 @@ class TheSetupOfAnAccountTest {
   }
 
   @Test
-  void a_field_key_no_row_can_carry_is_refused_400_before_the_provider() {
-    Answer refused =
-        setups.performed(
-            "aprovider", "a-run", "merchant-1", "register-a-key", Map.of("u\u0000rl", "x"));
+  void a_field_key_holding_a_nul_reaches_the_provider_whose_refusal_is_answered_and_recorded() {
+    when(module.performSetupStep(asked("a-run", "register-a-key", Map.of("u\u0000rl", "x"))))
+        .thenReturn(new SetupStepOutcome.RefusedByTheProvider("no field u\u0000rl here"));
 
-    assertThat(refused)
-        .isEqualTo(
-            new Answer(
-                400,
-                new ControlError(
-                    "the key of a field contains a NUL character (U+0000), and no PostgreSQL text"
-                        + " column this simulator keeps a value in can hold one")));
+    assertThat(
+            setups.performed(
+                "aprovider", "a-run", "merchant-1", "register-a-key", Map.of("u\u0000rl", "x")))
+        .isEqualTo(new Answer(422, new ControlError("no field u\u0000rl here")));
     assertThat(recorded.written())
         .singleElement()
         .satisfies(
             row -> {
-              assertThat(row.httpStatus()).isEqualTo(400);
-              assertThat(row.testRunId()).isEqualTo(TestRunId.of("a-run"));
+              assertThat(row.httpStatus()).isEqualTo(422);
+              assertThat(row.sanitizedBody()).containsEntry("fieldsSupplied", List.of("u\u0000rl"));
             });
   }
 }

@@ -150,12 +150,13 @@ class TheTrailRowASetupStepLeavesTest {
   }
 
   @Test
-  void a_turned_away_request_leaves_out_an_account_or_step_no_row_can_carry() {
+  void a_turned_away_request_leaves_out_an_account_no_row_can_carry_and_keeps_its_step() {
     AuditedAction row =
         TheTrailRowASetupStepLeaves.ofARequestTurnedAwayBeforeTheProviderWasReached(
             PROVIDER, RUN, ObjectOrigin.UI, PATH, "merchant\u00001", "pix\u0000key", "why not");
 
-    assertThat(row.facts()).isEqualTo(Map.of("refusedBecause", List.of("why not")));
+    assertThat(row.facts())
+        .isEqualTo(Map.of("step", List.of("pix\u0000key"), "refusedBecause", List.of("why not")));
     assertThat(row.accountId()).isNull();
 
     AuditedAction unnamed =
