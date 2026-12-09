@@ -88,8 +88,7 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
     exactly("url").fill(merchant().whereCallbacksGo());
     PlaywrightAssertions.assertThat(exactly("eventTypes")).hasValue("");
     page()
-        .getByRole(
-            AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Subscribe").setExact(true))
+        .getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Subscribe").setExact(true))
         .click();
 
     PlaywrightAssertions.assertThat(page().locator("div.done"))
@@ -166,8 +165,7 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
 
     exactly("url").fill(merchant().whereCallbacksGo());
     page()
-        .getByRole(
-            AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Subscribe").setExact(true))
+        .getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Subscribe").setExact(true))
         .click();
 
     PlaywrightAssertions.assertThat(page().locator("div.refusal"))

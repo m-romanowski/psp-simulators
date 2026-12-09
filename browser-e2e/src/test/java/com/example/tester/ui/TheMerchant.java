@@ -254,7 +254,9 @@ public final class TheMerchant implements AutoCloseable {
     try (exchange) {
       byte[] sent = exchange.getRequestBody().readAllBytes();
       Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-      exchange.getRequestHeaders().forEach((name, values) -> headers.put(name, List.copyOf(values)));
+      exchange
+          .getRequestHeaders()
+          .forEach((name, values) -> headers.put(name, List.copyOf(values)));
       callbacksAsSent.add(new ACallback(sent, headers));
       callbacks.add(new String(sent, StandardCharsets.UTF_8));
       byte[] body = "OK".getBytes(StandardCharsets.UTF_8);
