@@ -2,10 +2,12 @@ package com.example.tester.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,20 @@ class EveryContributedScreenObeysTheCoreTest extends AJourneyInARealBrowser {
       }
       """;
 
+  private static final String THE_SCREENS_UNDER_THIS_TAB =
+      """
+      () => [...document.querySelectorAll('nav.sharedTab a')]
+        .map((screen) => screen.textContent.trim())
+      """;
+
+  private static final String THE_SCREEN_THIS_TAB_MARKS_AS_ITS_OWN =
+      """
+      () => {
+        const current = document.querySelector('nav.sharedTab a[aria-current="page"]');
+        return current == null ? '' : current.textContent.trim();
+      }
+      """;
+
   @Test
   @DisplayName("every screen a provider contributed is served, labelled, and prints no card number")
   void everyContributedScreenIsHeldToWhatTheCoreMayInsistOn() {
@@ -43,7 +59,11 @@ class EveryContributedScreenObeysTheCoreTest extends AJourneyInARealBrowser {
     for (String provider : theProvidersThisSimulatorCarries()) {
       for (String tab : theContributedTabsOn(provider)) {
         read.add(provider + " offers the tab " + tab);
-        complaints.addAll(whatThatScreenMayNotDo(provider, tab));
+        complaints.addAll(whatThatScreenMayNotDo(provider, tab, Optional.empty()));
+        for (String screen : theScreensUnderTheTab(provider, tab)) {
+          read.add(provider + " offers the screen " + screen + " under the tab " + tab);
+          complaints.addAll(whatThatScreenMayNotDo(provider, tab, Optional.of(screen)));
+        }
       }
     }
 
@@ -57,13 +77,24 @@ class EveryContributedScreenObeysTheCoreTest extends AJourneyInARealBrowser {
     theBrowserSawNothingGoWrong();
   }
 
-  private List<String> whatThatScreenMayNotDo(String provider, String tab) {
+  private List<String> whatThatScreenMayNotDo(
+      String provider, String tab, Optional<String> underTheTab) {
     List<String> complaints = new ArrayList<>();
-    theRailOf(provider);
-    page()
-        .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(tab).setExact(true))
-        .click();
+    theTab(provider, tab);
     String where = "the contributed screen " + provider + "/" + tab;
+    if (underTheTab.isPresent()) {
+      String screen = underTheTab.get();
+      page()
+          .locator("nav.sharedTab")
+          .getByRole(AriaRole.LINK, new Locator.GetByRoleOptions().setName(screen).setExact(true))
+          .click();
+      where = where + "/" + screen;
+      String marked = String.valueOf(page().evaluate(THE_SCREEN_THIS_TAB_MARKS_AS_ITS_OWN));
+      if (!screen.equals(marked)) {
+        complaints.add(
+            where + " marks \"" + marked + "\" as the screen under its tab, and not its own");
+      }
+    }
     String markup = page().content();
     complaints.addAll(ACardNumber.leakedIn(where, page().innerText("body"), Set.of()));
     complaints.addAll(ACardNumber.leakedIn(where + " as it is delivered", markup, Set.of()));
@@ -96,6 +127,18 @@ class EveryContributedScreenObeysTheCoreTest extends AJourneyInARealBrowser {
   private List<String> theProvidersThisSimulatorCarries() {
     theRailOf(GROW);
     return asNames(page().evaluate(THE_PROVIDERS_ON_OFFER));
+  }
+
+  private List<String> theScreensUnderTheTab(String provider, String tab) {
+    theTab(provider, tab);
+    return asNames(page().evaluate(THE_SCREENS_UNDER_THIS_TAB));
+  }
+
+  private void theTab(String provider, String tab) {
+    theRailOf(provider);
+    page()
+        .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(tab).setExact(true))
+        .click();
   }
 
   private List<String> theContributedTabsOn(String provider) {

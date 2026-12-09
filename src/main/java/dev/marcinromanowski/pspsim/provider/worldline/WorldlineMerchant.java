@@ -150,7 +150,7 @@ record WorldlineMerchant(
       throw new ProviderConfigurationRejectedException(
           propertyPrefix + MERCHANT_ID_IS_ONE_PATH_SEGMENT);
     }
-    if (merchantId.length() > LONGEST_MERCHANT_ID_THE_STORE_HOLDS) {
+    if (merchantId.codePointCount(0, merchantId.length()) > LONGEST_MERCHANT_ID_THE_STORE_HOLDS) {
       throw new ProviderConfigurationRejectedException(
           propertyPrefix + MERCHANT_ID_IS_KEPT_WITH_EVERY_OBJECT);
     }

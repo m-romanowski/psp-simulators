@@ -371,6 +371,31 @@ class GrowCreateTransactionWithTokenTest {
                 + "\"},\"data\":\"\"}");
   }
 
+  @ParameterizedTest(
+      name = "rejects a stored-card charge whose {0} holds a NUL as error 54 naming it")
+  @ValueSource(
+      strings = {
+        "description",
+        "pageField[fullName]",
+        "pageField[phone]",
+        "pageField[email]",
+        "transactionGroupIdentifier"
+      })
+  void names_a_text_field_holding_a_nul_as_missing(String field) {
+    String cardToken = aSavedCard();
+    List<GrowTransaction> before = transactions.all();
+
+    GrowApiResponse response = charge(aChargeOf(cardToken, Map.of(field, "a" + (char) 0 + "b")));
+
+    assertThat(bodyOf(response))
+        .isEqualTo(
+            "{\"status\":0,\"err\":{\"id\":54,"
+                + "\"message\":\"חסרים נתונים:"
+                + field
+                + "\"},\"data\":\"\"}");
+    assertThat(transactions.all()).isEqualTo(before);
+  }
+
   @Test
   void reports_a_missing_field_before_a_credential_failure() {
     String cardToken = aSavedCard();

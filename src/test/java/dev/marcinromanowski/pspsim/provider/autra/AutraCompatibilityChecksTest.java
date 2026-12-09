@@ -70,9 +70,26 @@ class AutraCompatibilityChecksTest {
   private final SmokeRunner runner = new SmokeRunner(Instant::now, provider -> List.of());
 
   @Test
-  void the_provider_publishes_a_check_for_six_operations_and_withholds_none() {
-    assertThat(checks).hasSize(6);
+  void the_provider_publishes_a_check_for_ten_operations_and_withholds_none() {
+    assertThat(checks).hasSize(10);
     assertThat(checks).allSatisfy(check -> assertThat(check.expectations()).isNotEmpty());
+  }
+
+  @Test
+  void the_pix_banking_checks_follow_the_card_and_pix_checkout_ones_in_the_guides_order() {
+    assertThat(checks)
+        .extracting(ContractCheck::operation)
+        .containsExactly(
+            "POST /v1/oauth/token",
+            "POST /v1/oauth/token with a wrong clientSecret",
+            "POST /v1/acquiring/payments",
+            "POST /v1/acquiring/payments declined",
+            "POST acquiring webhook",
+            "GET /__simulator/autra/audit",
+            "POST /v1/banking/accounts/{accountId}/pix-keys",
+            "POST /v1/banking/pix/charges/immediate paid through its qrCode",
+            "POST /v1/banking/pix/reversals",
+            "POST /v1/banking/pix/reversals 91 days after the payment");
   }
 
   @Test

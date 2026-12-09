@@ -375,13 +375,44 @@ class CorrelationScreenTest {
   }
 
   @Test
-  void a_rung_no_provider_of_this_build_offers_a_candidate_at_is_named_as_one_that_never_fires() {
+  void
+      a_rung_no_provider_of_this_build_offers_a_candidate_at_is_named_on_a_row_it_did_not_decide() {
     List<CorrelationScreen.Absent> absent =
         CorrelationScreen.thisBuildRecordsNoSuchThing(
             TestRunResolutionRule.DEFAULT, aVocabularyCarryingNoCustomer(), null);
 
     assertThat(absent)
         .anyMatch(
+            one -> one.why().equals(CorrelationScreen.THIS_BUILD_RESOLVES_NO_REQUEST_BY_AN_OBJECT));
+  }
+
+  @Test
+  void a_row_no_rule_decided_is_told_only_that_no_object_it_named_decided_its_run() {
+    List<CorrelationScreen.Absent> absent =
+        CorrelationScreen.thisBuildRecordsNoSuchThing(null, aVocabularyCarryingNoCustomer(), null);
+
+    assertThat(absent)
+        .filteredOn(one -> one.what().equals("correlation with an existing object"))
+        .singleElement()
+        .satisfies(
+            one ->
+                assertThat(one.why())
+                    .as(
+                        "a refused hosted payer page row carries no rule and did fail to find its"
+                            + " object, and a found page is not the only request the rung decides")
+                    .doesNotContain("not a request that failed to reach one")
+                    .doesNotContain("is the request that carries it")
+                    .contains("no object this request named decided its run"));
+  }
+
+  @Test
+  void a_row_its_object_decided_does_not_report_correlation_with_an_object_as_absent() {
+    List<CorrelationScreen.Absent> absent =
+        CorrelationScreen.thisBuildRecordsNoSuchThing(
+            TestRunResolutionRule.OBJECT_CORRELATION, aVocabularyCarryingNoCustomer(), null);
+
+    assertThat(absent)
+        .noneMatch(
             one -> one.why().equals(CorrelationScreen.THIS_BUILD_RESOLVES_NO_REQUEST_BY_AN_OBJECT));
   }
 

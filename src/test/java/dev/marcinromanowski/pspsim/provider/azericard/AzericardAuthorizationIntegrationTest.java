@@ -158,6 +158,79 @@ class AzericardAuthorizationIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void an_amount_or_a_currency_holding_a_nul_is_answered_with_the_page_naming_that_field() {
+    String nul = String.valueOf((char) 0);
+    List<Map.Entry<String, String>> phrases =
+        List.of(
+            Map.entry(AzericardFields.AMOUNT, "order total amount"),
+            Map.entry(AzericardFields.CURRENCY, "order currency"));
+    int order = 30;
+    for (Map.Entry<String, String> field : phrases) {
+      for (String held : List.of(nul, "1" + nul + "1", "AZN" + nul)) {
+        order++;
+        Map<String, String> form = authorization("202609101200" + order);
+        form.put(field.getKey(), held);
+
+        HttpResponse<byte[]> response = post(signed(form));
+
+        assertThat(response.statusCode()).as(field.getKey()).isEqualTo(200);
+        assertThat(new String(response.body(), UTF_8))
+            .as(field.getKey())
+            .contains("Error message: Error in " + field.getValue() + " field")
+            .doesNotContain("<action>");
+      }
+    }
+  }
+
+  @Test
+  void an_email_holding_a_nul_is_answered_with_the_page_naming_that_field_on_either_type() {
+    String nul = String.valueOf((char) 0);
+    int order = 50;
+    for (String trtype : List.of("0", "1")) {
+      for (String held : List.of(nul, "payer" + nul + "@example.com", "payer@example.com" + nul)) {
+        order++;
+        Map<String, String> form = authorization("202609101200" + order);
+        form.put(AzericardFields.TRTYPE, trtype);
+        form.put(AzericardFields.EMAIL, held);
+
+        HttpResponse<byte[]> response = post(signed(form));
+
+        assertThat(response.statusCode()).as(trtype).isEqualTo(200);
+        assertThat(new String(response.body(), UTF_8))
+            .as(trtype)
+            .contains("Error message: Error in e-mail field")
+            .doesNotContain("<action>");
+      }
+    }
+  }
+
+  @Test
+  void a_terminal_or_a_backref_holding_a_nul_is_answered_with_the_page_naming_that_field() {
+    String nul = String.valueOf((char) 0);
+    List<Map.Entry<String, String>> phrases =
+        List.of(
+            Map.entry(AzericardFields.TERMINAL, "merchant terminal"),
+            Map.entry(AzericardFields.BACKREF, "merchant URL for posting authorization result"));
+    int order = 70;
+    for (Map.Entry<String, String> field : phrases) {
+      for (String held :
+          List.of(nul, TERMINAL_ID + nul, nul + "https://merchant.example/callback")) {
+        order++;
+        Map<String, String> form = authorization("202609101200" + order);
+        form.put(field.getKey(), held);
+
+        HttpResponse<byte[]> response = post(signed(form));
+
+        assertThat(response.statusCode()).as(field.getKey()).isEqualTo(200);
+        assertThat(new String(response.body(), UTF_8))
+            .as(field.getKey())
+            .contains("Error message: Error in " + field.getValue() + " field")
+            .doesNotContain("<action>");
+      }
+    }
+  }
+
+  @Test
   void the_lost_response_preset_answers_the_first_authorization_without_running_it() {
     selectPreset("psp-5xx-then-success");
 

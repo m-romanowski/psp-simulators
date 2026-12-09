@@ -139,7 +139,7 @@ class StripeSetupIntentIntegrationTest extends PostgresBackedTest {
 
     assertThat(started.statusCode()).isEqualTo(302);
     String setup = theStartedIdIn(locationOf(started));
-    assertThat(follow(started)).contains("This payment exists now").contains(setup);
+    assertThat(follow(started)).contains("The provider answered this start").contains(setup);
     assertThat(objectScreen(setup))
         .contains("setup_intent succeeded")
         .contains(THE_CUSTOMER)

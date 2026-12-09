@@ -17,7 +17,7 @@ final class CompleteHostedProcess {
           + " about; a duplicate or repeated callback for a process that is already at an outcome"
           + " is what POST /__simulator/grow/webhooks is for";
 
-  static final String NO_SUCH_CARD = "no card of this test run is named ";
+  static final String NO_SUCH_CARD = "the card field names no card of this test run";
 
   static final String THE_CARDS_OFFERED = ". The cards a payer may name here are: ";
 
@@ -103,10 +103,7 @@ final class CompleteHostedProcess {
       Optional<GrowPayerCard> resolved = cards.resolve(testRunId, requireCard(cardAlias));
       if (resolved.isEmpty()) {
         return new Result.Refused(
-            NO_SUCH_CARD
-                + requireCard(cardAlias)
-                + THE_CARDS_OFFERED
-                + cards.aliasesOffered(testRunId));
+            NO_SUCH_CARD + THE_CARDS_OFFERED + cards.aliasesOffered(testRunId));
       }
       card = resolved.get();
     }
@@ -127,6 +124,7 @@ final class CompleteHostedProcess {
       case GrowCallbacks.Reached.AtADifferentOutcome _ -> new Result.Refused(ALREADY_COMPLETED);
       case GrowCallbacks.Reached.AtTheOutcomeAsked left ->
           new Result.Completed(left.process(), PayerOutcome.ABANDONED, List.of());
+      case GrowCallbacks.Reached.Gone _ -> new Result.NoSuchProcess();
     };
   }
 
@@ -141,6 +139,7 @@ final class CompleteHostedProcess {
       case GrowCallbacks.Reached.AtTheOutcomeAsked reached ->
           new Result.Completed(
               reached.process(), outcome, callbacks.deliver(reached.process(), target, null, null));
+      case GrowCallbacks.Reached.Gone _ -> new Result.NoSuchProcess();
     };
   }
 

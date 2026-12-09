@@ -85,7 +85,7 @@ class AutraPixPayerStepTest {
   private final AutraCallbacks callbacks =
       new AutraCallbacks(
           pixPayments,
-          AutraWiring.callbackConfiguration(merchants, accounts),
+          AutraWiring.callbackConfiguration(accounts),
           dispatcher,
           new AutraDoubles.CountingIds());
 
@@ -102,11 +102,6 @@ class AutraPixPayerStepTest {
             assertThat(run).isEqualTo(RUN);
             assertThat(accountId).isEqualTo(ACCOUNT);
             return List.of();
-          }
-
-          @Override
-          public String signingSecret(TestRunId run, String accountId) {
-            throw new AssertionError("no payload needs signing when no target is configured");
           }
         };
     IdGenerator noEvent =
@@ -807,22 +802,19 @@ class AutraPixPayerStepTest {
         deliveries.of(AutraIdentity.AUTRA, RUN).get(0).payload().providerHeaders();
     assertThat(headers.get(AutraPixWebhook.USER_AGENT))
         .containsExactly(AutraPixWebhook.THE_AGENT_AUTRA_SENDS);
-    assertThat(headers).doesNotHave(aHeaderOfThisNameUnderAnySpelling(AutraPixWebhook.SIGNATURE));
+    assertThat(headers).doesNotHave(aHeaderOfThisNameUnderAnySpelling("X-Autra-Signature"));
   }
 
   @Test
-  void an_event_of_an_account_that_configures_a_secret_is_signed_over_the_bytes_it_sends() {
+  void a_queued_event_defers_signing_until_an_attempt() {
     aMerchantCallingBack(A_SECRET);
     aPixThatIs(AutraStatus.AUTHORIZED);
 
     callbacks.schedule(scheduleOf(null), NOW);
 
     WebhookDelivery queued = deliveries.of(AutraIdentity.AUTRA, RUN).get(0);
-    assertThat(queued.payload().providerHeaders().get(AutraPixWebhook.SIGNATURE))
-        .containsExactly(AutraWebhookSecret.signatureOf(A_SECRET, queued.payload().body()));
-    assertThat(queued.payload().providerHeaders().get(AutraPixWebhook.SIGNATURE).get(0))
-        .startsWith(AutraWebhookSecret.PREFIX)
-        .matches("sha256=[0-9a-f]{64}");
+    assertThat(queued.payload().providerHeaders())
+        .doesNotHave(aHeaderOfThisNameUnderAnySpelling("X-Autra-Signature"));
   }
 
   @Test

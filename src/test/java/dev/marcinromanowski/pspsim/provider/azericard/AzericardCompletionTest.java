@@ -95,6 +95,37 @@ class AzericardCompletionTest {
   }
 
   @Test
+  void completes_a_hold_whose_completion_carries_an_email_holding_a_nul_because_it_creates_none() {
+    AzericardGateway gateway = gatewayHolding(HELD);
+    Map<String, String> completion = completion(HELD);
+    completion.put(AzericardFields.EMAIL, "payer" + (char) 0 + "@example.com");
+
+    AzericardApiResponse response = gateway.cgiLink(call(signed(completion)));
+
+    assertThat(response.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(bodyOf(response))
+        .contains("<desc>Approved</desc>")
+        .contains("<trtype>21</trtype>")
+        .contains("<rc>00</rc>")
+        .doesNotContain("Error in e-mail field");
+  }
+
+  @Test
+  void completes_a_hold_whose_completion_carries_a_backref_holding_a_nul_because_it_creates_none() {
+    AzericardGateway gateway = gatewayHolding(HELD);
+    Map<String, String> completion = completion(HELD);
+    completion.put(AzericardFields.BACKREF, "https://merchant.example/" + (char) 0);
+
+    AzericardApiResponse response = gateway.cgiLink(call(signed(completion)));
+
+    assertThat(response.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(bodyOf(response))
+        .contains("<trtype>21</trtype>")
+        .contains("<rc>00</rc>")
+        .doesNotContain("Error in merchant URL");
+  }
+
+  @Test
   void builds_the_completion_mac_from_the_fields_accepted_by_the_real_gateway() {
     Map<String, String> form = new LinkedHashMap<>();
     form.put(AzericardFields.AMOUNT, "11.48");

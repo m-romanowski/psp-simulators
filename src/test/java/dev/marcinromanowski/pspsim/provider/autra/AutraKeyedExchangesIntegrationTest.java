@@ -11,6 +11,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -21,6 +22,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.ObjectMapper;
 
 class AutraKeyedExchangesIntegrationTest extends PostgresBackedTest {
 
@@ -32,6 +36,8 @@ class AutraKeyedExchangesIntegrationTest extends PostgresBackedTest {
 
   @Autowired private AutraKeyedExchanges exchanges;
   @Autowired private AutraPayments payments;
+  @Autowired private ObjectMapper json;
+  @LocalServerPort private int port;
 
   @BeforeEach
   @AfterEach
@@ -40,6 +46,94 @@ class AutraKeyedExchangesIntegrationTest extends PostgresBackedTest {
     exchanges.clear(ELSEWHERE);
     payments.clear(RUN);
     payments.clear(ELSEWHERE);
+  }
+
+  @Test
+  void inspector_reads_publish_scope_dimensions_and_render_them_beside_the_original_key() {
+    exchanges.observed(
+        new KeyedObservation(
+            RUN,
+            ACCOUNT,
+            AutraKeyMechanisms.ORDER_ID,
+            ORDER,
+            new KeyedScope(Map.of("operation", "immediate", "accountUuid", "banking-a")),
+            AutraOperations.PRE_AUTHORIZATION,
+            KeyedOutcome.RAN_THE_OPERATION,
+            new FingerprintedRequest("POST", "/test", Map.of()),
+            new KeyedAnswer(200, Map.of()),
+            null,
+            false,
+            null,
+            NOW));
+    RestClient http = RestClient.create("http://localhost:" + port);
+
+    String response =
+        http.get()
+            .uri("/__simulator/autra/idempotency?testRunId=" + RUN.value())
+            .retrieve()
+            .body(String.class);
+    var exchange = json.readTree(response).path("exchanges").get(0);
+    assertThat(exchange.path("keyValue").asString()).isEqualTo(ORDER);
+    assertThat(exchange.path("scope").path("operation").asString()).isEqualTo("immediate");
+    assertThat(exchange.path("scope").path("accountUuid").asString()).isEqualTo("banking-a");
+    String html =
+        http.get()
+            .uri("/ui/idempotency?provider=autra&testRunId=" + RUN.value())
+            .retrieve()
+            .body(String.class);
+    assertThat(html).contains("scope, operation", "scope, accountUuid", "banking-a", ORDER);
+  }
+
+  @Test
+  void scope_dimensions_split_sequence_and_first_arrival_without_changing_the_wire_key() {
+    KeyedScope chargeA = new KeyedScope(Map.of("operation", "immediate", "accountUuid", "a"));
+    KeyedScope chargeB = new KeyedScope(Map.of("operation", "immediate", "accountUuid", "b"));
+    KeyedScope reversalA = new KeyedScope(Map.of("operation", "reversal", "accountUuid", "a"));
+    for (KeyedScope scope : List.of(KeyedScope.NONE, chargeA, chargeB, reversalA, chargeA)) {
+      exchanges.observed(
+          new KeyedObservation(
+              RUN,
+              ACCOUNT,
+              AutraKeyMechanisms.ORDER_ID,
+              ORDER,
+              scope,
+              AutraOperations.PRE_AUTHORIZATION,
+              KeyedOutcome.RAN_THE_OPERATION,
+              new FingerprintedRequest("POST", "/test", Map.of()),
+              new KeyedAnswer(200, Map.of("status", List.of("ACCEPTED"))),
+              null,
+              false,
+              null,
+              NOW));
+    }
+
+    KeyedExchangePage first =
+        exchanges.exchanges(new KeyedExchangeQuery(RUN, KeyedExchangeQuery.FROM_THE_NEWEST, 2));
+    assertThat(first.exchanges())
+        .extracting(KeyedExchange::scope)
+        .containsExactly(reversalA, chargeB);
+    assertThat(first.exchanges())
+        .allSatisfy(
+            exchange -> {
+              assertThat(exchange.keyValue()).isEqualTo(ORDER);
+              assertThat(exchange.requests()).extracting(KeyedRequest::sequence).containsExactly(0);
+              assertThat(exchange.requests())
+                  .extracting(KeyedRequest::verdict)
+                  .containsExactly(ExchangeVerdict.FIRST_REQUEST);
+            });
+    KeyedExchangePage next =
+        exchanges.exchanges(new KeyedExchangeQuery(RUN, first.exchanges().getLast().arrival(), 2));
+    assertThat(next.exchanges())
+        .extracting(KeyedExchange::scope)
+        .containsExactly(chargeA, KeyedScope.NONE);
+    assertThat(next.exchanges().getFirst().requests())
+        .extracting(KeyedRequest::sequence)
+        .containsExactly(0, 1);
+    assertThat(next.exchanges().getFirst().requests())
+        .extracting(KeyedRequest::verdict)
+        .containsExactly(ExchangeVerdict.FIRST_REQUEST, ExchangeVerdict.REPEAT_ADMITTED);
+    assertThat(next.exchanges().getLast().requests()).hasSize(1);
+    assertThat(pageOf(RUN).exchanges()).extracting(KeyedExchange::arrival).doesNotHaveDuplicates();
   }
 
   @Test
@@ -145,6 +239,7 @@ class AutraKeyedExchangesIntegrationTest extends PostgresBackedTest {
         account,
         key,
         value,
+        KeyedScope.NONE,
         AutraOperations.PRE_AUTHORIZATION,
         KeyedOutcome.RAN_THE_OPERATION,
         new FingerprintedRequest(

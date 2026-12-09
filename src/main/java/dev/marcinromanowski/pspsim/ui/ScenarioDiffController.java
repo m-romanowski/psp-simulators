@@ -8,6 +8,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.AuditedAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRefusal;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.TheRuleAScenarioIdNames;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.ScenarioAdmission;
 import dev.marcinromanowski.pspsim.kernel.spi.ScenarioComparison;
@@ -90,7 +91,7 @@ class ScenarioDiffController {
     Selection.Chosen copying = chosen.get();
     String source = copiedFrom == null ? "" : copiedFrom.strip();
     Optional<ScenarioRule> copied =
-        scenarios.find(copying.module().id(), copying.testRunId(), source);
+        TheRuleAScenarioIdNames.find(scenarios, copying.module().id(), copying.testRunId(), source);
     if (copied.isEmpty()) {
       String refusal =
           ScenarioDiffScreen.theRunHoldsNoRuleNamedOnThe(
@@ -291,8 +292,10 @@ class ScenarioDiffController {
       return;
     }
     SimulatorProvider other = against.get();
-    Optional<ScenarioRule> onTheLeft = scenarios.find(module.id(), run, left);
-    Optional<ScenarioRule> onTheRight = scenarios.find(other.id(), otherRun, right);
+    Optional<ScenarioRule> onTheLeft =
+        TheRuleAScenarioIdNames.find(scenarios, module.id(), run, left);
+    Optional<ScenarioRule> onTheRight =
+        TheRuleAScenarioIdNames.find(scenarios, other.id(), otherRun, right);
     if (onTheLeft.isEmpty()) {
       model.addAttribute(
           "refusal",

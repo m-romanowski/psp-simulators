@@ -5,6 +5,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -130,7 +131,7 @@ final class ChargeStoredCard {
     String orderId = AutraOrders.theOrderIn(body);
     if (orderId != null) {
       Optional<String> approved =
-          payments.theApprovedPaymentUnder(testRunId, merchant.documentId(), orderId);
+          payments.theApprovedPaymentUnder(testRunId, merchant.acquiringDocumentId(), orderId);
       if (approved.isPresent()) {
         return refusedAsADuplicate(call, testRunId, merchant, now, orderId, approved.get());
       }
@@ -145,7 +146,7 @@ final class ChargeStoredCard {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
     }
-    if (!merchant.documentId().equals(documentId.get())) {
+    if (!merchant.acquiringDocumentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), PreAuthorize.NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
@@ -155,7 +156,8 @@ final class ChargeStoredCard {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
     }
-    if (sessions.session(testRunId, transactionalToken.get()).isEmpty()) {
+    if (TheSessionATransactionalTokenNames.find(sessions, testRunId, transactionalToken.get())
+        .isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.BAD_REQUEST, THE_SESSION_TOKEN_NAMES_NO_SESSION);
     }
@@ -165,6 +167,11 @@ final class ChargeStoredCard {
     }
     if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, THE_CURRENCY_IS_REQUIRED);
+    }
+    AutraOperationResult unstorable =
+        AutraAnswers.aNulRefusedIn(body, List.of(AutraFields.CURRENCY, AutraFields.ORDER_ID));
+    if (unstorable != null) {
+      return unstorable;
     }
     Optional<String> amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT);
     if (amount.filter(ChargeStoredCard::isZeroOrAbove).isEmpty()) {
@@ -416,7 +423,7 @@ final class ChargeStoredCard {
             testRunId,
             paymentId,
             merchant.accountId(),
-            merchant.documentId(),
+            merchant.acquiringDocumentId(),
             orderId,
             AutraTimeline.SALE,
             AutraJsonFields.textIn(body, AutraFields.TRANSACTION_TYPE).orElseThrow(),
@@ -482,6 +489,7 @@ final class ChargeStoredCard {
             merchant.accountId(),
             AutraKeyMechanisms.ORDER_ID,
             orderId,
+            KeyedScope.NONE,
             AutraOperations.SALE,
             outcome,
             new FingerprintedRequest(

@@ -32,20 +32,16 @@ class TranzilaDirectNgController {
   @GetMapping(TranzilaDirectNgPage.PAYER_ROUTE)
   Object shown(
       @PathVariable(TranzilaDirectNgPage.TERMINAL) String terminal,
-      @PathVariable(TranzilaDirectNgPage.PAGE) String pageId,
-      HttpServletRequest request) {
-    return delivery.delivered(
-        page.shown(TranzilaWireRequest.pageCallOf(request), terminal, pageId));
+      @PathVariable(TranzilaDirectNgPage.PAGE) String pageId) {
+    return delivery.delivered(page.shown(terminal, pageId));
   }
 
   @GetMapping(TranzilaDirectNgPage.WALLET_ROUTE)
   Object sheet(
       @PathVariable(TranzilaDirectNgPage.TERMINAL) String terminal,
       @PathVariable(TranzilaDirectNgPage.PAGE) String pageId,
-      @PathVariable(TranzilaDirectNgPage.WALLET) String wallet,
-      HttpServletRequest request) {
-    return delivery.delivered(
-        page.sheet(TranzilaWireRequest.pageCallOf(request), terminal, pageId, wallet));
+      @PathVariable(TranzilaDirectNgPage.WALLET) String wallet) {
+    return delivery.delivered(page.sheet(terminal, pageId, wallet));
   }
 
   @PostMapping(TranzilaDirectNgPage.PAYER_ROUTE)

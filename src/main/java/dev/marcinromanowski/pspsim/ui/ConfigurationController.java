@@ -417,6 +417,18 @@ class ConfigurationController {
           model);
     }
     switch (configurations.forget(chosen.module(), chosen.testRunId().value(), accountId)) {
+      case ConfigurationAdmission.Removal.Refused refused -> {
+        recordTheRefusal(
+            chosen,
+            PATH + "/account/remove",
+            refused.theRefusalItReports(),
+            ActionFacts.none()
+                .and("accountId", accountId)
+                .and(ActionFacts.REFUSED_BECAUSE, refused.message())
+                .asRecorded(),
+            refused.message());
+        return render(provider, testRunId, accountId, null, Map.of(), refused.message(), model);
+      }
       case ConfigurationAdmission.Removal.Rejected rejected -> {
         recordTheRefusal(
             chosen,

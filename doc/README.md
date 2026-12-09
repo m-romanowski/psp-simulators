@@ -35,7 +35,7 @@ provider file.
 | `stripe`    | PaymentIntents (create, retrieve, `confirm`, `capture` with multicapture, `cancel`), `GET /v1/charges/{id}`, `POST /v1/refunds`, Customers (create, retrieve, update, delete), PaymentMethods (two lists, retrieve, `detach`), SetupIntents (create, `confirm`), `POST /v1/ephemeral_keys`                                                                                                                                                                                                                                                                                                                                                                                              | Checkout Session and any hosted payer page. PaymentMethod create and attach. SetupIntent retrieve and cancel. Refund read. Charge and refund lists. `setup_intent.*` events and `charge.refunded`. Ephemeral keys for anything but a `customer`                                                                                                                                                                                                                      | PaymentIntent `requires_action`. SetupIntent `requires_action`, `processing` and `canceled`. Charge `pending` |
 | `grow`      | all paths `POST /api/light/server/1.0/<name>` unless stated: `createPaymentProcess` (`chargeType` `2` hold or `3` card registration), `createTransactionWithToken`, `settleSuspendedTransaction`, `refundTransaction`, `approveTransaction`, `getTransactionInfo`, `getPaymentProcessInfo`, `getTokenTransactionsByExternalIdentifiers` (and with a trailing `/`), `GET updateMyUrl` (and with a trailing `/`), `cancelBitTransaction`, and `GET`/`POST /far`, the payer page                                                                                                                                                                                                           | a payment fixture (no route seeds a process or a transaction). Instalments: `paymentNum` is required on `createTransactionWithToken`, and `paymentNum` with `maxPaymentNum` on `createPaymentProcess` is refused `736`, but the count changes nothing. Bit: `cancelBitTransaction` always refuses `730`                                                                                                                                                              | `722` on `approveTransaction`: a failed process names no transaction, and no transaction is ever cancelled    |
 | `azericard` | `POST /cgi-bin/cgi_link` (`TRTYPE` `0`, `1`, `21`, `22`, `24`, `90`), `POST /token/cgi_link` (card storage, stored-card and MIT unscheduled payment, MIT hold, `TRTYPE` `21`, `22`, `24`) and `POST /azericard/payer`, the payer page a card-less `TRTYPE=0/1` or card save opens                                                                                                                                                                                                                                                                                                                                                                                                       | CIT initiation (`MERCH_TRAN_STATE=C`), `TRTYPE=185`, partial reversal of completed money, partial hold release with `24`, 3-D Secure and OTP steps                                                                                                                                                                                                                                                                                                                   | none: the gateway publishes no pending state                                                                  |
-| `autra`     | `POST /v1/oauth/token`, `/v1/acquiring/payments/initialize`, `/card-sessions`, `/payments` (direct sale), `/payments/pre-authorization`, `/payments/{paymentId}/capture`, `/payments/{paymentId}/void`, `/pix/initialize`, `/pix/checkout`, `GET /v1/acquiring/payments/{paymentId}` and `GET /v1/acquiring/payments`, the two read-only routes, and `GET`/`POST /tokenize/sessions/{hostedCardSessionId}`, the payer's card page                                                                                                                                                                                                                                                       | `tokenize-card` (its `200` has no published schema). Payment links, merchants, terminals, fee simulation, 3-D Secure. On the two reads, `maskedCard` is answered by neither; `brandReferenceId` belongs to a recurring series, which no payment here is, so real autra would leave it out too. Recurring series: the sale's `recurringData` is refused `400` rather than accepted and answered with no `brandReferenceId`. Card webhooks: only Pix queues a callback | `REFUND_PENDING` and `PARTIAL_REFUND_PENDING`                                                                 |
+| `autra`     | `POST /v1/oauth/token`, `/v1/acquiring/payments/initialize`, `/card-sessions`, `/payments` (direct sale), `/payments/pre-authorization`, `/payments/{paymentId}/capture`, `/payments/{paymentId}/void`, `/pix/initialize`, `/pix/checkout`, `GET /v1/acquiring/payments/{paymentId}` and `GET /v1/acquiring/payments`, the two read-only routes, and `GET`/`POST /tokenize/sessions/{hostedCardSessionId}`, the payer's card page, Pix Banking EVP keys and webhook setup, immediate charge POST/GET and the charge webview                                                                                                                                                             | `tokenize-card` (its `200` has no published schema). Payment links, merchants, terminals, fee simulation, 3-D Secure. On the two reads, `maskedCard` is answered by neither; `brandReferenceId` belongs to a recurring series, which no payment here is, so real autra would leave it out too. Recurring series: the sale's `recurringData` is refused `400` rather than accepted and answered with no `brandReferenceId`. Card webhooks: only Pix queues a callback | `REFUND_PENDING` and `PARTIAL_REFUND_PENDING`                                                                 |
 | `worldline` | `POST /v2/{merchantId}/hostedtokenizations`, `GET .../hostedtokenizations/{id}`, `POST /v2/{merchantId}/payments`, `.../payments/{paymentId}/capture`, `.../payments/{paymentId}/cancel`, and `GET`/`POST /hostedtokenization/tokenization/form/{id}`, the payer page at `hostedTokenizationUrl`                                                                                                                                                                                                                                                                                                                                                                                        | hosted checkout, refund, `GET` payment and details, captures and refunds lists, webhooks and the webhook test routes. A partial cancellation is refused. No read route returns the new `payment.id` a capture mints (`worldline.md`, "No Worldline Read Route")                                                                                                                                                                                                      | `61` (partial cancel)                                                                                         |
 | `tranzila`  | the Hosted Fields field frames and: `POST /v1/transaction/credit_card/create` (`debit`, `verify` `2`/`5`, `force`, `reversal`, `credit`, `cancel`, 3-D Secure), `/v1/transaction/credit_card/3ds/complete`, `/v2/handshake/create`, `/v1/transactions`, `/tranzila/report/v1/transaction`, `GET`/`POST /tranzila/directng/{terminal}/iframenew.php`, the payer page `GET`/`POST /tranzila/directng/{terminal}/payer/{pageId}` with its wallet sheet `GET .../payer/{pageId}/wallet/{wallet}`, `GET`/`POST /tranzila/3ds/challenge/{track_id}`, the challenge page, and Hosted Fields: `GET /tranzila/hf/assets/js/thostedf.js` and `POST /tranzila/hf/process/ajax_process_transaction` | STO / My Billing, instalments, Bit, PayPal, MASAV, invoices, EMV PinPad, payment requests, the legacy CGI host and Dtran, `direct.tranzila.com`, Handshake V1, `/v1/terminals/settings/fields/list`, Hosted Fields wallet and bank-transfer charges, Apple Pay and Google Pay outside the payment page (on it they are stand-in buttons and a simulator sheet)                                                                                                       | `shva` (pending Shva response) and `010` (partial confirmation)                                               |
 
@@ -89,6 +89,9 @@ All paths are under `/__simulator/{provider}`. The screen is the one `verifyClic
 | `GET /scenarios/{scenarioId}/diff`                    | compare two rules ("Scenario Diff")                                                                        | `/ui/scenarios/diff`                            |
 | `POST /scenarios/{scenarioId}/copy`                   | write a new rule from one, with an `edit` map and a `clear` list                                           | `/ui/scenarios/diff/copy` (a prefilled form)    |
 | `GET /personas`, `POST /personas/preview`, `POST /personas` | persona catalogue, preview and seeding ("Seeded Personas")                                           | `/ui/personas`, `/ui/personas/seed`             |
+| `GET /accounts/{accountId}/balance`                   | the balance the provider keeps for one account. `404` when it keeps none for it                            | `/ui/x/{provider}/{screen}`                     |
+| `GET /accounts/{accountId}/setup`                     | the one-time setup of one account as the provider reads it: what it sets up, then each step in order with its `key`, title, `DONE` or `TO_DO`, a summary and rows of named facts. No fact carries a secret's value. `404` when the provider declares none or the run configures no such account | `/ui/x/{provider}/{screen}` |
+| `POST /accounts/{accountId}/setup/{step}`             | perform the step of one account's one-time setup that the read names by `key`, with an optional JSON object of string fields the provider judges. `200` answers the setup as read after it. The provider's refusal is `422` in its own words. `404` when the provider declares no setup, the run configures no such account or the setup has no such step. `400` for a test-run id, account or step that cannot be read, or a field whose value is null, an object or an array. A number or boolean reaches the provider as its text. The trail records the names of the fields, never their values | `/ui/accounts/setup` |
 | `POST /hosted/{providerObjectId}/complete`            | complete a payer's page as the payer would                                                                 | `/ui/objects/complete`                          |
 | `POST /objects/{providerObjectId}/follow-ups/{name}`  | perform a provider-side step the object offers now ("Follow-ups")                                          | `/ui/objects/follow-up`                         |
 | `POST /webhooks`                                      | `SEND` a callback now or after `delayMs`, or `RETRY` a delivery                                            | `/ui/webhooks/send`, `/ui/webhooks/retry`       |
@@ -101,7 +104,7 @@ All paths are under `/__simulator/{provider}`. The screen is the one `verifyClic
 | `GET /address`                                        | `publicBaseUrl`, `apiBasePath`, `providerBaseUrl`, `testRunHeader`, `testRunId`, and how a request names its account | `/ui/pairing`                     |
 | `GET /operations`                                     | every operation, with the `match.*` it carries, `storiesKeyedOn`, `itsFlowKeyMayBeReplaced`, `reportsAProcessingState`, `failsWith` | `/ui`                          |
 | `GET /originations?accountId=&startedAs=`                | every way this provider declares a payment may be started: each way's label, what it leaves behind, what the payer does next and the payer page this simulator serves for it, and each field's key, label, sentence, whether it is required and the query parameter a value is sent in. Beside the ways: the accounts this run configures and the fields the simulator fills in itself, each with the provider's own words for where its value comes from. With an account and a way named, a field also carries the values this test run has already produced for it | `/ui/objects/new` |
-| `POST /originations?accountId=&startedAs=&field=`        | start one payment. Each value is one `field` parameter spelling `key=value`. `201` carries the `providerObjectId` and the provider's own words for what exists now, and the rule that decided it when one did. The provider's own refusal is `422` in its own words, and a rule that answered instead of the provider is `422` naming it. The core refuses only a missing required field, a key no way declares and a callback target this run does not configure | `/ui/objects/start` |
+| `POST /originations?accountId=&startedAs=&field=`        | start one payment. Each value is one `field` parameter spelling `key=value`. `201` carries the `providerObjectId` and the provider's own words for what exists now, and the rule that decided it when one did. The provider's own refusal is `422` in its own words, and a rule that answered instead of the provider is `422` naming it. The core refuses only a missing required field, a key no way declares, a callback target this run does not configure and an `accountId` no row can carry | `/ui/objects/start` |
 | `GET /reads?accountId=&readNamed=`                    | every read this provider publishes: the question each answers, what an empty answer would mean, and each field's key, label, sentence, whether it is required and the query parameter a value is sent in. With an account and a read named, each field also carries the values this test run has already produced for it. A provider that publishes none answers `200` saying what it has instead | `/ui/reads` |
 | `GET /reads/answer?accountId=&readNamed=&field=`      | perform one read. Each value is one `field` parameter spelling `key=value`. Answers the rows the provider answered, each fact under the name the provider gave it as one of a value, no value at all, the members under it or the elements under it, plus what it answered about the query. Nothing found is `200` with no row and what the provider says that means; the provider's own refusal is `422` in its own words | `/ui/reads/ask` |
 | `GET /run-bundle`, `POST /run-bundle/import`          | export and import a run's setup ("Run Bundle Schema")                                                      | `/ui/run-bundle`                                |
@@ -113,6 +116,20 @@ Rules for every route:
 - `objects` and `audit` page by `after` (the last object id or trail row seen) and `limit` (default `100`, `1` to
   `500`). `idempotency` defaults to `50`. A cursor the run no longer holds, or an empty `?after=`, is `404`.
 - An unknown provider is `404`. A malformed `testRunId` is `400`.
+- A NUL (`%00`) in a path segment never reaches a route: the servlet container answers its own HTML `400` first. The
+  NUL rules here and below are for values in a query, a body or a screen form.
+- An `accountId` holding a NUL or longer than 128 code points is `400` on a read and a payment start, and on their
+  screens. No account could be configured under it, so the row recording the refusal names no account
+  (`TheAccountARowNames`). A removal naming one is answered as one naming an account the run does not configure.
+- A `providerObjectId` holding a NUL names no object. A lookup, an action and a follow-up are answered as for an object
+  nobody created. A screen completion is turned away with the core's "this test run holds no object of this provider
+  under that providerObjectId", and a callback send is `404` in the core's words, where an unknown id gets the
+  provider's. The trail row recording such a refusal names no object.
+- An `after` cursor holding a NUL is a cursor the run does not hold.
+- A `reuseEventId` holding a NUL is `400`. The provider sends it as the event's own id, and no row can hold one.
+- A webhook delivery id holding a NUL finds no delivery, so a retry naming one is `404`.
+- A setup step or field name holding a NUL reaches the provider, which judges it. The trail row keeps both as written,
+  in its JSON text body.
 - Status codes: `200` read or update, `201` created, `400` malformed request, `404` unknown provider, run or object,
   `409` conflict, `422` valid JSON the provider cannot apply.
 - A body a reader of this API could not parse is `400` carrying `message`, the `properties` the reading stopped at
@@ -136,11 +153,27 @@ A provider request is assigned to a test run in this order:
 1. the `X-Simulator-Test-Run-Id` header,
 2. a route alias bound for one run,
 3. the account credential the request carries,
-4. correlation with an existing object, which never decides: every provider's `resolve` offers an
+4. correlation with an existing object, which never decides here: every provider's `resolve` offers an
    `ACCOUNT_CREDENTIALS` candidate and none offers an `OBJECT_CORRELATION` one
    (`TestRunResolutionRule.OBJECT_CORRELATION`),
 5. otherwise `default`.
 
+- A hosted payer page that found its session, page, challenge or charge is recorded under that object's run with
+  `OBJECT_CORRELATION`, and is not resolved by the order above. The object decided its run
+  (`kernel/testrun/WhereAPayerPageIsRecorded.java`).
+- A hosted payer page request whose object no run holds is recorded by the route that refused it, with no rule, as
+  an inbound and an outbound row at its path, with the same redaction as a found page. It is recorded under the run its
+  `testRunId` query parameter names, and under `UNKNOWN` when the query names none, or names one no row may hold. A
+  run named only in a form body is not read, as the filter answering a failure nothing answered does not read one. That
+  filter reads the `X-Simulator-Test-Run-Id` header, then the query (`kernel/routing/TheRunARequestNames.java`,
+  `kernel/http/WhoeverWasAsked.java`). A route whose published parameters include `testRunId` reads it as
+  that parameter, because the run is part of the object's address there. A verb that records nothing for a found page
+  records nothing here either.
+- A hosted payer page request whose object a reset removes while it is answered is recorded under the object's run
+  with `OBJECT_CORRELATION`, `404` naming no object, as the request for an object no run holds is answered.
+- A `GET` that shows a hosted payer page, found or not, is not recorded, because it changes nothing, as a `GET` of a
+  screen is not ("Audit trail"). A `GET` that opens a page, such as tranzila's `iframenew.php`, is a provider request
+  and is recorded.
 - A run exists only once a call naming it has succeeded. `default` always exists.
 - A header naming a run that does not exist is refused. It does not fall through to credentials.
 - A header-routed request is still authenticated against that run's accounts. Its clock and its audit rows are that
@@ -151,8 +184,11 @@ A provider request is assigned to a test run in this order:
 
 ### Configuration
 
-- `accounts[]`: `accountId` is a caller-chosen label, trimmed at both ends, case kept. `configuration` is a flat map of
-  strings the provider owns. An unknown key is `422` naming `accounts[i].configuration.<key>`.
+- `accounts[]`: `accountId` is a caller-chosen label, trimmed at both ends, case kept. It holds no NUL and at most 128
+  code points, the width of every account column, or it is `400`. So does a webhook target's `accountId`
+  (`TheAccountARowNames`). `configuration` is a flat map of strings the provider owns. An unknown key is `422` naming
+  `accounts[i].configuration.<key>`. So is a value holding a NUL, refused before the provider reads it, because
+  PostgreSQL text cannot hold one. A webhook target's `url` holding a NUL is `400`.
 - Accounts, callback targets, route aliases and settings **merge**: named ones are created or replaced, others are left
   alone. A payload naming one account twice is refused.
 - The `clock` block **replaces**: `"clock": {}` returns the run to the host clock, and no `clock` block leaves it alone.
@@ -193,7 +229,7 @@ The keys each provider reads (values listed default first):
 | `autra`     | `autra.merchant-not-found-status`       | `NOT_FOUND`, `FORBIDDEN` or `UNPROCESSABLE`                                                             |
 | `autra`     | `autra.sale-decline-status`             | `TWO_HUNDRED_WITH_ERRORS` or `UNPROCESSABLE_WITH_ERRORS`                                                |
 | `autra`     | `autra.acquirer-transaction-identifier` | `REPORTED` or `NOT_REPORTED`: whether the acquirer names the transaction `trackingNumber` and `nsu` carry |
-| `autra`     | `webhookSecret`                         | optional, at least 32 characters. Absent means unsigned callbacks                                       |
+| `autra`     | `webhookSecret`                         | optional initial tenant secret, at least 32 characters. Banking subscription PUT can rotate it                                       |
 | `stripe`    | `secretKey`                             | required, `sk_test_...`, at most 255, unique in the run. The only thing a request carries its account on |
 | `stripe`    | `captureWindow`                         | required, ISO-8601 duration, at least one microsecond, at most 365 days. No default                     |
 | `stripe`    | `refundStatus`                          | `succeeded`, `pending`, `requires_action`, `failed` or `canceled`: where a refund comes to rest         |
@@ -201,7 +237,7 @@ The keys each provider reads (values listed default first):
 | `stripe`    | `webhookSecret`                         | optional, `whsec_...`, at most 255. Absent means no `Stripe-Signature`                                  |
 | `stripe`    | `webhookSignature`                      | `VALID` or `CORRUPTED`. Needs `webhookSecret`                                                           |
 | `stripe`    | `webhookTimestampAge`                   | ISO-8601 duration, `PT0S`, at most 365 days. Needs `webhookSecret`                                     |
-| `worldline` | `merchantId`                            | required, the PSPID in the path, one path segment (no `/`, `?` or `#`), at most 128, unique in the run   |
+| `worldline` | `merchantId`                            | required, the PSPID, one path segment (no `/`, `?` or `#`), at most 128 code points, unique in the run  |
 | `worldline` | `apiKey`                                | required, unique in the run                                                                             |
 | `worldline` | `apiSecret`                             | required, the HMAC-SHA256 key                                                                           |
 | `worldline` | `worldline.signed-path-version`         | `V2_AS_THE_SCHEMA_AND_THE_PROPERTY_TABLE_PUBLISH_IT` or `V1_AS_THE_WORKED_EXAMPLES_SIGN_IT`             |
@@ -261,6 +297,8 @@ attempt, none negative, at most 20.
 - The core owns the `fx_...` id, `merchantId`, `ownerId`, `type`, `alias` and the card facts (`brand`, `last4`,
   `expMonth`, `expYear`, `funding`). `last4` must be exactly four digits, so a PAN there is `400`. No fixture holds a
   PAN or a CVC.
+- A fixture value holding a NUL, in any of those, a `providerIds` value or `defaultScenario`, is `400`. Removing a
+  fixture by an id holding one finds no fixture.
 - `providerIds` keys each provider reads. A key it does not read is `422`:
 
 | Provider    | Reads                                                 |
@@ -294,6 +332,9 @@ A rule has `priority`, `match` and `action`, and optionally `story`, `keyedOn`, 
 `match` fields: `merchantId`, `orderId`, `providerObjectId`, `customerId`, `paymentMethodId`, `amount` (exact string),
 `currency`, `operation` (spelled as the provider spells it on the wire), `eventType` and `header`.
 
+A `match` field other than `header`, a `story`, a `whenState` or a `thenState` holding a NUL is `400`. A scenario id
+holding one finds no rule.
+
 | `action.type`                          | Effect                                                                                                    |
 |----------------------------------------|-----------------------------------------------------------------------------------------------------------|
 | `FIXED_SUCCESS`                        | the operation succeeds                                                                                    |
@@ -307,10 +348,11 @@ A rule has `priority`, `match` and `action`, and optionally `story`, `keyedOn`, 
 
 - A provider's vocabulary may declare the failure codes each operation answers; otherwise every operation answers every
   code the provider declares; `GET /operations` answers each operation's in `failsWith`. A vocabulary declaring
-  them for some operations declares them for every one. A rule naming `match.operation` and a
-  `providerCode` that operation does not answer is refused `422`, naming both. A rule naming no operation and a
-  `providerCode` matches only the operations that answer that code: elsewhere it is no match, the next rule or the
-  provider's default decides, and its story does not move.
+  them for some operations declares them for every one. A rule naming `match.operation` is judged by that
+  operation's codes alone, so it may name a code outside the provider-wide list; one that operation does not answer is
+  refused `422`, naming both. A rule naming no operation is judged by the provider-wide list, and its `providerCode`
+  matches only the operations that answer that code: elsewhere it is no match, the next rule or the provider's default
+  decides, and its story does not move.
 - A delivery rule narrows only on `merchantId`, `providerObjectId` and `eventType`, and takes no `story`.
   `match.eventType` is refused on a request rule.
 - `action.failuresBeforeSuccess` and `action.terminalStatus` are refused. A retry-then-success is a two-step story.
@@ -400,7 +442,7 @@ Each row: `auditId`, `resolutionRule`, `direction`, `origin`, `outcome`, `method
 - `auditId` is the row's own identity, and `?auditId=` narrows the trail to that one exchange. It is what a cursor
   names, and what the dashboard's traffic rows and the trail's own links address, so an exchange that carries no
   `providerObjectId` is still reachable by one link. A blank one is read as absent and narrows nothing, the way a blank
-  `accountId` does. An `?auditId=` longer than 64 characters, the width of the stored column, is `400`, and the refusal
+  `accountId` does. An `?auditId=` longer than 64 code points, the width of the stored column, is `400`, and the refusal
   does not repeat what was sent.
 
 - `outcome` is the provider's verdict and `status` the HTTP status. Both are kept, because Grow answers `200` to
@@ -409,8 +451,10 @@ Each row: `auditId`, `resolutionRule`, `direction`, `origin`, `outcome`, `method
 - `origin` is the surface that caused the row. `SCHEDULED_JOB` is a callback attempt. An `?origin=` outside the four
   values is `400`.
 - `accountId` is set where exactly one account acted. Rows written before the column existed carry none. An
-  `?accountId=` longer than 128 characters is `400`. A blank one is read as absent and filters nothing
+  `?accountId=` longer than 128 code points is `400`. A blank one is read as absent and filters nothing
   (`AuditQuery.givenOrAbsent`).
+- A narrowing holding a NUL, in `auditId`, `accountId`, `method`, `providerObjectId` or `scenarioId`, is `400`. No row
+  could carry it. An `after` holding one is a cursor the run does not hold.
 - Every state-changing control or screen action writes one `INBOUND_REQUEST` row. Its `status` is the verdict (`302`
   for a screen's success). Its body says what the action did. `sanitizedHeaders` is `{}`, `outcome` and
   `resolutionRule` are `null`.
@@ -478,7 +522,24 @@ setup half is `400`.
 `GET /ui/smoke` shows the last run and `POST /ui/smoke/run` runs the checks. No control route starts them.
 
 - Each check drives this simulator's own provider routes over HTTP in test run `smoke`, which it resets first.
+- A check's route, the address before `?`, must be canonical, with no `;`, `//`, `.` or `..` segment, or `%2e`, and no
+  `%` in its first segment. No `#` or `\` may appear anywhere in the address. A route under `/__simulator` is a control
+  route. A route equal to or under `/ui` or `/actuator`, and `/` itself, is refused. Every other route is sent as a
+  provider route.
+- Every request carries `X-Simulator-Test-Run-Id: smoke`. A control route also gets `testRunId=smoke` in its query and
+  as a member of its body, which must be a JSON object, or absent on `GET` and `DELETE`.
+- A field whose name contains `testrunid` in any case is refused in a query, in a form body and at any depth of a control
+  body. The one exception is exactly `testRunId=smoke`, such as a payer page's, in a provider route's query or form
+  body. Query and form fields are form-decoded first. A member named `scope` in any case, at any depth of a control
+  body, is refused unless it is the string `TEST_RUN`.
+- A check sends at most one `Content-Type`, no charset other than UTF-8 and no multipart body. Other provider bodies are
+  sent as written. A provider API route finds its run from the header, and a payer page from the object it names, such
+  as a session, link, page or track id, or from its query.
+- The namespace judges what a check sends, not where this simulator later delivers, so a check must not name this
+  simulator's own address as a webhook or callback URL.
 - After each check, the run removes every account it configured in `smoke`, so no credential outlives the check.
+  A check whose objects would keep an account from being removed resets `smoke` and returns its clock to the host
+  clock before it ends.
 - Every expected value comes from a vendor sample under `src/main/resources/vendor-samples/<provider>/`, declared in
   `samples.json` with its evidence class and source. The control API's own samples are under `simulator/`.
 - A malformed manifest or a value a check reads that its sample lacks stops the application at startup.

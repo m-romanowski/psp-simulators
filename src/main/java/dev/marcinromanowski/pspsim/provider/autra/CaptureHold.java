@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -117,7 +118,7 @@ final class CaptureHold {
     if (body.has(AutraFields.CARD) || body.has(AutraFields.TOKEN_DATA)) {
       return AutraAnswers.refusedRequest(AutraErrors.INVALID_JSON, NO_INSTRUMENT_ON_A_CAPTURE);
     }
-    if (!merchant.documentId().equals(documentId.get())) {
+    if (!merchant.acquiringDocumentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), PreAuthorize.NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
@@ -249,6 +250,7 @@ final class CaptureHold {
             merchant.accountId(),
             AutraKeyMechanisms.PAYMENT_ID,
             payment.paymentId(),
+            KeyedScope.NONE,
             AutraOperations.CAPTURE,
             KeyedOutcome.RAN_THE_OPERATION,
             new FingerprintedRequest(call.method(), AutraOperations.CAPTURE, theFieldsOf(call)),

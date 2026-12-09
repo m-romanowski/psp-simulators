@@ -293,16 +293,26 @@ public final class TimelineScreen {
 
   private static @Nullable Subject theKeyedRequestThatCarriesIt(
       String key, KeyedExchangePage exchanges) {
-    KeyedExchange exchange = KeyedExchange.theOneKeyedBy(key, exchanges.exchanges());
-    if (exchange == null) {
+    List<KeyedExchange> matching = KeyedExchange.theOnesKeyedBy(key, exchanges.exchanges());
+    if (matching.isEmpty()) {
       return null;
     }
-    String object = exchange.firstRequest().providerObjectId();
-    if (object == null) {
-      return new Subject.CarriedButNamesNoObject(
-          "a request recorded under key " + exchange.keyName());
+    Map<String, Candidate> objects = new LinkedHashMap<>();
+    for (KeyedExchange exchange : matching) {
+      String object = exchange.firstRequest().providerObjectId();
+      if (object != null) {
+        objects.putIfAbsent(object, new Candidate(object, exchange.keyName()));
+      }
     }
-    return new Subject.Resolved(object, Found.KEYED_REQUEST, exchange.keyName());
+    if (objects.isEmpty()) {
+      return new Subject.CarriedButNamesNoObject(
+          "a request recorded under key " + matching.getFirst().keyName());
+    }
+    if (objects.size() > 1) {
+      return new Subject.Ambiguous(List.copyOf(objects.values()));
+    }
+    Candidate only = objects.values().iterator().next();
+    return new Subject.Resolved(only.providerObjectId(), Found.KEYED_REQUEST, only.field());
   }
 
   public static View of(

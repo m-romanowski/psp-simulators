@@ -81,6 +81,11 @@ final class TranzilaHostedFieldsErrors {
         TranzilaResponseCodes.THREE_D_SECURE_FAILED_TEXT);
   }
 
+  static TranzilaHostedFieldsRequest.Refusal aUserFormDataFieldHoldsANul() {
+    return new TranzilaHostedFieldsRequest.Refusal(
+        ILLEGAL_OPERATION, TranzilaFields.USER_FORM_DATA, ILLEGAL_OPERATION_TEXT);
+  }
+
   static TranzilaHostedFieldsRequest.Refusal theHandshakeDoesNotLockIt() {
     return new TranzilaHostedFieldsRequest.Refusal(
         ILLEGAL_OPERATION, TranzilaFields.THTK, ILLEGAL_OPERATION_TEXT);

@@ -213,8 +213,11 @@ class HostedCompletionUiIntegrationTest extends PostgresBackedTest {
 
     assertThat(refused.statusCode()).isEqualTo(200);
     assertThat(bodyOf(refused))
-        .contains("no-such-card")
-        .contains("Visa •••• 4580, 0424 (sandbox-4580)");
+        .contains("Visa •••• 4580, 0424 (sandbox-4580)")
+        .contains(
+            "The card field of this completion names a card provider grow does not offer in this"
+                + " test run.")
+        .doesNotContain("no-such-card");
   }
 
   @Test

@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.tranzila;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -178,6 +179,56 @@ class TranzilaCreateRequestTest {
         Arguments.of(
             item("\"price_type\":\"N\",\"vat_percent\":\"17\""),
             "items.vat_percent must be a number that is not negative"));
+  }
+
+  @Test
+  void an_item_or_a_user_defined_field_holding_a_nul_is_refused_naming_where() {
+    String nul = "\\u0000";
+    Map<String, String> refusedFor =
+        Map.of(
+            t(
+                CARD
+                    + ",\"items\":[{\"name\":\"a"
+                    + nul
+                    + "\",\"units_number\":1,\"unit_price\":5}]"),
+            "items.name must not contain a NUL character",
+            item("\"type\":\"I" + nul + "\""),
+            "items.type must not contain a NUL character",
+            t(
+                CARD
+                    + ","
+                    + ITEMS
+                    + ",\"user_defined_fields\":[{\"name\":\"a"
+                    + nul
+                    + "\",\"value\":\"v\"}]"),
+            "user_defined_fields.name must not contain a NUL character",
+            t(
+                CARD
+                    + ","
+                    + ITEMS
+                    + ",\"user_defined_fields\":[{\"name\":\"note\",\"value\":\""
+                    + nul
+                    + "\"}]"),
+            "user_defined_fields.value must not contain a NUL character");
+
+    refusedFor.forEach(
+        (members, why) ->
+            assertThatThrownBy(() -> read("{" + members + "}"))
+                .as(why)
+                .isInstanceOf(TranzilaSchemaMismatch.class)
+                .hasMessage(why));
+    assertThat(
+            read("{"
+                    + t(
+                        CARD
+                            + ","
+                            + ITEMS
+                            + ",\"user_defined_fields\":[{\"name\":\"DCdisable\",\"value\":\"d"
+                            + nul
+                            + "\"}]")
+                    + "}")
+                .dcDisable())
+        .isEqualTo("d" + (char) 0);
   }
 
   @ParameterizedTest

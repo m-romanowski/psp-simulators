@@ -601,6 +601,7 @@ final class ControlViews {
         exchange.role().publishedName(),
         exchange.role().whatARepeatDoes(),
         exchange.keyValue(),
+        exchange.scope().dimensions(),
         exchange.operation(),
         exchange.fingerprint(),
         exchange.firstRequestAt(),

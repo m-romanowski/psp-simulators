@@ -58,7 +58,9 @@ final class GetTokenTransactionsByExternalIdentifiers {
     GrowAccount account = credentialMatches.get(0);
 
     String cardToken = form.required(GrowFields.CARD_TOKEN);
-    if (processes.findByCardToken(testRunId, account.accountId(), cardToken).isEmpty()) {
+    if (GrowSavedCardToken.theProcessThatSavedIt(
+            processes, testRunId, account.accountId(), cardToken)
+        .isEmpty()) {
       return failure(
           RefusalSubject.noObjectAnsweredTo(GrowFields.CARD_TOKEN), GrowErrors.unknownCardToken());
     }

@@ -99,9 +99,10 @@ public final class CorrelationScreen {
 
   public static final String THIS_BUILD_RESOLVES_NO_REQUEST_BY_AN_OBJECT =
       "the published order puts correlation with an existing object below account credentials, and"
-          + " no provider of this build ever offers a candidate at that rung, so no request here"
-          + " can carry it. A tester seeing it absent is seeing a rung that never fires, not a"
-          + " request that failed to reach one.";
+          + " no provider of this build offers a candidate at that rung, so that order never decides"
+          + " by it. A request carries it only when an object it named decided its run, such as a"
+          + " hosted payer page that found its object. Absent here, no object this request named"
+          + " decided its run.";
 
   public record Fact(String what, String value, @Nullable String reconstructedFrom) {
 
@@ -190,8 +191,9 @@ public final class CorrelationScreen {
           "no header and no alias decided it, and the credentials the request carried are"
               + " configured for exactly one test run";
       case OBJECT_CORRELATION ->
-          "the request named an object an existing test run already holds, which is a rung no"
-              + " provider of this build offers a candidate at";
+          "the request named an object an existing test run already holds, and that object's run"
+              + " is this request's run, which is how a hosted payer page that found its object is"
+              + " recorded";
       case DEFAULT ->
           "no rule above matched, so the request was assigned to the default namespace rather than"
               + " refused";
@@ -399,9 +401,11 @@ public final class CorrelationScreen {
       named.add(new Absent("the test runs that tied", NO_CANDIDATE_IS_RECORDED));
       named.add(new Absent("the rung that was ambiguous", NO_RUNG_IS_RECORDED_FOR_AN_AMBIGUITY));
     }
-    named.add(
-        new Absent(
-            "correlation with an existing object", THIS_BUILD_RESOLVES_NO_REQUEST_BY_AN_OBJECT));
+    if (rule != TestRunResolutionRule.OBJECT_CORRELATION) {
+      named.add(
+          new Absent(
+              "correlation with an existing object", THIS_BUILD_RESOLVES_NO_REQUEST_BY_AN_OBJECT));
+    }
     if (!vocabulary.factsItNeverCarries().containsKey(MatchFact.MERCHANT_ID)) {
       named.add(new Absent("the account the request matched", NO_ACCOUNT_IS_RECORDED));
       named.add(

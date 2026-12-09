@@ -103,7 +103,9 @@ Not supported:
   owner, the scenario's priority and the rules it beat, the unmatched fields, and the candidates of an ambiguity are
   reconstructed from the run's current state, or are not shown. The screen can explain a decision but not help repair
   one.
-- The existing-object-correlation rung never fires, because no provider offers a candidate for it.
+- The existing-object-correlation rung of the resolution order never decides, because no provider offers a candidate
+  for it. A row carries `OBJECT_CORRELATION` only when an object the request named decided its run, as a hosted payer
+  page that found its object does.
 
 ## Webhook / Callback Lab
 

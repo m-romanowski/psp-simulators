@@ -3,19 +3,23 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
+import dev.marcinromanowski.pspsim.kernel.fault.RenderedResponse;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraRefusals;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -117,5 +121,91 @@ class AutraApiExecutionTest {
             });
     assertThat(audit.all().getLast().sanitizedBody()).isEqualTo(refusal.fields());
     assertThat(audit.all().getLast().refusal()).isEqualTo(AutraRefusals.theCredentialWasRefused());
+  }
+
+  @Test
+  void payer_delivery_audits_the_operation_and_serves_the_rendered_page() {
+    var result =
+        AutraOperationResult.succeeded(
+            "banking-charge",
+            AutraBody.of(
+                200,
+                AutraJson.object(
+                    Map.of(
+                        "status",
+                        AutraJson.text("COMPLETED"),
+                        "qrCode",
+                        AutraJson.text("synthetic-qr")))));
+    byte[] page = "payer page".getBytes(StandardCharsets.UTF_8);
+    var response =
+        execution.payer(
+            AutraWire.call("/autra/pix-banking/pay", Map.of(), ""),
+            WhereAPayerPageIsRecorded.underItsObject(RUN),
+            ACCOUNT,
+            () -> {
+              assertThat(audit.all())
+                  .extracting(AuditRecord::direction)
+                  .containsExactly(AuditDirection.INBOUND_REQUEST);
+              return result;
+            },
+            completed -> {
+              assertThat(completed).isSameAs(result);
+              return new RenderedResponse(200, "text/html; charset=utf-8", page);
+            });
+    assertThat(response.testRunId()).isEqualTo(RUN);
+    assertThat(response.providerObjectId()).isEqualTo("banking-charge");
+    assertThat(response.httpStatus()).isEqualTo(200);
+    assertThat(response.contentType()).isEqualTo("text/html; charset=utf-8");
+    assertThat(response.body()).isEqualTo(page);
+    assertThat(response.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(audit.all())
+        .hasSize(2)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.accountId()).isEqualTo(ACCOUNT);
+              assertThat(row.createdAt()).isEqualTo(NOW);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+              assertThat(row.path()).isEqualTo("/autra/pix-banking/pay");
+            });
+    assertThat(audit.all().getLast().sanitizedBody())
+        .containsEntry("qrCode", List.of("[redacted]"));
+  }
+
+  @Test
+  void a_payer_request_whose_run_was_not_resolved_is_audited_under_the_unknown_run_with_no_rule() {
+    var unresolved =
+        new AutraApiExecution(
+            new AutraDoubles.Merchants().with(merchant),
+            sessions,
+            runs,
+            audit,
+            run -> NOW,
+            ids,
+            DEFAULT_RUN,
+            new IssueAccessToken(sessions, ids));
+    var refused =
+        AutraOperationResult.failed(
+            RefusalSubject.noObjectAnsweredTo("id"),
+            AutraBody.of(
+                404, AutraJson.object(Map.of("code", AutraJson.text("CHARGE_NOT_FOUND")))));
+    var response =
+        unresolved.payer(
+            AutraWire.call("/autra/pix-banking/pay", Map.of(), ""),
+            WhereAPayerPageIsRecorded.underTheRunItNamed("not a run"),
+            ACCOUNT,
+            () -> refused,
+            answered -> AutraApiExecution.renderedBody(answered.body()));
+    assertThat(response.testRunId()).isEqualTo(TestRunId.UNKNOWN);
+    assertThat(response.httpStatus()).isEqualTo(404);
+    assertThat(audit.all())
+        .extracting(AuditRecord::direction)
+        .containsExactly(AuditDirection.INBOUND_REQUEST, AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(audit.all())
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(TestRunId.UNKNOWN);
+              assertThat(row.resolutionRule()).isNull();
+            });
   }
 }

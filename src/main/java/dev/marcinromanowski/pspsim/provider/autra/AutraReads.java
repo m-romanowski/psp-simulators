@@ -352,7 +352,7 @@ final class AutraReads {
   }
 
   private static Map<String, List<String>> theDocumentHeaderOf(AutraMerchant merchant) {
-    return Map.of(AutraFields.MERCHANT_DOCUMENT_HEADER, List.of(merchant.documentId()));
+    return Map.of(AutraFields.MERCHANT_DOCUMENT_HEADER, List.of(merchant.acquiringDocumentId()));
   }
 
   private static AutraJson.JsonObject theObjectItAnswered(AutraOperationResult result) {

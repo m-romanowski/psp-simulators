@@ -285,7 +285,7 @@ configured, the start-a-payment wizard links to that form instead.
    so it applies to every provider in it. A completion still makes its first delivery attempt at once.
 3. **Start a payment.** Choose **Hold the money on the payer's card and settle it later**. Step 2 draws Grow's fields,
    and offers `notifyUrl` as a list of the configured targets. No credential is asked for: `userId`, `pageCode` and
-   `chargeType` are filled in. The answer, **This payment exists now**, links to the payment.
+   `chargeType` are filled in. The answer, **The provider answered this start**, links to the payment.
 4. **Payments.** One row: the process, at provider status `0`, `NOT_INITIALIZED`, **created by** `UI`.
 5. **Open the row → Take the payer's own step on this payment.** Pick `PAID` with a card (shown as
    `Visa •••• 4580, 0424 (sandbox-4580)`), `DECLINED` or `ABANDONED`, tick **confirm**, and submit. This runs what

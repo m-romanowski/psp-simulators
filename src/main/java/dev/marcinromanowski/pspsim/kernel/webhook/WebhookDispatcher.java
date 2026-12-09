@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.webhook;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
@@ -241,7 +242,7 @@ public final class WebhookDispatcher {
 
   private Optional<WebhookDelivery> retryNow(
       ProviderId provider, TestRunId testRunId, String deliveryId, @Nullable String targetUrl) {
-    Optional<WebhookDelivery> found = deliveries.find(provider, testRunId, deliveryId);
+    Optional<WebhookDelivery> found = find(provider, testRunId, deliveryId);
     if (found.isEmpty()) {
       return Optional.empty();
     }
@@ -272,6 +273,9 @@ public final class WebhookDispatcher {
 
   public Optional<WebhookDelivery> find(
       ProviderId provider, TestRunId testRunId, String deliveryId) {
+    if (!ANulCharacter.isAbsentFrom(deliveryId)) {
+      return Optional.empty();
+    }
     return deliveries.find(provider, testRunId, deliveryId);
   }
 

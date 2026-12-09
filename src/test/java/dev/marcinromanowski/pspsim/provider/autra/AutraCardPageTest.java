@@ -1,6 +1,8 @@
 package dev.marcinromanowski.pspsim.provider.autra;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
@@ -21,8 +23,11 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderPaymentMethodFields;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
+import dev.marcinromanowski.pspsim.kernel.spi.RecordedRefusals;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.transaction.OutsideAnyUnitOfWork;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.InMemoryWebhookDeliveries;
@@ -30,6 +35,7 @@ import dev.marcinromanowski.pspsim.kernel.webhook.MerchantResponse;
 import dev.marcinromanowski.pspsim.kernel.webhook.RetryPlan;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
@@ -43,6 +49,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.mockito.AdditionalAnswers;
+import org.mockito.ArgumentMatchers;
+import org.mockito.Mockito;
 
 class AutraCardPageTest {
 
@@ -86,6 +95,8 @@ class AutraCardPageTest {
           sessions,
           payments,
           exchanges,
+          Mockito.mock(AutraPixBanking.class),
+          Mockito.mock(AutraWebhookSigning.class),
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -93,7 +104,7 @@ class AutraCardPageTest {
               ids,
               scenarios,
               testRunId -> now.get(),
-              new AutraPixCheckoutCallbackSettings(merchants, new AutraDoubles.Accounts()),
+              new AutraPixCheckoutCallbackSettings(new AutraDoubles.Accounts()),
               callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,
@@ -265,7 +276,8 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered left =
-        page.submit(session.cardSessionId(), tokenOf(session), PayerOutcome.ABANDONED.name(), null);
+        page.submit(
+            session.cardSessionId(), tokenOf(session), PayerOutcome.ABANDONED.name(), null, null);
 
     assertThat(left.httpStatus()).isEqualTo(PayerOnTheHostedCardPage.OFFERED);
     assertThat(left.body()).doesNotContain(AutraCardPage.RESULT);
@@ -279,7 +291,8 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered declined =
-        page.submit(session.cardSessionId(), tokenOf(session), PayerOutcome.DECLINED.name(), null);
+        page.submit(
+            session.cardSessionId(), tokenOf(session), PayerOutcome.DECLINED.name(), null, null);
 
     assertThat(declined.httpStatus()).isEqualTo(PayerOnTheHostedCardPage.REFUSED);
     assertThat(declined.body()).contains("configuration_error");
@@ -304,7 +317,7 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered refused =
-        page.submit(session.cardSessionId(), tokenOf(session), null, null);
+        page.submit(session.cardSessionId(), tokenOf(session), null, null, null);
 
     assertThat(refused.httpStatus()).isEqualTo(PayerOnTheHostedCardPage.REFUSED);
     assertThat(refused.body()).contains("choose what the payer did");
@@ -327,11 +340,97 @@ class AutraCardPageTest {
                     session.cardSessionId(),
                     "0".repeat(24),
                     PayerOutcome.PAID.name(),
-                    AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS)
+                    AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS,
+                    null)
                 .httpStatus())
         .isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
     assertThat(cardSessions.findById(RUN, session.cardSessionId()).orElseThrow().nativeStatus())
         .isEqualTo(AutraStatus.PENDING);
+    assertThat(audit.of(AutraIdentity.AUTRA, TestRunId.UNKNOWN))
+        .extracting(AuditRecord::direction, AuditRecord::method, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, PayerOnTheHostedCardPage.POST, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, PayerOnTheHostedCardPage.POST, null));
+  }
+
+  @Test
+  void
+      a_submission_naming_no_session_is_recorded_under_the_run_its_query_named_without_the_token() {
+    AutraCardSession session = aSessionOf(RUN);
+    String noSessionsToken = "feedfacefeedfacefeedface";
+
+    page.submit(
+        session.cardSessionId(),
+        noSessionsToken,
+        PayerOutcome.PAID.name(),
+        AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS,
+        ANOTHER_RUN.value());
+
+    List<AuditRecord> recorded = audit.of(AutraIdentity.AUTRA, ANOTHER_RUN);
+    assertThat(recorded).hasSize(2);
+    assertThat(recorded)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(ANOTHER_RUN);
+              assertThat(row.resolutionRule()).isNull();
+              assertThat(row.provider()).isEqualTo(AutraIdentity.AUTRA);
+              assertThat(row.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+              assertThat(row.accountId()).isNull();
+              assertThat(row.method()).isEqualTo(PayerOnTheHostedCardPage.POST);
+              assertThat(row.path()).isEqualTo(AutraCardPage.pathOf(session.cardSessionId()));
+              assertThat(row.providerObjectId()).isNull();
+            });
+    assertThat(recorded.get(0).direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
+    assertThat(recorded.get(0).sanitizedBody())
+        .containsExactly(
+            entry(AutraCardPage.OUTCOME, List.of(PayerOutcome.PAID.name())),
+            entry(AutraCardPage.CARD, List.of(AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS)));
+    assertThat(recorded.get(1).direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(recorded.get(1).outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(recorded.get(1).httpStatus()).isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
+    assertThat(recorded.get(1).refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo(AutraCardPage.TOKEN));
+    assertThat(recorded.get(1).sanitizedBody()).isEmpty();
+    assertThat(String.valueOf(recorded)).doesNotContain(noSessionsToken);
+  }
+
+  @Test
+  void a_token_holding_a_nul_opens_no_page_even_one_the_store_holds_under_it() {
+    AutraCardSession session = aSessionOf(RUN);
+    String heldId = "00000000-0000-4000-8000-000000000000";
+    String heldToken = session.pageToken() + (char) 0;
+    assertThat(
+            cardSessions.insertIfAbsent(
+                new AutraCardSession(
+                    session.testRunId(),
+                    heldId,
+                    session.accountId(),
+                    session.documentId(),
+                    session.nickname(),
+                    session.nativeStatus(),
+                    heldToken,
+                    session.storedCard(),
+                    session.expiresAt(),
+                    session.origin(),
+                    session.createdAt(),
+                    session.updatedAt())))
+        .isTrue();
+
+    assertThat(page.open(heldId, heldToken).httpStatus())
+        .isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
+    assertThat(
+            page.submit(
+                    heldId,
+                    heldToken,
+                    PayerOutcome.PAID.name(),
+                    AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS,
+                    null)
+                .httpStatus())
+        .isEqualTo(PayerOnTheHostedCardPage.NO_SUCH_PAGE);
+    assertThat(cardSessions.findById(RUN, heldId).orElseThrow().nativeStatus())
+        .isEqualTo(AutraStatus.PENDING);
+    assertThat(page.open(session.cardSessionId(), session.pageToken()).httpStatus())
+        .isEqualTo(PayerOnTheHostedCardPage.OFFERED);
   }
 
   @Test
@@ -415,6 +514,12 @@ class AutraCardPageTest {
     assertThat(added)
         .extracting(AuditRecord::direction)
         .containsExactly(AuditDirection.INBOUND_REQUEST, AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(added)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+            });
     assertThat(added.get(0).sanitizedBody())
         .containsEntry(AutraCardPage.OUTCOME, List.of(PayerOutcome.PAID.name()))
         .containsEntry(AutraCardPage.CARD, List.of(AutraPayerCards.THE_ONE_CARD_AUTRA_PRINTS));
@@ -443,7 +548,7 @@ class AutraCardPageTest {
     AutraCardSession session = aSessionOf(RUN);
 
     PayerOnTheHostedCardPage.Rendered left =
-        page.submit(session.cardSessionId(), tokenOf(session), "ABANDONED", null);
+        page.submit(session.cardSessionId(), tokenOf(session), "ABANDONED", null, null);
 
     assertThat(left.body())
         .startsWith("<!DOCTYPE html>")
@@ -504,6 +609,103 @@ class AutraCardPageTest {
     assertThat(refused.providerObjectId()).isEqualTo(session.cardSessionId());
   }
 
+  @Test
+  void a_session_gone_while_its_card_was_being_saved_answers_its_request_with_a_row_naming_none() {
+    AutraCardSession session = aSessionOf(RUN);
+    SimulatorProvider resetOnItsWay =
+        Mockito.mock(SimulatorProvider.class, AdditionalAnswers.delegatesTo(provider));
+    Mockito.doAnswer(
+            asked -> {
+              cardSessions.clear(RUN);
+              return provider.complete(asked.getArgument(0));
+            })
+        .when(resetOnItsWay)
+        .complete(ArgumentMatchers.any());
+    PayerOnTheHostedCardPage onItsWay =
+        new PayerOnTheHostedCardPage(
+            cardSessions,
+            resetOnItsWay,
+            new RecordedRefusals(audit, () -> new ProviderRegistry(List.of(provider))),
+            testRunId -> now.get(),
+            new AutraDoubles.CountingIds());
+    int recorded = audit.of(AutraIdentity.AUTRA, RUN).size();
+
+    PayerOnTheHostedCardPage.Rendered answered =
+        onItsWay.submit(
+            session.cardSessionId(),
+            tokenOf(session),
+            PayerOutcome.PAID.name(),
+            "published-4111",
+            null);
+
+    assertThat(answered.httpStatus()).isEqualTo(404);
+    List<AuditRecord> ofThePage =
+        audit.of(AutraIdentity.AUTRA, RUN).subList(recorded, recorded + 2);
+    assertThat(ofThePage)
+        .extracting(AuditRecord::direction, AuditRecord::resolutionRule, AuditRecord::accountId)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST, TestRunResolutionRule.OBJECT_CORRELATION, ACCOUNT),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                ACCOUNT));
+    AuditRecord outbound = ofThePage.get(1);
+    assertThat(outbound.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(outbound.httpStatus()).isEqualTo(404);
+    assertThat(outbound.providerObjectId()).isNull();
+    assertThat(outbound.refusal()).isEqualTo(new RefusalSubject.NoObjectAnsweredTo("token"));
+    assertThat(audit.of(AutraIdentity.AUTRA, RUN)).hasSize(recorded + 2);
+  }
+
+  @Test
+  void a_session_reset_before_its_offer_was_read_answers_its_request_with_a_row_naming_none() {
+    AutraCardSession session = aSessionOf(RUN);
+    SimulatorProvider resetOnItsWay =
+        Mockito.mock(SimulatorProvider.class, AdditionalAnswers.delegatesTo(provider));
+    Mockito.doAnswer(
+            asked -> {
+              cardSessions.clear(RUN);
+              return provider.hostedCompletion(asked.getArgument(0), asked.getArgument(1));
+            })
+        .when(resetOnItsWay)
+        .hostedCompletion(ArgumentMatchers.any(), ArgumentMatchers.any());
+    PayerOnTheHostedCardPage onItsWay =
+        new PayerOnTheHostedCardPage(
+            cardSessions,
+            resetOnItsWay,
+            new RecordedRefusals(audit, () -> new ProviderRegistry(List.of(provider))),
+            testRunId -> now.get(),
+            new AutraDoubles.CountingIds());
+    int recorded = audit.of(AutraIdentity.AUTRA, RUN).size();
+
+    PayerOnTheHostedCardPage.Rendered answered =
+        onItsWay.submit(
+            session.cardSessionId(),
+            tokenOf(session),
+            PayerOutcome.PAID.name(),
+            "published-4111",
+            null);
+
+    assertThat(answered.httpStatus()).isEqualTo(404);
+    assertThat(audit.of(AutraIdentity.AUTRA, RUN).subList(recorded, recorded + 2))
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::accountId,
+            AuditRecord::httpStatus,
+            AuditRecord::providerObjectId,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, ACCOUNT, null, null, null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                ACCOUNT,
+                404,
+                null,
+                new RefusalSubject.NoObjectAnsweredTo("token")));
+    assertThat(audit.of(AutraIdentity.AUTRA, RUN)).hasSize(recorded + 2);
+  }
+
   private static String theFormWhoseButtonIs(List<String> forms, String outcome) {
     return forms.stream()
         .filter(f -> f.contains("name=\"outcome\" value=\"" + outcome + "\""))
@@ -521,7 +723,8 @@ class AutraCardPageTest {
   }
 
   private PayerOnTheHostedCardPage.Rendered save(AutraCardSession session, String card) {
-    return page.submit(session.cardSessionId(), tokenOf(session), PayerOutcome.PAID.name(), card);
+    return page.submit(
+        session.cardSessionId(), tokenOf(session), PayerOutcome.PAID.name(), card, null);
   }
 
   private static String tokenOf(AutraCardSession session) {

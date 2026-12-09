@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.worldline;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
@@ -217,6 +218,7 @@ final class WorldlineIdempotentCall {
             merchant.accountId(),
             WorldlineKeyMechanisms.IDEMPOTENCE_KEY,
             key.value(),
+            KeyedScope.NONE,
             operation,
             outcome,
             request,

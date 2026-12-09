@@ -12,8 +12,12 @@ import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.WhatAProviderAnswersOffItsRoutes;
 import dev.marcinromanowski.pspsim.kernel.spi.WireAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunCandidates;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -31,16 +35,19 @@ public final class WhoeverWasAsked {
   private final ProviderRegistry providers;
   private final List<ASurfaceOfThisSimulator> surfaces;
   private final ActionTrail trail;
+  private final TestRuns testRuns;
 
   public WhoeverWasAsked(
       WhatAProviderAnswersOffItsRoutes providersAnswer,
       ProviderRegistry providers,
       List<ASurfaceOfThisSimulator> surfaces,
-      ActionTrail trail) {
+      ActionTrail trail,
+      TestRuns testRuns) {
     this.providersAnswer = providersAnswer;
     this.providers = providers;
     this.surfaces = List.copyOf(surfaces);
     this.trail = trail;
+    this.testRuns = testRuns;
   }
 
   public Optional<WireAnswer> answers(AFailedRequest asked) {
@@ -107,12 +114,25 @@ public final class WhoeverWasAsked {
     trail.record(
         new AFailureNothingAnswered(
             provider,
-            TestRunId.theRunARowAboutThisRequestBelongsTo(asked.theRunItNamed(), TestRunId.UNKNOWN),
+            theRunARowAboutItBelongsTo(asked),
             origin,
             asked.method(),
             asked.address(),
             asked.statusNothingElseChose(),
             TheCausesOfAFailure.of(asked.error())));
+  }
+
+  private TestRunId theRunARowAboutItBelongsTo(AFailedRequest asked) {
+    TestRunCandidates byItsHeader =
+        TestRunHeader.in(
+            Map.of(TestRunHeader.NAME, asked.theRunsItsHeaderNamed()), testRuns::exists);
+    if (!byItsHeader.evaluated()) {
+      return TestRunId.theRunARowAboutThisRequestBelongsTo(
+          asked.theRunItsQueryNamed(), TestRunId.UNKNOWN);
+    }
+    return byItsHeader.testRunIds().size() == 1
+        ? byItsHeader.testRunIds().iterator().next()
+        : TestRunId.UNKNOWN;
   }
 
   private Optional<ProviderId> theProviderClaiming(String address) {

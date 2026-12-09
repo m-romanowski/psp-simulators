@@ -14,6 +14,7 @@ public record KeyedExchange(
     String keyName,
     KeyRole role,
     String keyValue,
+    KeyedScope scope,
     long arrival,
     List<KeyedRequest> requests) {
 
@@ -100,18 +101,9 @@ public record KeyedExchange(
     return keyValue.equals(sent);
   }
 
-  public static @Nullable KeyedExchange theOneKeyedBy(String sent, List<KeyedExchange> exchanges) {
-    for (KeyedExchange exchange : exchanges) {
-      if (exchange.isKeyedExactlyBy(sent)) {
-        return exchange;
-      }
-    }
-    for (KeyedExchange exchange : exchanges) {
-      if (exchange.isKeyedBy(sent)) {
-        return exchange;
-      }
-    }
-    return null;
+  public static List<KeyedExchange> theOnesKeyedBy(String sent, List<KeyedExchange> exchanges) {
+    List<KeyedExchange> exact = exchanges.stream().filter(e -> e.isKeyedExactlyBy(sent)).toList();
+    return exact.isEmpty() ? exchanges.stream().filter(e -> e.isKeyedBy(sent)).toList() : exact;
   }
 
   public KeyedRequest firstRequest() {

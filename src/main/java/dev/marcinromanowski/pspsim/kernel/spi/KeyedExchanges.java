@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchange;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.ArrayList;
@@ -22,7 +23,7 @@ public final class KeyedExchanges {
     for (RecordedKeyedRequest row : recorded) {
       grouped
           .computeIfAbsent(
-              new UnderOneKey(row.accountId(), row.keyName(), row.keyValue()),
+              new UnderOneKey(row.accountId(), row.keyName(), row.keyValue(), row.scope()),
               key -> new ArrayList<>())
           .add(row);
     }
@@ -53,6 +54,7 @@ public final class KeyedExchanges {
         key.keyName(),
         mechanisms.roleOf(key.keyName()),
         key.keyValue(),
+        key.scope(),
         ordered.get(0).arrival(),
         requests);
   }
@@ -79,5 +81,5 @@ public final class KeyedExchanges {
     }
   }
 
-  private record UnderOneKey(String accountId, String keyName, String keyValue) {}
+  private record UnderOneKey(String accountId, String keyName, String keyValue, KeyedScope scope) {}
 }

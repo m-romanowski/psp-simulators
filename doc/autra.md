@@ -2,10 +2,10 @@
 
 ## What This File Covers
 
-The vendor contract for the Autra acquiring API, and what this simulator answers on each route: OAuth, hosted card
-sessions, the acquiring session, direct sale with a tokenized card, pre-authorization with capture and void, payment
-lookup, Pix Checkout and acquiring webhooks. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não
-fala com o adquirente — só com a API da Autra."), and several irregular shapes below are Dock's, passed through.
+The vendor contract for the Autra acquiring API, and what this simulator answers on each route: OAuth, hosted card sessions, the acquiring session,
+direct sale with a tokenized card, pre-authorization with capture and void, payment lookup, Pix Checkout and acquiring webhooks, plus the simulator's
+Pix Banking account configuration, EVP keys, immediate charges, received payments, reversals and webhook subscriptions. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não fala com o adquirente — só com a API da
+Autra."), and several irregular shapes below are Dock's, passed through.
 
 Each statement names its evidence class (`README.md`, "Evidence Classes"). **No statement rests on a live probe except
 one** (see "Payment Initialize"): a tenant of either environment is released only "exclusivamente por meio do canal
@@ -25,7 +25,7 @@ oficial", "após validação do contexto da parceria", with an allow-listed IP, 
 | `GET /v1/acquiring/payments`                           | the establishment's payments in a date window, newest first, page-based, from the wire or the **Look a payment up** screen | `status` takes the seventeen and nothing else; a `to` the call does not name passes the present moment; `INVALID_DOCUMENT` is a shape check and not the CPF/CNPJ check digits |
 | `POST /v1/acquiring/pix/initialize`                    | `{"code": "ACCEPTED", "transactionalToken"}`                                                                | `code` is a constant                                                                                                                                      |
 | `POST /v1/acquiring/pix/checkout`                      | `PENDING` Pix, QR lives 5 minutes; completed through the payer step                                         | `qrCode` is not a valid BR Code; `403` code `UNAUTHORIZED` is an inference; `amount` must be above zero                                                   |
-| acquiring webhooks                                     | `acquiring.financial_transaction` and `acquiring.payout` for Pix, published retry plan                      | unsigned without `webhookSecret`; signed once; no card webhooks                                                                                           |
+| acquiring webhooks                                     | `acquiring.financial_transaction` and `acquiring.payout` for Pix, published retry plan                      | signed per attempt with the current tenant secret, unsigned without one, no card webhooks                                                                                           |
 | `POST /v1/acquiring/tokenize-card`                     | **not served**: its `200` has no schema                                                                     |                                                                                                                                                           |
 
 Account settings that choose between vendor contradictions or supply what the vendor leaves open:
@@ -76,8 +76,427 @@ https://dash.readme.com/api/v1/api-registry/1tzdu6xmtm6h0qr ("published schema")
 guide". Autra indexes itself at `llms.txt` and serves each page as markdown with `.md` appended; the pages are not
 publicly indexed by search engines.
 
-Published but out of scope: banking, cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals, fee
-simulation, merchant listing. `paymentSplit` is an optional field of the sale this simulator does serve.
+Published but out of scope: cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals, fee simulation, merchant
+listing. `paymentSplit` is an optional field of the sale this simulator does serve.
+
+## Pix Banking Account Configuration
+
+`PUT /__simulator/autra/config` configures an already opened Pix Banking account. The provider is `autra`, with the same OAuth endpoint and
+credentials used by acquiring. Banking supports EVP keys, `pix-payments` webhook subscriptions, immediate charges and reversals. Onboarding, KYC and
+device registration are not implemented.
+
+| Configuration field        | Requirement                           | Meaning                                                        |
+|----------------------------|---------------------------------------|----------------------------------------------------------------|
+| `clientId`, `clientSecret` | always required                       | the credential exchanged for a bearer token                    |
+| `documentId`               | required unless Banking is configured | the acquiring merchant's digits-only document                  |
+| `bankingAccountUuid`       | together with `tenantId`              | one already opened Banking account, a canonical lowercase UUID |
+| `tenantId`                 | together with `bankingAccountUuid`    | the Banking tenant identity, a canonical lowercase UUID        |
+
+An account requires acquiring configuration, Banking configuration, or both. A Banking-only account can obtain a bearer. Its acquiring API calls,
+control/UI originations and reads return `404 MERCHANT_NOT_FOUND`. This fixed status is a simulator decision. `autra.merchant-not-found-status`
+applies to document mismatches on accounts configured for acquiring.
+
+```json
+{
+  "testRunId": "banking-e2e",
+  "accounts": [
+    {
+      "accountId": "merchant",
+      "configuration": {
+        "clientId": "synthetic-client",
+        "clientSecret": "synthetic-secret",
+        "bankingAccountUuid": "550e8400-e29b-41d4-a716-446655440000",
+        "tenantId": "016a5e60-651e-471f-9dcb-5a32ad0a53c4"
+      }
+    }
+  ]
+}
+```
+
+Each configured Autra account supports one Banking account and represents a separate tenant within its test run.
+`bankingAccountUuid` and `tenantId` must each be unique within that run. A single configuration request can exchange identities between accounts
+atomically. Conflicting concurrent writes are refused without partial changes.
+
+Different runs may reuse account labels, credentials and Banking identities. Requests with credentials shared by multiple runs require explicit run
+selection, using the standard `X-Simulator-Test-Run-Id` header or a route alias. See [test-run resolution](README.md#test-run-resolution). Clients
+sharing a run and account share its state. Reset clears that run's sessions and execution state, retaining configuration. Removing an account releases
+its identity. Configuration creates no Banking keys, subscriptions or balance.
+
+Pairing exposes `AUTRA_BANKING_ACCOUNT_UUID`, `AUTRA_TENANT_ID` and optional `AUTRA_DOCUMENT_ID` alongside credentials. These fields are also
+available in the account form.
+
+The `/v1/banking` namespace returns `404 NOT_FOUND` for unknown routes, `405 METHOD_NOT_ALLOWED` for unsupported methods, and `500 INTERNAL_ERROR` for
+unhandled failures, using `{"errors":[{"code":"...","msg":"..."}]}`. These fallback responses are simulator decisions. `/v1/banking-other` is outside
+this namespace.
+
+## Pix Banking EVP Keys
+
+| Method | Path                                        | Response                 |
+|--------|---------------------------------------------|--------------------------|
+| GET    | `/v1/banking/accounts/{accountId}/pix-keys` | `200`, `{"items":[...]}` |
+| POST   | `/v1/banking/accounts/{accountId}/pix-keys` | `200`, the created key   |
+
+Both routes require an OAuth bearer. `{accountId}` is the configured `bankingAccountUuid`. An unknown or foreign account returns
+`404 ACCOUNT_NOT_FOUND`. The [Banking guide](https://autra.readme.io/reference/banking) specifies these routes and response fields.
+
+POST accepts `{"type":"EVP"}`. Each call creates a new key with `type`, `value`, `status`, `accountId` and `createdAt`.
+`value` is a generated UUID, `status` is `ACTIVE`, and `createdAt` uses the run's clock at microsecond precision. GET initially returns an empty list.
+Keys persist in PostgreSQL and belong to one account in one run.
+
+Simulator limits and error choices:
+
+- Other types, missing type and non-string type return `400 INVALID_KEY_TYPE`.
+- Extra fields, including `value` and `deviceId`, or an unreadable JSON object return `400 BAD_REQUEST`.
+- Missing, invalid or expired bearers return `401` with `{"errors":[{"msg":"Invalid or expired bearer token."}]}`.
+- Key removal and device authorization are not implemented.
+
+Reapplying the same Banking identity preserves keys. Changing or removing that identity, or removing its account, is refused while keys exist. Reset
+the run first. Reset removes its keys, and reset `ALL` removes keys from all runs. Keys do not appear in Payments.
+
+## Pix Banking Immediate Charges
+
+| Method | Path                                | Response                                       |
+|--------|-------------------------------------|------------------------------------------------|
+| POST   | `/v1/banking/pix/charges/immediate` | `200`, the created charge or original response |
+| GET    | `/v1/banking/pix/charges/{id}`      | `200`, the current charge by native id or txId |
+
+Both routes use OAuth and standard test-run resolution. A missing or foreign charge returns `404 CHARGE_NOT_FOUND`.
+The [POST reference](https://autra.readme.io/reference/post_v1-banking-pix-charges-immediate) and
+[GET reference](https://autra.readme.io/reference/get_v1-banking-pix-charges-id) describe the public routes. The simulator uses this integration
+profile:
+
+- POST requires the configured `accountUuid`, an active EVP `pixKey`, a positive JSON number `amount` in BRL and an ASCII alphanumeric
+  `idempotencyKey` of 26 to 35 characters. `txId` equals that key.
+- `amount` has at most 10 integer digits and 2 decimal places, the BACEN Pix `valor` shape. Autra publishes neither limit, so
+  this is a simulator narrowing. A plain decimal keeps its decimal places, `20.00` stays `20.00`. An exponent form is printed
+  as a plain decimal, `2.0E1` as `20`.
+- `expirationSeconds` is a positive integer, defaulting to 86400. Unsupported timestamps return `400 INVALID_EXPIRATION`. Extra fields are refused.
+- The initial state is `ACTIVE`. At `now >= expiresAt`, GET reports `EXPIRED` for an unpaid charge. Paid charges remain `COMPLETED`. Timestamps use
+  the run clock at microsecond precision.
+- The key belongs to a run, simulator account, Banking account and POST immediate operation. Equal validated data returns the original response bytes.
+  Decimal spellings and an explicit default expiration are equivalent. Different data returns `409 IDEMPOTENCY_CONFLICT`. Concurrent calls wait for
+  the account transaction.
+- `qrCode` is a persisted simulator webview URL under `/autra/pix-banking/pay`, containing `testRunId` and the complete charge address. Rendering it
+  as a QR and opening the scanned URL displays that charge. It is not a payable Pix BR Code. The webview displays amount, state, reference and expiry.
+  Its Pay button completes the payment. A malformed `testRunId` names no charge. The page answers `404` and Pay answers `404 CHARGE_NOT_FOUND`.
+  Pay is audited under the charge's run with `OBJECT_CORRELATION` when the charge exists. A well-formed `testRunId` naming no charge is audited
+  under that run with no resolution rule, and a malformed one under the reserved run `UNKNOWN` with no resolution rule. Pay reads `testRunId` and
+  `charge` as published parameters, from the query or a form body, because they are the charge's address. The page's form posts both in its
+  action's query. A failure nothing answered on Pay is filed as every such failure is ("A failure nothing answered leaves one row on the
+  trail" in `design-constraints.md`): by its `X-Simulator-Test-Run-Id` header, and with no header under the run the page's form posts in the query.
+- The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
+  same field on Pix Checkout. Provider API responses retain it.
+- Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. A
+  segment containing NUL names no charge, and neither does an owner longer than 128 characters, the widest account id the store holds.
+  Native ids and txIds are not control aliases. QR links retain the test run and full address.
+- Reset clears charges and their history. Runtime charges prevent changing the Banking identity or removing the account. Configuration remains.
+
+Input failures return `400 BAD_REQUEST`, `INVALID_AMOUNT`, `INVALID_PIX_KEY`, `INVALID_EXPIRATION` or `INVALID_IDEMPOTENCY_KEY`. An unowned request
+account returns `404 ACCOUNT_NOT_FOUND`. These error choices, immediate activation and the replay policy are simulator decisions.
+
+### Control, UI and scenarios
+
+`POST /__simulator/autra/originations` accepts `startedAs=POST /v1/banking/pix/charges/immediate`. Fields are `pixKey`, `amount`, `idempotencyKey` and
+optional `expirationSeconds`. The selected simulator account supplies `accountUuid`. Banking-only accounts can start a charge without an acquiring
+session. The Pix Banking screen at `/ui/x/autra/pix-banking` creates charges and lists their status, account, amount, reference and expiry. Its
+reversal form and list are described in "Pix Banking Reversals".
+
+Scenarios support `POST /v1/banking/pix/charges/immediate` and `GET /v1/banking/pix/charges/{id}`. Both support fixed success and transport faults.
+Business failures follow validation, acquiring decline codes and processing scenarios are rejected on these operations. Matching uses the simulator
+account as `merchantId`, amount and BRL currency. GET also carries the canonical control `providerObjectId`. Reversal scenarios are described in
+"Pix Banking Reversals".
+
+Validation and ownership precede the scenario decision. A payload conflict returns 409 before a scenario runs. An answer before the operation creates
+no charge or key claim. A fault after creation preserves the charge and the original response for replay. Keyed history retains the transport fault,
+audit records the delivered response. FLOW stories use a stable fingerprint of the run, simulator account, Banking account and idempotency key, shared
+across charge POST, GET and payer POST.
+
+## Pix Banking Received Payments
+
+The charge QR opens a payer webview. Its Pay button and the shared control/UI payer completion record the same payment. Only PAID is offered. An
+unpaid charge expires at expiresAt. Leaving the page changes no state. Payment at or after expiresAt is refused.
+
+Payment creates one immutable receipt, completes the charge, credits its full amount to the Banking balance and saves a pix_payment.received event.
+These writes and eligible webhook jobs commit together. Repeated PAID returns the existing completion without another credit or automatic delivery.
+GET returns COMPLETED after payment, including after expiry. Replaying charge creation still returns its original ACTIVE response.
+
+Balances start at 0 BRL and are scoped by run, simulator account and Banking account UUID. GET
+`/__simulator/autra/accounts/{accountId}/balance?testRunId=...` returns accountId, accountReference, currency and balance. accountReference is the
+Banking account UUID. The Pix Banking screen shows the same balance. Reset removes receipts, events and balances. The charge ledger records one CAPTURE
+for the received amount, and one REFUND per completed reversal, described in "Pix Banking Reversals".
+
+The simulator uses a synthetic payer, name Simulator Payer, document 00000000000, bank 00000000, branch 0001 and account 00000001. The receipt
+snapshots those values, endToEnd, paidAt and eventId. endToEnd is a synthetic 32-character identifier. eventId is a UUID v7 generated from the run
+clock and IdGenerator. paidAt and occurredAt use the payment time. The saved event bytes are retained for retry and redelivery.
+
+Payment queues a webhook only for an enabled pix-payments subscription whose eventTypes contain * or pix_payment.received. Without one, payment and
+its event still persist. Registering a subscription later does not backfill events. Explicit scheduling on a paid charge delivers its saved event to
+the current matching subscription, with the original eventId and payload. A different reuseEventId is refused. Retry uses the job's saved target and
+the current tenant signing secret. A delivery failure leaves the payment completed. The event audit redacts payer details.
+
+POST /autra/pix-banking/pay supports request scenarios, including an error before payment and a disrupted response after commit. A caller can retry
+payment or read the charge to recover its state. Webhook delivery scenarios support drop, delay and duplicate without another credit.
+
+## Pix Banking Reversals
+
+| Method | Path                                | Response                                         |
+|--------|-------------------------------------|--------------------------------------------------|
+| POST   | `/v1/banking/pix/reversals`         | `200`, the accepted reversal or original response |
+| GET    | `/v1/banking/pix/reversals/{id}`    | `200`, the current reversal                       |
+| GET    | `/v1/banking/pix/reversals`         | `200`, `{"items":[...]}`                          |
+
+All routes use OAuth and standard test-run resolution. The [POST reference](https://autra.readme.io/reference/post_v1-banking-pix-reversals),
+[GET reference](https://autra.readme.io/reference/get_v1-banking-pix-reversals-id),
+[listing reference](https://autra.readme.io/reference/get_v1-banking-pix-reversals) and the Pix Banking guide supplied by Autra describe the
+public contract. A reversal returns a received Pix in full or in part, several partial reversals are allowed up to the original amount, and the
+amount is debited from the account balance.
+
+Request:
+
+- `accountUuid` is required and must be the configured Banking account, otherwise `404 ACCOUNT_NOT_FOUND`.
+- `amount` follows the charge rule, a positive JSON number with at most 10 integer digits and 2 decimal places, otherwise `400 INVALID_AMOUNT`.
+- `reason` is `REFUND`, `WITHDRAW_ERROR`, `MED_OPERATIONAL` or `MED_FRAUD`, otherwise `400 INVALID_REASON`. `dockReasonCode` is `MD06`, `SL02`,
+  `BE08` and `FR01` respectively.
+- The original is a receipt of this account, run and simulator account. `originalBusinessKey` is the paid charge's `txId`. One reference decides,
+  in this order: `originalBusinessKey`, then `originalReceivedId`, then `originalEndToEnd`; the others are not compared. Without a reference the
+  answer is `400 ORIGINAL_REQUIRED`, and an unmatched deciding reference, or an unpaid charge, gives `404 ORIGINAL_NOT_FOUND`.
+- `originalReceivedId` is not modelled, because no surface of this simulator publishes such an id. When it decides, the answer is
+  `404 ORIGINAL_NOT_FOUND`, and responses omit it. Simulator decision.
+- `description` is an optional string. Other fields, non-string references, a NUL character in `description` or a reference, and an unreadable
+  JSON object return `400 BAD_REQUEST`. PostgreSQL text cannot hold NUL.
+
+Rules, checked under the account lock in one transaction, in this order:
+
+- Window, counted from the receipt's `paidAt` in 24-hour days of the run clock. It closes when `now >= paidAt + N days`, `REFUND` after 90 days with
+  `409 REFUND_WINDOW_EXPIRED`, `MED_OPERATIONAL` and `MED_FRAUD` after 80 days with `409 MED_WINDOW_EXPIRED`. `WITHDRAW_ERROR` has no window. The
+  start of the window is a simulator decision.
+- The sum of this receipt's `ACCEPTED` and `COMPLETED` reversals plus the amount must not exceed the receipt amount, otherwise `400 INVALID_AMOUNT`.
+  Simulator decision.
+- The balance must cover the amount, otherwise `409 INSUFFICIENT_BALANCE`. Acceptance debits the balance. Simulator decision. The balance falls only through
+  reversals, which never exceed their receipts, so this refusal is reachable only after the balance is changed outside the API.
+- The sum and the balance are judged at the run clock. A reversal that has landed `FAILED` or `REJECTED` no longer counts toward the sum and its
+  amount is available again.
+- `409 ORIGINAL_BUSINESS_KEY_MISSING` is not answered, because every receipt has a `txId`.
+
+Idempotency:
+
+- The key comes from the `Idempotency-Key` header or the `idempotencyKey` field. It must be non-blank, at most 255 characters and free of NUL,
+  and both, when sent, must be equal, otherwise `400 INVALID_IDEMPOTENCY_KEY`. The key becomes `businessKey`.
+- Without a key, `businessKey` is a generated UUID v4 that no reversal of the Banking account holds, drawn under the account lock before the
+  scenario decision. The creation is recorded as the first keyed exchange under that value, so a later request
+  sending it as the key replays or conflicts like any keyed request.
+- The key belongs to a run, simulator account, Banking account and the POST reversal operation, separate from charges. Equal validated data returns
+  the original response bytes, different data returns `409 IDEMPOTENCY_CONFLICT`, and a request under the key waits for the account transaction.
+  The validated data are `accountUuid`, the amount compared without trailing zeros, `reason`, the references as sent and `description`. A key equal to
+  an existing `businessKey`, sent or generated, names that reversal. Simulator decisions.
+- Refusals by validation or by the rules hold no key and record no keyed exchange. Every keyed exchange of a reversal is recorded under the
+  `idempotencyKey` key name, whichever carriage sent it.
+
+Response, `BankingPixReversal` in this field order: `id`, `accountUuid`, `originalBusinessKey`, `businessKey`, `amount`, `currency` `BRL`, `reason`,
+`dockReasonCode`, `status`, `description` when sent, `lastError` when `FAILED` or `REJECTED`, `createdAt`, `completedAt` when `COMPLETED`, and
+`failedAt` when `FAILED` or `REJECTED`. `completedAt` and `failedAt` are the landing moment. Timestamps use the run clock at microsecond precision.
+
+Settlement:
+
+- POST answers `200` with `ACCEPTED`. The reference lists `200` with `SENDING` or `ACCEPTED`. `SENDING` never occurs, because the simulator has no
+  upstream call. Simulator decision.
+- Each reversal stores the moment it lands and the status it lands as. By default it lands as `COMPLETED` at acceptance, so every later read answers
+  `COMPLETED` with `completedAt` equal to `createdAt`. Status is derived from the run clock on each read, `ACCEPTED` before the landing moment and the
+  landing status from then on. Reads write nothing. A replayed POST still answers the original `ACCEPTED` bytes. Simulator decisions.
+- The landing status is fixed at acceptance. Only a reversal that will land `COMPLETED` debits the stored balance. A reversal that will land
+  `FAILED` or `REJECTED` leaves the stored balance untouched and holds its amount back while it is `ACCEPTED`. Every balance read, the control
+  route, the Pix Banking screen and the `INSUFFICIENT_BALANCE` check, is the stored balance minus the amounts of reversals that will land `FAILED`
+  or `REJECTED`, are not released, and are still `ACCEPTED` by the run clock, so the amount returns when such a reversal lands and a read writes
+  nothing. The stored balance never falls below zero, and the database refuses it. Simulator decision.
+- Every reversal POST past request validation, the Banking account check and the replay or conflict check, whatever it then answers, a missing
+  original, a refusal by the rules and an answer before the operation included, first records under the account lock that every reversal landed
+  `FAILED` or `REJECTED` by the run clock is released. Once set, a release is never undone or moved, and the database refuses it. A released
+  reversal never again holds its amount from the balance or counts toward the sum, even when the clock is later pinned before its landing and its
+  status reads `ACCEPTED` again, so money a later reversal relied on never returns. Simulator decision.
+- The charge's ledger and kernel status count `COMPLETED` reversals only. A `FAILED` or `REJECTED` reversal leaves the charge as it was.
+
+Scenarios:
+
+- `POST /v1/banking/pix/reversals` is a scenario operation. Matching uses the simulator account as `merchantId`, the reversal amount and BRL
+  currency. FLOW stories use a stable fingerprint of the run, simulator account, Banking account and `businessKey`, a generated one included, apart
+  from the charge's stories. Validation, the original lookup, the rules and a payload conflict precede the scenario decision. A replay passes
+  through the decision, moves a story on as on the charge, and answers the original bytes. A keyless reversal gets a fresh `businessKey` on each
+  call, so a FLOW-keyed story never advances for a client that sends no key.
+- Fixed success, or no rule, lands `COMPLETED` at acceptance.
+- `PROCESSING_THEN_TERMINAL` accepts as usual, answers `ACCEPTED`, and lands after `settlesAfterMs`. Without `providerCode` it lands `COMPLETED`
+  and debits the stored balance at acceptance, holding nothing. With one it lands `FAILED` with `lastError` equal to the code and holds its amount
+  from the balance until it lands. This is the only Autra operation that admits this action, every other operation refuses it.
+- `TERMINAL_FAILURE` accepts, answers `ACCEPTED`, and lands `REJECTED` at acceptance with `lastError` equal to `providerCode`, so the stored
+  balance never changes. Read at a clock pinned before its acceptance it is `ACCEPTED` and holds its amount, until a reversal POST made at or after
+  its landing moment, the run clock reading no earlier than its acceptance, releases it.
+- `providerCode` must match `[A-Z][A-Z0-9_]{0,63}` and must not be an acquiring decline code. Autra documents `lastError` as free text and
+  publishes no list of values. Simulator decision.
+- A reversal failure needs a rule naming `match.operation` `POST /v1/banking/pix/reversals`. A rule naming no operation is judged by the
+  acquiring decline codes, which the reversal never answers, so such a rule leaves a reversal as it would be without it.
+- Transport faults behave as on the charge POST. An answer before the operation creates no reversal, debit, event or keyed exchange, though the POST may
+  still release landed failures. A fault after
+  the operation keeps the reversal, its debit and its event, and keyed history retains the fault.
+
+Webhook:
+
+- A reversal landing as `COMPLETED` stores one `pix_reversal.completed` event in the transaction that accepts it, with the reversal and the debit,
+  also when it lands later. A `FAILED` or `REJECTED` reversal stores and sends no event in this simulator. Simulator decision.
+- The Pix Banking guide supplied by Autra names this event and delivers it on the pix-payments webhook. The
+  [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) page does not list it and says intermediate states, `ACCEPTED`
+  included, send no webhook, consistent with an event sent only on completion.
+- The payload is a simulator decision until Autra publishes an example. It is flat, like `pix_payment.received`, in this order: `eventId`,
+  `eventType`, `occurredAt`, `tenantId`, `status` `COMPLETED`, `accountUuid`, `id`, `businessKey`, `originalBusinessKey`, `amount` written as in
+  the reversal response, `currency`, `reason`, `dockReasonCode`, `description` when sent, `createdAt` and `completedAt`. `eventId` is a UUID v7
+  from the run clock and IdGenerator. `occurredAt` and `completedAt` are the landing moment. The stored bytes are kept for retry and redelivery.
+- Acceptance queues the event for an enabled pix-payments subscription whose eventTypes contain `*` or `pix_reversal.completed`. The first attempt
+  waits until the landing moment, or follows the retry plan once landed. Without such a subscription the reversal and its event still persist, and
+  a later subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of `pix_payment.received`. A replayed POST
+  queues nothing.
+- Explicit scheduling on the reversal's control address queues the stored event again as a new job, with the original `eventId` and bytes, to the
+  current matching subscription. Another event type, another `reuseEventId`, no matching subscription, a request before the landing moment, or a
+  reversal landing `FAILED` or `REJECTED` is refused.
+
+Reads:
+
+- GET by id accepts an optional `accountUuid` query. An unknown or malformed id, another account's reversal, or a different or blank `accountUuid`
+  return `404 REVERSAL_NOT_FOUND`.
+- The listing requires `accountUuid`, otherwise `400 BAD_REQUEST`. A different account returns `404 ACCOUNT_NOT_FOUND`. Optional filters are
+  `status` (`SENDING`, `ACCEPTED`, `COMPLETED`, `FAILED`, `REJECTED`), `reason`, `from` inclusive and `to` exclusive on `createdAt`, as ISO-8601
+  date-times with an offset. An invalid or blank filter returns `400 BAD_REQUEST`. Items are ordered by `createdAt`, then `id`. There is no
+  pagination. The order and the `from`/`to` bounds are simulator decisions.
+
+Control and state:
+
+- A reversal is its own object with control address `pix-banking:reversal:<owner>:<account>:<id>`, using the charge address encoding. State reads,
+  batch reads, object pages and reset include it. Reset clears reversals and their events with their charges.
+- A reversal belongs to a paid charge of the same Banking account, so the charge check already refuses a Banking identity change or account removal
+  while reversals exist.
+- Reversal status maps to the kernel status as `SENDING` and `ACCEPTED` to `PROCESSING`, `COMPLETED` to `SUCCEEDED`, `FAILED` and `REJECTED` to
+  `FAILED`. Simulator decision.
+- A reversal's state names `accountId`, `accountUuid`, `reversalId`, `businessKey`, `originalCharge`, `originalBusinessKey`,
+  `originalEndToEnd`, `reason`, `createdAt`, and `lastError` once it is `FAILED` or `REJECTED` by the run clock.
+- The paid charge's ledger adds one `REFUND` per `COMPLETED` reversal at its landing moment, naming the reversal. The charge's kernel status becomes
+  `PARTIALLY_REFUNDED` while completed reversals sum below its amount and `REFUNDED` when they reach it. The Autra GET charge still answers
+  `COMPLETED`. Simulator decision.
+
+Control and UI:
+
+- `POST /__simulator/autra/originations` accepts `startedAs=POST /v1/banking/pix/reversals`. Fields are `originalEndToEnd`, `amount` and
+  `reason`, and optional `description` and `idempotencyKey`. The selected simulator account supplies `accountUuid`.
+- The start runs the reversal POST's own use case, so validation, the window, the sum, the balance, idempotency, scenarios and the webhook are
+  those of the POST. The reversal records the control or UI origin. Autra's refusal is `422` with its HTTP status, code and message.
+- The Pix Banking screen at `/ui/x/autra/pix-banking` starts a reversal with the same fields. `reason` suggests the four published values and
+  imposes none, so `400 INVALID_REASON` stays reachable. `originalEndToEnd` suggests the `endToEnd` of each paid charge the screen lists, and
+  the wizard and the declaration the control route publishes suggest those the selected account received. Both still take any value, so
+  `404 ORIGINAL_NOT_FOUND` stays reachable.
+- A refusal is drawn on the screen with Autra's code and message. The form that was submitted, charge or reversal, gets back its typed field
+  values and its selected simulator account. The other form stays empty with no account selected.
+- `whatItLeavesBehind` and the screen state the balance effect by landing: debited at acceptance when the reversal lands `COMPLETED`, held
+  while `ACCEPTED` and released when it lands `FAILED`, and unchanged when it lands `REJECTED`.
+- The screen lists the reversals of the selected run, newest first, each with its control address, simulator account, Banking account UUID,
+  id, `businessKey`, original `endToEnd` and `businessKey`, amount, `reason`, status at the run clock, `lastError` once `FAILED` or
+  `REJECTED`, `createdAt` and a link to its object page. The balance it shows is the projected balance described under Settlement.
+
+## Pix Banking Webhook Subscription
+
+`PUT /v1/banking/webhooks/{domain}` requires an OAuth bearer and a configured Banking identity. This simulator supports `pix-payments`.
+The [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-domain) and
+[Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) were checked on 2026-12-03.
+
+| Request field | Behavior                                                                            |
+|---------------|-------------------------------------------------------------------------------------|
+| `url`         | required HTTP or HTTPS URL with a host and no user information                      |
+| `secret`      | optional, at least 32 characters. Replaces the shared tenant secret                 |
+| `eventTypes`  | optional string array, defaults to `["*"]`. Empty lists and duplicates are accepted |
+| `enabled`     | optional boolean, defaults to `true`                                                |
+| `auth`        | omitted or `{"type":"NONE"}`                                                        |
+
+Autra requires HTTPS. The simulator also accepts HTTP for any host, so a receiver on a tester's machine can be reached.
+
+Supported filters are `*`, `pix_payment.completed`, `pix_payment.failed`, `pix_payment.rejected`, `pix_payment.error`,
+`pix_payment.received` and `pix_reversal.completed`. The last two follow the inbound flow supplied for this simulator, the PUT schema lists only
+outbound payment events. Incoming Banking payment and reversal delivery use the subscription described below.
+
+The `200` response contains `id`, `tenantId`, `domain`, `url`, `secret`, `eventTypes`, `enabled`, `auth`, `createdAt`, `updatedAt` and
+`_secretShownOnce: true`. Repeated PUT replaces the subscription, retaining `id` and `createdAt`. Timestamps use the run clock at microsecond precision.
+There is one persisted subscription per configured account and run. It does not appear in Payments.
+
+Omitting `secret` reuses the active tenant secret, then the configured `webhookSecret`, or generates 64 hex characters if neither exists.
+The active secret is shared with Checkout. Each delivery attempt signs its unchanged raw body using the current secret. Previous attempt headers
+remain in history. Request and response secrets are redacted in audit.
+
+Reapplying configuration preserves the subscription and active secret. Changing the configured `webhookSecret`, Banking identity, or removing the
+account requires a reset while subscription state exists. Reset clears subscriptions, EVP keys and active secrets, retaining configuration.
+Reset `ALL` applies to every run. The configured `webhookSecret` becomes effective again after reset.
+
+Simulator error choices are `400 INVALID_URL`, `SECRET_TOO_SHORT`, `INVALID_EVENT_TYPE`, `UNSUPPORTED_DOMAIN`, `UNSUPPORTED_AUTH` and `BAD_REQUEST`.
+Extra fields and wrong JSON types are refused. A NUL character in `secret` returns `400 BAD_REQUEST`. PostgreSQL text cannot hold NUL. An
+account without Banking identity returns `404 ACCOUNT_NOT_FOUND`. Bearer failures use the same `401` response as the EVP routes. Subscription
+auth other than NONE, listing and deletion are not implemented.
+
+## Pix Banking One-Time Setup
+
+`GET /__simulator/autra/accounts/{accountId}/setup?testRunId=...` reads steps 1 and 2 of the Pix Banking guide for one account and changes
+nothing. The Pix Banking screen shows the same in its Pix Banking setup panel, one block per configured account. An app does both steps through
+the provider API, and so do the payer journeys. A tester can also do each step from the panel, or through
+`POST /__simulator/autra/accounts/{accountId}/setup/{step}?testRunId=...`, which answers the setup as read after the step.
+
+- Step 1 lists each key with `value`, `type`, `status` and `createdAt`, oldest first. It is `DONE` when the account has a key. Every key the
+  simulator creates is `ACTIVE`.
+- Step 2 lists the subscription's `url`, `eventTypes`, `enabled`, `createdAt`, `updatedAt` and `signing secret`. It is `DONE` when the
+  subscription is enabled and its `eventTypes` hold `*` or `pix_payment.received`, the condition under which a received payment is delivered.
+  Without a subscription it is `TO_DO` and names the secret a PUT that leaves out `secret` would sign with.
+- `signing secret` says only whether a secret is active and where it came from, the configured `webhookSecret` or a subscription PUT. A PUT
+  that sent a secret and one that generated a secret both count as a subscription PUT. The value is never read back.
+- The route answers for every account the run configures, and an account without a Banking identity answers `200` saying Pix Banking is not
+  configured, with no step. An account the run does not configure is `404`. The balance route answers `404` for an account without a Banking identity.
+
+Performing a step:
+
+- `pix-key` is step 1. It creates an EVP key through the path of `POST /v1/banking/accounts/{accountId}/pix-keys`, under the same account
+  lock and with its refusals. It needs no field, and a `type` field is sent as that route's `type`. The panel's Create an EVP key button sends
+  none.
+- `pix-webhook` is step 2. It subscribes `pix-payments` through the path of `PUT /v1/banking/webhooks/pix-payments`, with that route's
+  validation. It takes `url`, `eventTypes`, `enabled` and `auth`. `eventTypes` is separated by commas, the whitespace around each type is
+  stripped, and left empty it is `*`. `enabled` is `true` or `false`, and left out it is `true`, as on the PUT. `auth` names the auth type and
+  is sent as the PUT's `{"type": ...}`, so `NONE`, the only one this simulator supports, is accepted and left out it is no auth, as on the PUT.
+  Any other field is refused as the PUT refuses it. The panel's Subscribe form carries `url`
+  and `eventTypes`, filled in from the current subscription.
+- `pix-webhook` never takes, generates or answers a secret. It keeps the active signing secret, the one a subscription PUT set, otherwise the
+  configured `webhookSecret`, as a PUT that leaves `secret` out does. Where neither exists it refuses and writes nothing, because a PUT would
+  generate a secret that this route and the panel never show. Set `webhookSecret` on the Configuration screen, or subscribe through the
+  provider API, which answers the generated secret once. A `secret` field is refused.
+- An Autra refusal is `422` and reads `Autra Banking answered HTTP <status>: <body>`. An account without a Banking identity is refused `422`
+  with the not-configured summary. A step other than `pix-key` and `pix-webhook` is `404`, and the answer names both. The trail records the
+  step and the names of the fields sent, never their values.
+
+The Pix Banking screen's charge form suggests the `ACTIVE` keys of every account the run configures for `pixKey`, each labelled with its
+account. The Start a payment screen, and `GET /__simulator/autra/originations` with both `accountId` and a charge's `startedAs`, suggest the
+`ACTIVE` keys of that one account. Any other value is still sent, and Autra answers `400 INVALID_PIX_KEY` for a key that is not active on the
+account.
+
+## Pix Banking Compatibility Checks
+
+`/ui/smoke` walks the Pix Banking guide supplied by Autra through the provider API in run `smoke`.
+
+- `POST /v1/banking/accounts/{accountId}/pix-keys` lists the keys, creates an EVP key, expects the `type` and `status` of
+  the [Banking reference](https://autra.readme.io/reference/banking)'s create example and finds the key it created, by
+  `value`, listed with that status, step 1.
+- `POST /v1/banking/pix/charges/immediate paid through its qrCode` subscribes `pix-payments` without a secret, creates the
+  guide's charge, opens its `qrCode` on this simulator, presses Pay, reads the charge back `COMPLETED` and reads the
+  `pix_payment.received` delivery, steps 2 to 4.
+- `POST /v1/banking/pix/reversals` refunds that payment by the delivered `endToEnd`, reads the refund back `COMPLETED`
+  and finds its `pix_reversal.completed` delivery, step 5.
+- `POST /v1/banking/pix/reversals 91 days after the payment` pins the run clock, pays, advances the clock 91 days and
+  expects `409 REFUND_WINDOW_EXPIRED`.
+
+A check runs no receiver, so deliveries are read from this simulator's webhook record, `GET /__simulator/autra/webhooks`.
+It sees that an attempt left signed with a `sha256=` signature, not that a receiver got it. It cannot recompute the
+HMAC, because the record keeps a flattened payload and not the bytes sent. For the reuse of the acquiring signing
+secret it reads the `secret` the subscription answers, which shows the secret held, not that a delivery was signed with it.
+The refund check reads the refund back once, right after creating it. It relies on this simulator landing a refund
+`COMPLETED` at acceptance by default, while Autra settles it a few seconds later, so the check fails rather than waits
+when the landing moment is later.
 
 ## Authentication and Transport
 
@@ -312,7 +731,9 @@ redirect, any read of a card session.
 | unknown `token`, or another session's token                         | `404`; nothing changed                                                                          |
 
 The `POST` runs `HostedCompletionControl` then `SimulatorProvider#complete`, as the control route does. The audit trail
-records it at the page's path, without the token.
+records it at the page's path, without the token, under the session's run with `OBJECT_CORRELATION`. A `POST` with an
+unknown token is recorded the same way, `404` naming no session, under the run its `testRunId` query parameter names,
+or `UNKNOWN`, with no rule. A `GET` is not recorded.
 
 Simulator decisions (inference):
 
@@ -625,7 +1046,9 @@ normalization would still answer `READY_FOR_CAPTURE` off the reservation (simula
 Autra publishes `REFUND_PENDING` and `PARTIAL_REFUND_PENDING` on the void endpoint alone, as "aceito para análise" with
 the definitive result arriving later on the `acquiring.financial_cycle` webhook, correlated by `rrn`. It publishes that
 payload nowhere and never says which status a resolved reversal lands on, so no path of this simulator writes either
-status and a reversal here is answered as settled or refused (`AutraOperations.NO_PROCESSING_OUTCOME`).
+status and a void here is answered as settled or refused. A `PROCESSING_THEN_TERMINAL` rule naming any operation other
+than the Pix Banking reversal POST is refused on `match.operation` with the core's generic refusal, which names the
+reversal POST as the only operation that reports a processing state.
 
 A card payment of this simulator is stored at five of the seventeen: `ACCEPTED`, `CAPTURED`, `VOIDED`,
 `PARTIALLY_VOIDED`, `DECLINED`. The other twelve have no card flow here — `PENDING`, `AUTHORIZED`, `APPROVED`,
@@ -1171,7 +1594,7 @@ Simulator (Pix only; deliveries appear on the **Webhooks** screen):
   of that event on an `EXPIRED` Pix is honoured,
 - `acquiring.payout` is queued by `settle`; `payload.status` is the Pix's stored status. SEND of `acquiring.payout`
   is a resend: `SETTLED` only; `AUTHORIZED` is `422` naming `settle`,
-- **unsigned when `webhookSecret` is not set**; otherwise signed once at queueing, not re-signed per retry,
+- each attempt is signed with the current tenant secret, including retries of queued events. Without a secret, Checkout callbacks are unsigned,
 - no card webhooks: the one card example carries `slugMerchant`, `payerName`, `payerDocument`, `payerEmail`, which no
   request here supplies.
 
@@ -1226,6 +1649,9 @@ payment, not of the rendering, which is why no representation can contradict ano
 - No decimal-place rule and no minimum or maximum. `> 0` on pre-authorization, capture and void; `0` meaningful on the
   sale.
 - `currency` is never an enum; "Use `BRL`". Restricting to `BRL` is a simulator decision.
+- A NUL character in `orderId` or `currency` on the sale, pre-authorization and Pix Checkout, in `description` on Pix
+  Checkout, or in a card session's `nickname` returns `400 BAD_REQUEST` naming the field, as the Pix Banking routes do
+  (simulator decision).
 - `documentId`: CPF or CNPJ, digits only. Merchant on the sale, card sessions, pre-authorization, void, lookup, both Pix
   calls, and (live probe) the payment initialize. Cardholder on `tokenize-card` per the page, unobserved. The
   pre-authorization guide example sends a cardholder-shaped value.
@@ -1243,13 +1669,14 @@ payment, not of the rendering, which is why no representation can contradict ano
 
 ## Idempotency
 
-No idempotency header. State-derived from the body field `orderId`, with a different policy on each endpoint:
+Pix Banking immediate charges and reversals use the `idempotencyKey` request field, reversals also the `Idempotency-Key` header, with the replay policies described above. Acquiring has no idempotency header. Its
+`orderId` policy differs by endpoint:
 
-| Endpoint          | Published rule                                                                                                                                                                                                                  | Conflict                                  | Simulator                                                                                     |
-|-------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------|-----------------------------------------------------------------------------------------------|
-| sale              | "Se um pagamento com o mesmo `orderId` já estiver `ACCEPTED` ou `CAPTURED`, retorna `409` sem criar um novo débito."                                                                                                            | `409 ORDER_ALREADY_APPROVED`, "this orderId already has an approved payment" | no claim; refuses only once an `ACCEPTED` or `CAPTURED` payment holds the `orderId` |
-| pre-authorization | "com escopo por merchant (`documentId`) dentro do seu tenant"; "A ordem é reivindicada **antes** da chamada ao adquirente"; "Tentativas que terminaram em falha (`FAILED`/`ERROR`/`EXPIRED`) liberam o `orderId` para reuso"; "**Sem `orderId`** (ausente ou vazio) a idempotência fica desligada" | `409 ORDER_ALREADY_PREAUTHORIZED`         | claims before the acquirer; a failure releases the key                                        |
-| Pix Checkout      | "Não é tecnicamente uma chave de idempotência (a API não bloqueia 2 Pix com mesmo `orderId` hoje)"; "**Bloqueie duplo-clique no botão 'Pagar'** no front"                                                                        | none                                      | two checkouts give two `pixId`s; no keyed exchange recorded                                   |
+| Endpoint          | Published rule                                                                                                                                                                                                                                                                                     | Conflict                                                                     | Simulator                                                                           |
+|-------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
+| sale              | "Se um pagamento com o mesmo `orderId` já estiver `ACCEPTED` ou `CAPTURED`, retorna `409` sem criar um novo débito."                                                                                                                                                                               | `409 ORDER_ALREADY_APPROVED`, "this orderId already has an approved payment" | no claim; refuses only once an `ACCEPTED` or `CAPTURED` payment holds the `orderId` |
+| pre-authorization | "com escopo por merchant (`documentId`) dentro do seu tenant"; "A ordem é reivindicada **antes** da chamada ao adquirente"; "Tentativas que terminaram em falha (`FAILED`/`ERROR`/`EXPIRED`) liberam o `orderId` para reuso"; "**Sem `orderId`** (ausente ou vazio) a idempotência fica desligada" | `409 ORDER_ALREADY_PREAUTHORIZED`                                            | claims before the acquirer; a failure releases the key                              |
+| Pix Checkout      | "Não é tecnicamente uma chave de idempotência (a API não bloqueia 2 Pix com mesmo `orderId` hoje)"; "**Bloqueie duplo-clique no botão 'Pagar'** no front"                                                                                                                                          | none                                                                         | two checkouts give two `pixId`s; no keyed exchange recorded                         |
 
 Consequences of the sale's rule: a declined sale leaves the `orderId` free; two concurrent sales are both charged; an
 `orderId` held by a **live reservation is refused**, because a reservation answers `ACCEPTED` and the rule names that
@@ -1377,8 +1804,9 @@ transaction`, `61 - Exceeds withdrawal limit`. "`19` e `46` valem uma nova tenta
 
 Scenario decline codes: `INSUFFICIENT_FUNDS` (vendor `msg` `insufficient funds`), `CARD_DECLINED` (**`msg` of the
 simulator's own**; none published), `AUTHORIZER_REJECTED`, `TOKEN_NOT_AVAILABLE`, `INVALID_CARD_BRAND`,
-`MSG_GENERAL_ERROR`, `UNAUTHORIZED`, and the five void codes. The list is per provider, not per operation, so a scenario
-may name a code on an operation where Autra never publishes it.
+`MSG_GENERAL_ERROR`, `UNAUTHORIZED`, and the five void codes. The list is shared by every acquiring operation, not per
+acquiring operation, so a scenario may name a code on an operation where Autra never publishes it. It is also the list
+a rule naming no operation is judged by. The Pix Banking reversal answers its own codes, described under reversals.
 
 A scenario names a code and no text, so the `msg` beside `AUTHORIZER_REJECTED` is an account setting,
 `autra.authorizer-rejected-message`, default `05 - Do not honor` and shaped `NN - text`

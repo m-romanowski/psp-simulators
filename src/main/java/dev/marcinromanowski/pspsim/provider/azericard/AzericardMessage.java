@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.azericard;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -25,7 +26,7 @@ record AzericardMessage(AzericardRoute route, AzericardForm form) {
   private @Nullable AzericardRequiredField unusableFieldOtherThan(
       @Nullable AzericardRequiredField carriedByNoWire) {
     for (AzericardRequiredField required : AzericardFields.REQUIRED_BEFORE_THE_OPERATION_IS_KNOWN) {
-      if (form.first(required.name()) == null) {
+      if (!holdsAUsableValue(required)) {
         return required;
       }
     }
@@ -38,9 +39,19 @@ record AzericardMessage(AzericardRoute route, AzericardForm form) {
       if (required.equals(carriedByNoWire)) {
         continue;
       }
-      if (form.first(required.name()) == null) {
+      if (!holdsAUsableValue(required)) {
         return required;
       }
+    }
+    String email = form.first(AzericardFields.EMAIL);
+    if (exposed.get().createsThePayment() && email != null && !ANulCharacter.isAbsentFrom(email)) {
+      return AzericardFields.THE_EMAIL;
+    }
+    String backref = form.first(AzericardFields.BACKREF);
+    if (exposed.get().createsThePayment()
+        && backref != null
+        && !ANulCharacter.isAbsentFrom(backref)) {
+      return AzericardFields.REQUIRED_BACKREF;
     }
     AzericardRequiredField unusableToken = theTokenFieldsItCannotUse();
     if (unusableToken != null) {
@@ -57,6 +68,11 @@ record AzericardMessage(AzericardRoute route, AzericardForm form) {
       return AzericardFields.REQUIRED_TIMESTAMP;
     }
     return null;
+  }
+
+  private boolean holdsAUsableValue(AzericardRequiredField required) {
+    String value = form.first(required.name());
+    return value != null && ANulCharacter.isAbsentFrom(value);
   }
 
   private @Nullable AzericardRequiredField theTokenFieldsItCannotUse() {

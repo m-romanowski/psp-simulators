@@ -272,7 +272,7 @@ class OriginationFormTest {
             Map.of(),
             "obj_1");
 
-    assertThat(step.panel()).isEqualTo(OriginationForm.Panel.THE_PAYMENT_EXISTS_NOW);
+    assertThat(step.panel()).isEqualTo(OriginationForm.Panel.THE_START_IS_ANSWERED);
   }
 
   @Test
@@ -290,14 +290,14 @@ class OriginationFormTest {
             Map.of(),
             "obj_1");
 
-    assertThat(step.panel()).isEqualTo(OriginationForm.Panel.THE_PAYMENT_EXISTS_NOW);
+    assertThat(step.panel()).isEqualTo(OriginationForm.Panel.THE_START_IS_ANSWERED);
   }
 
   @Test
   void the_wizard_stands_on_one_of_four_panels_and_each_state_it_can_be_in_names_a_different_one() {
     assertThat(OriginationForm.Panel.values())
         .containsExactly(
-            OriginationForm.Panel.THE_PAYMENT_EXISTS_NOW,
+            OriginationForm.Panel.THE_START_IS_ANSWERED,
             OriginationForm.Panel.NO_ACCOUNT_IS_CONFIGURED,
             OriginationForm.Panel.WHICH_KIND_OF_PAYMENT,
             OriginationForm.Panel.WHAT_THIS_PAYMENT_SAYS);

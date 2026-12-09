@@ -17,6 +17,7 @@ import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -76,13 +77,15 @@ public final class AutraCompatibilityChecks {
   }
 
   public List<ContractCheck> all() {
-    return List.of(
-        accessToken(),
-        refusedCredential(),
-        approvedSale(),
-        declinedSale(),
-        callbackSignature(),
-        auditTrail());
+    List<ContractCheck> all = new ArrayList<>();
+    all.add(accessToken());
+    all.add(refusedCredential());
+    all.add(approvedSale());
+    all.add(declinedSale());
+    all.add(callbackSignature());
+    all.add(auditTrail());
+    all.addAll(new AutraPixBankingChecks(json, ids, autra).all());
+    return List.copyOf(all);
   }
 
   private ContractCheck accessToken() {
@@ -364,7 +367,7 @@ public final class AutraCompatibilityChecks {
     return null;
   }
 
-  private static @Nullable String prefixOf(@Nullable String signature) {
+  static @Nullable String prefixOf(@Nullable String signature) {
     if (signature == null) {
       return null;
     }
@@ -372,7 +375,7 @@ public final class AutraCompatibilityChecks {
     return separator < 0 ? null : signature.substring(0, separator + 1);
   }
 
-  private static CheckRequest aTokenRequest(String basic) {
+  static CheckRequest aTokenRequest(String basic) {
     return CheckRequest.json("POST", THE_TOKEN_ROUTE, "")
         .carrying(AutraFields.AUTHORIZATION, basic);
   }
@@ -381,7 +384,7 @@ public final class AutraCompatibilityChecks {
     return request.carrying(AutraFields.AUTHORIZATION, AutraFields.BEARER + bearer);
   }
 
-  private static String basicOf(String clientId, String clientSecret) {
+  static String basicOf(String clientId, String clientSecret) {
     return AutraFields.BASIC
         + Base64.getEncoder()
             .encodeToString((clientId + ":" + clientSecret).getBytes(StandardCharsets.UTF_8));

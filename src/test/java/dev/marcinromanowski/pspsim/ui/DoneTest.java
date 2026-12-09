@@ -15,11 +15,12 @@ class DoneTest {
   }
 
   @Test
-  void the_notice_of_a_started_payment_names_the_provider_and_the_id_it_gave_it() {
-    assertThat(Done.thePaymentExistsNow("autra", "pix_0ec1"))
+  void the_notice_of_an_answered_start_names_the_provider_and_the_id_it_answered_with() {
+    assertThat(Done.theStartIsAnswered("autra", "pix_0ec1"))
         .isEqualTo(
-            "This payment exists now: autra gave it the id pix_0ec1, and the audit trail records"
-                + " it as started from a screen rather than by a call from a client application.");
+            "The provider answered this start: autra answered with the id pix_0ec1, and the audit"
+                + " trail records this request as one made from a screen rather than by a client"
+                + " application.");
   }
 
   @Test

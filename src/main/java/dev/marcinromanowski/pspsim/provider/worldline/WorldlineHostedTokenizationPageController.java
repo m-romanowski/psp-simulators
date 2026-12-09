@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.worldline;
 
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunItsQueryNames;
 import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.ResponseEntity;
@@ -30,8 +31,10 @@ class WorldlineHostedTokenizationPageController {
       @RequestParam(name = WorldlineHostedTokenizationPage.OUTCOME, required = false)
           @Nullable String outcome,
       @RequestParam(name = WorldlineHostedTokenizationPage.CARD, required = false)
-          @Nullable String card) {
-    return written(checkout.submit(hostedTokenizationId, outcome, card));
+          @Nullable String card,
+      TheRunItsQueryNames theRunItsQueryNames) {
+    return written(
+        checkout.submit(hostedTokenizationId, outcome, card, theRunItsQueryNames.value()));
   }
 
   private static ResponseEntity<byte[]> written(

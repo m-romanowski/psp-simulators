@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.grow;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
@@ -238,7 +239,7 @@ public final class GrowLightApi {
   private List<GrowAccount> accountsByUserIdAndPageCode(GrowForm form) {
     String userId = form.first(GrowFields.USER_ID);
     String pageCode = form.first(GrowFields.PAGE_CODE);
-    if (userId == null || pageCode == null) {
+    if (userId == null || pageCode == null || holdsANul(userId) || holdsANul(pageCode)) {
       return List.of();
     }
     return accounts.byUserIdAndPageCode(userId, pageCode);
@@ -246,7 +247,7 @@ public final class GrowLightApi {
 
   private List<GrowAccount> accountsByUserId(GrowForm form) {
     String userId = form.first(GrowFields.USER_ID);
-    if (userId == null) {
+    if (userId == null || holdsANul(userId)) {
       return List.of();
     }
     return accounts.byUserId(userId);
@@ -254,15 +255,19 @@ public final class GrowLightApi {
 
   private List<GrowAccount> accountsByPageCode(GrowForm form) {
     String pageCode = form.first(GrowFields.PAGE_CODE);
-    if (pageCode == null) {
+    if (pageCode == null || holdsANul(pageCode)) {
       return List.of();
     }
     return accounts.byPageCode(pageCode);
   }
 
   private List<GrowAccount> accountsByEitherCredential(GrowForm form) {
-    return accounts.byEitherCredential(
-        form.first(GrowFields.USER_ID), form.first(GrowFields.PAGE_CODE));
+    String userId = form.first(GrowFields.USER_ID);
+    String pageCode = form.first(GrowFields.PAGE_CODE);
+    if (holdsANul(userId) || holdsANul(pageCode)) {
+      return List.of();
+    }
+    return accounts.byEitherCredential(userId, pageCode);
   }
 
   private static List<GrowAccount> within(TestRunResolution resolution, List<GrowAccount> matches) {
@@ -349,5 +354,9 @@ public final class GrowLightApi {
 
   private String auditId() {
     return "aud_" + ids.hex(AUDIT_ID_LENGTH);
+  }
+
+  private static boolean holdsANul(@Nullable String credential) {
+    return credential != null && !ANulCharacter.isAbsentFrom(credential);
   }
 }

@@ -237,6 +237,7 @@ final class ControlPayloads {
       String role,
       String roleMeans,
       String keyValue,
+      Map<String, String> scope,
       String operation,
       String requestFingerprint,
       Instant firstRequestAt,

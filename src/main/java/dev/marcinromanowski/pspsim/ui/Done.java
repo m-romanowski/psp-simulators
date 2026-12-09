@@ -46,12 +46,16 @@ public final class Done {
     return "This payer step is taken: " + asATesterReadsIt + ".";
   }
 
-  public static String thePaymentExistsNow(String provider, String providerObjectId) {
-    return "This payment exists now: "
+  public static String theSetupStepIsPerformed(String step, String accountId) {
+    return "The provider performed setup step " + step + " for account " + accountId + ".";
+  }
+
+  public static String theStartIsAnswered(String provider, String providerObjectId) {
+    return "The provider answered this start: "
         + provider
-        + " gave it the id "
+        + " answered with the id "
         + providerObjectId
-        + ", and the audit trail records it as started from a screen rather than by a call from a"
+        + ", and the audit trail records this request as one made from a screen rather than by a"
         + " client application.";
   }
 

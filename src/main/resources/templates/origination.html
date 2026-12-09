@@ -10,14 +10,14 @@
 
       <section
         class="panel"
-        th:if="${wizard != null and wizard.panel.name() == 'THE_PAYMENT_EXISTS_NOW'}"
+        th:if="${wizard != null and wizard.panel.name() == 'THE_START_IS_ANSWERED'}"
       >
-        <h2>This payment exists now</h2>
+        <h2>The provider answered this start</h2>
         <div class="body">
           <p>
-            <span th:text="${wizard.provider}"></span> gave it the id
+            <span th:text="${wizard.provider}"></span> answered with the id
             <span class="id" th:text="${wizard.startedObjectId}"></span>, and the audit trail
-            records it as started from this screen rather than by a call from a client
+            records this request as one made from this screen rather than by a client
             application.
           </p>
           <p class="note" th:if="${wizard.chosenWay != null}"
@@ -26,7 +26,7 @@
             <li>
               <a
                 th:href="@{/ui/objects(provider=${wizard.provider},testRunId=${wizard.testRunId},providerObjectId=${wizard.startedObjectId})}"
-                >Look this payment up on the Payments screen</a
+                >Look this id up on the Payments screen</a
               >
             </li>
             <li>
@@ -38,7 +38,7 @@
             <li>
               <a
                 th:href="@{/ui/objects/new(provider=${wizard.provider},testRunId=${wizard.testRunId},accountId=${wizard.accountId})}"
-                >Start another payment</a
+                >Choose another way to start</a
               >
             </li>
           </ul>
@@ -222,7 +222,7 @@
               >
             </div>
             <div class="actions">
-              <button type="submit">Start this payment</button>
+              <button type="submit">Ask the provider to start it</button>
             </div>
           </form>
 
@@ -268,9 +268,11 @@
               refuses it exactly as it would refuse a call that arrived there. What the wizard does
               not do is travel that route: the checks the route itself makes on a client's credential
               and signature are not made on a payment an operator started, and the table above says
-              what the simulator sent in their place. The payment is recorded as started from this
-              screen, and that is the origin the Payments screen and the audit trail report, so a
-              payment you clicked into existence is never reported as one a client sent.
+              what the simulator sent in their place. The audit trail records this request as made
+              from this screen, never as one a client sent, and a payment the request creates
+              carries that origin on the Payments screen. An answer that returns a payment a client
+              created earlier, such as an idempotent replay of its key, leaves that payment with the
+              origin it already had.
             </p>
           </details>
         </div>

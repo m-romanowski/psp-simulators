@@ -15,6 +15,8 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioPreset;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeyLifetime;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfigurableField;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
@@ -59,6 +61,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ReadRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.TestKeyClaims;
 import dev.marcinromanowski.pspsim.kernel.spi.ThePayerStep;
@@ -102,6 +106,20 @@ final class ProviderModuleDouble implements SimulatorProvider {
   private final List<ReadRequest> readsAsked = new ArrayList<>();
 
   private final Map<String, List<AValueAFieldOffers>> produced = new LinkedHashMap<>();
+
+  private final Map<String, AccountBalance> balances = new LinkedHashMap<>();
+
+  private final Map<String, AccountSetup> setups = new LinkedHashMap<>();
+
+  private final List<String> setupsAsked = new ArrayList<>();
+
+  private final List<SetupStepRequest> stepsAsked = new ArrayList<>();
+
+  private SetupStepOutcome theOutcomeOfAStep = new SetupStepOutcome.NoSetupDeclared();
+
+  private final List<String> producedAsked = new ArrayList<>();
+
+  private @Nullable ProviderOriginationFields declaredWays;
 
   private @Nullable ProviderReads published;
 
@@ -316,8 +334,61 @@ final class ProviderModuleDouble implements SimulatorProvider {
     return this;
   }
 
+  ProviderModuleDouble balancing(AccountBalance balance) {
+    balances.put(balance.accountId(), balance);
+    return this;
+  }
+
+  @Override
+  public Optional<AccountBalance> accountBalance(TestRunId testRunId, String accountId) {
+    return Optional.ofNullable(balances.get(accountId));
+  }
+
+  ProviderModuleDouble settingUp(AccountSetup setup) {
+    setups.put(setup.accountId(), setup);
+    return this;
+  }
+
+  @Override
+  public Optional<AccountSetup> accountSetup(TestRunId testRunId, String accountId) {
+    setupsAsked.add(accountId);
+    return Optional.ofNullable(setups.get(accountId));
+  }
+
+  ProviderModuleDouble performingSteps(SetupStepOutcome outcome) {
+    this.theOutcomeOfAStep = outcome;
+    return this;
+  }
+
+  @Override
+  public SetupStepOutcome performSetupStep(SetupStepRequest request) {
+    stepsAsked.add(request);
+    return theOutcomeOfAStep;
+  }
+
+  List<SetupStepRequest> theStepsItWasAskedToPerform() {
+    return List.copyOf(stepsAsked);
+  }
+
+  List<String> theSetupsItWasAskedFor() {
+    return List.copyOf(setupsAsked);
+  }
+
+  List<String> theValuesProducedItWasAskedFor() {
+    return List.copyOf(producedAsked);
+  }
+
+  ProviderModuleDouble declaringTheWays(ProviderOriginationFields ways) {
+    this.declaredWays = ways;
+    return this;
+  }
+
   @Override
   public ProviderOriginationFields originationFields() {
+    ProviderOriginationFields declared = declaredWays;
+    if (declared != null) {
+      return declared;
+    }
     return new ProviderOriginationFields(
         id,
         List.of(
@@ -357,6 +428,7 @@ final class ProviderModuleDouble implements SimulatorProvider {
   @Override
   public List<AValueAFieldOffers> theValuesThisTestRunHasAlreadyProducedFor(
       TestRunId testRunId, String accountId, String fieldKey) {
+    producedAsked.add(accountId + " " + fieldKey);
     return produced.getOrDefault(fieldKey, List.of());
   }
 

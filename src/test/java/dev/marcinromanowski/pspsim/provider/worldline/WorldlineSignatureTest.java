@@ -87,6 +87,14 @@ class WorldlineSignatureTest {
   }
 
   @Test
+  void a_merchant_id_is_as_wide_as_its_code_points_however_many_utf16_units_they_span() {
+    String widest = Character.toString(0x1F600).repeat(128);
+
+    assertThat(WorldlineDoubles.merchant(RUN, WorldlineWire.ACCOUNT, widest).merchantId())
+        .isEqualTo(widest);
+  }
+
+  @Test
   void the_error_identifier_of_a_refusal_is_the_uuid_shape_the_published_example_prints() {
     verifying(Map.of());
     String path = WorldlineApiController.theHostedTokenizationsOf(WorldlineWire.MERCHANT);

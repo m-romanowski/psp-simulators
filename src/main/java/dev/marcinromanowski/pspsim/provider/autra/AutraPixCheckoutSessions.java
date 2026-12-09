@@ -25,7 +25,7 @@ final class AutraPixCheckoutSessions implements PixCheckoutSessions {
 
   @Override
   public boolean knowsTransactionalToken(TestRunId run, String token) {
-    return sessions.session(run, token).isPresent();
+    return TheSessionATransactionalTokenNames.find(sessions, run, token).isPresent();
   }
 
   @Override

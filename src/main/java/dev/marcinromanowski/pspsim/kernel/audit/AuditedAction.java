@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.audit;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
@@ -28,7 +29,7 @@ public record AuditedAction(
           + " never why, and the trail is where they look once the answer is off their screen: ";
 
   public AuditedAction {
-    accountId = TheAccountARowNames.theIdentityOrNone(accountId);
+    accountId = TheAccountARowNames.theIdentityARowCanCarryOrNone(accountId);
     if (origin == ObjectOrigin.PROVIDER_API) {
       throw new IllegalArgumentException(
           "a provider request is recorded as the exchange it is, an inbound row and the outbound"
@@ -39,6 +40,9 @@ public record AuditedAction(
       if (theWordsItWasTurnedAwayIn(facts).isBlank()) {
         throw new IllegalArgumentException(A_ROW_THAT_TURNED_A_CALLER_AWAY_SAYS_WHY + path);
       }
+    }
+    if (providerObjectId != null && !ANulCharacter.isAbsentFrom(providerObjectId)) {
+      providerObjectId = null;
     }
     facts = Collections.unmodifiableMap(new LinkedHashMap<>(facts));
   }

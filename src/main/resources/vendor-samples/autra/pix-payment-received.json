@@ -1,0 +1,23 @@
+{
+  "eventId": "01963e6f-aa00-7c00-9d00-000000000001",
+  "eventType": "pix_payment.received",
+  "occurredAt": "2026-11-26T15:04:07Z",
+  "tenantId": "016a5e60-651e-471f-9dcb-5a32ad0a53c4",
+  "status": "RECEIVED",
+  "accountUuid": "00000000-00000000-00000000-00000000",
+  "endToEnd": "E60701190202611261504A1B2C3D4E5F",
+  "amount": 20.00,
+  "counterpartyName": "Customer Name",
+  "operationData": {
+    "txId": "EMOB0000000000000000000000000123",
+    "entryMode": "QR_CODE_DYNAMIC",
+    "paidAt": "2026-11-26T15:04:05Z",
+    "payer": {
+      "name": "Customer Name",
+      "document": "...",
+      "bank": "...",
+      "branch": "...",
+      "account": "..."
+    }
+  }
+}

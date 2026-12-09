@@ -6,7 +6,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 class AuditQueryTest {
@@ -307,6 +310,20 @@ class AuditQueryTest {
     assertThat(queryOf(exchange(asWideAsARowHolds)).auditId()).isEqualTo(asWideAsARowHolds);
   }
 
+  @Test
+  void an_exchange_is_as_wide_as_its_code_points_however_many_utf16_units_they_span() {
+    String emoji = Character.toString(0x1F600);
+    String widest = emoji.repeat(AuditQuery.LONGEST_AUDIT_ID_A_ROW_HOLDS);
+    assertThat(widest.length()).isGreaterThan(AuditQuery.LONGEST_AUDIT_ID_A_ROW_HOLDS);
+
+    assertThat(queryOf(exchange(widest)).auditId()).isEqualTo(widest);
+    assertThatThrownBy(() -> queryOf(exchange(widest + emoji)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "auditId must be at most 64 characters, which is the widest audit id a row holds, so a"
+                + " longer one names an exchange no row could carry");
+  }
+
   private static AuditQuery theQueryNarrowedTo(String auditId) {
     return new AuditQuery(
         DEFAULT_RUN,
@@ -361,6 +378,25 @@ class AuditQueryTest {
         .hasMessageContaining("accountId must be at most 128 characters");
   }
 
+  @Test
+  void a_narrowing_holding_a_nul_is_refused_by_the_property_that_carried_it() {
+    String nul = String.valueOf((char) 0);
+    Map<String, DeclaredAuditQuery> narrowings = new LinkedHashMap<>();
+    narrowings.put("auditId", exchange("aud_" + nul));
+    narrowings.put("accountId", account(nul + "merchant-1"));
+    narrowings.put("method", method("PO" + nul + "ST"));
+    narrowings.put("providerObjectId", objectAndScenario("pay_" + nul, null));
+    narrowings.put("scenarioId", objectAndScenario(null, "scn_" + nul));
+    narrowings.forEach(
+        (property, declared) ->
+            assertThatThrownBy(() -> queryOf(declared))
+                .as(property)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(
+                    property
+                        + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one"));
+  }
+
   private static AuditQuery queryOf(DeclaredAuditQuery declared) {
     return AuditQuery.of(declared, DEFAULT_RUN);
   }
@@ -405,7 +441,8 @@ class AuditQueryTest {
         null, null, null, null, null, null, value, null, null, null, null, null, null);
   }
 
-  private static DeclaredAuditQuery objectAndScenario(String object, String scenario) {
+  private static DeclaredAuditQuery objectAndScenario(
+      @Nullable String object, @Nullable String scenario) {
     return new DeclaredAuditQuery(
         null, null, null, null, null, null, null, object, scenario, null, null, null, null);
   }

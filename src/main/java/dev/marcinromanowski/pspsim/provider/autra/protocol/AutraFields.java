@@ -184,6 +184,10 @@ public final class AutraFields {
 
   public static final Set<String> SENSITIVE_REQUEST_FIELDS =
       Set.of(
+          "secret",
+          "auth.password",
+          "auth.token",
+          "auth.value",
           TRANSACTIONAL_TOKEN,
           CARD,
           CARD + ".number",
@@ -194,7 +198,20 @@ public final class AutraFields {
           CARD + ".expirationDate");
 
   public static final Set<String> SENSITIVE_RESPONSE_FIELDS =
-      Set.of(TRANSACTIONAL_TOKEN, ACCESS_TOKEN, ACCESS_TOKEN_SNAKE, HOSTED_CARD_URL);
+      Set.of(
+          "secret",
+          TRANSACTIONAL_TOKEN,
+          ACCESS_TOKEN,
+          ACCESS_TOKEN_SNAKE,
+          HOSTED_CARD_URL,
+          QR_CODE);
 
-  public static final Set<String> SENSITIVE_DELIVERY_FIELDS = Set.of();
+  public static final Set<String> SENSITIVE_DELIVERY_FIELDS =
+      Set.of(
+          COUNTERPARTY_NAME,
+          "operationData.payer.name",
+          "operationData.payer.document",
+          "operationData.payer.bank",
+          "operationData.payer.branch",
+          "operationData.payer.account");
 }

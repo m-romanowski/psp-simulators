@@ -9,12 +9,14 @@ import dev.marcinromanowski.pspsim.kernel.audit.ActionTrail;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditTrail;
 import dev.marcinromanowski.pspsim.kernel.audit.TheCausesOfAFailure;
+import dev.marcinromanowski.pspsim.kernel.http.TheRunsThisSimulatorHolds;
 import dev.marcinromanowski.pspsim.kernel.http.WhoeverWasAsked;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderDouble;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderWireAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.WhatAProviderAnswersOffItsRoutes;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletException;
@@ -46,6 +48,13 @@ class AWireFaultIsAnsweredByWhoeverWasAskedFilterTest {
               new ProviderWireAnswer.InThisProvidersOwnWords(
                   A_STATUS_THE_PROVIDER_CHOSE, "text/html", THE_PROVIDERS_OWN_BYTES));
 
+  private static final String A_RUN_THIS_SIMULATOR_HOLDS = "a-run-the-header-named";
+
+  private static final String ANOTHER_RUN_THIS_SIMULATOR_HOLDS = "another-run-it-holds";
+
+  private static final TheRunsThisSimulatorHolds THE_RUNS_THIS_SIMULATOR_HOLDS =
+      new TheRunsThisSimulatorHolds(A_RUN_THIS_SIMULATOR_HOLDS, ANOTHER_RUN_THIS_SIMULATOR_HOLDS);
+
   private final RecordedActions trail = new RecordedActions();
 
   private final AWireFaultIsAnsweredByWhoeverWasAskedFilter filter =
@@ -54,7 +63,8 @@ class AWireFaultIsAnsweredByWhoeverWasAskedFilterTest {
               new WhatAProviderAnswersOffItsRoutes(new ProviderRegistry(List.of(gateway))),
               new ProviderRegistry(List.of(gateway)),
               List.of(),
-              trail.asTrail()));
+              trail.asTrail(),
+              THE_RUNS_THIS_SIMULATOR_HOLDS));
 
   @Test
   void a_wire_route_the_container_stopped_is_answered_by_its_provider_and_the_chain_is_not_run()
@@ -106,7 +116,8 @@ class AWireFaultIsAnsweredByWhoeverWasAskedFilterTest {
                 new WhatAProviderAnswersOffItsRoutes(new ProviderRegistry(List.of(paging))),
                 new ProviderRegistry(List.of(paging)),
                 List.of(),
-                trail.asTrail()));
+                trail.asTrail(),
+                THE_RUNS_THIS_SIMULATOR_HOLDS));
     MockHttpServletResponse answered = new MockHttpServletResponse();
 
     answering.doFilter(stopped("GET", "/pages/x", 404), answered, new MockFilterChain());
@@ -180,6 +191,78 @@ class AWireFaultIsAnsweredByWhoeverWasAskedFilterTest {
                 "IllegalStateException: a column of the trail rejected the value it was handed"));
     assertThat(trail.written().get(0).httpStatus()).isEqualTo(500);
     assertThat(trail.written().get(0).theCalledPath()).isEqualTo(A_WIRE_ROUTE);
+  }
+
+  @Test
+  void the_row_names_the_run_the_query_named_and_never_one_only_a_form_body_named()
+      throws IOException, ServletException {
+    MockHttpServletRequest named = stopped("POST", A_WIRE_ROUTE, 500);
+    named.setQueryString("testRunId=a-run-the-query-named");
+    named.addParameter("testRunId", "a-run-the-query-named");
+    MockHttpServletRequest formOnly = stopped("POST", A_WIRE_ROUTE, 500);
+    formOnly.setContentType("application/x-www-form-urlencoded");
+    formOnly.addParameter("testRunId", "a-run-only-a-form-named");
+
+    filter.doFilter(named, new MockHttpServletResponse(), new MockFilterChain());
+    filter.doFilter(formOnly, new MockHttpServletResponse(), new MockFilterChain());
+
+    assertThat(trail.written())
+        .extracting(AuditRecord::testRunId)
+        .containsExactly(TestRunId.of("a-run-the-query-named"), TestRunId.UNKNOWN);
+  }
+
+  @Test
+  void the_row_names_the_run_a_header_alone_named() throws IOException, ServletException {
+    MockHttpServletRequest headed = stopped("POST", A_WIRE_ROUTE, 500);
+    headed.addHeader(TestRunHeader.NAME, A_RUN_THIS_SIMULATOR_HOLDS);
+
+    filter.doFilter(headed, new MockHttpServletResponse(), new MockFilterChain());
+
+    assertThat(trail.written())
+        .extracting(AuditRecord::testRunId)
+        .as(
+            "a client routes its requests by the test-run header, and a failure nothing answered"
+                + " on one of them belongs to the run it routed to")
+        .containsExactly(TestRunId.of(A_RUN_THIS_SIMULATOR_HOLDS));
+  }
+
+  @Test
+  void a_header_outranks_a_query_naming_another_run() throws IOException, ServletException {
+    MockHttpServletRequest both = stopped("POST", A_WIRE_ROUTE, 500);
+    both.addHeader(TestRunHeader.NAME, A_RUN_THIS_SIMULATOR_HOLDS);
+    both.setQueryString("testRunId=" + ANOTHER_RUN_THIS_SIMULATOR_HOLDS);
+
+    filter.doFilter(both, new MockHttpServletResponse(), new MockFilterChain());
+
+    assertThat(trail.written())
+        .extracting(AuditRecord::testRunId)
+        .as("resolution reads the test-run header before every other rule")
+        .containsExactly(TestRunId.of(A_RUN_THIS_SIMULATOR_HOLDS));
+  }
+
+  @Test
+  void a_header_no_run_answers_files_the_row_under_the_reserved_run_whatever_the_query_named()
+      throws IOException, ServletException {
+    for (List<String> sent :
+        List.of(
+            List.of("a-run-this-simulator-never-held"),
+            List.of("not a test run id"),
+            List.of("UNKNOWN"),
+            List.of(A_RUN_THIS_SIMULATOR_HOLDS, ANOTHER_RUN_THIS_SIMULATOR_HOLDS))) {
+      MockHttpServletRequest headed = stopped("POST", A_WIRE_ROUTE, 500);
+      sent.forEach(value -> headed.addHeader(TestRunHeader.NAME, value));
+      headed.setQueryString("testRunId=" + A_RUN_THIS_SIMULATOR_HOLDS);
+
+      filter.doFilter(headed, new MockHttpServletResponse(), new MockFilterChain());
+    }
+
+    assertThat(trail.written())
+        .extracting(AuditRecord::testRunId)
+        .as(
+            "resolution fails on a header naming a run nothing is held under, one outside the"
+                + " shape of an id, or two runs, and never falls through to a later rule")
+        .containsExactly(
+            TestRunId.UNKNOWN, TestRunId.UNKNOWN, TestRunId.UNKNOWN, TestRunId.UNKNOWN);
   }
 
   @Test
@@ -411,7 +494,8 @@ class AWireFaultIsAnsweredByWhoeverWasAskedFilterTest {
                     new ProviderRegistry(List.of(publishesNothing))),
                 new ProviderRegistry(List.of(publishesNothing)),
                 List.of(),
-                new RecordedActions().asTrail()));
+                new RecordedActions().asTrail(),
+                THE_RUNS_THIS_SIMULATOR_HOLDS));
     MockHttpServletResponse answered = new MockHttpServletResponse();
 
     answering.doFilter(stopped("POST", "/api/light/pay", 503), answered, new MockFilterChain());
@@ -433,7 +517,8 @@ class AWireFaultIsAnsweredByWhoeverWasAskedFilterTest {
             new WhatAProviderAnswersOffItsRoutes(new ProviderRegistry(List.of(gateway))),
             new ProviderRegistry(List.of(gateway)),
             List.of(),
-            into.asTrail()));
+            into.asTrail(),
+            THE_RUNS_THIS_SIMULATOR_HOLDS));
   }
 
   private AWireFaultIsAnsweredByWhoeverWasAskedFilter filterWritingTo(
@@ -444,7 +529,8 @@ class AWireFaultIsAnsweredByWhoeverWasAskedFilterTest {
             new ProviderRegistry(List.of(gateway)),
             List.of(),
             new ActionTrail(
-                new OnlyWatchingTheWrite(writing), new RecordedActions(), new RecordedActions())));
+                new OnlyWatchingTheWrite(writing), new RecordedActions(), new RecordedActions()),
+            THE_RUNS_THIS_SIMULATOR_HOLDS));
   }
 
   private record OnlyWatchingTheWrite(Consumer<AuditRecord> writing) implements AuditTrail {

@@ -3,6 +3,8 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
@@ -20,6 +22,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.idempotency.RecordedKeyedRequest;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
@@ -31,14 +34,18 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioPreset;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRefusal;
 import dev.marcinromanowski.pspsim.kernel.smoke.Applicability;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckJson;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractExpectation;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.AnsweredRow;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
+import dev.marcinromanowski.pspsim.kernel.spi.DeclaredKey;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredOrigination;
 import dev.marcinromanowski.pspsim.kernel.spi.DeclaredPersona;
 import dev.marcinromanowski.pspsim.kernel.spi.DisclosedAccount;
@@ -49,6 +56,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedPageContract;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedSessionFacts;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyCarriage;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyClaim;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedObservation;
 import dev.marcinromanowski.pspsim.kernel.spi.MatchFact;
@@ -60,13 +68,18 @@ import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.OriginationRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PairingSetting;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.PayerSteps;
 import dev.marcinromanowski.pspsim.kernel.spi.PersonaFixture;
+import dev.marcinromanowski.pspsim.kernel.spi.PlacedProviderObject;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetExpansion;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderAccountFields;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderConfiguration;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderConfigurationRejectedException;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderFixtureRejectedException;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectCursor;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectIdentity;
+import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectKind;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectPage;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
@@ -81,6 +94,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ReadRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.TheObjectsADeclarationPromises;
 import dev.marcinromanowski.pspsim.kernel.spi.TheSingleIdentifierFloor;
@@ -100,6 +115,7 @@ import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessa
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraStatus;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
@@ -107,6 +123,7 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import dev.marcinromanowski.pspsim.ui.APresetReadsBackInWords;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -116,6 +133,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -128,6 +146,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 class AutraProviderControlTest {
 
   private final AutraDoubles.Exchanges exchanges = new AutraDoubles.Exchanges();
+  private final AutraPixBanking pixBanking = mock(AutraPixBanking.class);
+  private final AutraWebhookSigning signing = mock(AutraWebhookSigning.class);
 
   private static final TestRunId RUN = TestRunId.of("autra-control");
   private static final Instant NOW = Instant.parse("2026-09-22T10:00:00Z");
@@ -147,7 +167,8 @@ class AutraProviderControlTest {
   private static final int ONE_DELIVERY_ATTEMPT_RECORD = 1;
   private static final String A_CALLBACK_TARGET = "https://merchant.example/autra/acquiring";
 
-  private final AutraDoubles.Merchants merchants = new AutraDoubles.Merchants();
+  private final AutraDoubles.Merchants merchants =
+      org.mockito.Mockito.spy(new AutraDoubles.Merchants());
   private final AutraDoubles.Sessions sessions = new AutraDoubles.Sessions();
   private final AutraDoubles.Payments payments = new AutraDoubles.Payments();
   private final AutraDoubles.Audit audit = new AutraDoubles.Audit();
@@ -179,6 +200,8 @@ class AutraProviderControlTest {
           sessions,
           payments,
           exchanges,
+          pixBanking,
+          signing,
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -186,7 +209,7 @@ class AutraProviderControlTest {
               ids,
               scenarios,
               AutraDoubles.clockAt(NOW),
-              new AutraPixCheckoutCallbackSettings(merchants, accounts),
+              new AutraPixCheckoutCallbackSettings(accounts),
               callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,
@@ -236,6 +259,464 @@ class AutraProviderControlTest {
     provider.parse(configurationOf(new ConfiguredAccount(ACCOUNT, declared))).store();
   }
 
+  private static Map<String, String> bankingConfiguration(
+      String client, String bank, String tenant) {
+    return Map.of(
+        "clientId", client,
+        "clientSecret", "synthetic-banking-secret",
+        "bankingAccountUuid", bank,
+        "tenantId", tenant);
+  }
+
+  @Test
+  void banking_addresses_are_read_and_paged_as_banking_objects() {
+    String address = "pix-banking:charge:b3duZXI:YmFuaw:bmF0aXZl";
+    ProviderObjectState state =
+        new ProviderObjectState(
+            ProviderObjectIdentity.of(address),
+            new ProviderObjectKind("a Pix Banking charge", "An immediate Pix charge."),
+            "ACTIVE",
+            NormalizedStatus.PROCESSING,
+            Amount.of("20"),
+            "BRL",
+            Ledger.empty(),
+            false,
+            false,
+            false,
+            new LinkedHashMap<>(),
+            ObjectOrigin.PROVIDER_API,
+            NOW,
+            new HostedSessionFacts.NotAnObjectAPayerFinishes());
+    when(pixBanking.state(RUN, address, NOW)).thenReturn(Optional.of(state));
+    assertThat(provider.state(RUN, address)).contains(state);
+    when(pixBanking.states(RUN, List.of(address), NOW)).thenReturn(List.of(state));
+    assertThat(provider.theObjectsItHoldsUnder(RUN, List.of(address))).containsExactly(state);
+    ProviderObjectCursor cursor = new ProviderObjectCursor(100L, address);
+    when(pixBanking.newestFirst(RUN, null, 2, NOW))
+        .thenReturn(List.of(new PlacedProviderObject(cursor, state)));
+    assertThat(
+            ((ProviderObjectPage.Listed) provider.objects(new ProviderObjectQuery(RUN, null, 2)))
+                .objects())
+        .containsExactly(state);
+    when(pixBanking.placeOf(RUN, address)).thenReturn(Optional.of(cursor));
+    assertThat(provider.objects(new ProviderObjectQuery(RUN, address, 2)))
+        .isInstanceOf(ProviderObjectPage.Listed.class);
+  }
+
+  @Test
+  void the_original_end_to_end_of_a_reversal_offers_what_the_banking_facade_says_was_received() {
+    var received = List.of(new AValueAFieldOffers("E2EPAID", "20 BRL received by bank, txId T"));
+    when(pixBanking.thePaymentsReceived(RUN, ACCOUNT)).thenReturn(received);
+
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "originalEndToEnd"))
+        .isEqualTo(received);
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "endToEnd"))
+        .isEmpty();
+  }
+
+  @Test
+  void the_pix_key_of_a_charge_offers_the_keys_the_banking_facade_holds_for_the_account() {
+    var keys =
+        List.of(new AValueAFieldOffers("key-1", "ACTIVE EVP key of bank, created 2026-12-08"));
+    when(pixBanking.theActiveKeys(RUN, ACCOUNT)).thenReturn(keys);
+
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "pixKey"))
+        .isEqualTo(keys);
+  }
+
+  @Test
+  void the_setup_of_a_configured_account_is_the_one_the_banking_facade_reads() {
+    configure(configuration(Map.of()));
+    var setup = new AccountSetup(ACCOUNT, "Nothing is configured.", List.of());
+    when(pixBanking.setup(RUN, ACCOUNT)).thenReturn(setup);
+
+    assertThat(provider.accountSetup(RUN, ACCOUNT)).containsSame(setup);
+    assertThat(provider.accountSetup(RUN, "nobody"))
+        .as("an account this run does not configure has no setup to read")
+        .isEmpty();
+    assertThat(provider.accountSetup(ANOTHER_RUN, ACCOUNT)).isEmpty();
+  }
+
+  @Test
+  void a_setup_step_of_a_configured_account_is_the_one_the_banking_facade_performs() {
+    configure(configuration(Map.of()));
+    var request =
+        new SetupStepRequest(
+            RUN, ACCOUNT, "pix-key", new java.util.LinkedHashMap<>(), ObjectOrigin.CONTROL_API);
+    var performed = new SetupStepOutcome.Performed();
+    when(pixBanking.performSetupStep(request, NOW)).thenReturn(performed);
+
+    assertThat(provider.performSetupStep(request)).isSameAs(performed);
+    assertThat(
+            provider.performSetupStep(
+                new SetupStepRequest(
+                    RUN,
+                    "nobody",
+                    "pix-key",
+                    new java.util.LinkedHashMap<>(),
+                    ObjectOrigin.CONTROL_API)))
+        .as("an account this run does not configure has no setup to perform a step of")
+        .isEqualTo(new SetupStepOutcome.NoSuchAccount());
+    assertThat(
+            provider.performSetupStep(
+                new SetupStepRequest(
+                    ANOTHER_RUN,
+                    ACCOUNT,
+                    "pix-key",
+                    new java.util.LinkedHashMap<>(),
+                    ObjectOrigin.CONTROL_API)))
+        .isEqualTo(new SetupStepOutcome.NoSuchAccount());
+  }
+
+  @Test
+  void banking_completion_balance_and_delivery_route_through_the_banking_facade() {
+    String address = "pix-banking:charge:b3duZXI:YmFuaw:bmF0aXZl";
+    var offer =
+        new HostedCompletionOffer.NotOffered(AutraIdentity.AUTRA, "This charge has expired.");
+    when(pixBanking.hostedCompletion(RUN, address, NOW)).thenReturn(offer);
+    assertThat(provider.hostedCompletion(RUN, address)).isSameAs(offer);
+    var request =
+        new HostedCompletionRequest(RUN, address, PayerOutcome.PAID, null, ObjectOrigin.UI);
+    var completed =
+        new HostedCompletionOutcome.Completed(address, null, PayerOutcome.PAID, List.of("job"));
+    when(pixBanking.complete(request, NOW)).thenReturn(completed);
+    assertThat(provider.complete(request)).isSameAs(completed);
+    var scheduling =
+        new WebhookScheduleRequest(
+            RUN, address, "pix_payment.received", "event", Duration.ofSeconds(1), ObjectOrigin.UI);
+    var jobs = List.of(new ScheduledWebhook("job", "event"));
+    when(pixBanking.schedule(scheduling, NOW)).thenReturn(jobs);
+    assertThat(provider.schedule(scheduling)).isEqualTo(jobs);
+    var balance = new AccountBalance(ACCOUNT, "bank", "BRL", new BigDecimal("20"));
+    when(pixBanking.balance(RUN, ACCOUNT, NOW)).thenReturn(Optional.of(balance));
+    assertThat(provider.accountBalance(RUN, ACCOUNT)).contains(balance);
+    assertThat(provider.accountBalance(ANOTHER_RUN, ACCOUNT)).isEmpty();
+  }
+
+  @Test
+  void banking_configuration_creates_no_acquiring_story_witness_or_payment() {
+    var plan =
+        provider.parse(
+            configurationOf(
+                new ConfiguredAccount(
+                    ACCOUNT,
+                    bankingConfiguration(
+                        "banking-client",
+                        AutraBankingIdentity.AN_ACCOUNT_UUID,
+                        AutraBankingIdentity.A_TENANT_ID))));
+
+    assertThat(plan.longestStoryKeysItCouldSpell()).isEmpty();
+    plan.store();
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().documentId()).isNull();
+    assertThat(payments.all()).isEmpty();
+    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "paymentId"))
+        .isEmpty();
+  }
+
+  @Test
+  void an_active_webhook_secret_prevents_initial_secret_changes_at_parse_and_store() {
+    configure(configuration(Map.of("webhookSecret", "s".repeat(32))));
+    ProviderConfiguration changed =
+        configurationOf(
+            new ConfiguredAccount(ACCOUNT, configuration(Map.of("webhookSecret", "r".repeat(32)))));
+    var stale = provider.parse(changed);
+    when(signing.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+    assertThatThrownBy(() -> provider.parse(changed))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessageContaining(PROPERTY + "webhookSecret");
+    assertThatThrownBy(stale::store).isInstanceOf(ProviderConfigurationRejectedException.class);
+    configure(configuration(Map.of("webhookSecret", "s".repeat(32))));
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().webhookSecret())
+        .isEqualTo("s".repeat(32));
+    when(signing.hasRuntime(RUN, ACCOUNT)).thenReturn(false);
+    provider.parse(changed).store();
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().webhookSecret())
+        .isEqualTo("r".repeat(32));
+  }
+
+  @Test
+  void banking_state_keeps_its_identity_across_configuration_updates() {
+    Map<String, String> original =
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID);
+    configure(original);
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+
+    configure(original);
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().banking())
+        .isEqualTo(
+            new AutraBankingIdentity(
+                AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID));
+    for (String field : List.of("bankingAccountUuid", "tenantId")) {
+      Map<String, String> changed = new LinkedHashMap<>(original);
+      changed.put(field, "00000000-0000-0000-0000-000000000001");
+      assertThatThrownBy(
+              () -> provider.parse(configurationOf(new ConfiguredAccount(ACCOUNT, changed))))
+          .isInstanceOf(ProviderConfigurationRejectedException.class)
+          .hasMessageContaining("Reset the test run first");
+    }
+    assertThatThrownBy(
+            () ->
+                configure(
+                    Map.of(
+                        "clientId",
+                        "banking-client",
+                        "clientSecret",
+                        "synthetic-banking-secret",
+                        "documentId",
+                        DOCUMENT)))
+        .isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThatThrownBy(() -> provider.forget(RUN, ACCOUNT))
+        .isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThat(merchants.find(RUN, ACCOUNT)).isPresent();
+  }
+
+  @Test
+  void configuration_and_removal_recheck_banking_state_when_the_plan_is_stored() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+    var configuration =
+        provider.parse(
+            configurationOf(
+                new ConfiguredAccount(
+                    ACCOUNT,
+                    bankingConfiguration(
+                        "banking-client",
+                        "00000000-0000-0000-0000-000000000001",
+                        AutraBankingIdentity.A_TENANT_ID))));
+    var removal = provider.forget(RUN, ACCOUNT);
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+
+    assertThatThrownBy(configuration::store)
+        .isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThatThrownBy(removal::remove).isInstanceOf(ProviderConfigurationRejectedException.class);
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().banking().accountUuid())
+        .isEqualTo(AutraBankingIdentity.AN_ACCOUNT_UUID);
+  }
+
+  @Test
+  void a_patch_of_several_accounts_compares_each_banking_identity_with_its_own_locked_account() {
+    ConfiguredAccount first =
+        new ConfiguredAccount(
+            ACCOUNT,
+            bankingConfiguration(
+                "banking-client",
+                AutraBankingIdentity.AN_ACCOUNT_UUID,
+                AutraBankingIdentity.A_TENANT_ID));
+    ConfiguredAccount second =
+        new ConfiguredAccount(
+            "another-merchant",
+            bankingConfiguration(
+                "another-client",
+                "00000000-0000-0000-0000-000000000001",
+                "00000000-0000-0000-0000-000000000002"));
+    ProviderConfiguration configuration = configurationOf(first, second);
+    provider.parse(configuration).store();
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+    when(pixBanking.hasRuntime(RUN, "another-merchant")).thenReturn(true);
+
+    provider.parse(configuration).store();
+
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().banking().accountUuid())
+        .isEqualTo(AutraBankingIdentity.AN_ACCOUNT_UUID);
+    assertThat(merchants.find(RUN, "another-merchant").orElseThrow().banking().accountUuid())
+        .isEqualTo("00000000-0000-0000-0000-000000000001");
+  }
+
+  @Test
+  void banking_origination_is_routed_before_the_acquiring_document_requirement() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+    var request =
+        OriginationRequest.of(
+            RUN,
+            ACCOUNT,
+            AutraPixBanking.origination().name(),
+            Map.of("pixKey", "key", "amount", "20", "idempotencyKey", "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+            ObjectOrigin.CONTROL_API);
+    var started = new OriginationOutcome.Originated("canonical-banking", "An ACTIVE charge.");
+    when(pixBanking.originate(request, NOW)).thenReturn(started);
+    assertThat(provider.originate(request)).isEqualTo(started);
+    assertThat(provider.originationFields().wayNamed(request.startedAs()).orElseThrow().keys())
+        .containsExactly("pixKey", "amount", "idempotencyKey", "expirationSeconds");
+  }
+
+  @Test
+  void banking_reversal_origination_is_routed_before_the_acquiring_document_requirement() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+    var request =
+        OriginationRequest.of(
+            RUN,
+            ACCOUNT,
+            AutraPixBanking.reversalOrigination().name(),
+            Map.of("originalEndToEnd", "E2E", "amount", "5", "reason", "REFUND"),
+            ObjectOrigin.UI);
+    var started = new OriginationOutcome.Originated("canonical-reversal", "An ACCEPTED reversal.");
+    when(pixBanking.originate(request, NOW)).thenReturn(started);
+    assertThat(provider.originate(request)).isEqualTo(started);
+    assertThat(provider.originationFields().wayNamed(request.startedAs()).orElseThrow().keys())
+        .containsExactly("originalEndToEnd", "amount", "reason", "description", "idempotencyKey");
+  }
+
+  @Test
+  void banking_only_accounts_refuse_each_acquiring_origination_before_opening_a_session() {
+    configure(
+        bankingConfiguration(
+            "banking-client",
+            AutraBankingIdentity.AN_ACCOUNT_UUID,
+            AutraBankingIdentity.A_TENANT_ID));
+
+    for (String way :
+        provider.originationFields().names().stream()
+            .filter(name -> !AutraPixBanking.originates(name))
+            .toList()) {
+      assertThat(
+              provider.originate(
+                  OriginationRequest.of(RUN, ACCOUNT, way, Map.of(), ObjectOrigin.CONTROL_API)))
+          .isInstanceOfSatisfying(
+              OriginationOutcome.RefusedByTheProvider.class,
+              refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
+    }
+    assertThat(
+            provider.read(
+                ReadRequest.of(
+                    RUN,
+                    ACCOUNT,
+                    AutraReads.THE_PAYMENTS_OF_ONE_ESTABLISHMENT,
+                    Map.of(),
+                    ObjectOrigin.CONTROL_API)))
+        .isInstanceOfSatisfying(
+            ReadOutcome.RefusedByTheProvider.class,
+            refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
+    assertThat(sessions.all()).isEmpty();
+    assertThat(payments.all()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(BankingCollision.class)
+  void two_accounts_in_one_patch_cannot_claim_the_same_banking_identity(
+      BankingCollision collision) {
+    assertThatThrownBy(
+            () ->
+                provider.parse(
+                    configurationOf(
+                        new ConfiguredAccount("first", collision.first()),
+                        new ConfiguredAccount("second", collision.second()))))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessageContaining("accounts[1].configuration." + collision.field());
+    assertThat(merchants.all()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @EnumSource(BankingCollision.class)
+  void a_patch_cannot_take_a_banking_identity_from_an_account_it_leaves_in_place(
+      BankingCollision collision) {
+    provider.parse(configurationOf(new ConfiguredAccount("first", collision.first()))).store();
+
+    assertThatThrownBy(
+            () ->
+                provider.parse(
+                    configurationOf(new ConfiguredAccount("second", collision.second()))))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessageContaining("accounts[0].configuration." + collision.field());
+    assertThat(merchants.all()).hasSize(1);
+  }
+
+  @Test
+  void banking_identity_can_be_reassigned_when_both_accounts_are_in_the_patch() {
+    Map<String, String> first = BankingCollision.ACCOUNT.first();
+    Map<String, String> second =
+        bankingConfiguration(
+            "other-client",
+            "00000000-0000-0000-0000-000000000001",
+            "00000000-0000-0000-0000-000000000002");
+    provider
+        .parse(
+            configurationOf(
+                new ConfiguredAccount("first", first), new ConfiguredAccount("second", second)))
+        .store();
+
+    provider
+        .parse(
+            configurationOf(
+                new ConfiguredAccount("first", second), new ConfiguredAccount("second", first)))
+        .store();
+
+    assertThat(merchants.find(RUN, "second").orElseThrow().banking())
+        .isEqualTo(
+            new AutraBankingIdentity(
+                AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID));
+  }
+
+  private enum BankingCollision {
+    ACCOUNT("bankingAccountUuid"),
+    TENANT("tenantId");
+
+    private final String field;
+
+    BankingCollision(String field) {
+      this.field = field;
+    }
+
+    String field() {
+      return field;
+    }
+
+    Map<String, String> first() {
+      return bankingConfiguration(
+          "first-client", AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID);
+    }
+
+    Map<String, String> second() {
+      return bankingConfiguration(
+          "second-client",
+          this == ACCOUNT
+              ? AutraBankingIdentity.AN_ACCOUNT_UUID
+              : "00000000-0000-0000-0000-000000000001",
+          this == TENANT
+              ? AutraBankingIdentity.A_TENANT_ID
+              : "00000000-0000-0000-0000-000000000002");
+    }
+  }
+
+  @Test
+  void checkout_itself_still_refuses_a_control_start_when_its_account_is_absent() {
+    AutraPixCheckout checkout =
+        AutraWiring.pixCheckout(
+            merchants,
+            sessions,
+            pixPayments,
+            ids,
+            scenarios,
+            AutraDoubles.clockAt(NOW),
+            new AutraPixCheckoutCallbackSettings(accounts),
+            callbackDeliveries,
+            new RecordedUnitsOfWork());
+
+    assertThat(
+            checkout.originate(
+                OriginationRequest.of(
+                    RUN,
+                    ACCOUNT,
+                    AutraPixCheckout.origination().name(),
+                    Map.of(),
+                    ObjectOrigin.CONTROL_API)))
+        .isEqualTo(new OriginationOutcome.NoSuchAccount());
+    assertThat(sessions.all()).isEmpty();
+  }
+
   @Test
   void the_wire_namespaces_and_the_answer_off_them_are_the_ones_this_module_declares() {
     assertThat(provider.wireRoutes()).isEqualTo(AutraWireFaults.ROUTES);
@@ -274,6 +755,8 @@ class AutraProviderControlTest {
             AutraMerchant.CLIENT_ID_PROPERTY,
             AutraMerchant.CLIENT_SECRET_PROPERTY,
             AutraMerchant.DOCUMENT_ID_PROPERTY,
+            AutraBankingIdentity.ACCOUNT_UUID,
+            AutraBankingIdentity.TENANT_ID,
             AutraOauthFailure.SETTING,
             AutraOauthFieldCasing.SETTING,
             AutraRequestShape.PRE_AUTHORIZATION_SETTING,
@@ -299,8 +782,7 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void
-      the_four_ways_this_provider_starts_an_object_are_the_hold_the_session_the_sale_and_the_pix() {
+  void the_provider_declares_cards_pix_checkout_and_pix_banking_separately() {
     ProviderOriginationFields fields = provider.originationFields();
 
     assertThat(fields.provider()).isEqualTo(AutraIdentity.AUTRA);
@@ -309,7 +791,9 @@ class AutraProviderControlTest {
             AutraOrigination.A_HOLD,
             AutraOrigination.A_CARD_SESSION,
             AutraOrigination.A_SALE,
-            AutraPixCheckout.origination().name());
+            AutraPixCheckout.origination().name(),
+            AutraPixBanking.origination().name(),
+            AutraPixBanking.reversalOrigination().name());
     assertThat(fields.wayNamed(AutraOrigination.A_HOLD).orElseThrow().keys())
         .containsExactly(
             AutraFields.AMOUNT,
@@ -335,7 +819,10 @@ class AutraProviderControlTest {
             AutraFields.ORDER_ID);
     assertThat(fields.fieldsItFillsInItself())
         .containsOnlyKeys(
-            AutraFields.DOCUMENT_ID, AutraFields.TRANSACTIONAL_TOKEN, AutraFields.CARD);
+            AutraFields.DOCUMENT_ID,
+            AutraFields.TRANSACTIONAL_TOKEN,
+            AutraFields.CARD,
+            "accountUuid");
   }
 
   @Test
@@ -694,6 +1181,20 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void a_reversal_takes_its_true_idempotency_key_from_a_header_recorded_under_the_body_field() {
+    DeclaredKey header = provider.keyMechanisms().key("Idempotency-Key").orElseThrow();
+
+    assertThat(header.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(header.carriedIn()).isEqualTo(KeyCarriage.HEADER);
+    assertThat(header.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(header.scopedBy())
+        .startsWith("POST reversal only")
+        .contains("recorded under the idempotencyKey field");
+    assertThat(provider.keyMechanisms().key("idempotencyKey").orElseThrow().carriedIn())
+        .isEqualTo(KeyCarriage.REQUEST_FIELD);
+  }
+
+  @Test
   void the_payment_path_segment_is_declared_a_correlation_key_no_request_can_find_held() {
     assertThat(provider.keyMechanisms().roleOf(AutraKeyMechanisms.PAYMENT_ID))
         .isEqualTo(KeyRole.CORRELATION_KEY);
@@ -702,14 +1203,17 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void this_provider_declares_that_it_publishes_no_true_idempotency_key() {
-    assertThat(provider.keyMechanisms().has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isFalse();
-    assertThat(provider.keyMechanisms().theAbsenceOf(KeyRole.TRUE_IDEMPOTENCY_KEY))
-        .contains("publishes no idempotency header");
+  void banking_declares_true_idempotency_while_acquiring_retains_its_own_key_roles() {
+    assertThat(provider.keyMechanisms().has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isTrue();
+    assertThat(provider.keyMechanisms().roleOf("idempotencyKey"))
+        .isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(provider.keyMechanisms().roleOf(AutraFields.ORDER_ID))
+        .isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
+    assertThat(provider.keyMechanisms().claimOf("idempotencyKey").canBeHeld()).isTrue();
   }
 
   @Test
-  void the_vocabulary_exposes_the_eight_acquiring_operations_and_carries_no_customer() {
+  void the_vocabulary_separates_acquiring_checkout_and_banking_operations() {
     assertThat(provider.vocabulary().operationNames())
         .containsExactly(
             AutraOperations.CARD_SESSION,
@@ -719,7 +1223,11 @@ class AutraProviderControlTest {
             AutraOperations.CAPTURE,
             AutraOperations.VOID,
             AutraPixCheckout.initializeOperation().name(),
-            AutraPixCheckout.origination().name());
+            AutraPixCheckout.origination().name(),
+            AutraPixBanking.origination().name(),
+            "GET " + AutraPixBanking.CHARGE_PATH,
+            "POST " + AutraPixBanking.PAYER_PATH,
+            "POST " + AutraPixBanking.REVERSALS_PATH);
     assertThat(AutraPixCheckout.operations())
         .extracting(ProviderOperation::name)
         .containsExactly("POST /v1/acquiring/pix/initialize", "POST /v1/acquiring/pix/checkout");
@@ -731,11 +1239,99 @@ class AutraProviderControlTest {
     assertThat(provider.vocabulary().failureCodes().admits(AutraErrors.AUTHORIZER_REJECTED))
         .isTrue();
     assertThat(provider.vocabulary().failureCodes().admits("SOMETHING_ELSE")).isFalse();
+    var operationLess =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest(),
+            new ScenarioAction.TerminalFailure("SOMETHING_ELSE"),
+            null);
+    assertThat(provider.vocabulary().refusals(operationLess))
+        .extracting(ScenarioRefusal::property, ScenarioRefusal::reason)
+        .containsExactly(tuple("action.providerCode", AutraErrors.DECLINE_CODES));
   }
 
   @Test
-  void no_operation_of_this_contract_answers_with_a_processing_state() {
-    assertThat(provider.vocabulary().theOperationsThatReportAProcessingState()).isEmpty();
+  void a_rule_naming_the_reversal_is_judged_by_the_reversal_codes_and_the_sale_by_its_own() {
+    String reverse = "POST " + AutraPixBanking.REVERSALS_PATH;
+    assertThat(provider.vocabulary().theCodesOf(AutraOperations.SALE).admits("SOMETHING_ELSE"))
+        .isFalse();
+    assertThat(provider.vocabulary().theCodesOf(reverse).admits("SOMETHING_ELSE")).isTrue();
+    assertThat(provider.vocabulary().theCodesOf(reverse).admits("AUTHORIZER_REJECTED")).isFalse();
+    assertThat(provider.vocabulary().refusals(failing(reverse, "SOMETHING_ELSE"))).isEmpty();
+    assertThat(provider.vocabulary().refusals(failing(reverse, "AUTHORIZER_REJECTED")))
+        .extracting(ScenarioRefusal::property, ScenarioRefusal::reason)
+        .containsExactly(
+            tuple(
+                "action.providerCode",
+                "operation "
+                    + reverse
+                    + " of provider autra answers no failure code AUTHORIZER_REJECTED: it answers "
+                    + provider.vocabulary().theCodesOf(reverse).describedAs()));
+    assertThat(provider.vocabulary().refusals(failing(AutraOperations.SALE, "SOMETHING_ELSE")))
+        .singleElement()
+        .satisfies(
+            refusal -> {
+              assertThat(refusal.property()).isEqualTo("action.providerCode");
+              assertThat(refusal.reason()).contains(AutraErrors.DECLINE_CODES);
+            });
+  }
+
+  @Test
+  void the_provider_wide_codes_are_the_acquiring_codes_alone() {
+    var wide = provider.vocabulary().failureCodes();
+    assertThat(wide.shape()).isEqualTo(AutraErrors.theCodesAScenarioMayName());
+    assertThat(AutraErrors.THE_CODES_A_DECLINE_OF_THIS_CONTRACT_CARRIES)
+        .allSatisfy(code -> assertThat(wide.admits(code)).as(code).isTrue());
+    assertThat(wide.describedAs()).isEqualTo(AutraErrors.DECLINE_CODES);
+    assertThat(AutraOperations.acquiringCodes().shape()).isEqualTo(wide.shape());
+    assertThat(AutraOperations.acquiringCodes().describedAs()).isEqualTo(wide.describedAs());
+    assertThat(wide.admits("AM04")).isFalse();
+  }
+
+  private static NewScenarioRule failing(String operation, String code) {
+    return new NewScenarioRule(
+        AutraIdentity.AUTRA,
+        RUN,
+        10,
+        ScenarioMatch.anyRequest().naming(operation),
+        new ScenarioAction.TerminalFailure(code),
+        null);
+  }
+
+  @Test
+  void only_the_reversal_post_answers_with_a_processing_state() {
+    assertThat(provider.vocabulary().theOperationsThatReportAProcessingState())
+        .containsExactly("POST " + AutraPixBanking.REVERSALS_PATH);
+    for (String operation : provider.vocabulary().operationNames()) {
+      var settling =
+          new NewScenarioRule(
+              AutraIdentity.AUTRA,
+              RUN,
+              10,
+              ScenarioMatch.anyRequest().naming(operation),
+              new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), null),
+              null);
+      if (operation.equals("POST " + AutraPixBanking.REVERSALS_PATH)) {
+        assertThat(provider.vocabulary().refusals(settling)).isEmpty();
+      } else {
+        assertThat(provider.vocabulary().refusals(settling))
+            .as(operation)
+            .singleElement()
+            .satisfies(
+                refusal -> {
+                  assertThat(refusal.property()).isEqualTo("match.operation");
+                  assertThat(refusal.reason())
+                      .isEqualTo(
+                          "provider autra answers with a processing state on POST"
+                              + " /v1/banking/pix/reversals and on no other operation of this"
+                              + " contract, so a rule that asks "
+                              + operation
+                              + " to report one could never be performed");
+                });
+      }
+    }
   }
 
   @Test
@@ -1460,7 +2056,7 @@ class AutraProviderControlTest {
 
     assertThat(session.theAccountItBelongsTo()).isEqualTo(ACCOUNT);
     assertThat(session.theOperationItWasStartedFor())
-        .isEqualTo(AutraPixCheckout.origination().name());
+        .isEqualTo(AutraPixCheckout.origination().name(), AutraPixBanking.origination().name());
     assertThat(session.createdAt()).isEqualTo(NOW);
     assertThat(session.deadline())
         .isEqualTo(new HostedSessionFacts.Deadline.ItExpiresAt(NOW.plus(Duration.ofMinutes(5))));
@@ -1590,12 +2186,17 @@ class AutraProviderControlTest {
   @Test
   void a_reset_of_one_run_counts_every_store_it_cleared_and_leaves_another_run_holding_its_own() {
     everythingOneRunCanHold();
+    int bankingKeys = 2;
+    when(pixBanking.clear(RUN)).thenReturn(bankingKeys);
 
     ResetOutcome outcome = provider.reset(RUN, ResetScope.TEST_RUN);
+    org.mockito.Mockito.verify(signing).clear(RUN);
+    org.mockito.Mockito.verify(merchants).lockRun(RUN);
 
     assertThat(outcome.clearedObjects())
         .isEqualTo(
             TWO_PAYMENTS
+                + bankingKeys
                 + THREE_PIX
                 + TWO_CARD_SESSIONS
                 + ONE_DELIVERY
@@ -1619,12 +2220,17 @@ class AutraProviderControlTest {
   @Test
   void a_reset_of_everything_counts_the_payment_of_the_other_run_among_what_it_cleared() {
     everythingOneRunCanHold();
+    int bankingKeys = 3;
+    when(pixBanking.clearAll()).thenReturn(bankingKeys);
 
     ResetOutcome outcome = provider.reset(RUN, ResetScope.ALL);
+    org.mockito.Mockito.verify(signing).clearAll();
+    org.mockito.Mockito.verify(merchants).lockAll();
 
     assertThat(outcome.clearedObjects())
         .isEqualTo(
             TWO_PAYMENTS
+                + bankingKeys
                 + ONE_PAYMENT_ELSEWHERE
                 + THREE_PIX
                 + TWO_CARD_SESSIONS
@@ -1670,6 +2276,7 @@ class AutraProviderControlTest {
             ACCOUNT,
             AutraKeyMechanisms.ORDER_ID,
             "an-order-elsewhere",
+            KeyedScope.NONE,
             AutraOperations.PRE_AUTHORIZATION,
             KeyedOutcome.RAN_THE_OPERATION,
             new FingerprintedRequest("POST", "/v1/acquiring/payments/pre-authorization", Map.of()),
@@ -2199,11 +2806,14 @@ class AutraProviderControlTest {
             "AUTRA_CLIENT_ID",
             "AUTRA_CLIENT_SECRET",
             "AUTRA_DOCUMENT_ID",
+            "AUTRA_BANKING_ACCOUNT_UUID",
+            "AUTRA_TENANT_ID",
             "SIMULATOR_ACCOUNT_ID",
             "SIMULATOR_TEST_RUN_HEADER",
             "SIMULATOR_TEST_RUN_ID");
     assertThat(pairing.accountFieldsItReads())
-        .containsExactly("clientId", "clientSecret", "documentId");
+        .containsExactly(
+            "clientId", "clientSecret", "documentId", "bankingAccountUuid", "tenantId");
     assertThat(pairing.howARequestNamesItsAccount())
         .contains("/v1/oauth/token?grant_type=client_credentials")
         .contains("Authorization: Basic base64(clientId:clientSecret)")
@@ -2262,7 +2872,7 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void the_compatibility_checks_autra_publishes_name_six_operations_and_withhold_none() {
+  void the_compatibility_checks_autra_publishes_name_ten_operations_and_withhold_none() {
     List<ContractCheck> checks = provider.compatibilityChecks(new CheckJson(), ids);
 
     assertThat(checks)
@@ -2275,7 +2885,15 @@ class AutraProviderControlTest {
             tuple(AutraCompatibilityChecks.THE_SALE_IS_APPROVED, "autra/sale-approved"),
             tuple(AutraCompatibilityChecks.THE_SALE_IS_DECLINED, "autra/sale-declined"),
             tuple(AutraCompatibilityChecks.THE_CALLBACK_CARRIES, "autra/acquiring-webhook-headers"),
-            tuple(AutraCompatibilityChecks.THE_TRAIL_RECORDS, "simulator/audit-record"));
+            tuple(AutraCompatibilityChecks.THE_TRAIL_RECORDS, "simulator/audit-record"),
+            tuple("POST /v1/banking/accounts/{accountId}/pix-keys", "autra/pix-key-active"),
+            tuple(
+                "POST /v1/banking/pix/charges/immediate paid through its qrCode",
+                "autra/pix-charge-request"),
+            tuple("POST /v1/banking/pix/reversals", "autra/pix-reversal-completed"),
+            tuple(
+                "POST /v1/banking/pix/reversals 91 days after the payment",
+                "autra/pix-reversal-window-expired"));
     assertThat(checks)
         .filteredOn(check -> check.applicability() instanceof Applicability.DoesNotApply)
         .isEmpty();
@@ -2293,27 +2911,70 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void declares_both_objects_a_payer_finishes_and_which_of_them_a_payer_names_a_card_on() {
+  void declares_the_three_objects_a_payer_finishes_and_which_collect_a_card() {
     assertThat(provider.hostedPages())
         .isEqualTo(
             new HostedPageContract.ObjectsAPayerFinishes(
                 List.of(
                     new HostedPageContract.AnObjectItKeepsWaiting("a card session", true),
-                    new HostedPageContract.AnObjectItKeepsWaiting(
-                        "a Pix Checkout payment", false))));
+                    new HostedPageContract.AnObjectItKeepsWaiting("a Pix Checkout payment", false),
+                    AutraPixBanking.payerObject())));
   }
 
   @Test
-  void publishes_the_facts_of_both_objects_its_declaration_promises_and_of_no_payment_besides() {
+  void publishes_the_facts_of_the_three_objects_its_declaration_promises() {
     configure(configuration(Map.of()));
     String aPayment =
         ((OriginationOutcome.Originated) originate("500.00", null)).providerObjectId();
+
+    String banking = "pix-banking:charge:b3duZXI:YmFuaw:bmF0aXZl";
+    var state =
+        new ProviderObjectState(
+            ProviderObjectIdentity.of(banking),
+            new ProviderObjectKind("a Pix Banking charge", "An immediate Pix charge."),
+            "ACTIVE",
+            NormalizedStatus.PROCESSING,
+            Amount.of("20"),
+            "BRL",
+            Ledger.empty(),
+            false,
+            false,
+            false,
+            new LinkedHashMap<>(),
+            ObjectOrigin.PROVIDER_API,
+            NOW,
+            new HostedSessionFacts.AnObjectAPayerFinishes(
+                ACCOUNT,
+                new HostedSessionFacts.Party.NoPartyThisProviderPublishes(
+                    "A charge collects no payer identity."),
+                AutraPixBanking.origination().name(),
+                NOW,
+                new HostedSessionFacts.Deadline.ItExpiresAt(NOW.plusSeconds(60))));
+    when(pixBanking.state(RUN, banking, NOW)).thenReturn(Optional.of(state));
+    when(pixBanking.hostedCompletion(RUN, banking, NOW))
+        .thenReturn(
+            new HostedCompletionOffer.OfferedWithoutACard(
+                AutraIdentity.AUTRA,
+                "Pays with Pix.",
+                new PayerSteps(
+                    AutraIdentity.AUTRA,
+                    Map.of(PayerOutcome.PAID, "payer paid"),
+                    Map.of(
+                        PayerOutcome.DECLINED,
+                        "No declined state.",
+                        PayerOutcome.ABANDONED,
+                        "Unpaid charges expire."),
+                    "Credits one incoming Pix payment.")));
 
     assertThat(
             TheObjectsADeclarationPromises.of(
                 provider,
                 RUN,
-                List.of(originatedCardSession(null), originatedPix("99.90", null, null), aPayment)))
+                List.of(
+                    originatedCardSession(null),
+                    originatedPix("99.90", null, null),
+                    aPayment,
+                    banking)))
         .isInstanceOf(
             TheObjectsADeclarationPromises.Agreement.TheDeclarationAndTheObjectsAgree.class);
   }

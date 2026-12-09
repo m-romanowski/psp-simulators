@@ -10,6 +10,7 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.settings.ProviderSettings;
+import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLog;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedExchangeLogs;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -17,6 +18,8 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
 import dev.marcinromanowski.pspsim.kernel.transaction.ClaimConstraints;
 import dev.marcinromanowski.pspsim.kernel.webhook.AcknowledgementPolicy;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixBankingAccounts;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutAccounts;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutCallbackConfiguration;
@@ -33,8 +36,24 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class AutraModule {
 
   @Bean
+  PixBankingAccounts autraPixBankingAccounts(AutraMerchants merchants) {
+    return new AutraPixBankingAccounts(merchants);
+  }
+
+  @Bean
   AutraMerchants autraMerchants(JdbcClient jdbc) {
     return new JdbcAutraMerchants(jdbc);
+  }
+
+  @Bean
+  AutraWebhookSecrets autraWebhookSecrets(JdbcClient jdbc) {
+    return new JdbcAutraWebhookSecrets(jdbc);
+  }
+
+  @Bean
+  AutraWebhookSigning autraWebhookSigning(
+      AutraMerchants merchants, AutraWebhookSecrets secrets, IdGenerator ids) {
+    return new AutraWebhookSigning(merchants, secrets, ids);
   }
 
   @Bean
@@ -55,9 +74,14 @@ public class AutraModule {
   }
 
   @Bean
-  AutraKeyedExchanges autraKeyedExchanges(JdbcClient jdbc, KeyedExchangeLogs exchanges) {
-    return new JdbcAutraKeyedExchanges(
-        jdbc, exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraKeyedExchanges.EXCHANGES));
+  KeyedExchangeLog autraKeyedExchangeLog(KeyedExchangeLogs exchanges) {
+    return exchanges.of(AutraKeyMechanisms.MECHANISMS, JdbcAutraKeyedExchanges.EXCHANGES);
+  }
+
+  @Bean
+  AutraKeyedExchanges autraKeyedExchanges(
+      JdbcClient jdbc, @Qualifier("autraKeyedExchangeLog") KeyedExchangeLog log) {
+    return new JdbcAutraKeyedExchanges(jdbc, log);
   }
 
   @Bean
@@ -134,8 +158,8 @@ public class AutraModule {
 
   @Bean
   PixCheckoutCallbackConfiguration autraPixCheckoutCallbackConfiguration(
-      AutraMerchants merchants, ProviderAccounts accounts) {
-    return new AutraPixCheckoutCallbackSettings(merchants, accounts);
+      ProviderAccounts accounts) {
+    return new AutraPixCheckoutCallbackSettings(accounts);
   }
 
   @Bean
@@ -240,6 +264,8 @@ public class AutraModule {
       AutraSessions sessions,
       AutraPayments payments,
       AutraKeyedExchanges exchanges,
+      AutraPixBanking pixBanking,
+      AutraWebhookSigning webhookSigning,
       AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
@@ -262,6 +288,8 @@ public class AutraModule {
         sessions,
         payments,
         exchanges,
+        pixBanking,
+        webhookSigning,
         pixCheckout,
         cardSessions,
         audit,

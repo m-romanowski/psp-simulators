@@ -24,7 +24,7 @@ record AutraMerchant(
     String accountId,
     String clientId,
     String clientSecret,
-    String documentId,
+    @Nullable String documentId,
     AutraOauthFailure oauthFailure,
     AutraOauthFieldCasing oauthFieldCasing,
     AutraRequestShape preAuthorizationShape,
@@ -33,7 +33,8 @@ record AutraMerchant(
     AutraMerchantNotFound merchantNotFoundStatus,
     AutraSaleDecline saleDecline,
     AutraAcquirerReport acquirerReport,
-    @Nullable String webhookSecret) {
+    @Nullable String webhookSecret,
+    @Nullable AutraBankingIdentity banking) {
 
   static final int LONGEST_DOCUMENT_THE_STORE_HOLDS = 32;
 
@@ -83,11 +84,31 @@ record AutraMerchant(
                   "document id",
                   "The merchant's CPF or CNPJ, digits only, which every acquiring call of this"
                       + " contract carries. No two accounts of one test run may name the same"
-                      + " one.",
-                  true,
+                      + " one. Required for acquiring; it can be omitted for Banking-only accounts.",
+                  false,
                   false,
                   List.of(),
                   A_DOCUMENT_AUTRA_PUBLISHES),
+              new ConfigurableField(
+                  AutraBankingIdentity.ACCOUNT_UUID,
+                  "Banking account UUID",
+                  "The already opened Banking account, as a lowercase UUID. Configure it together"
+                      + " with tenantId. This simulator supports one Banking account per configured"
+                      + " Autra credential in a test run; no two accounts of that run may share it.",
+                  false,
+                  false,
+                  List.of(),
+                  AutraBankingIdentity.AN_ACCOUNT_UUID),
+              new ConfigurableField(
+                  AutraBankingIdentity.TENANT_ID,
+                  "Banking tenant UUID",
+                  "The tenant named in Banking events, as a lowercase UUID. Configure it together"
+                      + " with bankingAccountUuid. This simulator models each configured Autra"
+                      + " credential as a separate tenant within its test run.",
+                  false,
+                  false,
+                  List.of(),
+                  AutraBankingIdentity.A_TENANT_ID),
               new ConfigurableField(
                   AutraOauthFailure.SETTING,
                   "how a refused credential reads",
@@ -159,10 +180,12 @@ record AutraMerchant(
               new ConfigurableField(
                   AutraWebhookSecret.SETTING,
                   "webhook secret",
-                  "The tenant callback secret every acquiring webhook of this account is signed"
-                      + " with, "
+                  "The tenant callback secret every webhook of this account is signed with,"
+                      + " acquiring and Pix Banking, "
                       + AutraWebhookSecret.SHORTEST_SECRET
-                      + " characters or more. Leaving it empty signs nothing.",
+                      + " characters or more. A Pix Banking subscription that sends its own secret"
+                      + " replaces it until the test run is reset. Leaving it empty signs nothing"
+                      + " until a Pix Banking subscription sets one.",
                   false,
                   true,
                   List.of(),
@@ -183,9 +206,9 @@ record AutraMerchant(
 
   static final String DOCUMENT_ID_IS_THE_ACQUIRING_IDENTITY =
       DOCUMENT_ID_PROPERTY
-          + " is required by provider autra, because documentId is the field every acquiring call"
-          + " of this contract carries the merchant on, and the pre-authorization idempotency"
-          + " scope is \"por merchant (documentId) dentro do seu tenant\"";
+          + " is required unless bankingAccountUuid and tenantId configure Banking, because"
+          + " documentId names the acquiring merchant and an Autra account must configure at least"
+          + " one of acquiring or Banking";
 
   static final String DOCUMENT_ID_IS_DIGITS_ONLY =
       A_DOCUMENT.theRefusalOf(DOCUMENT_ID_PROPERTY)
@@ -198,10 +221,19 @@ record AutraMerchant(
 
   static AutraMerchant of(String propertyPrefix, TestRunId testRunId, ConfiguredAccount account) {
     Map<String, String> configuration = account.configuration();
-    String clientId = required(propertyPrefix, configuration, CLIENT_ID_PROPERTY);
-    String clientSecret = required(propertyPrefix, configuration, CLIENT_SECRET_PROPERTY);
-    String documentId = required(propertyPrefix, configuration, DOCUMENT_ID_PROPERTY);
-    if (!A_DOCUMENT.admits(documentId)) {
+    String clientId =
+        required(propertyPrefix, configuration, CLIENT_ID_PROPERTY, CLIENT_ID_IS_THE_ACCOUNT);
+    String clientSecret =
+        required(propertyPrefix, configuration, CLIENT_SECRET_PROPERTY, CLIENT_SECRET_IS_REQUIRED);
+    AutraBankingIdentity banking = AutraBankingIdentity.of(propertyPrefix, configuration);
+    String documentId = configuration.get(DOCUMENT_ID_PROPERTY);
+    if (documentId == null || documentId.isBlank()) {
+      if (banking == null) {
+        throw new ProviderConfigurationRejectedException(
+            propertyPrefix + DOCUMENT_ID_IS_THE_ACQUIRING_IDENTITY);
+      }
+      documentId = null;
+    } else if (!A_DOCUMENT.admits(documentId)) {
       throw new ProviderConfigurationRejectedException(propertyPrefix + DOCUMENT_ID_IS_DIGITS_ONLY);
     }
     return new AutraMerchant(
@@ -250,37 +282,45 @@ record AutraMerchant(
                 AutraAcquirerReport.of(
                     propertyPrefix + AutraAcquirerReport.SETTING,
                     configuration.get(AutraAcquirerReport.SETTING))),
-        theSecretItSignsWith(propertyPrefix, configuration.get(AutraWebhookSecret.SETTING)));
+        theSecretItSignsWith(propertyPrefix, configuration.get(AutraWebhookSecret.SETTING)),
+        banking);
   }
 
   private static String required(
-      String propertyPrefix, Map<String, String> configuration, String property) {
+      String propertyPrefix, Map<String, String> configuration, String property, String refusal) {
     String value = configuration.get(property);
     if (value == null || value.isBlank()) {
-      throw new ProviderConfigurationRejectedException(
-          propertyPrefix + theRefusalOfAMissing(property));
+      throw new ProviderConfigurationRejectedException(propertyPrefix + refusal);
     }
     return value;
   }
 
-  private static String theRefusalOfAMissing(String property) {
-    return switch (property) {
-      case CLIENT_ID_PROPERTY -> CLIENT_ID_IS_THE_ACCOUNT;
-      case CLIENT_SECRET_PROPERTY -> CLIENT_SECRET_IS_REQUIRED;
-      default -> DOCUMENT_ID_IS_THE_ACQUIRING_IDENTITY;
-    };
-  }
-
   AutraAcquiringAccount acquiringAccount() {
     return new AutraAcquiringAccount(
-        accountId, documentId, merchantNotFoundStatus, authorizerRejectedMessage);
+        accountId, acquiringDocumentId(), merchantNotFoundStatus, authorizerRejectedMessage);
+  }
+
+  String acquiringDocumentId() {
+    String document = documentId;
+    if (document == null) {
+      throw new IllegalStateException(
+          "an acquiring operation must reject an account without documentId before executing");
+    }
+    return document;
   }
 
   DisclosedAccount disclosure() {
     Map<String, List<String>> disclosed = new LinkedHashMap<>();
     disclosed.put(CLIENT_ID_PROPERTY, List.of(clientId));
     disclosed.put(CLIENT_SECRET_PROPERTY, List.of(clientSecret));
-    disclosed.put(DOCUMENT_ID_PROPERTY, List.of(documentId));
+    disclosed.put(DOCUMENT_ID_PROPERTY, documentId == null ? List.of() : List.of(documentId));
+    AutraBankingIdentity identity = banking;
+    disclosed.put(
+        AutraBankingIdentity.ACCOUNT_UUID,
+        identity == null ? List.of() : List.of(identity.accountUuid()));
+    disclosed.put(
+        AutraBankingIdentity.TENANT_ID,
+        identity == null ? List.of() : List.of(identity.tenantId()));
     disclosed.put(AutraOauthFailure.SETTING, List.of(oauthFailure.name()));
     disclosed.put(AutraOauthFieldCasing.SETTING, List.of(oauthFieldCasing.name()));
     disclosed.put(

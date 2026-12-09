@@ -146,7 +146,7 @@ public record ProviderVocabulary(
 
   public List<ScenarioRefusal> refusals(NewScenarioRule rule) {
     List<ScenarioRefusal> refused = new ArrayList<>();
-    refuseACodeThisProviderNeverAnswers(rule.action(), refused);
+    refuseACodeThisProviderNeverAnswers(rule, refused);
     refuseACodeTheNamedOperationNeverAnswers(rule, refused);
     refuseAProcessingStateThisProviderCannotReport(rule, refused);
     refuseAFactThisProviderNeverCarries(rule.match(), refused);
@@ -207,18 +207,25 @@ public record ProviderVocabulary(
   }
 
   private void refuseACodeThisProviderNeverAnswers(
-      ScenarioAction action, List<ScenarioRefusal> refused) {
-    String named = action.theProviderCodeItComesToRestWith();
-    if (named != null && !failureCodes.admits(named)) {
+      NewScenarioRule rule, List<ScenarioRefusal> refused) {
+    String named = rule.action().theProviderCodeItComesToRestWith();
+    if (named == null || answersCodesOfItsOwn(rule.match().operation())) {
+      return;
+    }
+    if (!failureCodes.admits(named)) {
       refused.add(new ScenarioRefusal("action.providerCode", failureCodes.describedAs()));
     }
+  }
+
+  private boolean answersCodesOfItsOwn(@Nullable String operation) {
+    return operation != null && declaresTheCodesOf(operation);
   }
 
   private void refuseACodeTheNamedOperationNeverAnswers(
       NewScenarioRule rule, List<ScenarioRefusal> refused) {
     String named = rule.action().theProviderCodeItComesToRestWith();
     String operation = rule.match().operation();
-    if (named == null || operation == null || !failureCodes.admits(named)) {
+    if (named == null || operation == null || !declaresTheCodesOf(operation)) {
       return;
     }
     FailureCodes its = theCodesOf(operation);

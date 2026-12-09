@@ -98,15 +98,24 @@ class HostedCompletionControlTest {
   }
 
   @Test
-  void a_card_this_test_run_does_not_offer_is_refused_naming_the_cards_it_does() {
+  void
+      a_card_this_test_run_does_not_offer_is_refused_naming_the_field_and_the_cards_not_the_value() {
     assertThatThrownBy(
             () ->
                 HostedCompletionControl.asked(
-                    GROW_OFFERS_TWO_CARDS, RUN, A_PROCESS, "PAID", "no-such-card", ObjectOrigin.UI))
+                    GROW_OFFERS_TWO_CARDS,
+                    RUN,
+                    A_PROCESS,
+                    "PAID",
+                    " 4580000000000001 ",
+                    ObjectOrigin.UI))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("no-such-card")
-        .hasMessageContaining("Visa •••• 4580, 0424 (sandbox-4580)")
-        .hasMessageContaining("Visa •••• 1111, 1230 (seeded-visa)");
+        .hasMessage(
+            "the payer of this page may name one of these cards and no other: Visa •••• 4580,"
+                + " 0424 (sandbox-4580), Visa •••• 1111, 1230 (seeded-visa). The card field of"
+                + " this completion names a card provider grow does not offer in this test run."
+                + " Seed it as a payment-method fixture of this run if the payer is to have it.")
+        .hasMessageNotContaining("4580000000000001");
   }
 
   @Test

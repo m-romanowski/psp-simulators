@@ -107,7 +107,9 @@ class CorrelationUiIntegrationTest extends PostgresBackedTest {
 
     String reserved = correlationOf("UNKNOWN");
 
-    assertThat(reserved).contains("namespace this simulator keeps a request under when resolution");
+    assertThat(reserved)
+        .contains("namespace this simulator keeps a request under when resolution")
+        .contains("Every request here is one whose assignment failed");
   }
 
   @Test

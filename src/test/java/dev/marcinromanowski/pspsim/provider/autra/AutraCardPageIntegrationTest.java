@@ -16,6 +16,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,10 +25,12 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.RestClient;
 
 class AutraCardPageIntegrationTest extends PostgresBackedTest {
@@ -45,6 +48,8 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
 
   @Value("${simulator.public-base-url}")
   private String publicBaseUrl;
+
+  @Autowired private JdbcClient jdbc;
 
   private RestClient http;
   private final HttpClient payer =
@@ -145,7 +150,7 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
         send(HttpRequest.newBuilder(URI.create(thePage + "?" + forged)).GET());
     HttpResponse<String> saved =
         send(
-            HttpRequest.newBuilder(thePage)
+            HttpRequest.newBuilder(URI.create(thePage + "?testRunId=" + RUN.value()))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(
                     HttpRequest.BodyPublishers.ofString(
@@ -154,6 +159,69 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
     assertThat(page.statusCode()).isEqualTo(404);
     assertThat(saved.statusCode()).isEqualTo(404);
     assertThat(stateOf(sessionId)).containsEntry("nativeStatus", AutraStatus.PENDING);
+    assertThat(thePageRowsOf(AutraCardPage.pathOf(sessionId)))
+        .containsExactly(
+            "INBOUND_REQUEST autra none - false", "OUTBOUND_RESPONSE autra none 404 true");
+  }
+
+  @Test
+  void a_link_whose_token_holds_a_nul_is_answered_as_a_token_no_session_was_minted_with() {
+    String token = anAccessToken();
+    HttpResponse<String> opened =
+        post("/v1/acquiring/card-sessions", token, "{\"documentId\":\"" + DOCUMENT + "\"}");
+    String sessionId = valueIn(opened.body(), AutraFields.HOSTED_CARD_SESSION_ID);
+    URI thePage = URI.create("http://localhost:" + port + AutraCardPage.pathOf(sessionId));
+    String unknown = "0".repeat(24);
+    int pageRowsBefore = everyRowOf(AutraCardPage.pathOf(sessionId)).size();
+    HttpResponse<String> unknownPage = openWith(thePage, unknown);
+    HttpResponse<String> unknownSave = saveWith(thePage, unknown);
+    assertThat(unknownPage.statusCode()).isEqualTo(404);
+    assertThat(unknownSave.statusCode()).isEqualTo(404);
+
+    for (String held : List.of("%00", unknown + "%00", "%00" + unknown)) {
+      HttpResponse<String> page = openWith(thePage, held);
+      HttpResponse<String> saved = saveWith(thePage, held);
+      assertThat(page.statusCode()).as(held).isEqualTo(404);
+      assertThat(page.body()).as(held).isEqualTo(unknownPage.body());
+      assertThat(saved.statusCode()).as(held).isEqualTo(404);
+      assertThat(saved.body()).as(held).isEqualTo(unknownSave.body());
+    }
+    assertThat(stateOf(sessionId)).containsEntry("nativeStatus", AutraStatus.PENDING);
+    List<String> pageRows = everyRowOf(AutraCardPage.pathOf(sessionId));
+    assertThat(pageRows.subList(pageRowsBefore, pageRows.size()))
+        .containsExactlyElementsOf(
+            Collections.nCopies(
+                    4,
+                    List.of(
+                        RUN.value() + " POST INBOUND_REQUEST autra none - false",
+                        RUN.value() + " POST OUTBOUND_RESPONSE autra none 404 true"))
+                .stream()
+                .flatMap(List::stream)
+                .toList());
+  }
+
+  private List<String> everyRowOf(String path) {
+    return jdbc.sql(
+            "select test_run_id || ' ' || method || ' ' || direction || ' ' || provider || ' '"
+                + " || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where path = ? order by seq")
+        .param(path)
+        .query(String.class)
+        .list();
+  }
+
+  private HttpResponse<String> openWith(URI thePage, String encodedToken) {
+    return send(HttpRequest.newBuilder(URI.create(thePage + "?token=" + encodedToken)).GET());
+  }
+
+  private HttpResponse<String> saveWith(URI thePage, String encodedToken) {
+    return send(
+        HttpRequest.newBuilder(URI.create(thePage + "?testRunId=" + RUN.value()))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    "token=" + encodedToken + "&outcome=PAID&card=published-4111")));
   }
 
   private URI onThisServer(URI published) {
@@ -279,5 +347,15 @@ class AutraCardPageIntegrationTest extends PostgresBackedTest {
       return "";
     }
     return json.substring(at + opening.length(), json.indexOf('"', at + opening.length()));
+  }
+
+  private List<String> thePageRowsOf(String path) {
+    return jdbc.sql(
+            "select direction || ' ' || provider || ' ' || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where test_run_id = ? and path = ? order by seq")
+        .params(RUN.value(), path)
+        .query(String.class)
+        .list();
   }
 }

@@ -1,7 +1,15 @@
 package dev.marcinromanowski.pspsim.ui;
 
+import java.util.Locale;
+import org.jspecify.annotations.Nullable;
+
 public record ContributedScreen(
-    String provider, String screen, String label, RailGroup group, int order) {
+    String provider,
+    String screen,
+    String label,
+    RailGroup group,
+    int order,
+    @Nullable String switchLabel) {
 
   public static final String WHERE_THEY_LIVE = "src/main/resources/templates/extensions/";
 
@@ -21,7 +29,11 @@ public record ContributedScreen(
     return "x/" + provider + "/" + screen;
   }
 
-  public RailDestination asATab() {
-    return new RailDestination(group, label, path(), asAScreenNamesItself(), order, true);
+  public String theTabItSharesWith() {
+    return provider + "/" + asARailIsRead(label);
+  }
+
+  static String asARailIsRead(String label) {
+    return label.strip().toLowerCase(Locale.ROOT);
   }
 }

@@ -12,14 +12,19 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -44,6 +49,8 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
   private static final String SECOND_SUFFIX = "1121";
 
   @LocalServerPort private int port;
+
+  @Autowired private JdbcClient jdbc;
 
   private RestClient http;
   private HttpClient payer;
@@ -251,8 +258,52 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
   @Test
   void a_link_no_process_was_issued_under_opens_nothing() {
     HttpResponse<String> nothing = open("http://localhost:" + port + "/far?l=" + "0".repeat(32));
+    HttpResponse<String> paid =
+        send(
+            HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + "/far?testRunId=" + RUN.value()))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(
+                    HttpRequest.BodyPublishers.ofString(
+                        "l=" + "0".repeat(32) + "&outcome=PAID&card=" + SANDBOX_CARD,
+                        StandardCharsets.UTF_8))
+                .build());
 
     assertThat(nothing.statusCode()).isEqualTo(404);
+    assertThat(paid.statusCode()).isEqualTo(404);
+    assertThat(thePageRowsOf("/far"))
+        .containsExactly(
+            "INBOUND_REQUEST grow none - false", "OUTBOUND_RESPONSE grow none 404 true");
+  }
+
+  @Test
+  void a_run_named_only_in_the_form_body_of_a_refused_payment_is_not_read() {
+    String probe = "form-body-run-" + UUID.randomUUID();
+    HttpResponse<String> paid =
+        send(
+            HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/far"))
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(
+                    HttpRequest.BodyPublishers.ofString(
+                        "l="
+                            + "0".repeat(32)
+                            + "&outcome=PAID&card="
+                            + probe
+                            + "&testRunId="
+                            + RUN.value(),
+                        StandardCharsets.UTF_8))
+                .build());
+
+    assertThat(paid.statusCode()).isEqualTo(404);
+    assertThat(thePageRowsOf("/far")).isEmpty();
+    assertThat(
+            jdbc.sql(
+                    "select test_run_id || ' ' || direction from simulator_audit_record where"
+                        + " path = '/far' and sanitized_body::text like ?")
+                .param("%" + probe + "%")
+                .query(String.class)
+                .list())
+        .containsExactly(TestRunId.UNKNOWN.value() + " INBOUND_REQUEST");
   }
 
   @Test
@@ -364,6 +415,88 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
         .containsEntry("cardSuffix", "0005")
         .containsEntry("cardBrandCode", "")
         .containsEntry("cardTypeCode", "");
+  }
+
+  @Test
+  void a_link_holding_a_nul_is_answered_as_a_link_the_page_does_not_hold() {
+    Map<String, Object> created = create(hold());
+    String link = linkOf((String) created.get("url"));
+    Map<String, Integer> growRowsBefore = everyGrowTableCounted();
+    int pageRowsBefore = everyRowOf("/far").size();
+    HttpResponse<String> unknownPage = openLink("nosuchlink");
+    HttpResponse<String> unknownPay = payLink("nosuchlink");
+    assertThat(unknownPage.statusCode()).isEqualTo(404);
+    assertThat(unknownPay.statusCode()).isEqualTo(404);
+
+    for (String held : List.of("%00", link + "%00", "%00" + link)) {
+      HttpResponse<String> page = openLink(held);
+      HttpResponse<String> paid = payLink(held);
+      assertThat(page.statusCode()).as(held).isEqualTo(404);
+      assertThat(page.body()).as(held).isEqualTo(unknownPage.body());
+      assertThat(paid.statusCode()).as(held).isEqualTo(404);
+      assertThat(paid.body()).as(held).isEqualTo(unknownPay.body());
+    }
+    assertThat(merchant.received()).isEmpty();
+    assertThat(state((String) created.get("processId")))
+        .containsEntry("normalizedStatus", "NOT_INITIALIZED");
+    assertThat(growRowsBefore).isNotEmpty();
+    assertThat(everyGrowTableCounted()).isEqualTo(growRowsBefore);
+    List<String> pageRows = everyRowOf("/far");
+    assertThat(pageRows.subList(pageRowsBefore, pageRows.size()))
+        .containsExactlyElementsOf(
+            Collections.nCopies(
+                    4,
+                    List.of(
+                        RUN.value() + " POST INBOUND_REQUEST grow none - false",
+                        RUN.value() + " POST OUTBOUND_RESPONSE grow none 404 true"))
+                .stream()
+                .flatMap(List::stream)
+                .toList());
+  }
+
+  private Map<String, Integer> everyGrowTableCounted() {
+    Map<String, Integer> counted = new LinkedHashMap<>();
+    jdbc.sql(
+            "select table_name from information_schema.tables where table_schema = current_schema()"
+                + " and table_name like 'grow\\_%' order by table_name")
+        .query(String.class)
+        .list()
+        .forEach(
+            table ->
+                counted.put(
+                    table,
+                    jdbc.sql("select count(*) from " + table).query(Integer.class).single()));
+    return counted;
+  }
+
+  private List<String> everyRowOf(String path) {
+    return jdbc.sql(
+            "select test_run_id || ' ' || method || ' ' || direction || ' ' || provider || ' '"
+                + " || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where path = ? order by seq")
+        .param(path)
+        .query(String.class)
+        .list();
+  }
+
+  private HttpResponse<String> openLink(String encodedLink) {
+    return send(
+        HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/far?l=" + encodedLink))
+            .GET()
+            .build());
+  }
+
+  private HttpResponse<String> payLink(String encodedLink) {
+    return send(
+        HttpRequest.newBuilder(
+                URI.create("http://localhost:" + port + "/far?testRunId=" + RUN.value()))
+            .header("Content-Type", "application/x-www-form-urlencoded")
+            .POST(
+                HttpRequest.BodyPublishers.ofString(
+                    "l=" + encodedLink + "&outcome=PAID&card=" + SANDBOX_CARD,
+                    StandardCharsets.UTF_8))
+            .build());
   }
 
   private HttpResponse<String> open(String publishedUrl) {
@@ -650,5 +783,15 @@ class GrowPayerJourneyIntegrationTest extends PostgresBackedTest {
     form.add("pageField[email]", "payer@merchant.example");
     form.add("cField1", "session-abc");
     return form;
+  }
+
+  private List<String> thePageRowsOf(String path) {
+    return jdbc.sql(
+            "select direction || ' ' || provider || ' ' || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where test_run_id = ? and path = ? order by seq")
+        .params(RUN.value(), path)
+        .query(String.class)
+        .list();
   }
 }

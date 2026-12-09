@@ -19,6 +19,7 @@ val verifyEveryPayerPageDeclaresWhatItMayLoad =
         val compiledMainClasses = layout.buildDirectory.dir("classes/java/main")
 
         inputs.dir(compiledMainClasses)
+        inputs.dir(layout.projectDirectory.dir("src/main/resources/templates"))
 
         doFirst {
             (this as JavaExec).setArgs(listOf(compiledMainClasses.get().asFile.absolutePath))

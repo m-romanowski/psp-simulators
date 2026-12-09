@@ -93,7 +93,50 @@ class ProviderVocabularyTest {
     assertThat(vocabulary.refusals(aFailing("capture", "DECLINED"))).isEmpty();
     assertThat(split.refusals(aFailing("capture", "lower")))
         .extracting(ScenarioRefusal::reason)
-        .containsExactly("this provider declines with an upper-case word");
+        .containsExactly(
+            "operation capture of provider twokeys answers no failure code lower: it answers a"
+                + " letter");
+  }
+
+  @Test
+  void a_rule_naming_an_operation_is_admitted_on_a_code_only_that_operation_answers() {
+    ProviderVocabulary split =
+        withTheCodesOf(Map.of("capture", new FailureCodes("[a-z]+", "a lowercase word")));
+
+    assertThat(split.failureCodes().admits("declined")).isFalse();
+    assertThat(split.refusals(aFailing("capture", "declined"))).isEmpty();
+    assertThat(split.refusals(aFailing("capture", "DECLINED")))
+        .containsExactly(
+            new ScenarioRefusal(
+                "action.providerCode",
+                "operation capture of provider twokeys answers no failure code DECLINED: it"
+                    + " answers a lowercase word"));
+  }
+
+  @Test
+  void a_rule_naming_no_operation_is_judged_by_the_provider_wide_codes_alone() {
+    ProviderVocabulary split =
+        withTheCodesOf(Map.of("capture", new FailureCodes("[a-z]+", "a lowercase word")));
+
+    assertThat(split.refusals(aFailing(null, "declined")))
+        .containsExactly(
+            new ScenarioRefusal(
+                "action.providerCode", "this provider declines with an upper-case word"));
+    assertThat(split.refusals(aFailing(null, "DECLINED"))).isEmpty();
+  }
+
+  @Test
+  void a_named_operation_without_codes_of_its_own_is_judged_by_the_provider_wide_codes() {
+    assertThat(vocabulary.declaresTheCodesOf("capture")).isFalse();
+    assertThat(vocabulary.refusals(aFailing("capture", "declined")))
+        .containsExactly(
+            new ScenarioRefusal(
+                "action.providerCode", "this provider declines with an upper-case word"));
+    assertThat(vocabulary.refusals(aFailing("capture", "DECLINED"))).isEmpty();
+    assertThat(vocabulary.refusals(aFailing("refund", "declined")))
+        .extracting(ScenarioRefusal::property, ScenarioRefusal::reason)
+        .contains(
+            Tuple.tuple("action.providerCode", "this provider declines with an upper-case word"));
   }
 
   @Test

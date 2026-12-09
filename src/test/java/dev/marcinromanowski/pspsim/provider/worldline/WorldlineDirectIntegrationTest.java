@@ -328,6 +328,100 @@ class WorldlineDirectIntegrationTest extends PostgresBackedTest {
         .toBodilessEntity();
   }
 
+  @Test
+  void a_payment_naming_a_nul_is_refused_as_an_invalid_value_or_answered_as_naming_no_token() {
+    String token = aStoredToken();
+    int heldBefore = objects().size();
+    String nul = "\\u0000";
+    String reference = "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\"PLN\"},";
+    String byToken = "\"cardPaymentMethodSpecificInput\":{\"token\":\"" + token + "\"}}";
+
+    HttpResponse<String> referenceRefused =
+        post(
+            thePayments(),
+            reference
+                + "\"references\":{\"merchantReference\":\"order"
+                + nul
+                + "-1\"}},"
+                + byToken);
+    HttpResponse<String> customerRefused =
+        post(
+            thePayments(),
+            reference + "\"customer\":{\"merchantCustomerId\":\"" + nul + "\"}}," + byToken);
+    HttpResponse<String> tokenUnknown =
+        post(
+            thePayments(),
+            reference
+                + "\"references\":{}},\"cardPaymentMethodSpecificInput\":{\"token\":\"tok"
+                + nul
+                + "\"}}");
+    HttpResponse<String> sessionUnknown =
+        post(
+            thePayments(),
+            reference + "\"references\":{}},\"hostedTokenizationId\":\"" + nul + "\"}");
+
+    assertThat(referenceRefused.statusCode()).isEqualTo(400);
+    assertThat(referenceRefused.body())
+        .contains("INVALID_VALUE")
+        .contains(
+            "\"message\":\"order.references.merchantReference must not contain a NUL character\"")
+        .contains("\"propertyName\":\"order.references.merchantReference\"");
+    assertThat(customerRefused.statusCode()).isEqualTo(400);
+    assertThat(customerRefused.body())
+        .contains("INVALID_VALUE")
+        .contains(
+            "\"message\":\"order.customer.merchantCustomerId must not contain a NUL character\"")
+        .contains("\"propertyName\":\"order.customer.merchantCustomerId\"");
+    assertThat(tokenUnknown.statusCode()).isEqualTo(400);
+    assertThat(tokenUnknown.body())
+        .contains("cardPaymentMethodSpecificInput.token names no token this test run holds");
+    assertThat(sessionUnknown.statusCode()).isEqualTo(400);
+    assertThat(sessionUnknown.body())
+        .contains("hostedTokenizationId names no hosted tokenization session of this merchant");
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
+  @Test
+  void a_currency_code_holding_a_nul_is_refused_as_an_invalid_value() {
+    String token = aStoredToken();
+    int heldBefore = objects().size();
+
+    for (String currency : List.of("PL\\u0000", "\\u0000LN", "\\u0000\\u0000\\u0000")) {
+      HttpResponse<String> refused =
+          post(
+              thePayments(),
+              "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\""
+                  + currency
+                  + "\"}},\"cardPaymentMethodSpecificInput\":{\"token\":\""
+                  + token
+                  + "\"}}");
+
+      assertThat(refused.statusCode()).as(currency).isEqualTo(400);
+      assertThat(refused.body())
+          .as(currency)
+          .contains("INVALID_VALUE")
+          .contains(
+              "\"message\":\"order.amountOfMoney.currencyCode must not contain a NUL character\"")
+          .contains("\"propertyName\":\"order.amountOfMoney\"");
+    }
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
+  @Test
+  void a_hosted_tokenization_naming_a_token_holding_a_nul_lists_it_as_an_invalid_token() {
+    String token = aStoredToken();
+    String nul = "\\u0000";
+
+    HttpResponse<String> opened =
+        post(
+            theHostedTokenizations(),
+            "{\"tokens\":[\"" + nul + "\",\"" + token + nul + "\",\"" + token + "\"]}");
+
+    assertThat(opened.statusCode()).isEqualTo(200);
+    assertThat(opened.body())
+        .contains("\"invalidTokens\":[\"" + nul + "\",\"" + token + nul + "\"]");
+  }
+
   private String aHold() {
     return valueIn(post(thePayments(), aHoldOf(aStoredToken())).body(), WorldlineFields.ID);
   }

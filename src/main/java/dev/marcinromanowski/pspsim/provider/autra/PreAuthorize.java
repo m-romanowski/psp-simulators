@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -124,7 +125,8 @@ final class PreAuthorize {
     String orderId = AutraOrders.theOrderIn(body);
     if (orderId != null) {
       AutraOrderClaim claim =
-          payments.claimOrder(testRunId, merchant.accountId(), merchant.documentId(), orderId, now);
+          payments.claimOrder(
+              testRunId, merchant.accountId(), merchant.acquiringDocumentId(), orderId, now);
       if (!(claim instanceof AutraOrderClaim.Fresh)) {
         return refusedAsADuplicate(call, testRunId, merchant, now, orderId, claim);
       }
@@ -139,7 +141,7 @@ final class PreAuthorize {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
     }
-    if (!merchant.documentId().equals(documentId.get())) {
+    if (!merchant.acquiringDocumentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
@@ -150,7 +152,8 @@ final class PreAuthorize {
           AutraErrors.MISSING_TRANSACTIONAL_TOKEN, THE_SESSION_TOKEN_IS_REQUIRED);
     }
     if (transactionalToken.isPresent()
-        && sessions.session(testRunId, transactionalToken.get()).isEmpty()) {
+        && TheSessionATransactionalTokenNames.find(sessions, testRunId, transactionalToken.get())
+            .isEmpty()) {
       return AutraAnswers.refusedRequest(
           AutraErrors.BAD_REQUEST, THE_SESSION_TOKEN_NAMES_NO_SESSION);
     }
@@ -160,6 +163,11 @@ final class PreAuthorize {
     }
     if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, THE_CURRENCY_IS_REQUIRED);
+    }
+    AutraOperationResult unstorable =
+        AutraAnswers.aNulRefusedIn(body, List.of(AutraFields.CURRENCY, AutraFields.ORDER_ID));
+    if (unstorable != null) {
+      return unstorable;
     }
     Optional<String> amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT);
     if (amount.filter(AutraAmounts::isAboveZero).isEmpty()) {
@@ -215,7 +223,7 @@ final class PreAuthorize {
         scenarios.decide(requestOf(body, headers, testRunId, merchant, paymentId, orderId));
     if (decision instanceof ScenarioDecision.Preempt preempted) {
       if (orderId != null) {
-        payments.releaseOrder(testRunId, merchant.documentId(), orderId);
+        payments.releaseOrder(testRunId, merchant.acquiringDocumentId(), orderId);
       }
       return AutraOperationResult.answeredInsteadOf(preempted.scenarioId(), preempted.answer());
     }
@@ -406,10 +414,10 @@ final class PreAuthorize {
       return;
     }
     if (AutraStatus.releasesTheOrderForReuse(payment.nativeStatus())) {
-      payments.releaseOrder(testRunId, merchant.documentId(), orderId);
+      payments.releaseOrder(testRunId, merchant.acquiringDocumentId(), orderId);
       return;
     }
-    payments.settleOrder(testRunId, merchant.documentId(), orderId, payment.paymentId());
+    payments.settleOrder(testRunId, merchant.acquiringDocumentId(), orderId, payment.paymentId());
   }
 
   private AutraPayment stored(
@@ -431,7 +439,7 @@ final class PreAuthorize {
             testRunId,
             paymentId,
             merchant.accountId(),
-            merchant.documentId(),
+            merchant.acquiringDocumentId(),
             orderId,
             AutraTimeline.PREAUTH,
             AutraFields.CREDIT,
@@ -490,6 +498,7 @@ final class PreAuthorize {
             merchant.accountId(),
             AutraKeyMechanisms.ORDER_ID,
             orderId,
+            KeyedScope.NONE,
             AutraOperations.PRE_AUTHORIZATION,
             outcome,
             new FingerprintedRequest(

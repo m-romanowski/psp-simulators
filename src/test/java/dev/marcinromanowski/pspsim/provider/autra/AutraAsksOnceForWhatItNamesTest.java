@@ -104,6 +104,9 @@ class AutraAsksOnceForWhatItNamesTest {
           sessions,
           payments,
           exchanges,
+          org.mockito.Mockito.mock(
+              dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking.class),
+          org.mockito.Mockito.mock(AutraWebhookSigning.class),
           AutraWiring.pixCheckout(
               merchants,
               sessions,
@@ -111,7 +114,7 @@ class AutraAsksOnceForWhatItNamesTest {
               ids,
               scenarios,
               clock,
-              new AutraPixCheckoutCallbackSettings(merchants, accounts),
+              new AutraPixCheckoutCallbackSettings(accounts),
               callbackDeliveries,
               new RecordedUnitsOfWork()),
           cardSessions,

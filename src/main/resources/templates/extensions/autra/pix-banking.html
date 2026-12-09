@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <head th:replace="~{fragments :: head('Pix')}">
+    <meta name="tab" content="Pix" />
+    <meta name="switch" content="Pix Banking" />
+    <meta name="group" content="daily-work" />
+    <meta name="order" content="16" />
+  </head>
+  <body>
+    <div th:replace="~{fragments :: bar}"></div>
+    <main>
+      <nav th:replace="~{fragments :: sharedTab}"></nav>
+      <div th:replace="~{fragments :: refusal}"></div>
+      <div th:replace="~{fragments :: done}"></div>
+      <div th:replace="~{fragments :: choose}"></div>
+      <section class="panel" th:if="${accountSetups != null}">
+        <h2>Pix Banking setup</h2>
+        <div class="body">
+          <p>Steps 1 and 2 of Autra's Pix Banking guide, done once per account. An app does both through Autra's Banking API, and this panel does each for an account it lists. Create an EVP key does step 1 as POST pix-keys does. Subscribe does step 2 as PUT /v1/banking/webhooks/pix-payments does, and keeps the signing secret already active, so no secret is shown here. Where no secret is active it refuses and changes nothing, so set webhookSecret on the Configuration screen first.</p>
+          <p class="empty" th:if="${#lists.isEmpty(accounts)}">This test run configures no Autra account.</p>
+          <p class="empty" th:if="${!#lists.isEmpty(accounts) and #lists.isEmpty(accountSetups)}">Autra read no one-time setup for the accounts this test run configures.</p>
+          <div th:each="setup : ${accountSetups}">
+            <h3 th:text="${setup.accountId}"></h3>
+            <p th:text="${setup.summary}"></p>
+            <div th:each="step : ${setup.steps}">
+              <h4 th:text="${step.title}"></h4>
+              <p th:text="${step.summary}"></p>
+              <dl class="pairs">
+                <dt>State</dt><dd class="id" th:text="${step.state}"></dd>
+              </dl>
+              <dl class="pairs" th:each="row : ${step.rows}">
+                <th:block th:each="fact : ${row.facts}"><dt th:text="${fact.name}"></dt><dd class="id" th:text="${fact.value}"></dd></th:block>
+              </dl>
+              <form class="form" method="post" th:if="${step.key == 'pix-key'}"
+                th:action="@{/ui/accounts/setup(provider=${provider},testRunId=${testRunId})}">
+                <input type="hidden" name="accountId" th:value="${setup.accountId}" />
+                <input type="hidden" name="step" value="pix-key" />
+                <input type="hidden" name="returnTo" value="/ui/x/autra/pix-banking" />
+                <div class="actions"><button type="submit">Create an EVP key</button></div>
+              </form>
+              <form class="form" method="post" th:if="${step.key == 'pix-webhook'}"
+                th:action="@{/ui/accounts/setup(provider=${provider},testRunId=${testRunId})}"
+                th:with="retyped=${typed.theAccountChosenFor('pix-webhook', setup.accountId)}, current=${#lists.isEmpty(step.rows) ? null : step.rows[0].facts}">
+                <input type="hidden" name="accountId" th:value="${setup.accountId}" />
+                <input type="hidden" name="step" value="pix-webhook" />
+                <input type="hidden" name="returnTo" value="/ui/x/autra/pix-banking" />
+                <div>
+                  <label th:for="|webhookUrl-${setup.accountId}|">url</label>
+                  <input th:id="|webhookUrl-${setup.accountId}|" type="text" name="field.url" th:value="${retyped ? typed.valueOf('url') : (current == null ? '' : current.^[name == 'url']?.value)}" />
+                </div>
+                <div>
+                  <label th:for="|webhookEventTypes-${setup.accountId}|">eventTypes</label>
+                  <input th:id="|webhookEventTypes-${setup.accountId}|" type="text" name="field.eventTypes" placeholder="*" th:value="${retyped ? typed.valueOf('eventTypes') : (current == null ? '' : current.^[name == 'eventTypes']?.value)}" />
+                  <span class="note">Separated by commas. Left empty, the subscription takes every event, as [&quot;*&quot;] does. It is left enabled.</span>
+                </div>
+                <div class="actions"><button type="submit">Subscribe</button></div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="panel" th:if="${accountBalances != null}">
+        <h2>Banking balances</h2>
+        <div class="body" th:each="balance : ${accountBalances}">
+          <span th:text="${balance.accountId}"></span>,
+          <span th:text="${balance.accountReference}"></span>,
+          <span th:text="${balance.balance}"></span> <span th:text="${balance.currency}"></span>
+        </div>
+      </section>
+      <section class="panel" th:if="${objects != null}">
+        <h2>Start a Pix Banking charge</h2>
+        <div class="body">
+          <p>Creates an immediate charge in BRL on the selected banking account. It needs an ACTIVE EVP key, step 1 of the Pix Banking setup panel.</p>
+          <p class="empty" th:if="${#lists.isEmpty(accounts)}">Configure an Autra banking account on the Configuration screen.</p>
+          <form class="form" method="post" th:unless="${#lists.isEmpty(accounts)}"
+            th:action="@{/ui/objects/start(provider=${provider},testRunId=${testRunId})}">
+            <input type="hidden" name="startedAs" value="POST /v1/banking/pix/charges/immediate" />
+            <input type="hidden" name="returnTo" value="/ui/x/autra/pix-banking" />
+            <div>
+              <label for="accountId">Banking account</label>
+              <select id="accountId" name="accountId">
+                <option th:each="known : ${accounts}" th:value="${known}" th:text="${known}" th:selected="${typed.theAccountChosenFor('POST /v1/banking/pix/charges/immediate', known)}"></option>
+              </select>
+            </div>
+            <div>
+              <label for="pixKey">Active EVP key</label>
+              <input id="pixKey" type="text" name="field.pixKey" list="activeKeys" th:value="${typed.valueTypedFor('POST /v1/banking/pix/charges/immediate', 'pixKey')}" />
+              <datalist id="activeKeys">
+                <option th:each="key : ${valuesThisRunProduced.?[startedAs == 'POST /v1/banking/pix/charges/immediate' and fieldKey == 'pixKey']}" th:value="${key.value}" th:label="|${key.accountId}: ${key.label}|"></option>
+              </datalist>
+              <span class="note">The box suggests the ACTIVE keys of every account the Pix Banking setup panel lists and takes any key you type instead.</span>
+            </div>
+            <div>
+              <label for="amount">Amount in BRL</label>
+              <input id="amount" type="text" name="field.amount" placeholder="20.00" th:value="${typed.valueTypedFor('POST /v1/banking/pix/charges/immediate', 'amount')}" />
+            </div>
+            <div>
+              <label for="idempotencyKey">Idempotency key</label>
+              <input id="idempotencyKey" type="text" name="field.idempotencyKey" placeholder="ABCDEFGHIJKLMNOPQRSTUVWXYZ" th:value="${typed.valueTypedFor('POST /v1/banking/pix/charges/immediate', 'idempotencyKey')}" />
+              <span class="note">26 to 35 ASCII letters and digits. Reuse the key to replay the original charge. Different data under the same key returns IDEMPOTENCY_CONFLICT.</span>
+            </div>
+            <div>
+              <label for="expirationSeconds">Expires after, in seconds</label>
+              <input id="expirationSeconds" type="text" name="field.expirationSeconds" placeholder="86400" th:value="${typed.valueTypedFor('POST /v1/banking/pix/charges/immediate', 'expirationSeconds')}" />
+              <span class="note">Defaults to 86400 seconds.</span>
+            </div>
+            <div class="actions"><button type="submit">Start a Pix Banking charge</button></div>
+          </form>
+        </div>
+      </section>
+      <section class="panel" th:if="${objects != null}">
+        <h2>Start a Pix Banking reversal</h2>
+        <div class="body">
+          <p>Returns all or part of a payment the selected banking account received. The reversals of one payment sum to at most its amount. Autra answers ACCEPTED, and a later read shows where the reversal lands: COMPLETED at acceptance unless a scenario of this test run holds it or refuses it. The balance loses the amount at acceptance when the reversal lands COMPLETED, holds the amount back while a reversal that lands FAILED is still ACCEPTED and releases it when it lands, and is unchanged by a reversal that lands REJECTED.</p>
+          <p class="empty" th:if="${#lists.isEmpty(accounts)}">Configure an Autra banking account on the Configuration screen.</p>
+          <form class="form" method="post" th:unless="${#lists.isEmpty(accounts)}"
+            th:action="@{/ui/objects/start(provider=${provider},testRunId=${testRunId})}">
+            <input type="hidden" name="startedAs" value="POST /v1/banking/pix/reversals" />
+            <input type="hidden" name="returnTo" value="/ui/x/autra/pix-banking" />
+            <div>
+              <label for="reversalAccountId">Banking account that received the payment</label>
+              <select id="reversalAccountId" name="accountId">
+                <option th:each="known : ${accounts}" th:value="${known}" th:text="${known}" th:selected="${typed.theAccountChosenFor('POST /v1/banking/pix/reversals', known)}"></option>
+              </select>
+            </div>
+            <div>
+              <label for="originalEndToEnd">endToEnd of the received payment</label>
+              <input id="originalEndToEnd" type="text" name="field.originalEndToEnd" list="receivedPayments" th:value="${typed.valueTypedFor('POST /v1/banking/pix/reversals', 'originalEndToEnd')}" />
+              <datalist id="receivedPayments">
+                <option th:each="paid : ${objects.?[object.kind.asThisProviderNamesIt == 'a Pix Banking charge' and object.relatedObjects.containsKey('endToEnd')]}"
+                  th:value="${paid.object.relatedObjects.get('endToEnd')}"
+                  th:label="|${paid.object.relatedObjects.get('accountId')}: ${paid.object.amount.value} BRL received by ${paid.object.relatedObjects.get('accountUuid')}, txId ${paid.object.relatedObjects.get('txId')}|"></option>
+              </datalist>
+              <span class="note">The paid charge's row prints it. The box suggests the paid charges this screen lists and takes any endToEnd you type instead.</span>
+            </div>
+            <div>
+              <label for="reversalAmount">Amount to return in BRL</label>
+              <input id="reversalAmount" type="text" name="field.amount" placeholder="5.00" th:value="${typed.valueTypedFor('POST /v1/banking/pix/reversals', 'amount')}" />
+            </div>
+            <div>
+              <label for="reason">Reason</label>
+              <input id="reason" type="text" name="field.reason" list="reversalReasons" th:value="${typed.valueTypedFor('POST /v1/banking/pix/reversals', 'reason')}" />
+              <datalist id="reversalReasons">
+                <option value="REFUND" label="dockReasonCode MD06"></option>
+                <option value="WITHDRAW_ERROR" label="dockReasonCode SL02"></option>
+                <option value="MED_OPERATIONAL" label="dockReasonCode BE08"></option>
+                <option value="MED_FRAUD" label="dockReasonCode FR01"></option>
+              </datalist>
+              <span class="note">REFUND closes 90 days after the payment, MED_OPERATIONAL and MED_FRAUD 80 days after it, and WITHDRAW_ERROR never closes.</span>
+            </div>
+            <div>
+              <label for="reversalDescription">Description</label>
+              <input id="reversalDescription" type="text" name="field.description" th:value="${typed.valueTypedFor('POST /v1/banking/pix/reversals', 'description')}" />
+            </div>
+            <div>
+              <label for="reversalIdempotencyKey">Reversal idempotency key</label>
+              <input id="reversalIdempotencyKey" type="text" name="field.idempotencyKey" th:value="${typed.valueTypedFor('POST /v1/banking/pix/reversals', 'idempotencyKey')}" />
+              <span class="note">At most 255 characters, kept as businessKey. Left empty, Autra generates a UUID v4. Reuse the key to replay the original reversal. Different data under the same key returns IDEMPOTENCY_CONFLICT.</span>
+            </div>
+            <div class="actions"><button type="submit">Start a Pix Banking reversal</button></div>
+          </form>
+        </div>
+      </section>
+      <section class="panel" th:if="${objects != null}">
+        <h2>Pix Banking charges</h2>
+        <div class="body" th:with="charges=${objects.?[object.kind.asThisProviderNamesIt == 'a Pix Banking charge']}">
+          <p class="empty" th:if="${#lists.isEmpty(charges) and theWholeRunWasRead}">This test run holds no Pix Banking charge.</p>
+          <p class="caution" th:unless="${theWholeRunWasRead}">This list contains the charges reached by this screen's bounded read. Use the Payments screen to page through all objects.</p>
+          <div th:each="row : ${charges}">
+            <h3 class="id" th:text="${row.providerObjectId}"></h3>
+            <dl class="pairs">
+              <dt>Account</dt><dd th:text="${row.object.relatedObjects.get('accountId')}"></dd>
+              <dt>Banking account UUID</dt><dd class="id" th:text="${row.object.relatedObjects.get('accountUuid')}"></dd>
+              <dt>Charge ID</dt><dd class="id" th:text="${row.object.relatedObjects.get('chargeId')}"></dd>
+              <dt>txId</dt><dd class="id" th:text="${row.object.relatedObjects.get('txId')}"></dd>
+              <dt>Status</dt><dd class="id" th:text="${row.object.nativeStatus}"></dd>
+              <dt>Amount</dt><dd><span th:text="${row.object.amount.value}"></span> BRL</dd>
+              <dt th:if="${row.object.relatedObjects.containsKey('endToEnd')}">endToEnd</dt>
+              <dd th:if="${row.object.relatedObjects.containsKey('endToEnd')}" th:text="${row.object.relatedObjects.get('endToEnd')}"></dd>
+              <dt th:if="${row.object.relatedObjects.containsKey('paidAt')}">Paid at</dt>
+              <dd th:if="${row.object.relatedObjects.containsKey('paidAt')}" th:text="${row.object.relatedObjects.get('paidAt')}"></dd>
+              <dt>Expires at</dt><dd class="id" th:text="${row.object.relatedObjects.get('expiresAt')}"></dd>
+            </dl>
+            <a th:href="@{/ui/objects(provider=${provider},testRunId=${testRunId},providerObjectId=${row.providerObjectId})}">Inspect this charge</a>
+          </div>
+        </div>
+      </section>
+      <section class="panel" th:if="${objects != null}">
+        <h2>Pix Banking reversals</h2>
+        <div class="body" th:with="reversals=${objects.?[object.kind.asThisProviderNamesIt == 'a Pix Banking reversal']}">
+          <p class="empty" th:if="${#lists.isEmpty(reversals) and theWholeRunWasRead}">This test run holds no Pix Banking reversal.</p>
+          <p class="caution" th:unless="${theWholeRunWasRead}">This list contains the reversals reached by this screen's bounded read. Use the Payments screen to page through all objects.</p>
+          <div th:each="row : ${reversals}">
+            <h3 class="id" th:text="${row.providerObjectId}"></h3>
+            <dl class="pairs">
+              <dt>Account</dt><dd th:text="${row.object.relatedObjects.get('accountId')}"></dd>
+              <dt>Banking account UUID</dt><dd class="id" th:text="${row.object.relatedObjects.get('accountUuid')}"></dd>
+              <dt>Reversal ID</dt><dd class="id" th:text="${row.object.relatedObjects.get('reversalId')}"></dd>
+              <dt>businessKey</dt><dd class="id" th:text="${row.object.relatedObjects.get('businessKey')}"></dd>
+              <dt>Original endToEnd</dt><dd class="id" th:text="${row.object.relatedObjects.get('originalEndToEnd')}"></dd>
+              <dt>Original businessKey</dt><dd class="id" th:text="${row.object.relatedObjects.get('originalBusinessKey')}"></dd>
+              <dt>Amount</dt><dd><span th:text="${row.object.amount.value}"></span> BRL</dd>
+              <dt>Reason</dt><dd class="id" th:text="${row.object.relatedObjects.get('reason')}"></dd>
+              <dt>Status</dt><dd class="id" th:text="${row.object.nativeStatus}"></dd>
+              <dt th:if="${row.object.relatedObjects.containsKey('lastError')}">lastError</dt>
+              <dd th:if="${row.object.relatedObjects.containsKey('lastError')}" class="id" th:text="${row.object.relatedObjects.get('lastError')}"></dd>
+              <dt>Created at</dt><dd class="id" th:text="${row.object.relatedObjects.get('createdAt')}"></dd>
+            </dl>
+            <a th:href="@{/ui/objects(provider=${provider},testRunId=${testRunId},providerObjectId=${row.providerObjectId})}">Inspect this reversal</a>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

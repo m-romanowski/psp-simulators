@@ -123,6 +123,26 @@ class AutraCardSessionTest {
   }
 
   @Test
+  void a_card_session_whose_nickname_holds_a_nul_is_refused_naming_the_field() {
+    AutraApiResponse response =
+        open(api(), "{\"documentId\":\"" + DOCUMENT + "\",\"nickname\":\"my\\u0000card\"}");
+
+    assertThat(response.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(response))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"nickname must be a string without NUL characters.\"}]}");
+  }
+
+  @Test
+  void a_card_session_whose_nickname_holds_no_nul_is_opened() {
+    AutraApiResponse response =
+        open(api(), "{\"documentId\":\"" + DOCUMENT + "\",\"nickname\":\"my card\"}");
+
+    assertThat(response.httpStatus()).isEqualTo(200);
+  }
+
+  @Test
   void a_card_session_naming_no_document_is_refused_missing_document_id() {
     AutraApiResponse response = open(api(), "{}");
 

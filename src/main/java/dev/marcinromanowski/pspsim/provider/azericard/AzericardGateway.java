@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.azericard;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
@@ -205,7 +206,7 @@ public final class AzericardGateway {
 
   private List<AzericardTerminal> accountsByTerminal(AzericardMessage message) {
     String terminalId = message.terminalAsSent();
-    if (terminalId == null) {
+    if (terminalId == null || !ANulCharacter.isAbsentFrom(terminalId)) {
       return List.of();
     }
     return terminals.byTerminalId(terminalId);

@@ -125,6 +125,27 @@ class AutraPreAuthorizationTest {
   }
 
   @Test
+  void a_reservation_whose_currency_or_order_holds_a_nul_is_refused_naming_the_field() {
+    AutraApi api = apiFor(Map.of());
+
+    AutraApiResponse currency =
+        preAuthorize(api, schemaBody("500.00", null).replace("\"BRL\"", "\"BR\\u0000L\""));
+    AutraApiResponse order = preAuthorize(api, schemaBody("500.00", "ped\\u0000ido"));
+
+    assertThat(currency.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(currency))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"currency must be a string without NUL characters.\"}]}");
+    assertThat(order.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(order))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"orderId must be a string without NUL characters.\"}]}");
+    assertThat(payments.all()).isEmpty();
+  }
+
+  @Test
   void a_body_that_is_not_a_json_object_is_answered_400_invalid_json() {
     assertThat(theCodeIn(preAuthorize(apiFor(Map.of()), "not json")))
         .isEqualTo(AutraErrors.INVALID_JSON);

@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.stripe;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -15,6 +16,9 @@ final class StripeLookup {
 
   static Optional<StripePaymentIntent> of(
       StripePaymentIntents intents, TestRunId testRunId, StripeAccount account, String intentId) {
+    if (!ANulCharacter.isAbsentFrom(intentId)) {
+      return Optional.empty();
+    }
     return intents
         .find(testRunId, intentId)
         .filter(intent -> intent.accountId().equals(account.accountId()));

@@ -9,7 +9,6 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioStory;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeying;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetExpansion;
 import dev.marcinromanowski.pspsim.kernel.spi.PresetRequest;
-import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import java.time.Duration;
@@ -53,9 +52,16 @@ final class AutraPresets {
           + " else, so there is no rule for this one to be written as";
 
   private static final String NO_LOOKUP_ON_THIS_CONTRACT =
-      AutraAcquiringDeclarations.NO_PROCESSING_OUTCOME
-          + ". The read route this preset polls, GET /v1/acquiring/payments/{paymentId}, is not"
-          + " served by this simulator's autra module either";
+      "provider autra publishes two statuses that mean accepted-but-unsettled, REFUND_PENDING and"
+          + " PARTIAL_REFUND_PENDING, and publishes them on the void endpoint alone as \"aceito"
+          + " para analise; o resultado definitivo chega depois pelo webhook"
+          + " acquiring.financial_cycle, correlacionado por rrn\". It publishes that event's"
+          + " payload nowhere, and it never says which status a resolved reversal lands on, so"
+          + " there is no published outcome for a rule to settle a held one with. The"
+          + " pre-authorization, the capture and the initialize of this contract publish no"
+          + " in-flight status at all. The read route this preset polls, GET"
+          + " /v1/acquiring/payments/{paymentId}, is not served by this simulator's autra module"
+          + " either";
 
   static PresetExpansion of(PresetRequest request) {
     return switch (request.preset()) {

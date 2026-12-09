@@ -1,10 +1,12 @@
 package dev.marcinromanowski.pspsim.provider.grow;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -82,6 +84,13 @@ final class CreateTransactionWithToken {
       }
     }
 
+    for (String text : GrowFields.TEXT_A_TOKEN_CHARGE_KEEPS) {
+      String sent = form.first(text);
+      if (sent != null && !ANulCharacter.isAbsentFrom(sent)) {
+        return failure(GrowRefusals.theFormWasRefused(), GrowErrors.missingRequiredField(text));
+      }
+    }
+
     String uniqueIdentifier = form.first(GrowFields.TRANSACTION_UNIQUE_IDENTIFIER);
     if (uniqueIdentifier == null || NOTHING_TO_GROW.equals(uniqueIdentifier)) {
       return failure(GrowRefusals.theFormWasRefused(), GrowErrors.theUserDoesNotExist());
@@ -138,8 +147,8 @@ final class CreateTransactionWithToken {
 
   private Optional<GrowRecordedCard> theCardTheTokenWasSavedFor(
       TestRunId testRunId, GrowAccount account, String cardToken) {
-    return processes
-        .findByCardToken(testRunId, account.accountId(), cardToken)
+    return GrowSavedCardToken.theProcessThatSavedIt(
+            processes, testRunId, account.accountId(), cardToken)
         .flatMap(saved -> Optional.ofNullable(saved.outcome()))
         .map(GrowProcessOutcome::cardCharged);
   }
@@ -281,6 +290,7 @@ final class CreateTransactionWithToken {
             account.accountId(),
             keyName,
             keyValue,
+            KeyedScope.NONE,
             GrowOperations.CREATE_TRANSACTION_WITH_TOKEN,
             outcome,
             new FingerprintedRequest(

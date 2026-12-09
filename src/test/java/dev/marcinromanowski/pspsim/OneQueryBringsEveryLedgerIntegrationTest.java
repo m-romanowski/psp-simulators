@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import javax.sql.DataSource;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.BeanPostProcessor;
@@ -33,6 +34,8 @@ class OneQueryBringsEveryLedgerIntegrationTest extends PostgresBackedTest {
   private static final int EIGHT_OBJECTS = 8;
 
   private static final AtomicLong STATEMENTS = new AtomicLong();
+
+  private static volatile @Nullable Thread measuring;
 
   @TestConfiguration
   static class EveryStatementIsCounted {
@@ -79,7 +82,8 @@ class OneQueryBringsEveryLedgerIntegrationTest extends PostgresBackedTest {
 
     @Override
     public Object invoke(Object proxy, Method called, Object[] arguments) throws Throwable {
-      if (called.getName().startsWith("prepare") || called.getName().startsWith("create")) {
+      if (Thread.currentThread().equals(measuring)
+          && (called.getName().startsWith("prepare") || called.getName().startsWith("create"))) {
         STATEMENTS.incrementAndGet();
       }
       try {
@@ -225,9 +229,12 @@ class OneQueryBringsEveryLedgerIntegrationTest extends PostgresBackedTest {
 
   private long statementsForTheListingOf(SimulatorProvider module, TestRunId run) {
     STATEMENTS.set(0);
+    measuring = Thread.currentThread();
     List<ProviderObjectState> listed = theObjectsListedBy(module, run);
+    measuring = null;
     long counted = STATEMENTS.get();
     assertThat(listed).isNotEmpty();
+    assertThat(counted).isPositive();
     return counted;
   }
 

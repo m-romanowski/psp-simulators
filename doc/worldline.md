@@ -189,7 +189,8 @@ Response (published schema, `createHostedTokenizationResponse`):
   simulator's host. `partialRedirectUrl` is the host and path of `public-base-url`, a slash, then that form path, so
   it keeps the double slash. The page is served at `hostedTokenizationUrl`; nothing promises a client that the
   double-slash form routes.
-- `invalidTokens`, `expiredCardTokens` and `sri` are published and optional.
+- `invalidTokens`, `expiredCardTokens` and `sri` are published and optional. A listed token holding a NUL is returned in
+  `invalidTokens` (simulator decision).
 - Lifetime: "Sessions have a maximum life span of 3 hours." Enforced.
 
 ### The Hosted Tokenization Page
@@ -240,7 +241,9 @@ payer finished. Every one of the following is a **simulator decision**:
   with inline style, no script and no external resource, laid out for a phone. It carries no credential and no
   secret field.
 - **Trail.** A `POST` is recorded as an inbound and an outbound `PROVIDER_API` row at the page's path, under the run
-  that opened the session, naming the session. A `GET` is not recorded.
+  that opened the session with `OBJECT_CORRELATION`, naming the session. A `POST` for a session no run holds is
+  recorded the same way, `404` naming no session, under the run its `testRunId` query parameter names, or `UNKNOWN`,
+  with no rule. A `GET` is not recorded.
 
 ### Get Hosted Tokenization
 
@@ -434,6 +437,9 @@ Response (published schema, `createPaymentResponse`):
 - A pre-authorization succeeds at `PENDING_CAPTURE` / `PENDING_MERCHANT` / `5` (published rule, "Authorisation mode").
 - `amount` is minor units, `0` to `999999999999`; `amount` and `currencyCode` required; `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
+- A `merchantReference` or `merchantCustomerId` holding a NUL is answered `400` `INVALID_VALUE` naming that property,
+  a `currencyCode` holding one `400` `INVALID_VALUE` naming `order.amountOfMoney`, and a `token` or
+  `hostedTokenizationId` holding one names nothing (simulator decision: no rule for that value is published).
 - Every declared error of this operation is `paymentErrorResponse` (`errorId`, `errors[]`, `paymentResult`). A decline is
   `402` "Payment Rejected".
 - Wallets: `mobilePaymentMethodSpecificInput` with `paymentProductId`, `encryptedPaymentData` or `decryptedPaymentData`,

@@ -9,6 +9,8 @@ import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodSignature;
+import java.lang.classfile.Signature;
 import java.lang.classfile.attribute.MethodParameterInfo;
 import java.lang.classfile.attribute.MethodParametersAttribute;
 import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
@@ -207,10 +209,23 @@ public final class RoutesInTheBuild {
     List<ClassDesc> types = method.methodTypeSymbol().parameterList();
     for (int at = 0; at < types.size() && at < perParameter.size(); at++) {
       if (annotation(perParameter.get(at), REQUEST_BODY).isPresent()) {
-        return Optional.of(binaryNameOf(types.get(at)));
+        return Optional.of(
+            theTypeArgumentsOfTheParameterAt(method, at).orElse(binaryNameOf(types.get(at))));
       }
     }
     return Optional.empty();
+  }
+
+  private static Optional<String> theTypeArgumentsOfTheParameterAt(MethodModel method, int at) {
+    return method
+        .findAttribute(Attributes.signature())
+        .map(attribute -> MethodSignature.parseFrom(attribute.signature().stringValue()))
+        .map(signature -> signature.arguments().get(at))
+        .filter(
+            argument ->
+                argument instanceof Signature.ClassTypeSig parameterized
+                    && !parameterized.typeArgs().isEmpty())
+        .map(Signature::signatureString);
   }
 
   private static boolean bodyRequiredOf(MethodModel method) {

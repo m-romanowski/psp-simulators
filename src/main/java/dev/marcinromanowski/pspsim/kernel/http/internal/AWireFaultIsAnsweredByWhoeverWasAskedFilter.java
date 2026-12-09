@@ -2,8 +2,10 @@ package dev.marcinromanowski.pspsim.kernel.http.internal;
 
 import dev.marcinromanowski.pspsim.kernel.http.AFailedRequest;
 import dev.marcinromanowski.pspsim.kernel.http.WhoeverWasAsked;
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunARequestNames;
 import dev.marcinromanowski.pspsim.kernel.spi.WireAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.RequestDispatcher;
@@ -13,6 +15,7 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Collections;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -23,8 +26,6 @@ public final class AWireFaultIsAnsweredByWhoeverWasAskedFilter implements Filter
   static final int METHOD_NOT_ALLOWED = 405;
 
   static final int LOWEST_SERVER_ERROR = 500;
-
-  static final String THE_RUN_A_REQUEST_NAMES = "testRunId";
 
   static final String THE_METHOD_THE_CLIENT_ASKED_WITH =
       "dev.marcinromanowski.pspsim.kernel.http.theMethodTheClientAskedWith";
@@ -85,7 +86,8 @@ public final class AWireFaultIsAnsweredByWhoeverWasAskedFilter implements Filter
             address,
             status,
             theFailureOf(inbound.getAttribute(RequestDispatcher.ERROR_EXCEPTION)),
-            inbound.getParameter(THE_RUN_A_REQUEST_NAMES)));
+            Collections.list(inbound.getHeaders(TestRunHeader.NAME)),
+            TheRunARequestNames.inItsQuery(inbound)));
   }
 
   static String theMethodTheClientAskedWith(HttpServletRequest inbound) {

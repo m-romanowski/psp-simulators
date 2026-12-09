@@ -60,6 +60,7 @@ public final class KeyedExchangeLog {
             observed.accountId(),
             observed.keyName(),
             observed.keyValue(),
+            observed.scope(),
             observed.operation(),
             fingerprintOf(observed.testRunId(), observed.request()),
             outcome.recordedWhereNoRequestRanTheOperation(),

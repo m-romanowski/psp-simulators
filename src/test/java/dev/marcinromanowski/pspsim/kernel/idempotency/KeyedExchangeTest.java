@@ -97,6 +97,7 @@ class KeyedExchangeTest {
             "transactionId",
             KeyRole.CORRELATION_KEY,
             "123456",
+            KeyedScope.NONE,
             7L,
             List.of(
                 new KeyedRequest(
@@ -194,6 +195,7 @@ class KeyedExchangeTest {
                     "Idempotency-Key",
                     KeyRole.TRUE_IDEMPOTENCY_KEY,
                     "k-1",
+                    KeyedScope.NONE,
                     1L,
                     List.of()))
         .isInstanceOf(IllegalArgumentException.class)
@@ -243,6 +245,7 @@ class KeyedExchangeTest {
             "ORDER",
             KeyRole.DUPLICATE_DETECTION_KEY,
             "2026-09-10 084800",
+            KeyedScope.NONE,
             1L,
             List.of(claimant(0, FIRST_FINGERPRINT, 0)));
 
@@ -257,10 +260,11 @@ class KeyedExchangeTest {
     KeyedExchange scoped = keyedAs("order 7");
     KeyedExchange exact = keyedAs("7");
 
-    assertThat(KeyedExchange.theOneKeyedBy("7", List.of(scoped, exact))).isSameAs(exact);
-    assertThat(KeyedExchange.theOneKeyedBy("7", List.of(scoped))).isSameAs(scoped);
-    assertThat(KeyedExchange.theOneKeyedBy("order 7", List.of(exact, scoped))).isSameAs(scoped);
-    assertThat(KeyedExchange.theOneKeyedBy("8", List.of(exact, scoped))).isNull();
+    assertThat(KeyedExchange.theOnesKeyedBy("7", List.of(scoped, exact))).containsExactly(exact);
+    assertThat(KeyedExchange.theOnesKeyedBy("7", List.of(scoped))).containsExactly(scoped);
+    assertThat(KeyedExchange.theOnesKeyedBy("order 7", List.of(exact, scoped)))
+        .containsExactly(scoped);
+    assertThat(KeyedExchange.theOnesKeyedBy("8", List.of(exact, scoped))).isEmpty();
     assertThat(exact.isKeyedExactlyBy("7")).isTrue();
     assertThat(scoped.isKeyedExactlyBy("7")).isFalse();
   }
@@ -273,6 +277,7 @@ class KeyedExchangeTest {
         "Idempotency-Key",
         KeyRole.DUPLICATE_DETECTION_KEY,
         keyValue,
+        KeyedScope.NONE,
         1L,
         List.of(claimant(0, FIRST_FINGERPRINT, 0)));
   }
@@ -434,6 +439,7 @@ class KeyedExchangeTest {
         "transactionUniqueIdentifier",
         role,
         "9001",
+        KeyedScope.NONE,
         42L,
         List.of(requests));
   }

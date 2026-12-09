@@ -43,12 +43,14 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.repro.ReproductionBundle;
 import dev.marcinromanowski.pspsim.kernel.repro.ReproductionReport;
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunARequestNames;
 import dev.marcinromanowski.pspsim.kernel.scenario.DeclaredPreset;
 import dev.marcinromanowski.pspsim.kernel.scenario.DeclaredScenario;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDocument;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRefusal;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
+import dev.marcinromanowski.pspsim.kernel.scenario.TheRuleAScenarioIdNames;
 import dev.marcinromanowski.pspsim.kernel.spi.AddressedProviderObject;
 import dev.marcinromanowski.pspsim.kernel.spi.BundleAdmission;
 import dev.marcinromanowski.pspsim.kernel.spi.ClockAdvanceAdmission;
@@ -164,6 +166,7 @@ class SimulatorControlController {
   private final ActionTrail actions;
   private final TheReadsAProviderPublishes theReads;
   private final ThePaymentsAProviderStarts theOriginations;
+  private final TheSetupOfAnAccount theSetups;
   private final TestRunId defaultTestRun;
   private final String publicBaseUrl;
   private final RunResets resets;
@@ -187,6 +190,7 @@ class SimulatorControlController {
       ActionTrail actions,
       TheReadsAProviderPublishes theReads,
       ThePaymentsAProviderStarts theOriginations,
+      TheSetupOfAnAccount theSetups,
       @Value("${simulator.default-test-run-id}") String defaultTestRunId,
       @Value("${simulator.public-base-url}") String publicBaseUrl,
       RunResets resets) {
@@ -208,6 +212,7 @@ class SimulatorControlController {
     this.actions = actions;
     this.theReads = theReads;
     this.theOriginations = theOriginations;
+    this.theSetups = theSetups;
     this.defaultTestRun = TestRunId.of(defaultTestRunId);
     this.publicBaseUrl = publicBaseUrl;
     this.resets = resets;
@@ -388,6 +393,15 @@ class SimulatorControlController {
     String path = pathOf(provider, "/config/accounts/" + accountId);
     Map<String, List<String>> asked = ActionFacts.none().and(ACCOUNT_ID, accountId).asRecorded();
     return switch (configurations.forget(module.get(), testRunId, accountId)) {
+      case ConfigurationAdmission.Removal.Refused refused ->
+          refusing(
+              module.get(),
+              TestRunId.theRunARowAboutThisRequestBelongsTo(testRunId, defaultTestRun),
+              DELETE,
+              path,
+              refused.theRefusalItReports(),
+              asked,
+              new ControlError(refused.message()));
       case ConfigurationAdmission.Removal.Rejected rejected ->
           refusing(
               module.get(),
@@ -1122,11 +1136,13 @@ class SimulatorControlController {
     } catch (IllegalArgumentException rejected) {
       return badRequest(rejected);
     }
-    Optional<ScenarioRule> onTheLeft = scenarios.find(module.get().id(), run, scenarioId);
+    Optional<ScenarioRule> onTheLeft =
+        TheRuleAScenarioIdNames.find(scenarios, module.get().id(), run, scenarioId);
     if (onTheLeft.isEmpty()) {
       return notFound(ControlRefusals.noScenarioRuleCalled(provider, run, scenarioId));
     }
-    Optional<ScenarioRule> onTheRight = scenarios.find(other.get().id(), otherRun, against);
+    Optional<ScenarioRule> onTheRight =
+        TheRuleAScenarioIdNames.find(scenarios, other.get().id(), otherRun, against);
     if (onTheRight.isEmpty()) {
       return notFound(
           ControlRefusals.noScenarioRuleCalled(other.get().id().value(), otherRun, against));
@@ -1167,7 +1183,8 @@ class SimulatorControlController {
           asked,
           new ControlError(String.valueOf(rejected.getMessage())));
     }
-    Optional<ScenarioRule> source = scenarios.find(module.get().id(), run, scenarioId);
+    Optional<ScenarioRule> source =
+        TheRuleAScenarioIdNames.find(scenarios, module.get().id(), run, scenarioId);
     if (source.isEmpty()) {
       return refusing(
           module.get(),
@@ -1286,8 +1303,10 @@ class SimulatorControlController {
           asked,
           new ControlError(String.valueOf(rejected.getMessage())));
     }
-    Optional<ScenarioRule> doomed = scenarios.find(module.get().id(), run, scenarioId);
-    if (doomed.isEmpty() || !scenarios.remove(module.get().id(), run, scenarioId)) {
+    Optional<ScenarioRule> doomed =
+        TheRuleAScenarioIdNames.find(scenarios, module.get().id(), run, scenarioId);
+    if (doomed.isEmpty()
+        || !TheRuleAScenarioIdNames.remove(scenarios, module.get().id(), run, scenarioId)) {
       return refusing(
           module.get(),
           run,
@@ -1567,6 +1586,46 @@ class SimulatorControlController {
     };
   }
 
+  @GetMapping("/accounts/{accountId}/balance")
+  ResponseEntity<Object> accountBalance(
+      @PathVariable String provider,
+      @PathVariable String accountId,
+      @RequestParam(required = false) @Nullable String testRunId) {
+    Optional<SimulatorProvider> module = providers.find(provider);
+    if (module.isEmpty()) {
+      return notFound();
+    }
+    TestRunId run;
+    try {
+      run = TestRunId.declaredOr(testRunId, defaultTestRun);
+    } catch (IllegalArgumentException rejected) {
+      return badRequest(rejected);
+    }
+    return module
+        .get()
+        .accountBalance(run, accountId)
+        .<ResponseEntity<Object>>map(ResponseEntity::ok)
+        .orElseGet(() -> notFound("This run has no modeled balance for that account."));
+  }
+
+  @GetMapping(TheSetupOfAnAccount.THE_ROUTE_A_SETUP_IS_READ_ON)
+  ResponseEntity<Object> accountSetup(
+      @PathVariable String provider,
+      @PathVariable String accountId,
+      @RequestParam(required = false) @Nullable String testRunId) {
+    return answering(theSetups.of(provider, testRunId, accountId));
+  }
+
+  @PostMapping(TheSetupOfAnAccount.THE_ROUTE_A_STEP_IS_PERFORMED_ON)
+  ResponseEntity<Object> performASetupStep(
+      @PathVariable String provider,
+      @PathVariable String accountId,
+      @PathVariable String step,
+      @RequestParam(required = false) @Nullable String testRunId,
+      @RequestBody(required = false) @Nullable Map<String, String> fields) {
+    return answering(theSetups.performed(provider, testRunId, accountId, step, fields));
+  }
+
   @PostMapping("/hosted/{providerObjectId}/complete")
   ResponseEntity<Object> completeHostedPage(
       @PathVariable String provider,
@@ -1768,7 +1827,7 @@ class SimulatorControlController {
     } catch (IllegalArgumentException rejected) {
       return badRequest(rejected);
     }
-    return switch (module.get().objects(query)) {
+    return switch (ProviderObjectPage.of(module.get(), query)) {
       case ProviderObjectPage.NoSuchCursor _ ->
           ResponseEntity.status(HttpStatus.NOT_FOUND)
               .body(new ControlError("after must name an object of this provider and test run"));
@@ -1822,7 +1881,7 @@ class SimulatorControlController {
       return badRequest(rejected);
     }
     query = ProviderObjectAddressing.overEveryIdentifierOfTheSameObject(module.get(), query);
-    return switch (audit.pageOf(module.get().id(), query)) {
+    return switch (AuditPage.of(audit, module.get().id(), query)) {
       case AuditPage.NoSuchCursor _ ->
           ResponseEntity.status(HttpStatus.NOT_FOUND)
               .body(
@@ -1845,9 +1904,7 @@ class SimulatorControlController {
             module ->
                 refusing(
                     module,
-                    refused.theRunARowAboutItBelongsTo(
-                        asked.getParameter(
-                            ABodyTheControlApiCouldNotRead.THE_RUN_A_REQUEST_NAMES_IN_ITS_QUERY)),
+                    refused.theRunARowAboutItBelongsTo(TheRunARequestNames.inItsQuery(asked)),
                     asked.getMethod(),
                     asked.getRequestURI(),
                     refused.theRefusalItReports(),
@@ -1940,6 +1997,10 @@ class SimulatorControlController {
   }
 
   private static ResponseEntity<Object> answering(ThePaymentsAProviderStarts.Answer answer) {
+    return ResponseEntity.status(answer.status()).body(answer.body());
+  }
+
+  private static ResponseEntity<Object> answering(TheSetupOfAnAccount.Answer answer) {
     return ResponseEntity.status(answer.status()).body(answer.body());
   }
 

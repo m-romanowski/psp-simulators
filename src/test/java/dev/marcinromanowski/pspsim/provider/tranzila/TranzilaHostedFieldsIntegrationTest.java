@@ -130,7 +130,33 @@ class TranzilaHostedFieldsIntegrationTest extends PostgresBackedTest {
     assertThat(stateOf(textIn(debit.body(), "transaction_id")))
         .containsEntry("normalizedStatus", "SUCCEEDED");
     String everything = debit.body() + hold.body() + check.body() + forced.body() + audit();
-    assertThat(everything).doesNotContain(THE_PUBLISHED_CARD).doesNotContain("490763");
+    assertThat(everything).doesNotContain(THE_PUBLISHED_CARD);
+    for (HttpResponse<String> response : List.of(debit, hold, check)) {
+      assertThat(textIn(response.body(), "card_mask")).isEqualTo("*".repeat(12) + "9022");
+    }
+    assertThat(textIn(forced.body(), "card_mask")).isEqualTo("x".repeat(12) + "9022");
+    List<Map<String, Object>> rows =
+        http.get()
+            .uri("/__simulator/tranzila/audit?testRunId=" + RUN.value())
+            .retrieve()
+            .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
+    assertThat(rows).isNotNull();
+    int cardFieldsRead = 0;
+    for (Map<String, Object> row : rows) {
+      assertThat(row.get("sanitizedBody")).isInstanceOf(Map.class);
+      Map<?, ?> fields = (Map<?, ?>) row.get("sanitizedBody");
+      for (var field : fields.entrySet()) {
+        String name = String.valueOf(field.getKey());
+        if (name.equals("credit_card_number")
+            || name.equals("card_number")
+            || name.endsWith(".credit_card_number")
+            || name.endsWith(".card_number")) {
+          assertThat(field.getValue()).as(name).isEqualTo(List.of("[redacted]"));
+          cardFieldsRead++;
+        }
+      }
+    }
+    assertThat(cardFieldsRead).isPositive();
     assertThat(audit())
         .contains("/tranzila/hf/process/ajax_process_transaction")
         .contains("[redacted]")
@@ -198,7 +224,8 @@ class TranzilaHostedFieldsIntegrationTest extends PostgresBackedTest {
       for (String value : minted.values()) {
         withoutWhatTheSimulatorMinted = withoutWhatTheSimulatorMinted.replace(value, "");
       }
-      assertThat(notified.body()).doesNotContain(THE_PUBLISHED_CARD).doesNotContain("490763");
+      assertThat(notified.body()).doesNotContain(THE_PUBLISHED_CARD);
+      assertThat(withoutWhatTheSimulatorMinted).doesNotContain("490763");
       assertThat(withoutWhatTheSimulatorMinted)
           .as("the CVV appears nowhere once the identifiers this simulator drew are set aside")
           .doesNotContain(A_CVV);
@@ -207,6 +234,44 @@ class TranzilaHostedFieldsIntegrationTest extends PostgresBackedTest {
           .contains("[redacted]")
           .doesNotContain("987654321")
           .doesNotContain(textIn(charged.body(), "token"));
+    }
+  }
+
+  @Test
+  void a_nul_in_a_form_field_no_slot_keeps_is_charged_and_reaches_the_notify()
+      throws InterruptedException {
+    String nul = String.valueOf((char) 0);
+    try (LocalMerchantServer merchant = new LocalMerchantServer()) {
+      configure(List.of(anAccount()), List.of(Map.of("accountId", ACCOUNT, "url", merchant.url())));
+      for (String name :
+          List.of("pdesc", "json_purchase_data", "force_challenge", "identity_number")) {
+        HttpResponse<String> charged =
+            post(
+                PROCESS,
+                aCharge(
+                    aHandshakeLocking("42"),
+                    "42",
+                    "V",
+                    "notify_url",
+                    merchant.url(),
+                    name,
+                    "a" + nul + "b"));
+
+        assertThat(charged.statusCode()).as(name).isEqualTo(200);
+        assertThat(charged.body())
+            .as(name)
+            .contains("\"" + name + "\":\"a\\u0000b\"")
+            .contains("\"processor_response_code\":\"777\"");
+        LocalMerchantServer.ReceivedCallback notified =
+            theNotifyNaming(merchant, textIn(charged.body(), "transaction_id"));
+        assertThat(notified.fields()).as(name).containsEntry(name, "a" + nul + "b");
+      }
+      HttpResponse<String> unaddressed =
+          post(
+              PROCESS,
+              aCharge(aHandshakeLocking("42"), "42", "V", "notify_url", merchant.url() + nul));
+      assertThat(unaddressed.body())
+          .startsWith("{\"errors\":[{\"code\":400,\"param\":\"notify_url\",\"message\":\"");
     }
   }
 

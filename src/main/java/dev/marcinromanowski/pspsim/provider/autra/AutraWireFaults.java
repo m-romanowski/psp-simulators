@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderWireAnswer;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderWireRoutes;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraErrors;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.util.List;
@@ -21,7 +22,14 @@ final class AutraWireFaults {
   static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
   static final ProviderWireRoutes ROUTES =
-      new ProviderWireRoutes(AutraIdentity.AUTRA, List.of(OAUTH, ACQUIRING, CARD_PAGE));
+      new ProviderWireRoutes(
+          AutraIdentity.AUTRA,
+          List.of(
+              OAUTH,
+              ACQUIRING,
+              CARD_PAGE,
+              AutraBankingWireFaults.BANKING,
+              AutraPixBanking.PAYER_PATH));
 
   static final String WHAT_AUTRA_PUBLISHES_FOR_A_FAILURE_INSIDE_IT = "Falha interna.";
 
@@ -42,6 +50,9 @@ final class AutraWireFaults {
   private AutraWireFaults() {}
 
   static ProviderWireAnswer theAnswerTo(WireFault fault, String address) {
+    if (AutraBankingWireFaults.covers(address)) {
+      return AutraBankingWireFaults.theAnswerTo(fault);
+    }
     if (fault != WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED
         || !underTheAcquiringNamespace(address)) {
       return new ProviderWireAnswer.NothingThisContractPublishes(

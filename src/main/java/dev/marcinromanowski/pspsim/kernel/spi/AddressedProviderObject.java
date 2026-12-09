@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,9 @@ public record AddressedProviderObject(String addressedBy, ProviderObjectState ob
 
   public static Optional<AddressedProviderObject> read(
       SimulatorProvider module, TestRunId testRunId, String providerObjectId) {
+    if (!ANulCharacter.isAbsentFrom(providerObjectId)) {
+      return Optional.empty();
+    }
     return module
         .state(testRunId, providerObjectId)
         .map(object -> new AddressedProviderObject(providerObjectId, object));

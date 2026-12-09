@@ -335,10 +335,10 @@ public final class OpenApiConvention {
     body.put(
         "description",
         "generated from "
-            + CompiledRecords.readable(named.get())
+            + JsonSchemaOfARecord.readable(named.get())
             + " as this build compiled it; a component that may be left out is typed to allow"
             + " null and is not required");
-    body.set("content", json(schemas.referenceTo(named.get())));
+    body.set("content", json(schemas.ofABody(named.get())));
     body.put("required", route.requestBodyRequired());
     return Optional.of(body);
   }

@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Duration;
@@ -8,6 +9,10 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public final class WebhookControl {
+
+  private static final String PROVIDER_OBJECT_ID = "providerObjectId";
+
+  private static final String REUSE_EVENT_ID = "reuseEventId";
 
   public enum Operation {
     SEND,
@@ -56,6 +61,13 @@ public final class WebhookControl {
     String providerObjectId = declared.providerObjectId();
     if (providerObjectId == null || providerObjectId.isBlank()) {
       throw new IllegalArgumentException("providerObjectId is required to send a webhook");
+    }
+    if (!ANulCharacter.isAbsentFrom(providerObjectId)) {
+      throw new UnknownProviderObjectException(
+          PROVIDER_OBJECT_ID + ANulCharacter.HOLDS_A_NUL + ", so it names no object");
+    }
+    if (declared.reuseEventId() != null) {
+      ANulCharacter.refuseIn(REUSE_EVENT_ID, declared.reuseEventId());
     }
     return new WebhookScheduleRequest(
         testRunId,

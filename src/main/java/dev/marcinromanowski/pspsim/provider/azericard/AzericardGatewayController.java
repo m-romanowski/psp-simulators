@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.fault.DelayedDeliveries;
 import dev.marcinromanowski.pspsim.kernel.fault.DeliveryAbandonment;
 import dev.marcinromanowski.pspsim.kernel.fault.FaultDelayCeiling;
 import dev.marcinromanowski.pspsim.kernel.fault.HeldDelivery;
+import dev.marcinromanowski.pspsim.kernel.routing.TheRunARequestNames;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
@@ -66,7 +67,10 @@ class AzericardGatewayController {
   @PostMapping(AzericardPayerPage.PATH)
   Object payerPage(HttpServletRequest request, HttpServletResponse response) {
     try {
-      return answered(request, checkout::submit, AzericardPayerPage.HEADERS);
+      return answered(
+          request,
+          call -> checkout.submit(call, TheRunARequestNames.inItsQuery(request)),
+          AzericardPayerPage.HEADERS);
     } catch (RuntimeException theAnswerThisPageOwesCouldNotBeBuilt) {
       AzericardPayerPage.defencesOnto(response);
       throw theAnswerThisPageOwesCouldNotBeBuilt;

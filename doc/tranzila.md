@@ -77,7 +77,11 @@ and route aliases (`README.md`, "Route aliases") map the vendor's absolute URLs.
 (`/tranzila/directng`), `TRANZILA_HF_BASE_URL` (`/tranzila/hf`) and `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). The payer's own submission goes to `/tranzila/directng/{terminal}/payer/{pageId}`, a route of
 the simulator's page and not a vendor address; a `GET` there shows the waiting page again, and
 `/tranzila/directng/{terminal}/payer/{pageId}/wallet/{wallet}` is the stand-in wallet sheet ("Apple Pay and Google
-Pay").
+Pay"). A `POST` to the payer's route or to the challenge page is recorded as an inbound and an outbound row under the
+run of the page or challenge it found, with `OBJECT_CORRELATION`. A page or challenge no run holds, or a page named
+under another terminal, is recorded the same way, `404` naming no object, under the run its `testRunId` query
+parameter names, or `UNKNOWN`, with no rule. A `GET` of the payer's route, the wallet sheet or the challenge page is not
+recorded, as on every other payer page, because it changes nothing.
 
 At the root, Tranzila claims the namespaces `/v1/transaction`, `/v1/transactions` (lookups) and the one route
 `/v2/handshake/create`; stripe and autra also answer under `/v1`, and worldline keeps the rest of `/v2`, including a
@@ -116,6 +120,19 @@ Transactions"; DirectNG "DCdisable"):
 | maximum 254 characters; `22103` "Invalid DCdisable"                                        | published rule, schema | over 254 → `22103`                                             |
 | duplicate messages "This payment has already been made, please contact the business" / "This payment has already been paid. Please contact customer service." | published rule | API: `200`, `error_code` `0`, the first message, and the original's `transaction_result`; no second transaction |
 | DCdisable is not a universal idempotency key for JSON calls                               | vendor correspondence | applied on create (to every `txn_type`), on the payment page, on the Hosted Fields and on 3-D Secure completion; no other route |
+
+A terminal, handshake or `track_id` holding a NUL character is answered as one the route does not know. A parameter the
+page or Hosted Fields validate (`sum`, `currency`, `tranmode`, `cred_type`, an address, `notify_url`) answers its own
+refusal. The simulator chose these answers, as Tranzila publishes none for an unusable value:
+
+- On create, any `DCdisable` entry holding a NUL is answered `22103`, and `items[].name`, `items[].type` or a
+  `user_defined_fields` name or value `20004` naming the field.
+- The page and Hosted Fields read the first `DCdisable`. One holding a NUL is answered "Invalid DCdisable" on the page and
+  `22103` on Hosted Fields.
+- A page parameter kept with the transaction is answered "Illegal Operation 912791" naming it, on a `tranmode` that
+  records one. A Hosted Fields form field kept with the transaction is answered `912791` under `user_form_data`.
+- Display and setting parameters, identity parameters, the Hosted Fields keys not kept (`pdesc`, `json_purchase_data`,
+  `force_*`) and a kept parameter of a `tranmode=K` page are accepted as sent.
 
 The idempotency inspector records the `DCdisable` value exactly as the client sent it, under a key name carrying its
 scope (`DCdisable debit`, `DCdisable verify 5`, `DCdisable reversal`, …), so a 254-character value is kept whole. Each

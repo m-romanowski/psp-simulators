@@ -18,6 +18,7 @@ import dev.marcinromanowski.pspsim.kernel.settings.InMemoryTestRunSettings;
 import dev.marcinromanowski.pspsim.kernel.settings.ProviderSettings;
 import dev.marcinromanowski.pspsim.kernel.settings.SettingKey;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -147,6 +148,78 @@ class ProviderConfigurationsTest {
     assertThat(accounts.identitiesOf(ProviderDouble.ID, RUN)).containsExactly("account-1");
     assertThat(accounts.webhookTargetsOf(ProviderDouble.ID, RUN)).hasSize(1);
     assertThat(provider.itStored()).hasSize(1);
+  }
+
+  @Test
+  void a_configured_value_holding_a_nul_is_refused_before_the_provider_reads_any_of_it() {
+    String nul = String.valueOf((char) 0);
+    ProviderDouble provider =
+        new ProviderDouble()
+            .reading("terminalId", "secret")
+            .refusingTheConfiguration("terminalId", "the provider was asked to read it");
+
+    for (String value : List.of(nul + "7777", "77" + nul + "77", "7777" + nul)) {
+      ProviderConfiguration configuration =
+          new ProviderConfiguration(
+              RUN,
+              List.of(
+                  account("account-1", "terminalId", "7777"),
+                  account("account-2", "terminalId", value)),
+              List.of(),
+              List.of(),
+              Map.of());
+
+      assertThatThrownBy(() -> configurations.theWriteItWouldMake(provider, configuration))
+          .isInstanceOf(ProviderConfigurationRejectedException.class)
+          .hasMessage(
+              "accounts[1].configuration.terminalId"
+                  + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
+    }
+    assertThat(provider.itStored()).isEmpty();
+  }
+
+  @Test
+  void a_configured_value_left_out_is_the_providers_to_judge() {
+    ProviderDouble provider =
+        new ProviderDouble()
+            .reading("terminalId")
+            .refusingTheConfiguration("terminalId", "the provider judged it");
+    Map<String, String> leftOut = new HashMap<>();
+    leftOut.put("terminalId", null);
+    ProviderConfiguration configuration =
+        new ProviderConfiguration(
+            RUN,
+            List.of(new ConfiguredAccount("account-1", leftOut)),
+            List.of(),
+            List.of(),
+            Map.of());
+
+    assertThatThrownBy(() -> configurations.theWriteItWouldMake(provider, configuration))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessageContaining("the provider judged it");
+  }
+
+  @Test
+  void of_several_values_holding_a_nul_the_one_refused_is_the_first_by_key_on_every_run() {
+    String nul = String.valueOf((char) 0);
+    ProviderDouble provider = new ProviderDouble().reading("terminalId", "secret", "alias");
+    Map<String, String> againstTheKeyOrder = new LinkedHashMap<>();
+    againstTheKeyOrder.put("terminalId", "7" + nul);
+    againstTheKeyOrder.put("secret", "s" + nul);
+    againstTheKeyOrder.put("alias", "a");
+    ProviderConfiguration configuration =
+        new ProviderConfiguration(
+            RUN,
+            List.of(new ConfiguredAccount("account-1", againstTheKeyOrder)),
+            List.of(),
+            List.of(),
+            Map.of());
+
+    assertThatThrownBy(() -> configurations.theWriteItWouldMake(provider, configuration))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessage(
+            "accounts[0].configuration.secret"
+                + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
   }
 
   @Test

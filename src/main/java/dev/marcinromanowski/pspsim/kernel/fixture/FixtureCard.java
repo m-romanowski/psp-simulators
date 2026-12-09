@@ -32,7 +32,7 @@ public record FixtureCard(String brand, String last4, int expMonth, int expYear,
       throw new IllegalArgumentException(
           property + " must name what the provider prints for this card");
     }
-    if (named.length() > LONGEST_DESCRIPTOR) {
+    if (named.codePointCount(0, named.length()) > LONGEST_DESCRIPTOR) {
       throw new IllegalArgumentException(
           property + " must be at most " + LONGEST_DESCRIPTOR + " characters");
     }

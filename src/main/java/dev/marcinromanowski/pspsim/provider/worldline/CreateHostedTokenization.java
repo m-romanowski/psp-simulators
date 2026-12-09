@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.worldline;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
@@ -120,7 +121,8 @@ final class CreateHostedTokenization {
         WorldlineJson.text(partialRedirectUrl(session.hostedTokenizationId())));
     List<WorldlineJson> unknown = new ArrayList<>();
     for (String named : namedTokens) {
-      if (sessions.holdingTheToken(testRunId, named).isEmpty()) {
+      if (!ANulCharacter.isAbsentFrom(named)
+          || sessions.holdingTheToken(testRunId, named).isEmpty()) {
         unknown.add(WorldlineJson.text(named));
       }
     }

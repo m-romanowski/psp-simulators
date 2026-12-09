@@ -132,6 +132,10 @@
                   <th>account</th>
                   <td class="id" th:text="${row.accountId}"></td>
                 </tr>
+                <tr th:each="dimension : ${row.scope}">
+                  <th th:text="${'scope, ' + dimension.key}"></th>
+                  <td class="id" th:text="${dimension.value}"></td>
+                </tr>
                 <tr>
                   <th>operation</th>
                   <td th:text="${row.operation}"></td>

@@ -48,7 +48,8 @@ final class ApproveTransaction {
 
     String merchantId = credentialMatches.get(0).accountId();
     Optional<GrowPaymentProcess> approved =
-        processes.findByTransaction(testRunId, merchantId, transactionId, transactionToken);
+        TheObjectAGrowFormNames.theProcessOfTheTransaction(
+            processes, testRunId, merchantId, transactionId, transactionToken);
     if (approved.isEmpty()) {
       return failure(
           RefusalSubject.noObjectAnsweredTo(GrowFields.TRANSACTION_ID),

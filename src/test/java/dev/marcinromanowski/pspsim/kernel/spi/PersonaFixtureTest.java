@@ -292,6 +292,31 @@ class PersonaFixtureTest {
   }
 
   @Test
+  void an_alias_and_an_owner_are_as_wide_as_their_code_points_however_many_utf16_units_they_span() {
+    String emoji = Character.toString(0x1F600);
+    String widest = emoji.repeat(128);
+
+    PersonaFixture instrument =
+        new PersonaFixture(
+            widest, widest, PaymentMethodKind.CARD, A_CARD, List.of(), "", Map::of, null);
+
+    assertThat(instrument.alias()).isEqualTo(widest);
+    assertThat(instrument.ownerId()).isEqualTo(widest);
+    assertThatThrownBy(
+            () ->
+                new PersonaFixture(
+                    widest + emoji,
+                    "an-owner",
+                    PaymentMethodKind.CARD,
+                    A_CARD,
+                    List.of(),
+                    "",
+                    Map::of,
+                    null))
+        .hasMessage("alias of a persona instrument must be at most 128 characters");
+  }
+
+  @Test
   void an_alias_longer_than_a_run_can_file_is_refused() {
     String tooLong = "a".repeat(129);
 

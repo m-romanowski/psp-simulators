@@ -39,6 +39,8 @@ class ProviderAccountFieldsIntegrationTest extends PostgresBackedTest {
               Map.entry("clientId", "autra-fields-client"),
               Map.entry("clientSecret", "autra-fields-secret"),
               Map.entry("documentId", "25055662000190"),
+              Map.entry("bankingAccountUuid", "550e8400-e29b-41d4-a716-446655440000"),
+              Map.entry("tenantId", "016a5e60-651e-471f-9dcb-5a32ad0a53c4"),
               Map.entry("autra.oauth-failure", "BAD_REQUEST_WITH_ERROR_STRING"),
               Map.entry("autra.oauth-field-casing", "CAMEL_CASE"),
               Map.entry("autra.pre-authorization-request-shape", "PUBLISHED_SCHEMA"),
@@ -144,7 +146,7 @@ class ProviderAccountFieldsIntegrationTest extends PostgresBackedTest {
           Map.entry("worldline.capture-landing", "WHEN_THE_MOON_IS_FULL"));
 
   private static final Map<String, Integer> FIELDS_EACH_PROVIDER_REQUIRES =
-      Map.of("autra", 3, "grow", 2, "azericard", 3, "stripe", 2, "tranzila", 3, "worldline", 3);
+      Map.of("autra", 2, "grow", 2, "azericard", 3, "stripe", 2, "tranzila", 3, "worldline", 3);
 
   @Autowired private ProviderRegistry providers;
   @Autowired private ConfigurationAdmission configurations;

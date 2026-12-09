@@ -287,13 +287,31 @@ public final class PayerPageDeclarations {
     List<APage> pages = new ArrayList<>();
     for (Path compiled : classFilesUnder(classesRoot)) {
       ClassModel model = parse(compiled);
-      List<String> constants = constantsOf(model);
+      List<String> constants = withHtmlTemplates(constantsOf(model));
       if (constants.stream().anyMatch(PayerPageDeclarations::opensAnHtmlDocument)) {
         pages.add(new APage(model.thisClass().asInternalName().replace('/', '.'), constants));
       }
     }
     pages.sort(Comparator.comparing(APage::renderedBy));
     return List.copyOf(pages);
+  }
+
+  static List<String> withHtmlTemplates(List<String> constants) {
+    List<String> read = new ArrayList<>(constants);
+    for (String constant : constants) {
+      if (constant.endsWith(".html")) {
+        String resource = "templates/" + constant;
+        try (var template =
+            PayerPageDeclarations.class.getClassLoader().getResourceAsStream(resource)) {
+          if (template != null) {
+            read.add(new String(template.readAllBytes(), StandardCharsets.UTF_8));
+          }
+        } catch (IOException unreadable) {
+          throw new UncheckedIOException(unreadable);
+        }
+      }
+    }
+    return List.copyOf(read);
   }
 
   public static List<String> theConstantsOf(Path classesRoot, String className) {

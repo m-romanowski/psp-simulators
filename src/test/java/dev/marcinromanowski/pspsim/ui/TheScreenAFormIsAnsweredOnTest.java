@@ -24,6 +24,11 @@ class TheScreenAFormIsAnsweredOnTest {
   private static final Map<String, String> THE_PIX_FORM_AS_IT_WAS_FILLED =
       Map.of("amount", "abc", "currency", "BRL", "description", "Pedido", "orderId", "pedido-1");
 
+  private static WhatWasTyped theFormAsItWasFilled() {
+    return WhatWasTyped.theFieldsTypedFor(
+        "merchant-1", "POST /v1/acquiring/pix/checkout", THE_PIX_FORM_AS_IT_WAS_FILLED);
+  }
+
   @Test
   void a_refusal_of_a_form_on_a_contributed_screen_is_drawn_on_that_screen_and_not_a_core_one() {
     RedirectAttributesModelMap attributes = new RedirectAttributesModelMap();
@@ -35,7 +40,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -52,7 +57,7 @@ class TheScreenAFormIsAnsweredOnTest {
         .as(
             "the redirect carried the refusal and threw away the form: a tester read why the"
                 + " payment would not start on a screen with every field blank again")
-        .isEqualTo(WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED));
+        .isEqualTo(theFormAsItWasFilled());
   }
 
   @Test
@@ -66,7 +71,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -91,7 +96,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -110,7 +115,7 @@ class TheScreenAFormIsAnsweredOnTest {
                 THE_SCREEN_THE_POST_REACHED,
                 WHY,
                 chosen(),
-                WhatWasTyped.theFieldsOf(THE_PIX_FORM_AS_IT_WAS_FILLED),
+                theFormAsItWasFilled(),
                 attributes,
                 () -> THE_SCREEN_THE_CONTROLLER_WOULD_DRAW);
 
@@ -134,7 +139,7 @@ class TheScreenAFormIsAnsweredOnTest {
         .as(
             "a screen that answered a start with nothing but a new row left a tester to work out"
                 + " whether anything had happened")
-        .isEqualTo(Done.thePaymentExistsNow("autra", "pix_0ec1"));
+        .isEqualTo(Done.theStartIsAnswered("autra", "pix_0ec1"));
   }
 
   @Test
@@ -153,6 +158,98 @@ class TheScreenAFormIsAnsweredOnTest {
         .isEmpty();
   }
 
+  @Test
+  void a_refusal_carried_to_a_contributed_screen_travels_with_what_was_typed() {
+    RedirectAttributesModelMap attributes = new RedirectAttributesModelMap();
+
+    String where =
+        theScreenAFormIsAnsweredOn()
+            .aRefusalIsCarriedTo(
+                THE_PIX_SCREEN, "/ui/dashboard", WHY, chosen(), theFormAsItWasFilled(), attributes);
+
+    assertThat(where).isEqualTo("redirect:" + THE_PIX_SCREEN);
+    assertThat(Map.<String, Object>copyOf(attributes.getFlashAttributes()))
+        .containsEntry(TheScreenAFormIsAnsweredOn.THE_REFUSAL, WHY)
+        .containsEntry(WhatWasTyped.ATTRIBUTE, theFormAsItWasFilled());
+    assertThat(attributes)
+        .containsEntry("provider", "autra")
+        .containsEntry(TheScreenAFormIsAnsweredOn.THE_TEST_RUN, "a-run")
+        .hasSize(2);
+  }
+
+  @Test
+  void a_refusal_carried_from_a_form_naming_no_screen_it_may_return_to_lands_where_it_is_told() {
+    RedirectAttributesModelMap attributes = new RedirectAttributesModelMap();
+
+    String where =
+        theScreenAFormIsAnsweredOn()
+            .aRefusalIsCarriedTo(
+                "https://elsewhere.example/steal",
+                "/ui/dashboard",
+                WHY,
+                chosen(),
+                theFormAsItWasFilled(),
+                attributes);
+
+    assertThat(where).isEqualTo("redirect:/ui/dashboard");
+    assertThat(Map.<String, Object>copyOf(attributes.getFlashAttributes()))
+        .containsEntry(TheScreenAFormIsAnsweredOn.THE_REFUSAL, WHY);
+  }
+
+  @Test
+  void a_done_step_is_announced_on_the_screen_it_came_from_and_carries_nothing_typed() {
+    RedirectAttributesModelMap attributes = new RedirectAttributesModelMap();
+
+    String where =
+        theScreenAFormIsAnsweredOn()
+            .aDoneStepIsAnnouncedOn(
+                THE_PIX_SCREEN, "/ui/dashboard", "It is done.", chosen(), attributes);
+
+    assertThat(where).isEqualTo("redirect:" + THE_PIX_SCREEN);
+    assertThat(attributes.getFlashAttributes()).isEqualTo(Map.of(Done.ATTRIBUTE, "It is done."));
+    assertThat(attributes)
+        .isEqualTo(Map.of("provider", "autra", TheScreenAFormIsAnsweredOn.THE_TEST_RUN, "a-run"));
+    assertThat(
+            theScreenAFormIsAnsweredOn()
+                .aDoneStepIsAnnouncedOn(
+                    null,
+                    "/ui/dashboard",
+                    "It is done.",
+                    chosen(),
+                    new RedirectAttributesModelMap()))
+        .isEqualTo("redirect:/ui/dashboard");
+  }
+
+  @Test
+  void a_selection_that_chose_nothing_carries_its_refusal_and_no_selection() {
+    RedirectAttributesModelMap refusedAttributes = new RedirectAttributesModelMap();
+
+    String where =
+        theScreenAFormIsAnsweredOn()
+            .aSelectionThatChoseNothingIsCarriedTo(
+                THE_PIX_SCREEN,
+                "/ui/dashboard",
+                new Selection.Refused("unknown provider"),
+                refusedAttributes);
+
+    assertThat(where).isEqualTo("redirect:" + THE_PIX_SCREEN);
+    assertThat(refusedAttributes.getFlashAttributes())
+        .isEqualTo(Map.of(TheScreenAFormIsAnsweredOn.THE_REFUSAL, "unknown provider"));
+    assertThat(refusedAttributes).isEmpty();
+
+    RedirectAttributesModelMap unnamedAttributes = new RedirectAttributesModelMap();
+    assertThat(
+            theScreenAFormIsAnsweredOn()
+                .aSelectionThatChoseNothingIsCarriedTo(
+                    null,
+                    "/ui/dashboard",
+                    new Selection.Unnamed(List.of("autra")),
+                    unnamedAttributes))
+        .isEqualTo("redirect:/ui/dashboard");
+    assertThat(unnamedAttributes.getFlashAttributes()).isEmpty();
+    assertThat(unnamedAttributes).isEmpty();
+  }
+
   private static TheScreenAFormIsAnsweredOn theScreenAFormIsAnsweredOn() {
     ProviderModuleDouble autra = new ProviderModuleDouble("autra");
     return new TheScreenAFormIsAnsweredOn(
@@ -160,7 +257,7 @@ class TheScreenAFormIsAnsweredOnTest {
             new ContributedScreens(
                 List.of(
                     new ContributedScreen(
-                        "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15))),
+                        "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null))),
             new ProviderRegistry(List.of(autra))));
   }
 

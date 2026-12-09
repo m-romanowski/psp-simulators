@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.grow;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.KeyedAnswer;
@@ -93,6 +94,7 @@ final class GetTransactionInfo {
             account.accountId(),
             GrowKeyMechanisms.TRANSACTION_ID,
             transactionId,
+            KeyedScope.NONE,
             GrowOperations.GET_TRANSACTION_INFO,
             KeyedOutcome.RAN_THE_OPERATION,
             new FingerprintedRequest(
@@ -135,8 +137,8 @@ final class GetTransactionInfo {
 
   private Optional<Addressed> addressed(
       TestRunId testRunId, String merchantId, String transactionId, String transactionToken) {
-    return transactions
-        .find(testRunId, merchantId, transactionId, transactionToken)
+    return TheObjectAGrowFormNames.theTransaction(
+            transactions, testRunId, merchantId, transactionId, transactionToken)
         .flatMap(transaction -> whatItWasCreatedBy(testRunId, transaction));
   }
 

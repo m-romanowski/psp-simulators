@@ -1,8 +1,10 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
+import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
@@ -17,6 +19,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectPage;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectQuery;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderObjectState;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -35,13 +38,16 @@ class TranzilaChallengePageTest {
 
   static final String A_NOTIFY_URL = "https://shop.example/notify";
 
+  static final String A_CARD_NUMBER = "4580458045804580";
+
   private final TranzilaWiring wired = new TranzilaWiring();
 
   @Test
   void the_challenge_asks_for_the_code_on_a_page_that_posts_back_to_itself_only() {
     challenged("");
+    List<AuditRecord> recordedBeforeItWasShown = List.copyOf(wired.audit.all());
 
-    TranzilaApiResponse shown = wired.challengePage.show(aCall("GET", Map.of()), TRACK);
+    TranzilaApiResponse shown = wired.challengePage.show(TRACK);
 
     assertThat(shown.httpStatus()).isEqualTo(200);
     assertThat(shown.headers())
@@ -57,26 +63,79 @@ class TranzilaChallengePageTest {
         .contains("name=\"code\" inputmode=\"numeric\" autocomplete=\"one-time-code\"")
         .doesNotContain("<script");
     assertThat(shown.providerObjectId()).isEqualTo(TRACK);
-    assertThat(wired.audit.all())
-        .extracting(AuditRecord::direction)
-        .endsWith(AuditDirection.INBOUND_REQUEST, AuditDirection.OUTBOUND_RESPONSE);
-    AuditRecord inbound = theRow(AuditDirection.INBOUND_REQUEST);
-    assertThat(inbound.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
-    assertThat(inbound.providerObjectId()).isNull();
-    assertThat(inbound.accountId()).isEqualTo(TranzilaWiring.ACCOUNT);
-    assertThat(theRow(AuditDirection.OUTBOUND_RESPONSE).providerObjectId()).isEqualTo(TRACK);
+    assertThat(wired.audit.all()).isEqualTo(recordedBeforeItWasShown);
   }
 
   @Test
-  void an_unknown_challenge_is_a_404_page_of_this_simulators_words() {
-    TranzilaApiResponse shown = wired.challengePage.show(aCall("GET", Map.of()), "3ds_x");
+  void an_unknown_challenge_is_a_404_page_of_this_simulators_words_recorded_on_a_post_only() {
+    TranzilaApiResponse shown = wired.challengePage.show("3ds_x");
     TranzilaApiResponse answered = wired.challengePage.answer(aCall("POST", Map.of()), "3ds_x");
 
     assertThat(shown.httpStatus()).isEqualTo(404);
     assertThat(bodyOf(shown))
         .contains(TranzilaChallengePage.escaped(TranzilaChallengePage.NO_SUCH_CHALLENGE));
     assertThat(answered.httpStatus()).isEqualTo(404);
-    assertThat(wired.audit.all()).isEmpty();
+    assertThat(wired.audit.all())
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::method,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::httpStatus)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, "POST", TestRunId.UNKNOWN, null, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, "POST", TestRunId.UNKNOWN, null, 404));
+  }
+
+  @Test
+  void a_run_named_only_in_the_form_body_of_an_unknown_challenge_is_not_read() {
+    Map<String, List<String>> form = new LinkedHashMap<>();
+    form.put(TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN, List.of(TranzilaWiring.RUN.value()));
+    form.put(TranzilaChallengePage.CODE, List.of("555"));
+
+    wired.challengePage.answer(TranzilaPageCall.of("POST", THE_PAGE, form, null), "3ds_x");
+
+    assertThat(wired.audit.all())
+        .extracting(AuditRecord::direction, AuditRecord::testRunId, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, TestRunId.UNKNOWN, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, TestRunId.UNKNOWN, null));
+  }
+
+  @Test
+  void an_unknown_challenge_is_recorded_under_the_run_its_query_named_without_the_card() {
+    Map<String, List<String>> form = new LinkedHashMap<>();
+    form.put(TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN, List.of("a-run-only-a-form-named"));
+    form.put(TranzilaChallengePage.CODE, List.of("555"));
+    form.put(TranzilaFields.CARD_NUMBER, List.of(A_CARD_NUMBER));
+
+    wired.challengePage.answer(
+        TranzilaPageCall.of("POST", THE_PAGE, form, TranzilaWiring.RUN.value()), "3ds_x");
+
+    List<AuditRecord> recorded = wired.audit.all();
+    assertThat(recorded).hasSize(2);
+    assertThat(recorded)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(TranzilaWiring.RUN);
+              assertThat(row.resolutionRule()).isNull();
+              assertThat(row.provider()).isEqualTo(TranzilaApi.TRANZILA);
+              assertThat(row.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+              assertThat(row.accountId()).isNull();
+              assertThat(row.method()).isEqualTo("POST");
+              assertThat(row.path()).isEqualTo(THE_PAGE);
+              assertThat(row.providerObjectId()).isNull();
+            });
+    assertThat(recorded.get(0).direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
+    assertThat(recorded.get(0).sanitizedBody())
+        .containsEntry(TranzilaChallengePage.CODE, List.of("555"))
+        .containsEntry(TranzilaFields.CARD_NUMBER, List.of("[redacted]"));
+    assertThat(recorded.get(1).direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(recorded.get(1).outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(recorded.get(1).httpStatus()).isEqualTo(404);
+    assertThat(recorded.get(1).refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo(TranzilaChallengePage.TRACK));
+    assertThat(String.valueOf(recorded)).doesNotContain(A_CARD_NUMBER);
   }
 
   @Test
@@ -147,12 +206,51 @@ class TranzilaChallengePageTest {
   }
 
   @Test
+  void a_challenge_gone_while_it_was_being_answered_answers_its_request_with_a_row_naming_none() {
+    challenged("");
+    wired.challenges.goneBeforeItIsAnswered(TRACK);
+    int recorded = wired.audit.all().size();
+
+    TranzilaApiResponse gone = answer("555");
+
+    assertThat(gone.httpStatus()).isEqualTo(404);
+    assertThat(bodyOf(gone))
+        .contains(TranzilaChallengePage.escaped(TranzilaChallengePage.NO_SUCH_CHALLENGE));
+    List<AuditRecord> ofTheAnswer = wired.audit.all().subList(recorded, wired.audit.all().size());
+    assertThat(ofTheAnswer)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::accountId,
+            AuditRecord::providerObjectId,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                new RefusalSubject.NoObjectAnsweredTo("trackId")));
+  }
+
+  @Test
   void a_challenge_is_answered_once_and_shown_no_more_after_it() {
     challenged("");
     answer("555");
 
     TranzilaApiResponse again = answer("554");
-    TranzilaApiResponse shown = wired.challengePage.show(aCall("GET", Map.of()), TRACK);
+    List<AuditRecord> recordedOnceItWasAnswered = List.copyOf(wired.audit.all());
+    TranzilaApiResponse shown = wired.challengePage.show(TRACK);
+    assertThat(wired.audit.all()).isEqualTo(recordedOnceItWasAnswered);
 
     assertThat(again.httpStatus()).isEqualTo(410);
     assertThat(shown.httpStatus()).isEqualTo(410);

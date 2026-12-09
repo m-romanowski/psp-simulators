@@ -51,7 +51,7 @@ class PaymentOriginationUiIntegrationTest extends PostgresBackedTest {
 
   private static final List<String> THE_PANELS_THE_WIZARD_HAS =
       List.of(
-          "This payment exists now",
+          "The provider answered this start",
           "Configure an account before you start a payment",
           "Step 1 of 2",
           "Step 2 of 2");
@@ -110,7 +110,7 @@ class PaymentOriginationUiIntegrationTest extends PostgresBackedTest {
 
     String step = step2("grow", run, "createPaymentProcess:chargeType=2");
 
-    assertThat(step).doesNotContain("Step 2 of 2").doesNotContain("Start this payment");
+    assertThat(step).doesNotContain("Step 2 of 2").doesNotContain("Ask the provider to start it");
     assertThat(thePanelsOn(step))
         .containsExactly("Configure an account before you start a payment");
   }
@@ -241,7 +241,7 @@ class PaymentOriginationUiIntegrationTest extends PostgresBackedTest {
     assertThat(started.statusCode()).isEqualTo(302);
     String processId = theIdIn(A_GROW_PROCESS_ID, locationOf(started));
     assertThat(follow(started))
-        .contains("This payment exists now")
+        .contains("The provider answered this start")
         .contains(processId)
         .contains("grow holds the money when the payer picks a card and finishes that page");
   }

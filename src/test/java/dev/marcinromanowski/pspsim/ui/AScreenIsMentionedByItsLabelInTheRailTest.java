@@ -70,6 +70,9 @@ class AScreenIsMentionedByItsLabelInTheRailTest {
   private static final Pattern THE_TAB_A_CONTRIBUTED_PAGE_ASKS_FOR =
       Pattern.compile("<meta\\s+name=\"tab\"\\s+content=\"([^\"]*)\"");
 
+  private static final Pattern THE_SWITCH_A_CONTRIBUTED_PAGE_IS_NAMED_BY =
+      Pattern.compile("<meta\\s+name=\"switch\"\\s+content=\"([^\"]*)\"");
+
   private static final int THE_FEWEST_MENTIONS_A_WORKING_SWEEP_FINDS = 50;
 
   private static final Pattern WHAT_SEPARATES_TWO_WORDS_OF_ONE_SENTENCE =
@@ -201,14 +204,17 @@ class AScreenIsMentionedByItsLabelInTheRailTest {
   }
 
   @Test
-  void a_screen_a_provider_contributed_is_named_by_the_tab_it_asks_the_rail_for() {
+  void a_contributed_screen_is_named_by_its_switch_or_its_tab_and_a_shared_tab_by_its_tab() {
     assertThat(
             everyFileUnder(EVERY_PAGE.resolve(THE_FOLDER_A_CONTRIBUTED_PAGE_SITS_UNDER), ".html"))
         .as("no contributed page was read, so no contributed tab is in this sweep at all")
         .isNotEmpty();
     assertThat(theScreensThisBuildOffers())
+        .containsEntry("Pix", "Pix")
         .containsEntry("Pix Checkout", "Pix Checkout")
         .containsEntry("pix-checkout", "Pix Checkout")
+        .containsEntry("Pix Banking", "Pix Banking")
+        .containsEntry("pix-banking", "Pix Banking")
         .containsEntry("Read back", "Read back")
         .containsEntry("read-back", "Read back");
     assertThat(theMentionsIn("page.html", "the read-back screen prints the slugs"))
@@ -233,17 +239,20 @@ class AScreenIsMentionedByItsLabelInTheRailTest {
   static Map<String, String> theScreensThisBuildOffers() {
     Map<String, String> byName = new LinkedHashMap<>();
     for (RailDestination destination : TheRail.theScreensThisSimulatorCarries()) {
-      for (String name : theNamesItAnswersTo(destination.label(), destination.screen())) {
+      for (String name : theNamesItAnswersTo(destination.label(), destination.opens())) {
         byName.put(name, destination.label());
       }
     }
     for (Path page :
         everyFileUnder(EVERY_PAGE.resolve(THE_FOLDER_A_CONTRIBUTED_PAGE_SITS_UNDER), ".html")) {
-      String label = theTabItAsksFor(page);
+      String tab = theTabItAsksFor(page);
+      Matcher switched = THE_SWITCH_A_CONTRIBUTED_PAGE_IS_NAMED_BY.matcher(read(page));
+      String label = switched.find() ? switched.group(1) : tab;
       String theNameTheCodeKnowsItBy = withoutItsSuffix(page.getFileName().toString());
       for (String name : theNamesItAnswersTo(label, theNameTheCodeKnowsItBy)) {
         byName.put(name, label);
       }
+      byName.putIfAbsent(tab, tab);
     }
     return Map.copyOf(byName);
   }

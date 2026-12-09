@@ -12,6 +12,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.ExchangeVerdict;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.testrun.FingerprintKey;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.time.Instant;
@@ -184,6 +185,7 @@ class KeyedExchangeLogTest {
             "merchant-1",
             DUPLICATE,
             "order-1",
+            new KeyedScope(Map.of("operation", "immediate")),
             "charge",
             KeyedOutcome.RAN_THE_OPERATION,
             A_CHARGE,
@@ -198,6 +200,7 @@ class KeyedExchangeLogTest {
     assertThat(row.accountId()).isEqualTo("merchant-1");
     assertThat(row.keyName()).isEqualTo(DUPLICATE);
     assertThat(row.keyValue()).isEqualTo("order-1");
+    assertThat(row.scope()).isEqualTo(new KeyedScope(Map.of("operation", "immediate")));
     assertThat(row.operation()).isEqualTo("charge");
     assertThat(row.providerObjectId()).isEqualTo("pi_1");
     assertThat(row.stateChanged()).isTrue();
@@ -243,6 +246,7 @@ class KeyedExchangeLogTest {
             "merchant-1",
             keyName,
             "v",
+            KeyedScope.NONE,
             "charge",
             outcome,
             A_CHARGE,

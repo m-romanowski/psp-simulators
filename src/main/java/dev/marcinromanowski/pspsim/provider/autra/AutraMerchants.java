@@ -6,6 +6,12 @@ import java.util.Optional;
 
 interface AutraMerchants {
 
+  List<AutraMerchant> lock(TestRunId testRunId, List<String> accountIds);
+
+  void lockRun(TestRunId run);
+
+  void lockAll();
+
   void merge(TestRunId testRunId, List<AutraMerchant> configured);
 
   void remove(TestRunId testRunId, String accountId);
@@ -13,6 +19,10 @@ interface AutraMerchants {
   Optional<AutraMerchant> find(TestRunId testRunId, String accountId);
 
   Optional<AutraMerchant> ofTheRunHolding(TestRunId testRunId, String documentId);
+
+  Optional<AutraMerchant> ofTheBankingAccount(TestRunId testRunId, String accountUuid);
+
+  Optional<AutraMerchant> ofTheTenant(TestRunId testRunId, String tenantId);
 
   List<AutraMerchant> byClientId(String clientId);
 }

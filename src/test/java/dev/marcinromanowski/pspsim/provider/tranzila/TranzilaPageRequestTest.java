@@ -142,6 +142,37 @@ class TranzilaPageRequestTest {
   }
 
   @Test
+  void a_dc_disable_or_an_echoed_field_holding_a_nul_is_refused_and_one_without_is_read() {
+    String nul = String.valueOf((char) 0);
+    Map<String, List<String>> dcDisable = minimal();
+    dcDisable.put("DCdisable", List.of("order" + nul));
+    Map<String, List<String>> echoedValue = minimal();
+    echoedValue.put("contact", List.of("Dana" + nul));
+    Map<String, List<String>> echoedName = minimal();
+    echoedName.put("con" + nul + "tact", List.of("Dana"));
+    Map<String, List<String>> clean = minimal();
+    clean.put("contact", List.of("Dana"));
+
+    assertThat(refused(dcDisable))
+        .isEqualTo("Invalid DCdisable: DCdisable must not contain a NUL character");
+    assertThat(refused(echoedValue))
+        .isEqualTo("Illegal Operation 912791: contact must not contain a NUL character");
+    assertThat(refused(echoedName))
+        .isEqualTo("Illegal Operation 912791: a parameter name must not contain a NUL character");
+    Map<String, List<String>> recordingNothing = minimal();
+    recordingNothing.put("tranmode", List.of("K"));
+    recordingNothing.put("contact", List.of("Dana" + nul));
+    assertThat(admitted(recordingNothing).echoed()).containsEntry("contact", "Dana" + nul);
+    assertThat(admitted(clean).echoed()).containsEntry("contact", "Dana");
+    Map<String, List<String>> displayed = minimal();
+    displayed.put("pdesc", List.of("a" + nul));
+    Map<String, List<String>> anIdentity = minimal();
+    anIdentity.put("card_number", List.of("a" + nul));
+    assertThat(admitted(displayed).echoed()).containsEntry("pdesc", "a" + nul);
+    assertThat(admitted(anIdentity).echoed()).containsEntry("card_number", "a" + nul);
+  }
+
+  @Test
   void a_sum_is_compared_with_a_locked_one_by_value_and_not_by_spelling() {
     TranzilaPageRequest read = admitted(minimal());
 

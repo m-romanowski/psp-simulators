@@ -297,6 +297,32 @@ class AutraPixCheckoutTest {
   }
 
   @Test
+  void a_checkout_whose_currency_order_or_description_holds_a_nul_is_refused_naming_the_field() {
+    AutraApi api = api();
+
+    AutraApiResponse currency =
+        checkout(api, body(api, "99.90", null, null).replace("\"BRL\"", "\"BR\\u0000L\""));
+    AutraApiResponse order = checkout(api, body(api, "99.90", "ped\\u0000ido", null));
+    AutraApiResponse description = checkout(api, body(api, "99.90", null, "Pix\\u0000order"));
+
+    assertThat(currency.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(currency))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"currency must be a string without NUL characters.\"}]}");
+    assertThat(order.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(order))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"orderId must be a string without NUL characters.\"}]}");
+    assertThat(description.httpStatus()).isEqualTo(400);
+    assertThat(AutraWire.bodyOf(description))
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"BAD_REQUEST\","
+                + "\"msg\":\"description must be a string without NUL characters.\"}]}");
+  }
+
+  @Test
   void a_checkout_for_an_amount_that_is_not_above_zero_is_refused_and_creates_no_pix() {
     AutraApi api = api();
 

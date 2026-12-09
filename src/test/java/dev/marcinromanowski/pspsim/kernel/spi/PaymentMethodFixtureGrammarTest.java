@@ -381,6 +381,126 @@ class PaymentMethodFixtureGrammarTest {
         .isInstanceOf(SequencedMap.class);
   }
 
+  @Test
+  void a_value_holding_a_nul_is_refused_by_the_property_that_carried_it() {
+    String nul = String.valueOf((char) 0);
+    Map<String, DeclaredPaymentMethodFixture> holding = new LinkedHashMap<>();
+    holding.put(
+        "merchantId",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant" + nul, "customer-123", "card", "a", aVisa(), Map.of(), null));
+    holding.put(
+        "ownerId",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant-1", nul + "c", "card", "a", aVisa(), Map.of(), null));
+    holding.put(
+        "alias",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant-1", "customer-123", "card", "a" + nul, aVisa(), Map.of(), null));
+    holding.put(
+        "card.brand", aCard(new DeclaredCard("vi" + nul + "sa", "1111", 12, 2030, "credit")));
+    holding.put("card.funding", aCard(new DeclaredCard("visa", "1111", 12, 2030, "credit" + nul)));
+    holding.put(
+        "providerIds.paymentMethodId", aCardCarrying(Map.of("paymentMethodId", "pm" + nul)));
+    holding.put(
+        "defaultScenario",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant-1", "customer-123", "card", "a", aVisa(), Map.of(), "s" + nul));
+
+    holding.forEach(
+        (property, declared) ->
+            assertThatThrownBy(
+                    () ->
+                        PaymentMethodFixtureGrammar.fixtureOf(
+                            PROVIDER, RUN, declared, ObjectOrigin.CONTROL_API))
+                .as(property)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(
+                    property
+                        + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one"));
+  }
+
+  @Test
+  void every_bounded_value_is_as_wide_as_its_code_points_however_many_utf16_units_they_span() {
+    String emoji = Character.toString(0x1F600);
+    String widestIdentity = emoji.repeat(128);
+    String widestDescriptor = emoji.repeat(32);
+    String widestProviderId = emoji.repeat(256);
+    assertThat(widestIdentity).hasSize(256);
+
+    NewPaymentMethodFixture fixture =
+        PaymentMethodFixtureGrammar.fixtureOf(
+            PROVIDER,
+            RUN,
+            new DeclaredPaymentMethodFixture(
+                RUN.value(),
+                widestIdentity,
+                widestIdentity,
+                "card",
+                widestIdentity,
+                new DeclaredCard(widestDescriptor, "1111", 12, 2030, widestDescriptor),
+                Map.of(ProviderPaymentMethodFields.TOKEN, widestProviderId),
+                null),
+            ObjectOrigin.CONTROL_API);
+
+    assertThat(fixture.merchantId()).isEqualTo(widestIdentity);
+    assertThat(fixture.ownerId()).isEqualTo(widestIdentity);
+    assertThat(fixture.fixtureAlias()).isEqualTo(widestIdentity);
+    assertThat(fixture.card()).isNotNull();
+    assertThat(fixture.card().brand()).isEqualTo(widestDescriptor);
+    assertThat(fixture.card().funding()).isEqualTo(widestDescriptor);
+    assertThat(fixture.providerIds().get(ProviderPaymentMethodFields.TOKEN))
+        .isEqualTo(widestProviderId);
+  }
+
+  @Test
+  void every_bounded_value_one_code_point_wider_than_its_column_is_refused_by_its_property() {
+    String emoji = Character.toString(0x1F600);
+    String widerIdentity = emoji.repeat(129);
+    String widerDescriptor = emoji.repeat(33);
+    Map<String, DeclaredPaymentMethodFixture> wider = new LinkedHashMap<>();
+    wider.put(
+        "merchantId must be at most 128 characters",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), widerIdentity, "customer-123", "card", "a", aVisa(), Map.of(), null));
+    wider.put(
+        "ownerId must be at most 128 characters",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(), "merchant-1", widerIdentity, "card", "a", aVisa(), Map.of(), null));
+    wider.put(
+        "alias must be at most 128 characters",
+        new DeclaredPaymentMethodFixture(
+            RUN.value(),
+            "merchant-1",
+            "customer-123",
+            "card",
+            widerIdentity,
+            aVisa(),
+            Map.of(),
+            null));
+    wider.put(
+        "card.brand must be at most 32 characters",
+        aCard(new DeclaredCard(widerDescriptor, "1111", 12, 2030, "credit")));
+    wider.put(
+        "card.funding must be at most 32 characters",
+        aCard(new DeclaredCard("visa", "1111", 12, 2030, widerDescriptor)));
+    wider.put(
+        "providerIds.token must be at most 256 characters, because one fixture of a test run"
+            + " claims it and the claim is kept in an index whose entries a longer value would"
+            + " not fit",
+        aCardCarrying(Map.of(ProviderPaymentMethodFields.TOKEN, emoji.repeat(257))));
+
+    wider.forEach(
+        (message, declared) ->
+            assertThatThrownBy(
+                    () ->
+                        PaymentMethodFixtureGrammar.fixtureOf(
+                            PROVIDER, RUN, declared, ObjectOrigin.CONTROL_API))
+                .as(message)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage(message));
+  }
+
   private static DeclaredPaymentMethodFixture aCardCarrying(Map<String, String> providerIds) {
     return new DeclaredPaymentMethodFixture(
         RUN.value(),

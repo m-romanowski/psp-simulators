@@ -16,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,10 +87,16 @@ final class WorldlineHostedTokenizationCheckout {
   }
 
   Rendered submit(
-      String hostedTokenizationId, @Nullable String outcome, @Nullable String cardAlias) {
+      String hostedTokenizationId,
+      @Nullable String outcome,
+      @Nullable String cardAlias,
+      @Nullable String theRunItNamed) {
     Optional<WorldlineTokenization> found = sessions.findByIdInAnyRun(hostedTokenizationId);
     if (found.isEmpty()) {
-      return unknownSession();
+      WhereAPayerPageIsRecorded where = WhereAPayerPageIsRecorded.underTheRunItNamed(theRunItNamed);
+      String path = WorldlineHostedTokenizationPage.pathOf(hostedTokenizationId);
+      recordInbound(where, null, path, outcome, cardAlias);
+      return answeredAsAnUnknownSession(where, null, path);
     }
     WorldlineTokenization session = found.get();
     TestRunId testRunId = session.testRunId();
@@ -98,6 +105,12 @@ final class WorldlineHostedTokenizationCheckout {
     switch (offer) {
       case HostedCompletionOffer.Offered _ -> {}
       case HostedCompletionOffer.NotOffered _ -> {
+        if (sessions.findById(testRunId, hostedTokenizationId).isEmpty()) {
+          return answeredAsAnUnknownSession(
+              recordedUnder(session),
+              session.accountId(),
+              WorldlineHostedTokenizationPage.pathOf(hostedTokenizationId));
+        }
         recordOutbound(session, NO_LONGER_WAITING, ProviderOutcome.FAILURE);
         return noLongerWaiting(session);
       }
@@ -128,11 +141,28 @@ final class WorldlineHostedTokenizationCheckout {
               session, testRunId, hostedTokenizationId, refused.inItsOwnWords());
       case HostedCompletionOutcome.NotOffered notOffered ->
           refusal(session, notOffered.whatThisProviderHasInstead());
-      case HostedCompletionOutcome.NoSuchObject _ -> {
-        recordOutbound(session, NO_SUCH_SESSION, ProviderOutcome.FAILURE);
-        yield unknownSession();
-      }
+      case HostedCompletionOutcome.NoSuchObject _ ->
+          answeredAsAnUnknownSession(
+              recordedUnder(session),
+              session.accountId(),
+              WorldlineHostedTokenizationPage.pathOf(hostedTokenizationId));
     };
+  }
+
+  private Rendered answeredAsAnUnknownSession(
+      WhereAPayerPageIsRecorded where, @Nullable String accountId, String path) {
+    audit.record(
+        record(
+            where,
+            accountId,
+            path,
+            AuditDirection.OUTBOUND_RESPONSE,
+            ProviderOutcome.FAILURE,
+            Integer.valueOf(NO_SUCH_SESSION),
+            null,
+            RefusalSubject.noObjectAnsweredTo(WorldlineHostedTokenizationPage.ID),
+            Redaction.redact(Map.of(), WorldlineFields.SENSITIVE_RESPONSE_FIELDS)));
+    return unknownSession();
   }
 
   private Rendered refusedOrNoLongerWaiting(
@@ -169,13 +199,36 @@ final class WorldlineHostedTokenizationCheckout {
 
   private void recordInbound(
       WorldlineTokenization session, @Nullable String outcome, @Nullable String cardAlias) {
+    recordInbound(
+        recordedUnder(session),
+        session.accountId(),
+        WorldlineHostedTokenizationPage.pathOf(session.hostedTokenizationId()),
+        outcome,
+        cardAlias);
+  }
+
+  private void recordInbound(
+      WhereAPayerPageIsRecorded where,
+      @Nullable String accountId,
+      String path,
+      @Nullable String outcome,
+      @Nullable String cardAlias) {
     Map<String, List<String>> submitted = new LinkedHashMap<>();
     submitted.put(WorldlineHostedTokenizationPage.OUTCOME, List.of(outcome == null ? "" : outcome));
     if (cardAlias != null) {
       submitted.put(WorldlineHostedTokenizationPage.CARD, List.of(cardAlias));
     }
     audit.record(
-        record(session, AuditDirection.INBOUND_REQUEST, null, null, null, null, submitted));
+        record(
+            where,
+            accountId,
+            path,
+            AuditDirection.INBOUND_REQUEST,
+            null,
+            null,
+            null,
+            null,
+            submitted));
   }
 
   private void recordOutbound(
@@ -183,7 +236,9 @@ final class WorldlineHostedTokenizationCheckout {
     String id = session.hostedTokenizationId();
     audit.record(
         record(
-            session,
+            recordedUnder(session),
+            session.accountId(),
+            WorldlineHostedTokenizationPage.pathOf(id),
             AuditDirection.OUTBOUND_RESPONSE,
             outcome,
             Integer.valueOf(httpStatus),
@@ -192,32 +247,37 @@ final class WorldlineHostedTokenizationCheckout {
             Redaction.redact(Map.of(), WorldlineFields.SENSITIVE_RESPONSE_FIELDS)));
   }
 
+  private static WhereAPayerPageIsRecorded recordedUnder(WorldlineTokenization session) {
+    return WhereAPayerPageIsRecorded.underItsObject(session.testRunId());
+  }
+
   private AuditRecord record(
-      WorldlineTokenization session,
+      WhereAPayerPageIsRecorded where,
+      @Nullable String accountId,
+      String path,
       AuditDirection direction,
       @Nullable ProviderOutcome outcome,
       @Nullable Integer httpStatus,
       @Nullable String providerObjectId,
       @Nullable RefusalSubject refusal,
       Map<String, List<String>> body) {
-    TestRunId testRunId = session.testRunId();
     return new AuditRecord(
         "aud_" + ids.hex(AUDIT_ID_LENGTH),
-        testRunId,
-        null,
+        where.testRunId(),
+        where.rule(),
         WorldlineApi.WORLDLINE,
-        session.accountId(),
+        accountId,
         ObjectOrigin.PROVIDER_API,
         direction,
         outcome,
         POST,
-        WorldlineHostedTokenizationPage.pathOf(session.hostedTokenizationId()),
+        path,
         httpStatus,
         providerObjectId,
         refusal,
         null,
         1,
-        clock.now(testRunId),
+        clock.now(where.testRunId()),
         Map.of(),
         body,
         null);

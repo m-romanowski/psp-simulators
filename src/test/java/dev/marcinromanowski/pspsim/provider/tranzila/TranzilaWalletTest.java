@@ -2,12 +2,17 @@ package dev.marcinromanowski.pspsim.provider.tranzila;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -31,6 +36,10 @@ class TranzilaWalletTest {
       "{\"error_code\":20111,\"message\":\"Provided token check failure\"}";
 
   private static final String A_THTK = "w" + "a".repeat(41);
+
+  private static final String A_CVV = "9184";
+
+  private static final String A_RUN_ONLY_A_FORM_NAMED = "a-run-only-a-form-named";
 
   private final TranzilaWiring wired = new TranzilaWiring();
 
@@ -106,6 +115,7 @@ class TranzilaWalletTest {
   void the_wallet_sheet_offers_the_runs_cards_as_the_card_in_the_wallet_and_a_way_back() {
     open(parameters("12.5", "A", "apple_pay", "1", "pdesc", "Seats"));
     String pageId = thePage().pageId();
+    List<AuditRecord> recorded = List.copyOf(wired.audit.all());
 
     TranzilaApiResponse sheet = sheet(pageId, "apple_pay");
 
@@ -131,11 +141,7 @@ class TranzilaWalletTest {
                 + " action=\""
                 + payer
                 + "\"><button type=\"submit\" class=\"secondary\">Cancel</button></form></main>");
-    AuditRecord inbound = theRow(AuditDirection.INBOUND_REQUEST);
-    assertThat(inbound.path()).isEqualTo(payer + "/wallet/apple_pay");
-    assertThat(inbound.method()).isEqualTo("GET");
-    assertThat(theRow(AuditDirection.OUTBOUND_RESPONSE).httpStatus())
-        .isEqualTo(Integer.valueOf(200));
+    assertThat(wired.audit.all()).isEqualTo(recorded);
     assertThat(thePage().isSettled()).isFalse();
     assertThat(wired.stored()).isEmpty();
   }
@@ -148,21 +154,8 @@ class TranzilaWalletTest {
     String pageId = thePage().pageId();
     int recorded = wired.audit.all().size();
 
-    TranzilaApiResponse sheet =
-        wired.directNg.sheet(
-            TranzilaPageCall.of(
-                "GET",
-                TranzilaDirectNgPage.payerPathOf("otherterminal", pageId) + "/wallet/apple_pay",
-                Map.of()),
-            "otherterminal",
-            pageId,
-            "apple_pay");
-    TranzilaApiResponse shown =
-        wired.directNg.shown(
-            TranzilaPageCall.of(
-                "GET", TranzilaDirectNgPage.payerPathOf("otherterminal", pageId), Map.of()),
-            "otherterminal",
-            pageId);
+    TranzilaApiResponse sheet = wired.directNg.sheet("otherterminal", pageId, "apple_pay");
+    TranzilaApiResponse shown = wired.directNg.shown("otherterminal", pageId);
 
     assertThat(sheet.httpStatus()).isEqualTo(404);
     assertThat(bodyOf(sheet))
@@ -176,18 +169,136 @@ class TranzilaWalletTest {
   }
 
   @Test
+  void a_run_named_only_in_the_form_body_of_a_page_no_run_holds_is_not_read() {
+    String unknown = "directng_nothing";
+    String payer = TranzilaDirectNgPage.payerPathOf(TranzilaWiring.TERMINAL, unknown);
+    Map<String, List<String>> form = new LinkedHashMap<>();
+    form.put(TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN, List.of(TranzilaWiring.RUN.value()));
+    form.put("card", List.of(THE_PUBLISHED_CARD));
+    form.put("outcome", List.of("PAID"));
+
+    wired.directNg.submit(
+        TranzilaPageCall.of("POST", payer, form, null), TranzilaWiring.TERMINAL, unknown);
+
+    assertThat(wired.audit.all())
+        .extracting(AuditRecord::direction, AuditRecord::testRunId, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, TestRunId.UNKNOWN, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, TestRunId.UNKNOWN, null));
+  }
+
+  @Test
+  void a_page_no_run_holds_is_recorded_on_a_post_under_the_run_its_query_named_and_on_no_get() {
+    String unknown = "directng_nothing";
+    String payer = TranzilaDirectNgPage.payerPathOf(TranzilaWiring.TERMINAL, unknown);
+    Map<String, List<String>> named =
+        Map.of(TestRunId.THE_PARAMETER_A_REQUEST_NAMES_IT_IN, List.of(A_RUN_ONLY_A_FORM_NAMED));
+    Map<String, List<String>> form = new LinkedHashMap<>(named);
+    form.put("card", List.of(THE_PUBLISHED_CARD));
+    form.put("outcome", List.of("PAID"));
+    form.put(TranzilaFields.CVV, List.of(A_CVV));
+
+    TranzilaApiResponse shown = wired.directNg.shown(TranzilaWiring.TERMINAL, unknown);
+    TranzilaApiResponse sheet = wired.directNg.sheet(TranzilaWiring.TERMINAL, unknown, "apple_pay");
+    TranzilaApiResponse paid =
+        wired.directNg.submit(
+            TranzilaPageCall.of("POST", payer, form, TranzilaWiring.RUN.value()),
+            TranzilaWiring.TERMINAL,
+            unknown);
+
+    assertThat(List.of(shown, sheet, paid))
+        .extracting(TranzilaApiResponse::httpStatus)
+        .containsOnly(404);
+    RefusalSubject noPage = new RefusalSubject.NoObjectAnsweredTo(TranzilaDirectNgPage.PAGE);
+    List<AuditRecord> recorded = wired.audit.all();
+    assertThat(recorded)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::method,
+            AuditRecord::path,
+            AuditRecord::outcome,
+            AuditRecord::httpStatus,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, "POST", payer, null, null, null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                "POST",
+                payer,
+                ProviderOutcome.FAILURE,
+                404,
+                noPage));
+    assertThat(recorded)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(TranzilaWiring.RUN);
+              assertThat(row.resolutionRule()).isNull();
+              assertThat(row.provider()).isEqualTo(TranzilaApi.TRANZILA);
+              assertThat(row.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+              assertThat(row.accountId()).isNull();
+              assertThat(row.providerObjectId()).isNull();
+            });
+    assertThat(recorded.get(0).sanitizedBody())
+        .containsEntry("card", List.of(THE_PUBLISHED_CARD))
+        .containsEntry(TranzilaFields.CVV, List.of("[redacted]"));
+    assertThat(String.valueOf(recorded)).doesNotContain(A_CVV);
+  }
+
+  @Test
+  void a_page_gone_while_it_was_being_paid_answers_its_request_with_a_row_naming_none() {
+    open(parameters("5", "A", "apple_pay", "1"));
+    String pageId = thePage().pageId();
+    wired.pages.goneBeforeItIsLocked(pageId);
+    int recorded = wired.audit.all().size();
+
+    TranzilaApiResponse gone = pay(pageId, THE_PUBLISHED_CARD);
+
+    assertThat(gone.httpStatus()).isEqualTo(404);
+    assertThat(bodyOf(gone))
+        .contains(TranzilaDirectNgPage.escaped(TranzilaDirectNgPage.NO_SUCH_PAGE));
+    List<AuditRecord> ofThePayment = wired.audit.all().subList(recorded, wired.audit.all().size());
+    assertThat(ofThePayment)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::accountId,
+            AuditRecord::providerObjectId,
+            AuditRecord::refusal)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                null),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                TranzilaWiring.RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                TranzilaWiring.ACCOUNT,
+                null,
+                new RefusalSubject.NoObjectAnsweredTo("pageId")));
+  }
+
+  @Test
   void a_sheet_of_a_wallet_not_served_not_offered_or_of_a_page_that_ended_is_refused() {
     open(parameters("5", "N", "apple_pay", "1"));
     String unpaid = thePage().pageId();
     open(parameters("5", "A", "apple_pay", "1"));
     String paid = thePage().pageId();
+    List<AuditRecord> recordedBeforeTheSheets = List.copyOf(wired.audit.all());
 
     TranzilaApiResponse unserved = sheet(paid, "bit_pay");
     TranzilaApiResponse notOffered = sheet(unpaid, "apple_pay");
     TranzilaApiResponse googleNotAsked = sheet(paid, "google_pay");
     TranzilaApiResponse unknown = sheet("directng_nothing", "apple_pay");
+    assertThat(wired.audit.all()).isEqualTo(recordedBeforeTheSheets);
     pay(paid, THE_PUBLISHED_CARD);
+    List<AuditRecord> recordedOnceItEnded = List.copyOf(wired.audit.all());
     TranzilaApiResponse ended = sheet(paid, "apple_pay");
+    assertThat(wired.audit.all()).isEqualTo(recordedOnceItEnded);
 
     assertThat(unserved.httpStatus()).isEqualTo(404);
     assertThat(bodyOf(unserved))
@@ -211,11 +322,15 @@ class TranzilaWalletTest {
   void the_payers_page_is_shown_again_while_it_waits_and_answered_410_once_it_ended() {
     open(parameters("5", "A", "google_pay", "1"));
     String pageId = thePage().pageId();
+    List<AuditRecord> recordedBeforeItWasShown = List.copyOf(wired.audit.all());
 
     TranzilaApiResponse waiting = shown(pageId);
+    assertThat(wired.audit.all()).isEqualTo(recordedBeforeItWasShown);
     pay(pageId, THE_PUBLISHED_CARD);
+    List<AuditRecord> recordedOnceItEnded = List.copyOf(wired.audit.all());
     TranzilaApiResponse ended = shown(pageId);
     TranzilaApiResponse unknown = shown("directng_nothing");
+    assertThat(wired.audit.all()).isEqualTo(recordedOnceItEnded);
 
     assertThat(waiting.httpStatus()).isEqualTo(200);
     assertThat(waiting.providerObjectId()).isEqualTo(pageId);
@@ -716,22 +831,11 @@ class TranzilaWalletTest {
   }
 
   private TranzilaApiResponse sheet(String pageId, String wallet) {
-    return wired.directNg.sheet(
-        TranzilaPageCall.of(
-            "GET",
-            TranzilaDirectNgPage.payerPathOf(TranzilaWiring.TERMINAL, pageId) + "/wallet/" + wallet,
-            Map.of()),
-        TranzilaWiring.TERMINAL,
-        pageId,
-        wallet);
+    return wired.directNg.sheet(TranzilaWiring.TERMINAL, pageId, wallet);
   }
 
   private TranzilaApiResponse shown(String pageId) {
-    return wired.directNg.shown(
-        TranzilaPageCall.of(
-            "GET", TranzilaDirectNgPage.payerPathOf(TranzilaWiring.TERMINAL, pageId), Map.of()),
-        TranzilaWiring.TERMINAL,
-        pageId);
+    return wired.directNg.shown(TranzilaWiring.TERMINAL, pageId);
   }
 
   private TranzilaApiResponse pay(String pageId, String card) {

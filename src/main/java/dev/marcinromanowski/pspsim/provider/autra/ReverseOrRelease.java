@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -126,7 +127,7 @@ final class ReverseOrRelease {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
     }
-    if (documentId.isPresent() && !merchant.documentId().equals(documentId.get())) {
+    if (documentId.isPresent() && !merchant.acquiringDocumentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), PreAuthorize.NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
@@ -290,6 +291,7 @@ final class ReverseOrRelease {
             merchant.accountId(),
             AutraKeyMechanisms.PAYMENT_ID,
             payment.paymentId(),
+            KeyedScope.NONE,
             AutraOperations.VOID,
             KeyedOutcome.RAN_THE_OPERATION,
             new FingerprintedRequest(

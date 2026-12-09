@@ -247,6 +247,23 @@ class TranzilaHostedFieldsRequestTest {
   }
 
   @Test
+  void a_dcdisable_holding_a_nul_is_refused_22103_alone() {
+    assertThat(refusalsWith("DCdisable", "order" + (char) 0 + "-1"))
+        .containsExactly("22103 DCdisable Invalid DCdisable");
+  }
+
+  @Test
+  void a_user_form_field_holding_a_nul_in_its_name_or_value_is_refused_as_an_illegal_operation() {
+    assertThat(refusalsWith("note", "a" + (char) 0 + "b"))
+        .containsExactly("912791 user_form_data Illegal Operation 912791");
+    assertThat(refusalsWith("no" + (char) 0 + "te", "v"))
+        .containsExactly("912791 user_form_data Illegal Operation 912791");
+    assertThat(refusalsWith("note", "ab")).isEmpty();
+    assertThat(refusalsWith("pdesc", "a" + (char) 0 + "b")).isEmpty();
+    assertThat(refusalsWith("identity_number", "a" + (char) 0 + "b")).isEmpty();
+  }
+
+  @Test
   void tokenize_is_true_only_when_it_says_true() {
     assertThat(admitted(with("tokenize", "True")).tokenize()).isTrue();
     assertThat(admitted(with("tokenize", "1")).tokenize()).isFalse();

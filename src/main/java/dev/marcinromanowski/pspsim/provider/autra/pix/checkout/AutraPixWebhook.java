@@ -6,7 +6,6 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraMoments;
-import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -14,13 +13,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.jspecify.annotations.Nullable;
 
 final class AutraPixWebhook {
 
   static final String USER_AGENT = "User-Agent";
-
-  static final String SIGNATURE = "X-Autra-Signature";
 
   static final String THE_AGENT_AUTRA_SENDS = "Autra-Webhooks/1.0";
 
@@ -37,19 +33,11 @@ final class AutraPixWebhook {
 
   private AutraPixWebhook() {}
 
-  static WebhookPayload of(
-      AutraPixEvent event,
-      AutraPixPayment pix,
-      String eventId,
-      @Nullable String secret,
-      Instant now) {
+  static WebhookPayload of(AutraPixEvent event, AutraPixPayment pix, String eventId, Instant now) {
     AutraJson.JsonObject body = bodyOf(event, pix, eventId, now);
     byte[] bytes = AutraJsonWriter.toBytes(body);
     Map<String, List<String>> headers = new LinkedHashMap<>();
     headers.put(USER_AGENT, List.of(THE_AGENT_AUTRA_SENDS));
-    if (secret != null) {
-      headers.put(SIGNATURE, List.of(AutraWebhookSecret.signatureOf(secret, bytes)));
-    }
     return new WebhookPayload(
         AutraFields.JSON,
         headers,

@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -197,6 +198,122 @@ class AutraPixIntegrationTest extends PostgresBackedTest {
     assertThat(objects())
         .extracting(listed -> listed.get("providerObjectId"))
         .containsExactly(pixId, paymentId);
+  }
+
+  @Test
+  void an_order_a_currency_a_description_or_a_nickname_holding_a_nul_is_refused_as_a_bad_request() {
+    String token = anAccessToken();
+    String nul = "\\u0000";
+    int heldBefore = objects().size();
+    List<Map.Entry<String, HttpResponse<String>>> refused = new ArrayList<>();
+
+    for (String field : List.of("orderId", "currency", "description")) {
+      String pix = aSessionOn("/v1/acquiring/pix/initialize", token);
+      refused.add(
+          Map.entry(
+              field,
+              post(
+                  "/v1/acquiring/pix/checkout",
+                  token,
+                  withANulIn(field, checkout(pix, "99.90", ORDER), nul))));
+    }
+    for (String field : List.of("orderId", "currency")) {
+      for (String path :
+          List.of("/v1/acquiring/payments/pre-authorization", "/v1/acquiring/payments")) {
+        String card = aSessionOn("/v1/acquiring/payments/initialize", token);
+        refused.add(Map.entry(field, post(path, token, withANulIn(field, aCardCharge(card), nul))));
+      }
+    }
+    refused.add(
+        Map.entry(
+            "nickname",
+            post(
+                "/v1/acquiring/card-sessions",
+                token,
+                "{\"documentId\":\"" + DOCUMENT + "\",\"nickname\":\"Personal" + nul + "\"}")));
+
+    assertThat(refused)
+        .hasSize(8)
+        .allSatisfy(
+            answer -> {
+              assertThat(answer.getValue().statusCode()).as(answer.getKey()).isEqualTo(400);
+              assertThat(answer.getValue().body())
+                  .as(answer.getKey())
+                  .contains("\"BAD_REQUEST\"")
+                  .contains(answer.getKey() + " must be a string without NUL characters.");
+            });
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
+  @Test
+  void a_transactional_token_holding_a_nul_is_answered_as_a_session_nobody_opened() {
+    String token = anAccessToken();
+    String nul = "\\u0000";
+    int heldBefore = objects().size();
+    String noCardSession =
+        "400 {\"errors\":[{\"code\":\"BAD_REQUEST\",\"msg\":\"transactionalToken names no"
+            + " acquiring session this tenant opened\"}]}";
+    Map<String, String> unknownOn =
+        Map.of(
+            "/v1/acquiring/pix/checkout",
+            "403 {\"errors\":[{\"code\":\"UNAUTHORIZED\",\"msg\":\"transactionalToken names no"
+                + " acquiring session this tenant opened, which is the answer provider autra"
+                + " publishes for a token that expired between the initialize and the checkout:"
+                + " open a new session at POST /v1/acquiring/pix/initialize and send the token it"
+                + " answers with\"}]}",
+            "/v1/acquiring/payments/pre-authorization",
+            noCardSession,
+            "/v1/acquiring/payments",
+            noCardSession);
+
+    unknownOn.forEach(
+        (path, unknown) -> {
+          String opened =
+              aSessionOn(
+                  path.contains("pix")
+                      ? "/v1/acquiring/pix/initialize"
+                      : "/v1/acquiring/payments/initialize",
+                  token);
+          assertThat(theAnswerTo(path, token, "token-nobody-opened")).as(path).isEqualTo(unknown);
+          for (String held : List.of(nul, opened + nul, nul + opened)) {
+            assertThat(theAnswerTo(path, token, held)).as(path).isEqualTo(unknown);
+          }
+        });
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
+  private String theAnswerTo(String path, String token, String transactionalToken) {
+    HttpResponse<String> answered = post(path, token, aChargeOn(path, transactionalToken));
+    return answered.statusCode() + " " + answered.body();
+  }
+
+  private static String aChargeOn(String path, String transactionalToken) {
+    return path.contains("pix")
+        ? checkout(transactionalToken, "99.90", ORDER)
+        : aCardCharge(transactionalToken);
+  }
+
+  private String aSessionOn(String path, String token) {
+    return valueIn(
+        post(path, token, "{\"documentId\":\"" + DOCUMENT + "\"}").body(),
+        AutraFields.TRANSACTIONAL_TOKEN);
+  }
+
+  private static String aCardCharge(String transactionalToken) {
+    return "{\"transactionalToken\":\""
+        + transactionalToken
+        + "\",\"documentId\":\""
+        + DOCUMENT
+        + "\",\"transactionType\":\"CREDIT\",\"currency\":\"BRL\",\"amount\":10.00"
+        + ",\"installments\":1,\"orderId\":\""
+        + ORDER
+        + "\",\"tokenData\":{\"slugToken\":\"slug-token-abc\"}}";
+  }
+
+  private static String withANulIn(String field, String body, String nul) {
+    String opening = "\"" + field + "\":\"";
+    int at = body.indexOf(opening) + opening.length();
+    return body.substring(0, at) + nul + body.substring(at);
   }
 
   private String aQrCode() {

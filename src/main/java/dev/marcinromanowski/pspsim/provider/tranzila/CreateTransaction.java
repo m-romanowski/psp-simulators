@@ -1,11 +1,13 @@
 package dev.marcinromanowski.pspsim.provider.tranzila;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDecision;
@@ -252,7 +254,7 @@ final class CreateTransaction {
     if (dcDisable == null) {
       return transactions.together(() -> observedUnderTheReference(asked, answered(asked)));
     }
-    if (dcDisable.length() > LONGEST_DC_DISABLE) {
+    if (dcDisable.length() > LONGEST_DC_DISABLE || aDcDisableHoldsANul(request)) {
       return TranzilaAnswers.applicationError(
           TranzilaErrors.INVALID_DC_DISABLE, TranzilaRefusals.theBodyWasRefused());
     }
@@ -304,6 +306,7 @@ final class CreateTransaction {
             asked.accountId(),
             keyName,
             keyValue,
+            KeyedScope.NONE,
             asked.request().type().wire(),
             outcome,
             new FingerprintedRequest(
@@ -1112,5 +1115,13 @@ final class CreateTransaction {
 
   private static Answered applicationError(int code, RefusalSubject refusal) {
     return Answered.refused(TranzilaAnswers.applicationError(code, refusal));
+  }
+
+  private static boolean aDcDisableHoldsANul(TranzilaCreateRequest request) {
+    return request.userDefinedFields().stream()
+        .anyMatch(
+            field ->
+                TranzilaFields.DC_DISABLE.equals(field.name())
+                    && !ANulCharacter.isAbsentFrom(field.value()));
   }
 }

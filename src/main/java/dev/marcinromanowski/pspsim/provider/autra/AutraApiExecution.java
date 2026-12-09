@@ -18,6 +18,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolution;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
+import dev.marcinromanowski.pspsim.kernel.testrun.WhereAPayerPageIsRecorded;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiResponse;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 
@@ -73,10 +75,17 @@ final class AutraApiExecution {
     Instant now = clock.now(resolution.testRunId());
     AutraMerchant candidate = within(resolution, byCredential);
     String account = theAccountOf(candidate);
-    recordInbound(call, resolution, account, now);
+    recordInbound(call, resolution.testRunId(), resolution.rule(), account, now);
     AutraOperationResult result =
         issueAccessToken.handle(call, resolution.testRunId(), candidate, now);
-    return delivered(call, resolution, account, now, result);
+    return delivered(
+        call,
+        resolution.testRunId(),
+        resolution.rule(),
+        account,
+        now,
+        result,
+        renderedBody(result.body()));
   }
 
   AutraApiResponse authenticated(
@@ -93,7 +102,7 @@ final class AutraApiExecution {
             .filter(token -> token.testRunId().equals(resolution.testRunId()))
             .flatMap(token -> merchants.find(token.testRunId(), token.accountId()));
     String account = merchant.map(AutraMerchant::accountId).orElse(null);
-    recordInbound(call, resolution, account, now);
+    recordInbound(call, resolution.testRunId(), resolution.rule(), account, now);
     AutraOperationResult result =
         merchant.isEmpty()
             ? credentialRefusal.get()
@@ -104,7 +113,14 @@ final class AutraApiExecution {
                     merchant.get().accountId(),
                     now,
                     ObjectOrigin.PROVIDER_API));
-    return delivered(call, resolution, account, now, result);
+    return delivered(
+        call,
+        resolution.testRunId(),
+        resolution.rule(),
+        account,
+        now,
+        result,
+        renderedBody(result.body()));
   }
 
   private Optional<AutraAccessToken> theBearerOf(AutraApiCall call) {
@@ -114,26 +130,43 @@ final class AutraApiExecution {
         .flatMap(sessions::accessToken);
   }
 
-  private AutraApiResponse delivered(
+  AutraApiResponse payer(
       AutraApiCall call,
-      TestRunResolution resolution,
-      @Nullable String accountId,
-      Instant now,
-      AutraOperationResult result) {
-    FaultedDelivery delivery = deliveryOf(result);
-    recordOutbound(call, resolution, accountId, now, result, delivery);
-    return new AutraApiResponse(
-        resolution.testRunId(), delivery, result.outcome(), result.providerObjectId());
+      WhereAPayerPageIsRecorded where,
+      String accountId,
+      Supplier<AutraOperationResult> operation,
+      Function<AutraOperationResult, RenderedResponse> page) {
+    TestRunId run = where.testRunId();
+    Instant now = clock.now(run);
+    recordInbound(call, run, where.rule(), accountId, now);
+    AutraOperationResult result = operation.get();
+    return delivered(call, run, where.rule(), accountId, now, result, page.apply(result));
   }
 
-  private static FaultedDelivery deliveryOf(AutraOperationResult result) {
+  static RenderedResponse renderedBody(AutraBody body) {
+    return new RenderedResponse(
+        body.httpStatus(), String.valueOf(body.contentType()), body.bytes());
+  }
+
+  private AutraApiResponse delivered(
+      AutraApiCall call,
+      TestRunId run,
+      @Nullable TestRunResolutionRule rule,
+      @Nullable String accountId,
+      Instant now,
+      AutraOperationResult result,
+      RenderedResponse rendered) {
+    FaultedDelivery delivery = deliveryOf(result, rendered);
+    recordOutbound(call, run, rule, accountId, now, result, delivery);
+    return new AutraApiResponse(run, delivery, result.outcome(), result.providerObjectId());
+  }
+
+  private static FaultedDelivery deliveryOf(
+      AutraOperationResult result, RenderedResponse rendered) {
     FaultedDelivery insteadOfTheOperation = result.insteadOfTheOperation();
     if (insteadOfTheOperation != null) {
       return insteadOfTheOperation;
     }
-    AutraBody body = result.body();
-    RenderedResponse rendered =
-        new RenderedResponse(body.httpStatus(), String.valueOf(body.contentType()), body.bytes());
     TransportFault fault = result.fault();
     return fault == null ? rendered.asDelivered() : fault.applyTo(rendered);
   }
@@ -167,12 +200,16 @@ final class AutraApiExecution {
   }
 
   private void recordInbound(
-      AutraApiCall call, TestRunResolution resolution, @Nullable String accountId, Instant now) {
+      AutraApiCall call,
+      TestRunId run,
+      @Nullable TestRunResolutionRule rule,
+      @Nullable String accountId,
+      Instant now) {
     audit.record(
         new AuditRecord(
             auditId(),
-            resolution.testRunId(),
-            resolution.rule(),
+            run,
+            rule,
             AutraIdentity.AUTRA,
             accountId,
             ObjectOrigin.PROVIDER_API,
@@ -197,7 +234,8 @@ final class AutraApiExecution {
 
   private void recordOutbound(
       AutraApiCall call,
-      TestRunResolution resolution,
+      TestRunId run,
+      @Nullable TestRunResolutionRule rule,
       @Nullable String accountId,
       Instant now,
       AutraOperationResult result,
@@ -205,8 +243,8 @@ final class AutraApiExecution {
     audit.record(
         new AuditRecord(
             auditId(),
-            resolution.testRunId(),
-            resolution.rule(),
+            run,
+            rule,
             AutraIdentity.AUTRA,
             accountId,
             ObjectOrigin.PROVIDER_API,

@@ -41,6 +41,8 @@ public final class ProviderDouble implements SimulatorProvider {
   private final List<String> forgotten = new ArrayList<>();
   private final List<ProviderObjectIdentity> held = new ArrayList<>();
   private final List<String> identifiersRead = new ArrayList<>();
+
+  private final List<String> askedToForget = new ArrayList<>();
   private Set<String> configurationKeys = Set.of();
   private List<StoryKeyWitness> storyKeys = List.of();
   private final List<ScheduledWebhook> answers = new ArrayList<>();
@@ -201,6 +203,10 @@ public final class ProviderDouble implements SimulatorProvider {
     return this;
   }
 
+  List<WebhookScheduleRequest> theRequestsItWasAsked() {
+    return List.copyOf(scheduled);
+  }
+
   WebhookScheduleRequest theOnlyRequestItWasAsked() {
     if (scheduled.size() != 1) {
       throw new IllegalStateException("this provider was asked to schedule " + scheduled.size());
@@ -233,7 +239,12 @@ public final class ProviderDouble implements SimulatorProvider {
 
   @Override
   public AccountRemovalPlan forget(TestRunId testRunId, String accountId) {
+    askedToForget.add(accountId);
     return new AccountRemovalPlan(() -> forgotten.add(testRunId.value() + "/" + accountId));
+  }
+
+  List<String> theAccountsItWasAskedToForget() {
+    return List.copyOf(askedToForget);
   }
 
   List<String> itForgot() {

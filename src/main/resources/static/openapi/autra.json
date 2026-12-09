@@ -11,6 +11,81 @@
     }
   ],
   "paths": {
+    "/autra/pix-banking/pay": {
+      "get": {
+        "operationId": "open",
+        "parameters": [
+          {
+            "name": "testRunId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "charge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "pay",
+        "parameters": [
+          {
+            "name": "testRunId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "charge",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "content": {
+            "*/*": {
+              "schema": { }
+            }
+          },
+          "required": true
+        }
+      }
+    },
     "/tokenize/sessions/{hostedCardSessionId}": {
       "get": {
         "operationId": "open",
@@ -331,6 +406,216 @@
     "/v1/acquiring/pix/initialize": {
       "post": {
         "operationId": "pixInitialize",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "content": {
+            "*/*": {
+              "schema": { }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/v1/banking/accounts/{accountId}/pix-keys": {
+      "get": {
+        "operationId": "listKeys",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createKey",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "content": {
+            "*/*": {
+              "schema": { }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/v1/banking/pix/charges/immediate": {
+      "post": {
+        "operationId": "createCharge",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "content": {
+            "*/*": {
+              "schema": { }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/v1/banking/pix/charges/{id}": {
+      "get": {
+        "operationId": "getCharge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/banking/pix/reversals": {
+      "get": {
+        "operationId": "listReversals",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createReversal",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "content": {
+            "*/*": {
+              "schema": { }
+            }
+          },
+          "required": true
+        }
+      }
+    },
+    "/v1/banking/pix/reversals/{id}": {
+      "get": {
+        "operationId": "getReversal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "responses": {
+          "default": {
+            "description": "the body provider autra answers, specified in doc/autra.md",
+            "content": {
+              "*/*": {
+                "schema": { }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/banking/webhooks/{domain}": {
+      "put": {
+        "operationId": "putSubscription",
+        "parameters": [
+          {
+            "name": "domain",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
         "responses": {
           "default": {

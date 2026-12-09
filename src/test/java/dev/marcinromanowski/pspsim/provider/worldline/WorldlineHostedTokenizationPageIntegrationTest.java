@@ -24,6 +24,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.RestClient;
 
 class WorldlineHostedTokenizationPageIntegrationTest extends PostgresBackedTest {
@@ -46,6 +47,8 @@ class WorldlineHostedTokenizationPageIntegrationTest extends PostgresBackedTest 
   private String publicBaseUrl;
 
   @Autowired private WorldlineTokenizations sessions;
+
+  @Autowired private JdbcClient jdbc;
 
   private RestClient http;
   private final HttpClient wire = HttpClient.newHttpClient();
@@ -186,6 +189,15 @@ class WorldlineHostedTokenizationPageIntegrationTest extends PostgresBackedTest 
     assertThat(asThePayer(HttpRequest.newBuilder(thePage(unknown)).GET()).statusCode())
         .isEqualTo(404);
     assertThat(submit(unknown, "outcome=PAID&card=" + CARD).statusCode()).isEqualTo(404);
+    assertThat(
+            send(HttpRequest.newBuilder(URI.create(thePage(unknown) + "?testRunId=" + RUN.value()))
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString("outcome=PAID", UTF_8)))
+                .statusCode())
+        .isEqualTo(404);
+    assertThat(thePageRowsOf(WorldlineHostedTokenizationPage.pathOf(unknown)))
+        .containsExactly(
+            "INBOUND_REQUEST worldline none - false", "OUTBOUND_RESPONSE worldline none 404 true");
   }
 
   @Test
@@ -361,5 +373,15 @@ class WorldlineHostedTokenizationPageIntegrationTest extends PostgresBackedTest 
   private static String valueIn(String json, String field) {
     Matcher found = Pattern.compile("\"" + field + "\":\"([^\"]*)\"").matcher(json);
     return found.find() ? found.group(1) : "";
+  }
+
+  private List<String> thePageRowsOf(String path) {
+    return jdbc.sql(
+            "select direction || ' ' || provider || ' ' || coalesce(resolution_rule, 'none') || ' '"
+                + " || coalesce(http_status::text, '-') || ' ' || (refusal_subject is not null)"
+                + " from simulator_audit_record where test_run_id = ? and path = ? order by seq")
+        .params(RUN.value(), path)
+        .query(String.class)
+        .list();
   }
 }

@@ -1,9 +1,15 @@
 package dev.marcinromanowski.pspsim.provider.autra.acquiring;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraBody;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonFields;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
+import java.util.List;
+import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 
 public final class AutraAnswers {
 
@@ -23,6 +29,18 @@ public final class AutraAnswers {
     return AutraOperationResult.failed(
         AutraRefusals.theBodyWasRefused(),
         AutraBody.of(BAD_REQUEST, AutraErrors.envelope(code, msg)));
+  }
+
+  public static @Nullable AutraOperationResult aNulRefusedIn(
+      AutraJson.JsonObject body, List<String> fields) {
+    for (String field : fields) {
+      Optional<String> sent = AutraJsonFields.textIn(body, field);
+      if (sent.isPresent() && !ANulCharacter.isAbsentFrom(sent.get())) {
+        return refusedRequest(
+            AutraErrors.BAD_REQUEST, field + " must be a string without NUL characters.");
+      }
+    }
+    return null;
   }
 
   public static AutraOperationResult noSuchMerchant(AutraMerchantNotFound status, String msg) {

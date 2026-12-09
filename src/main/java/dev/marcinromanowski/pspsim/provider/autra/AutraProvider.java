@@ -20,7 +20,9 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.smoke.CheckJson;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.spi.AValueAFieldOffers;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountBalance;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountProperty;
+import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.ArrivalOf;
 import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
 import dev.marcinromanowski.pspsim.kernel.spi.DisclosedAccount;
@@ -63,6 +65,8 @@ import dev.marcinromanowski.pspsim.kernel.spi.ReadRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ResetScope;
 import dev.marcinromanowski.pspsim.kernel.spi.ScheduledWebhook;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
+import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.WireFault;
@@ -70,6 +74,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringDeclarations;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringOutcomes;
+import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
@@ -81,6 +86,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -113,12 +119,16 @@ final class AutraProvider implements SimulatorProvider {
   private final LookUpPayment lookUpPayment;
   private final ListPayments listPayments;
   private final WebhookDispatcher callbackDeliveries;
+  private final AutraPixBanking pixBanking;
+  private final AutraWebhookSigning webhookSigning;
 
   AutraProvider(
       AutraMerchants merchants,
       AutraSessions sessions,
       AutraPayments payments,
       AutraKeyedExchanges exchanges,
+      AutraPixBanking pixBanking,
+      AutraWebhookSigning webhookSigning,
       AutraPixCheckout pixCheckout,
       AutraCardSessions cardSessions,
       AuditTrail audit,
@@ -141,6 +151,8 @@ final class AutraProvider implements SimulatorProvider {
     this.payments = payments;
     this.exchanges = exchanges;
     this.pixCheckout = pixCheckout;
+    this.pixBanking = pixBanking;
+    this.webhookSigning = webhookSigning;
     this.cardSessions = cardSessions;
     this.audit = audit;
     this.fixtures = fixtures;
@@ -172,6 +184,8 @@ final class AutraProvider implements SimulatorProvider {
     List<StoryKeyWitness> witnesses = new ArrayList<>();
     Set<String> clientIds = new LinkedHashSet<>();
     Set<String> documentIds = new LinkedHashSet<>();
+    Set<String> bankingAccounts = new LinkedHashSet<>();
+    Set<String> tenants = new LinkedHashSet<>();
     Set<String> rewritten = new LinkedHashSet<>();
     for (ConfiguredAccount named : declared) {
       rewritten.add(named.accountId());
@@ -179,31 +193,87 @@ final class AutraProvider implements SimulatorProvider {
     for (int index = 0; index < declared.size(); index++) {
       String property = AccountProperty.prefixOf(index);
       AutraMerchant merchant = AutraMerchant.of(property, testRunId, declared.get(index));
+      rejectRuntimeConfigurationChange(
+          merchant, merchants.find(testRunId, merchant.accountId()), property);
       if (!clientIds.add(merchant.clientId())) {
         throw new ProviderConfigurationRejectedException(
             property
                 + AutraMerchant.CLIENT_ID_PROPERTY
                 + " is already configured for another account in this test run");
       }
-      if (!documentIds.add(merchant.documentId())) {
+      String document = merchant.documentId();
+      if (document != null && !documentIds.add(document)) {
         throw new ProviderConfigurationRejectedException(
             property
                 + AutraMerchant.DOCUMENT_ID_PROPERTY
                 + " is already configured for another account in this test run");
       }
       rejectAClientIdAnAccountThisCallLeavesInPlaceHolds(property, merchant, rewritten);
-      rejectADocumentAnAccountThisCallLeavesInPlaceHolds(property, merchant, rewritten);
+      if (document != null) {
+        rejectADocumentAnAccountThisCallLeavesInPlaceHolds(property, merchant, document, rewritten);
+        witnesses.add(
+            new StoryKeyWitness(
+                property + AutraMerchant.DOCUMENT_ID_PROPERTY,
+                AutraStoryKey.theLongestSessionKeyOf(document)));
+      }
+      AutraBankingIdentity banking = merchant.banking();
+      if (banking != null) {
+        rejectADuplicateBankingIdentity(
+            property + AutraBankingIdentity.ACCOUNT_UUID,
+            bankingAccounts.add(banking.accountUuid()),
+            merchants.ofTheBankingAccount(testRunId, banking.accountUuid()),
+            rewritten);
+        rejectADuplicateBankingIdentity(
+            property + AutraBankingIdentity.TENANT_ID,
+            tenants.add(banking.tenantId()),
+            merchants.ofTheTenant(testRunId, banking.tenantId()),
+            rewritten);
+      }
       parsed.add(merchant);
-      witnesses.add(
-          new StoryKeyWitness(
-              property + AutraMerchant.DOCUMENT_ID_PROPERTY,
-              AutraStoryKey.theLongestSessionKeyOf(merchant.documentId())));
     }
     List<AutraMerchant> itWillKeep = List.copyOf(parsed);
     return new ProviderConfigurationPlan(
         AutraMerchant.CONFIGURATION_KEYS,
         List.copyOf(witnesses),
-        () -> merchants.merge(testRunId, itWillKeep));
+        () -> {
+          List<AutraMerchant> locked =
+              merchants.lock(testRunId, itWillKeep.stream().map(AutraMerchant::accountId).toList());
+          for (int index = 0; index < itWillKeep.size(); index++) {
+            AutraMerchant requested = itWillKeep.get(index);
+            rejectRuntimeConfigurationChange(
+                requested,
+                locked.stream()
+                    .filter(held -> held.accountId().equals(requested.accountId()))
+                    .findFirst(),
+                AccountProperty.prefixOf(index));
+          }
+          merchants.merge(testRunId, itWillKeep);
+        });
+  }
+
+  private void rejectRuntimeConfigurationChange(
+      AutraMerchant requested, Optional<AutraMerchant> held, String property) {
+    if (held.isPresent()
+        && !Objects.equals(held.get().webhookSecret(), requested.webhookSecret())
+        && webhookSigning.hasRuntime(requested.testRunId(), requested.accountId())) {
+      throw new ProviderConfigurationRejectedException(
+          property
+              + "webhookSecret cannot change while the account has an active webhook secret. Reset the test run first.");
+    }
+    if (held.isPresent() && !Objects.equals(held.get().banking(), requested.banking())) {
+      rejectBankingRuntime(
+          requested.testRunId(),
+          requested.accountId(),
+          property + AutraBankingIdentity.ACCOUNT_UUID);
+    }
+  }
+
+  private void rejectBankingRuntime(TestRunId run, String accountId, String property) {
+    if (pixBanking.hasRuntime(run, accountId)) {
+      throw new ProviderConfigurationRejectedException(
+          property
+              + " cannot change while the account has Banking state. Reset the test run first.");
+    }
   }
 
   private void rejectAClientIdAnAccountThisCallLeavesInPlaceHolds(
@@ -219,9 +289,9 @@ final class AutraProvider implements SimulatorProvider {
   }
 
   private void rejectADocumentAnAccountThisCallLeavesInPlaceHolds(
-      String property, AutraMerchant merchant, Set<String> rewritten) {
+      String property, AutraMerchant merchant, String document, Set<String> rewritten) {
     merchants
-        .ofTheRunHolding(merchant.testRunId(), merchant.documentId())
+        .ofTheRunHolding(merchant.testRunId(), document)
         .filter(held -> !rewritten.contains(held.accountId()))
         .ifPresent(
             held -> {
@@ -232,9 +302,27 @@ final class AutraProvider implements SimulatorProvider {
             });
   }
 
+  private static void rejectADuplicateBankingIdentity(
+      String property,
+      boolean firstInThisCall,
+      Optional<AutraMerchant> held,
+      Set<String> rewritten) {
+    if (!firstInThisCall
+        || held.filter(merchant -> !rewritten.contains(merchant.accountId())).isPresent()) {
+      throw new ProviderConfigurationRejectedException(
+          property + " is already configured for another account in this test run");
+    }
+  }
+
   @Override
   public AccountRemovalPlan forget(TestRunId testRunId, String accountId) {
-    return new AccountRemovalPlan(() -> merchants.remove(testRunId, accountId));
+    rejectBankingRuntime(testRunId, accountId, "accountId");
+    return new AccountRemovalPlan(
+        () -> {
+          merchants.lock(testRunId, List.of(accountId));
+          rejectBankingRuntime(testRunId, accountId, "accountId");
+          merchants.remove(testRunId, accountId);
+        });
   }
 
   @Override
@@ -300,10 +388,13 @@ final class AutraProvider implements SimulatorProvider {
   @Override
   public ResetOutcome reset(TestRunId testRunId, ResetScope scope) {
     if (scope == ResetScope.ALL) {
+      merchants.lockAll();
+      webhookSigning.clearAll();
       heldResponses.cancelAll(AutraIdentity.AUTRA);
       exchanges.clearAll();
       return new ResetOutcome(
           payments.clearAll()
+              + pixBanking.clearAll()
               + pixCheckout.clearAll()
               + cardSessions.clearAll()
               + callbackDeliveries.clearAll(AutraIdentity.AUTRA)
@@ -312,10 +403,13 @@ final class AutraProvider implements SimulatorProvider {
               + scenarios.clearAll(AutraIdentity.AUTRA),
           audit.clearAll(AutraIdentity.AUTRA));
     }
+    merchants.lockRun(testRunId);
+    webhookSigning.clear(testRunId);
     heldResponses.cancel(AutraIdentity.AUTRA, testRunId);
     exchanges.clear(testRunId);
     return new ResetOutcome(
         payments.clear(testRunId)
+            + pixBanking.clear(testRunId)
             + pixCheckout.clear(testRunId)
             + cardSessions.clear(testRunId)
             + callbackDeliveries.clear(AutraIdentity.AUTRA, testRunId)
@@ -327,6 +421,9 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public Optional<ProviderObjectState> state(TestRunId testRunId, String providerObjectId) {
+    if (AutraPixBanking.ownsAddress(providerObjectId)) {
+      return pixBanking.state(testRunId, providerObjectId, clock.now(testRunId));
+    }
     Optional<ProviderObjectState> card =
         payments.findById(testRunId, providerObjectId).map(this::stateOf);
     if (card.isPresent()) {
@@ -348,6 +445,7 @@ final class AutraProvider implements SimulatorProvider {
     List<ProviderObjectState> held = new ArrayList<>(theCardPaymentsAmong(testRunId, asked));
     Instant now = clock.now(testRunId);
     held.addAll(pixCheckout.states(testRunId, asked, now));
+    held.addAll(pixBanking.states(testRunId, asked, now));
     for (AutraCardSession session : cardSessions.allById(testRunId, asked)) {
       held.add(stateOfCardSession(session, now));
     }
@@ -379,13 +477,20 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public OriginationOutcome originate(OriginationRequest request) {
-    if (AutraPixCheckout.origination().name().equals(request.startedAs())) {
-      return pixCheckout.originate(request);
-    }
     TestRunId testRunId = request.testRunId();
     Optional<AutraMerchant> merchant = merchants.find(testRunId, request.accountId());
     if (merchant.isEmpty()) {
       return new OriginationOutcome.NoSuchAccount();
+    }
+    if (AutraPixBanking.originates(request.startedAs())) {
+      return pixBanking.originate(request, clock.now(testRunId));
+    }
+    if (merchant.get().documentId() == null) {
+      return new OriginationOutcome.RefusedByTheProvider(
+          AutraAcquiringOutcomes.theWordsOf(AutraMerchantDocument.noAcquiringMerchant()));
+    }
+    if (AutraPixCheckout.origination().name().equals(request.startedAs())) {
+      return pixCheckout.originate(request);
     }
     Instant now = clock.now(testRunId);
     return AutraAcquiringOutcomes.outcomeOf(
@@ -438,6 +543,10 @@ final class AutraProvider implements SimulatorProvider {
     if (merchant.isEmpty()) {
       return new ReadOutcome.NoSuchAccount();
     }
+    if (merchant.get().documentId() == null) {
+      return new ReadOutcome.RefusedByTheProvider(
+          AutraAcquiringOutcomes.theWordsOf(AutraMerchantDocument.noAcquiringMerchant()), null);
+    }
     return AutraReads.theAnswerTo(
         request, merchant.get(), lookUpPayment, listPayments, clock.now(request.testRunId()));
   }
@@ -445,16 +554,23 @@ final class AutraProvider implements SimulatorProvider {
   @Override
   public List<AValueAFieldOffers> theValuesThisTestRunHasAlreadyProducedFor(
       TestRunId testRunId, String accountId, String fieldKey) {
+    if (AutraPixBanking.suggestsThePaymentsReceivedFor(fieldKey)) {
+      return pixBanking.thePaymentsReceived(testRunId, accountId);
+    }
+    if (AutraPixBanking.suggestsTheActiveKeysFor(fieldKey)) {
+      return pixBanking.theActiveKeys(testRunId, accountId);
+    }
     if (!AutraFields.PAYMENT_ID_LOWERCASE_D.equals(fieldKey)) {
       return SimulatorProvider.super.theValuesThisTestRunHasAlreadyProducedFor(
           testRunId, accountId, fieldKey);
     }
     return merchants
         .find(testRunId, accountId)
+        .filter(merchant -> merchant.documentId() != null)
         .map(
             merchant ->
                 AutraReads.thePaymentsThisTestRunHasAlreadyTaken(
-                    payments.ofMerchant(testRunId, merchant.documentId())))
+                    payments.ofMerchant(testRunId, merchant.acquiringDocumentId())))
         .orElseGet(List::of);
   }
 
@@ -463,11 +579,15 @@ final class AutraProvider implements SimulatorProvider {
     return new HostedPageContract.ObjectsAPayerFinishes(
         List.of(
             new HostedPageContract.AnObjectItKeepsWaiting("a card session", true),
-            AutraPixCheckout.payerObject()));
+            AutraPixCheckout.payerObject(),
+            AutraPixBanking.payerObject()));
   }
 
   @Override
   public HostedCompletionOffer hostedCompletion(TestRunId testRunId, String providerObjectId) {
+    if (AutraPixBanking.ownsAddress(providerObjectId)) {
+      return pixBanking.hostedCompletion(testRunId, providerObjectId, clock.now(testRunId));
+    }
     Instant now = clock.now(testRunId);
     Optional<AutraCardSession> session = cardSessions.findById(testRunId, providerObjectId);
     return session.isPresent()
@@ -477,6 +597,9 @@ final class AutraProvider implements SimulatorProvider {
 
   @Override
   public HostedCompletionOutcome complete(HostedCompletionRequest request) {
+    if (AutraPixBanking.ownsAddress(request.providerObjectId())) {
+      return pixBanking.complete(request, clock.now(request.testRunId()));
+    }
     TestRunId testRunId = request.testRunId();
     Instant now = clock.now(testRunId);
     Optional<AutraCardSession> session =
@@ -537,6 +660,7 @@ final class AutraProvider implements SimulatorProvider {
           payments
               .placeOf(testRunId, cursor)
               .or(() -> pixCheckout.placeOf(testRunId, cursor))
+              .or(() -> pixBanking.placeOf(testRunId, cursor))
               .or(() -> cardSessions.placeOf(testRunId, cursor))
               .orElse(null);
       if (after == null) {
@@ -560,6 +684,7 @@ final class AutraProvider implements SimulatorProvider {
                   payment, AutraPaymentTimelines.theTimelineOf(timelines, payment.paymentId()))));
     }
     placed.addAll(pixCheckout.newestFirst(testRunId, after, query.limit(), now));
+    placed.addAll(pixBanking.newestFirst(testRunId, after, query.limit(), now));
     for (ArrivalOf<AutraCardSession> arrived :
         cardSessions.newestFirst(testRunId, after, query.limit())) {
       AutraCardSession session = arrived.row();
@@ -572,12 +697,35 @@ final class AutraProvider implements SimulatorProvider {
   }
 
   @Override
+  public Optional<AccountBalance> accountBalance(TestRunId testRunId, String accountId) {
+    return pixBanking.balance(testRunId, accountId, clock.now(testRunId));
+  }
+
+  @Override
+  public Optional<AccountSetup> accountSetup(TestRunId testRunId, String accountId) {
+    return merchants
+        .find(testRunId, accountId)
+        .map(merchant -> pixBanking.setup(testRunId, accountId));
+  }
+
+  @Override
+  public SetupStepOutcome performSetupStep(SetupStepRequest request) {
+    if (merchants.find(request.testRunId(), request.accountId()).isEmpty()) {
+      return new SetupStepOutcome.NoSuchAccount();
+    }
+    return pixBanking.performSetupStep(request, clock.now(request.testRunId()));
+  }
+
+  @Override
   public Optional<DisclosedAccount> disclosureOf(TestRunId testRunId, String accountId) {
     return merchants.find(testRunId, accountId).map(AutraMerchant::disclosure);
   }
 
   @Override
   public List<ScheduledWebhook> schedule(WebhookScheduleRequest request) {
+    if (AutraPixBanking.ownsAddress(request.providerObjectId())) {
+      return pixBanking.schedule(request, clock.now(request.testRunId()));
+    }
     return pixCheckout.schedule(request, clock.now(request.testRunId()));
   }
 

@@ -15,6 +15,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchange;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedRequest;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -488,6 +489,7 @@ class StripeStoreIntegrationTest extends PostgresBackedTest {
         MERCHANT,
         StripeKeyMechanisms.IDEMPOTENCY_KEY,
         A_KEY,
+        KeyedScope.NONE,
         "createPaymentIntent",
         outcome,
         new FingerprintedRequest("POST", "/v1/payment_intents", Map.of()),

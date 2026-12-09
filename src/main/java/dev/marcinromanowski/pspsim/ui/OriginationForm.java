@@ -36,7 +36,7 @@ public final class OriginationForm {
           + " have been reset while this wizard was open";
 
   public enum Panel {
-    THE_PAYMENT_EXISTS_NOW,
+    THE_START_IS_ANSWERED,
     NO_ACCOUNT_IS_CONFIGURED,
     WHICH_KIND_OF_PAYMENT,
     WHAT_THIS_PAYMENT_SAYS
@@ -72,7 +72,7 @@ public final class OriginationForm {
 
     public Panel panel() {
       if (startedObjectId != null) {
-        return Panel.THE_PAYMENT_EXISTS_NOW;
+        return Panel.THE_START_IS_ANSWERED;
       }
       if (accountsThisRunConfigures.isEmpty()) {
         return Panel.NO_ACCOUNT_IS_CONFIGURED;

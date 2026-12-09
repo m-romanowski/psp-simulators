@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.grow;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
@@ -57,6 +58,13 @@ final class CreatePaymentProcess {
     for (String required : GrowFields.REQUIRED_ON_CREATE_PAYMENT_PROCESS) {
       if (!form.has(required)) {
         return failure(GrowRefusals.theFormWasRefused(), GrowErrors.missingRequiredField(required));
+      }
+    }
+
+    for (String text : GrowFields.TEXT_A_PAYMENT_PROCESS_KEEPS) {
+      String sent = form.first(text);
+      if (sent != null && !ANulCharacter.isAbsentFrom(sent)) {
+        return failure(GrowRefusals.theFormWasRefused(), GrowErrors.missingRequiredField(text));
       }
     }
 

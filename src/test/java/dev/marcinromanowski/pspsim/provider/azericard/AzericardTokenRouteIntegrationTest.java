@@ -99,6 +99,21 @@ class AzericardTokenRouteIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void refuses_a_payment_on_a_token_holding_a_nul_as_on_one_never_stored() {
+    String nul = String.valueOf((char) 0);
+    int order = 6;
+    for (String token : List.of(nul, "A".repeat(27) + nul, nul + "A".repeat(27))) {
+      HttpResponse<byte[]> response =
+          post(signed(storedCardPayment("2026091014001" + order++, token)));
+
+      assertThat(response.statusCode()).isEqualTo(200);
+      assertThat(new String(response.body(), UTF_8))
+          .contains("<action>3</action>")
+          .contains("<rc>-4</rc>");
+    }
+  }
+
+  @Test
   void a_reset_clears_the_cards_the_test_run_stored() {
     String token = aStoredCardFor("20260910140005");
 

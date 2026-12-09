@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ActionVerdict;
 import dev.marcinromanowski.pspsim.kernel.clock.ClockChange;
@@ -100,6 +101,15 @@ public final class ConfigurationAdmission {
       }
     }
 
+    record Refused(String message) implements Removal {
+
+      @Override
+      public ActionVerdict.Refused theRefusalItReports() {
+        return ActionVerdict.refused(
+            RefusalSubject.noObjectWasNamed(THE_ACCOUNT_IT_ASKED_THIS_PROVIDER_TO_FORGET));
+      }
+    }
+
     record Removed(TestRunId testRunId, String accountId, List<String> accountIds)
         implements Removal {
 
@@ -195,8 +205,15 @@ public final class ConfigurationAdmission {
       return new Removal.Rejected(AN_ACCOUNT_IS_REMOVED_BY_ITS_IDENTITY);
     }
     String named = accountId.strip();
-    if (!configurations.remove(provider, testRunId, named)) {
+    if (!ANulCharacter.isAbsentFrom(named)) {
       return new Removal.NotConfigured(AN_ACCOUNT_IS_REMOVED_BY_ITS_IDENTITY);
+    }
+    try {
+      if (!configurations.remove(provider, testRunId, named)) {
+        return new Removal.NotConfigured(AN_ACCOUNT_IS_REMOVED_BY_ITS_IDENTITY);
+      }
+    } catch (ProviderConfigurationRejectedException refused) {
+      return new Removal.Refused(String.valueOf(refused.getMessage()));
     }
     return new Removal.Removed(testRunId, named, configurations.identitiesOf(provider, testRunId));
   }
@@ -266,6 +283,8 @@ public final class ConfigurationAdmission {
           });
     } catch (ClaimedMeanwhileException claimed) {
       return new Verdict.Conflicting(ConfigurationRefusal.of(String.valueOf(claimed.getMessage())));
+    } catch (ProviderConfigurationRejectedException refused) {
+      return new Verdict.Refused(ConfigurationRefusal.of(String.valueOf(refused.getMessage())));
     }
   }
 }

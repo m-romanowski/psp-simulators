@@ -267,6 +267,16 @@ class StripeCustomerObjectTest {
   }
 
   @Test
+  void a_customer_id_is_as_wide_as_its_code_points_however_many_utf16_units_they_span() {
+    accounts.with(stripeAccount());
+    String widest = Character.toString(0x1F600).repeat(128);
+
+    assertThat(
+            provider().seed(fixtureNaming(Map.of(ProviderPaymentMethodFields.CUSTOMER_ID, widest))))
+        .isNotNull();
+  }
+
+  @Test
   void a_fixture_naming_a_customer_under_an_account_this_run_configures_none_of_is_refused() {
     SimulatorProvider provider = provider();
     NewPaymentMethodFixture namingACustomerOfAnotherAccount =

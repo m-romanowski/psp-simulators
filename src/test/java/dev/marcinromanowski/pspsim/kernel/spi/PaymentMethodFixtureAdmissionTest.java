@@ -7,6 +7,7 @@ import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ActionVerdict;
 import dev.marcinromanowski.pspsim.kernel.fixture.InMemoryPaymentMethodFixtures;
 import dev.marcinromanowski.pspsim.kernel.fixture.PaymentMethodFixture;
+import dev.marcinromanowski.pspsim.kernel.fixture.PaymentMethodFixtures;
 import dev.marcinromanowski.pspsim.kernel.fixture.PaymentMethodKind;
 import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.scenario.NewScenarioRule;
@@ -17,6 +18,8 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRuns;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork.Ending;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -420,6 +423,32 @@ class PaymentMethodFixtureAdmissionTest {
             absent ->
                 assertThat(absent.message())
                     .isEqualTo(PaymentMethodFixtureAdmission.A_FIXTURE_IS_REMOVED_BY_ITS_IDENTITY));
+  }
+
+  @Test
+  void removing_a_fixture_by_an_id_holding_a_nul_finds_none_and_asks_no_store() {
+    List<String> asked = new ArrayList<>();
+    PaymentMethodFixtures answeringNothing =
+        (PaymentMethodFixtures)
+            Proxy.newProxyInstance(
+                PaymentMethodFixtures.class.getClassLoader(),
+                new Class<?>[] {PaymentMethodFixtures.class},
+                (proxy, method, arguments) -> {
+                  asked.add(method.getName());
+                  throw new AssertionError(method.getName());
+                });
+    PaymentMethodFixtureAdmission storing =
+        new PaymentMethodFixtureAdmission(
+            answeringNothing, scenarios, testRuns, unitsOfWork, DEFAULT_RUN);
+    String nul = String.valueOf((char) 0);
+
+    for (String fixtureId : List.of(nul, "fx" + nul + "_1", "fx_1" + nul)) {
+      assertThat(storing.forget(provider, MINE.value(), fixtureId))
+          .isEqualTo(
+              new PaymentMethodFixtureAdmission.Removal.NotSeeded(
+                  "fixtureId must name a payment-method fixture seeded for this provider and test run"));
+    }
+    assertThat(asked).isEmpty();
   }
 
   @Test

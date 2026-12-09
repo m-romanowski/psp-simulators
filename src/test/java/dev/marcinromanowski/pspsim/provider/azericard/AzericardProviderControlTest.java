@@ -16,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangePage;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -185,6 +186,7 @@ class AzericardProviderControlTest {
             MERCHANT,
             AzericardKeyMechanisms.ORDER,
             "084800",
+            KeyedScope.NONE,
             "TRTYPE=0",
             KeyedOutcome.RAN_THE_OPERATION,
             new FingerprintedRequest("POST", "TRTYPE=0", Map.of()),
@@ -413,16 +415,16 @@ class AzericardProviderControlTest {
   }
 
   @Test
-  void refuses_a_terminal_that_fits_the_column_but_spells_a_story_key_no_story_can_be_kept_under() {
+  void refuses_a_terminal_holding_a_nul_before_azericard_reads_it() {
     String holed = "7777\u000077777777";
 
     ProviderConfiguration namingAHoledTerminal = configurationOf(account("merchant-1", holed));
 
     assertThatThrownBy(() -> apply(namingAHoledTerminal))
         .isInstanceOf(ProviderConfigurationRejectedException.class)
-        .hasMessageContaining("accounts[0].configuration.terminalId")
-        .hasMessageContaining("story key")
-        .hasMessageNotContaining(holed);
+        .hasMessage(
+            "accounts[0].configuration.terminalId"
+                + " contains a NUL character (U+0000), and no PostgreSQL text column this simulator keeps a value in can hold one");
   }
 
   @Test

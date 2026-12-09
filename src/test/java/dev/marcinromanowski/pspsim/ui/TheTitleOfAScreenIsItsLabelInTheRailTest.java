@@ -36,10 +36,10 @@ class TheTitleOfAScreenIsItsLabelInTheRailTest {
     Map<String, String> theTitleEachLabelOpens = new TreeMap<>();
     Map<String, String> readingSomethingElse = new TreeMap<>();
     for (RailDestination destination : TheRail.theScreensThisSimulatorCarries()) {
-      if (THE_PUBLISHED_API_IS_NOT_A_PAGE_OF_THIS_BUILD.equals(destination.screen())) {
+      if (THE_PUBLISHED_API_IS_NOT_A_PAGE_OF_THIS_BUILD.equals(destination.opens())) {
         continue;
       }
-      String title = theTitleOf(read(destination.screen() + ".html"));
+      String title = theTitleOf(read(destination.opens() + ".html"));
       theTitleEachLabelOpens.put(destination.label(), title);
       if (!destination.label().equals(title)) {
         readingSomethingElse.put(destination.label(), title);

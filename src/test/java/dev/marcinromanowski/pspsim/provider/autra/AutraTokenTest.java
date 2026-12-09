@@ -143,6 +143,18 @@ class AutraTokenTest {
   }
 
   @Test
+  void a_client_id_with_a_nul_names_no_client_id_to_resolve_against() {
+    for (String client : List.of("a" + (char) 0 + "b", (char) 0 + "ab")) {
+      assertThat(
+              IssueAccessToken.clientIdIn(
+                  AutraWire.tokenCall(
+                      AutraFields.CLIENT_CREDENTIALS, AutraWire.basic(client, CLIENT_SECRET))))
+          .as(client)
+          .isEmpty();
+    }
+  }
+
+  @Test
   void a_credential_with_no_separator_at_all_names_no_client_id_to_resolve_against() {
     assertThat(
             IssueAccessToken.clientIdIn(

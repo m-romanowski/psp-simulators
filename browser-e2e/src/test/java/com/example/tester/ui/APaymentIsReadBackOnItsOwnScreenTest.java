@@ -41,9 +41,9 @@ class APaymentIsReadBackOnItsOwnScreenTest extends AJourneyInARealBrowser {
         .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName(THE_TAB).setExact(true))
         .click();
 
-    assertThat(page().url())
-        .as("the tab of a contributed screen goes straight to that screen and to no wizard")
-        .contains("/ui/x/autra/read-back");
+    theBrowserLandsOn(
+        theScreen("/ui/x/autra/read-back"),
+        "the tab of a contributed screen goes straight to that screen and to no wizard");
     PlaywrightAssertions.assertThat(
             page()
                 .getByRole(
@@ -118,10 +118,9 @@ class APaymentIsReadBackOnItsOwnScreenTest extends AJourneyInARealBrowser {
         .first()
         .click();
 
-    assertThat(page().url())
-        .as("the screen hands a tester on to the paged read rather than paging itself")
-        .contains("/ui/objects")
-        .contains(paymentId);
+    theBrowserLandsOn(
+        theScreenWith("/ui/objects", "providerObjectId", paymentId),
+        "the screen hands a tester on to the paged read rather than paging itself");
 
     theBrowserSawNothingGoWrong();
   }
@@ -166,14 +165,15 @@ class APaymentIsReadBackOnItsOwnScreenTest extends AJourneyInARealBrowser {
     page().getByLabel("amount to reserve").fill(RESERVED);
     page().getByLabel("currency").fill("BRL");
     page()
-        .getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start this payment"))
+        .getByRole(
+            AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Ask the provider to start it"))
         .click();
 
     PlaywrightAssertions.assertThat(
             page()
                 .getByRole(
                     AriaRole.HEADING,
-                    new Page.GetByRoleOptions().setName("This payment exists now")))
+                    new Page.GetByRoleOptions().setName("The provider answered this start")))
         .isVisible();
     Matcher started = THE_OBJECT_THE_WIZARD_STARTED.matcher(page().url());
     assertThat(started.find())

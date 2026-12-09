@@ -158,7 +158,8 @@ public final class NoWorkingPayerAddressOnAScreen {
 
   private static SequencedMap<String, List<String>> theDeclaredPages() {
     SequencedMap<String, List<String>> declared = new LinkedHashMap<>();
-    declared.put("autra", List.of("/tokenize/sessions/{hostedCardSessionId}"));
+    declared.put(
+        "autra", List.of("/tokenize/sessions/{hostedCardSessionId}", "/autra/pix-banking/pay"));
     declared.put("azericard", List.of("/azericard/payer"));
     declared.put("grow", List.of("/far"));
     declared.put("tranzila", List.of("/tranzila/directng/{terminal}/iframenew.php"));

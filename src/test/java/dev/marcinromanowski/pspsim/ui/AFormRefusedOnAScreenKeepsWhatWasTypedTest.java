@@ -43,7 +43,9 @@ class AFormRefusedOnAScreenKeepsWhatWasTypedTest {
   void the_values_a_refused_start_was_filled_with_are_drawn_in_the_form_again() {
     String drawn =
         thePixScreenAfter(
-            WhatWasTyped.theFieldsOf(
+            WhatWasTyped.theFieldsTypedFor(
+                "merchant-1",
+                "POST /v1/acquiring/pix/checkout",
                 Map.of(
                     "amount",
                     "abc",
@@ -135,7 +137,7 @@ class AFormRefusedOnAScreenKeepsWhatWasTypedTest {
     return new ContributedScreens(
         List.of(
             new ContributedScreen(
-                "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15)));
+                "autra", "pix-checkout", "Pix Checkout", RailGroup.DAILY_WORK, 15, null)));
   }
 
   private static SimulatorClock aClockAt(Instant moment) {

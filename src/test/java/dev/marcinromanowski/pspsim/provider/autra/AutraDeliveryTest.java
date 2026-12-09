@@ -50,6 +50,35 @@ class AutraDeliveryTest {
   }
 
   @Test
+  void a_banking_only_account_gets_a_bearer_but_cannot_open_an_acquiring_session() {
+    merchants.merge(
+        RUN,
+        List.of(
+            AutraDoubles.merchant(
+                RUN,
+                ACCOUNT,
+                "",
+                Map.of(
+                    "bankingAccountUuid", AutraBankingIdentity.AN_ACCOUNT_UUID,
+                    "tenantId", AutraBankingIdentity.A_TENANT_ID))));
+    AutraApi api = apiAt(NOW);
+    String bearer = AutraFlow.bearer(api, ACCOUNT);
+
+    AutraApiResponse answer =
+        api.initialize(
+            AutraWire.call(
+                AutraApiController.INITIALIZE,
+                AutraWire.bearer(bearer),
+                "{\"documentId\":\"123\"}"));
+
+    assertThat(answer.httpStatus()).isEqualTo(404);
+    assertThat(AutraWire.bodyOf(answer)).contains("MERCHANT_NOT_FOUND");
+    assertThat(sessions.all()).isEmpty();
+    assertThat(audit.all().getLast().accountId()).isEqualTo(ACCOUNT);
+    assertThat(audit.all().getLast().httpStatus()).isEqualTo(404);
+  }
+
+  @Test
   void a_json_answer_declares_the_media_type_the_length_and_the_run_it_belongs_to_and_no_delay() {
     AutraApi api = apiAt(NOW);
     String token = AutraFlow.bearer(api, ACCOUNT);

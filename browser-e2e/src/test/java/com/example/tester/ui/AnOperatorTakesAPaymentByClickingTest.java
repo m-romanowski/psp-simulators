@@ -168,14 +168,15 @@ class AnOperatorTakesAPaymentByClickingTest extends AJourneyInARealBrowser {
     page().getByLabel("the payer's phone number").fill("0501234567");
     page().getByLabel("where grow posts the callback").selectOption(merchant().whereCallbacksGo());
     page()
-        .getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Start this payment"))
+        .getByRole(
+            AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Ask the provider to start it"))
         .click();
 
     PlaywrightAssertions.assertThat(
             page()
                 .getByRole(
                     AriaRole.HEADING,
-                    new Page.GetByRoleOptions().setName("This payment exists now")))
+                    new Page.GetByRoleOptions().setName("The provider answered this start")))
         .isVisible();
     return theObjectTheUrlNames();
   }
@@ -184,7 +185,7 @@ class AnOperatorTakesAPaymentByClickingTest extends AJourneyInARealBrowser {
     page()
         .getByRole(
             AriaRole.LINK,
-            new Page.GetByRoleOptions().setName("Look this payment up on the Payments screen"))
+            new Page.GetByRoleOptions().setName("Look this id up on the Payments screen"))
         .click();
 
     PlaywrightAssertions.assertThat(page().getByText(process).first()).isVisible();

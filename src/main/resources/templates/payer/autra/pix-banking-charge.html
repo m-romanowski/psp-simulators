@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pix Banking</title>
+</head>
+<body>
+<h1>Pix Banking</h1>
+<dl>
+  <dt>Amount</dt><dd th:text="${amount + ' BRL'}"></dd>
+  <dt>Status</dt><dd th:text="${status}"></dd>
+  <dt>Reference</dt><dd th:text="${reference}"></dd>
+  <dt>Expires at</dt><dd th:text="${expiresAt}"></dd>
+</dl>
+<form th:if="${payable}" method="post" th:action="${action}">
+  <button type="submit">Pay this Pix</button>
+</form>
+</body>
+</html>

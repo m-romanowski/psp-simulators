@@ -531,15 +531,21 @@ class TranzilaDirectNgTest {
   void a_card_the_page_does_not_offer_is_refused_and_the_page_stays_open() {
     open(parameters("10", "A"));
 
-    TranzilaApiResponse unknown = pay(thePage().pageId(), "a-card-nobody-seeded");
+    TranzilaApiResponse unknown = pay(thePage().pageId(), "4580000000000001");
     TranzilaApiResponse none = submit(thePage().pageId(), Map.of());
 
     assertThat(unknown.httpStatus()).isEqualTo(422);
     assertThat(bodyOf(unknown))
-        .contains("no card this page offers is named a-card-nobody-seeded")
-        .contains("The cards a payer may name here are: published-9022");
+        .contains(
+            "the card field names no card this page offers. The cards a payer may name here are:"
+                + " published-9022")
+        .doesNotContain("4580000000000001");
     assertThat(none.httpStatus()).isEqualTo(422);
-    assertThat(bodyOf(none)).contains("no card this page offers is named null");
+    assertThat(bodyOf(none))
+        .contains(
+            "the card field names no card this page offers. The cards a payer may name here are:"
+                + " published-9022")
+        .doesNotContain("null");
     assertThat(thePage().isSettled()).isFalse();
   }
 

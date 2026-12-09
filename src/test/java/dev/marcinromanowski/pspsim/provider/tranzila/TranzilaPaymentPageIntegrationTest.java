@@ -364,6 +364,102 @@ class TranzilaPaymentPageIntegrationTest extends PostgresBackedTest {
         .isEqualTo("{\"error_code\":401,\"message\":\"Unauthorized\"}");
   }
 
+  @Test
+  void a_page_request_value_holding_a_nul_is_refused_before_a_page_is_opened() {
+    String nul = String.valueOf((char) 0);
+    String page = "/tranzila/directng/myterminal/iframenew.php";
+    int heldBefore = objects().size();
+
+    HttpResponse<String> unknownThtk =
+        get(page, pageParameters("25", "A", "thtk", "thtk-nobody-shook"));
+    assertThat(unknownThtk.statusCode()).isEqualTo(400);
+    assertThat(unescaped(unknownThtk.body()))
+        .contains(
+            "Illegal Operation 912791: the thtk names no live handshake of this terminal locking"
+                + " this sum, so no transaction was executed");
+    for (String thtk : List.of(nul, "thtk" + nul, nul + "thtk")) {
+      HttpResponse<String> answered = get(page, pageParameters("25", "A", "thtk", thtk));
+      assertThat(answered.statusCode()).as("thtk").isEqualTo(400);
+      assertThat(answered.body()).as("thtk").isEqualTo(unknownThtk.body());
+    }
+    HttpResponse<String> dcDisable = get(page, pageParameters("25", "A", "DCdisable", "a" + nul));
+    assertThat(dcDisable.statusCode()).isEqualTo(400);
+    assertThat(unescaped(dcDisable.body()))
+        .contains("Invalid DCdisable: DCdisable must not contain a NUL character");
+    Map<String, String> refusedFor = new LinkedHashMap<>();
+    refusedFor.put("contact", "Illegal Operation 912791: contact must not contain a NUL character");
+    refusedFor.put(
+        "con" + nul + "tact",
+        "Illegal Operation 912791: a parameter name must not contain a NUL character");
+    refusedFor.forEach(
+        (name, refused) -> {
+          HttpResponse<String> answered =
+              get(
+                  page,
+                  pageParameters("25", "A", name, name.equals("contact") ? "Dana" + nul : "Dana"));
+          assertThat(answered.statusCode()).as(name).isEqualTo(400);
+          assertThat(unescaped(answered.body()))
+              .as(name)
+              .contains(refused)
+              .doesNotContain("payer/directng_");
+        });
+    assertThat(objects()).hasSize(heldBefore);
+  }
+
+  @Test
+  void a_nul_in_a_parameter_no_slot_keeps_opens_the_page_and_reaches_the_notify()
+      throws InterruptedException {
+    String nul = String.valueOf((char) 0);
+    String page = "/tranzila/directng/myterminal/iframenew.php";
+    int deliveredBefore = deliveries().size();
+    for (String name : List.of("pdesc", "lang", "trBgColor", "card_number")) {
+      HttpResponse<String> opened = get(page, pageParameters("12", "A", name, "a" + nul + "b"));
+      assertThat(opened.statusCode()).as(name).isEqualTo(200);
+
+      HttpResponse<String> paid =
+          post(
+              theOnly(THE_PAYER_FORM, opened.body()),
+              Map.of("card", THE_PUBLISHED_CARD, "outcome", "PAID"));
+
+      assertThat(paid.statusCode()).as(name).isEqualTo(200);
+      LocalMerchantServer.ReceivedCallback notified =
+          theNotifyNaming(theHiddenFieldsOf(paid.body()).get("transaction_id"));
+      assertThat(notified.fields()).as(name).containsEntry(name, "a" + nul + "b");
+    }
+    assertThat(deliveries()).hasSize(deliveredBefore + 4);
+  }
+
+  @Test
+  void a_nul_in_a_kept_parameter_of_a_page_that_records_no_transaction_opens_and_notifies()
+      throws InterruptedException {
+    String nul = String.valueOf((char) 0);
+    for (List<String> kept :
+        List.of(List.of("contact", "a" + nul + "b"), List.of("con" + nul + "tact", "Dana"))) {
+      HttpResponse<String> opened =
+          get(
+              "/tranzila/directng/myterminal/iframenew.php",
+              pageParameters("12", "K", kept.get(0), kept.get(1)));
+      assertThat(opened.statusCode()).as(kept.get(0)).isEqualTo(200);
+
+      HttpResponse<String> paid =
+          post(
+              theOnly(THE_PAYER_FORM, opened.body()),
+              Map.of("card", THE_PUBLISHED_CARD, "outcome", "PAID"));
+
+      assertThat(paid.statusCode()).as(kept.get(0)).isEqualTo(200);
+      assertThat(theHiddenFieldsOf(paid.body()))
+          .as(kept.get(0))
+          .containsEntry(kept.get(0), kept.get(1))
+          .doesNotContainKey("transaction_id");
+    }
+    for (int attempt = 0; attempt < 100 && merchant.received().size() < 2; attempt++) {
+      Thread.sleep(100);
+    }
+    assertThat(merchant.received())
+        .extracting(received -> received.fields().get("tranmode"))
+        .containsExactly("K", "K");
+  }
+
   private Map<String, String> pageParameters(String sum, String tranmode, String... extra) {
     Map<String, String> parameters = new LinkedHashMap<>();
     parameters.put("sum", sum);

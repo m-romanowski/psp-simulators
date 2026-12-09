@@ -140,8 +140,12 @@ What each provider answers, and on what evidence:
   module whose namespace covers it, or the provider an address of the control API names — with the cause chain under
   `causes` (`kernel/audit/ActionTrail.java`, `kernel/audit/TheCausesOfAFailure.java`). The screens read the same chain
   for a `/ui` address.
-- The row names the run the request named in its query, and `UNKNOWN` otherwise: an error dispatch cannot read a run
-  out of a body nothing parsed, and the reserved run is the id this build already uses for a resolution that failed.
+- The row names the run the `X-Simulator-Test-Run-Id` header named, then the run the query named, as resolution reads
+  the header before every other rule (`kernel/http/WhoeverWasAsked.java`). A header naming a run this simulator holds
+  nothing under, a value outside the shape of an id, or two runs files the row under `UNKNOWN` and the query is not
+  read, as resolution fails there too. With no header, a query naming no run, or one no namespace can hold, files it
+  under `UNKNOWN`. An error dispatch cannot read a run out of a body nothing parsed, and the reserved run is the id this
+  build already uses for a resolution that failed.
   `GET /__simulator/{provider}/audit?testRunId=UNKNOWN` reads those rows, and so do `/ui/audit` and `/ui/correlation`,
   the two screens whose whole subject is the trail of one namespace.
 - The row is written before the answer reaches the wire, so a client that meets the `500` and reads the trail on the
@@ -215,9 +219,8 @@ What each provider answers, and on what evidence:
 - The row is a refusal and not a failure: `400` is a status this simulator decided. Its subject is `NO_OBJECT_WAS_NAMED`
   over the body itself, because nothing read the body and no object of the run was ever named in it.
 - The row is filed under the run the request named in its query where the route it was heading to is one that reads its
-  run from its query, and under `UNKNOWN` otherwise, the decision `WhoeverWasAsked` already makes for a failure nothing
-  answered. Never under the default run this API applies to a body it read, and never off a query parameter the route
-  does not read: a row under either would show a tester reading it a call that may have named another run where the
+  run from its query, and under `UNKNOWN` otherwise. Never under the default run this API applies to a body it read,
+  and never off a query parameter the route does not read: a row under either would show a tester reading it a call that may have named another run where the
   route would have read one. Of the routes of this API that read a body, exactly one reads its run from its query,
   `POST /scenarios/{scenarioId}/copy`; the rest name it in the body, which is what nothing parsed. The route in hand is
   the `HandlerMethod` Spring offers the handler, and whether it reads a run there is read off its own
@@ -556,8 +559,8 @@ Test-run resolution by credential never reads the label (`README.md`, "Common Si
 
 `SimulatorProvider.parse` returns a `ProviderConfigurationPlan` that holds the write, the keys read, and the longest
 story key each account could spell. `ProviderConfigurationPlan.store` is the only way to the write. The core refuses
-unknown keys and unstorable story keys before `store` runs, so a rejected configuration leaves the existing accounts
-alone.
+a configured value holding a NUL before `parse` runs, and unknown keys and unstorable story keys before `store` runs,
+so a rejected configuration leaves the existing accounts alone.
 
 Only the provider can spell its story key, so it answers with the longest key a value could produce, not with a list of
 fields. That check is a diagnostic, not the defence: `StoryKey` refuses an unstorable key wherever one arrives (non-blank,

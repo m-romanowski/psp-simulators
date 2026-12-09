@@ -43,7 +43,9 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
       return 0;
     }
     List<RecordedKeyedRequest> earlier =
-        under(row.testRunId(), new UnderOneKey(row.accountId(), row.keyName(), row.keyValue()));
+        under(
+            row.testRunId(),
+            new UnderOneKey(row.accountId(), row.keyName(), row.keyValue(), row.scope()));
     boolean claimed = false;
     for (RecordedKeyedRequest recorded : earlier) {
       claimed |= recorded.verdict().couldHaveChangedState();
@@ -56,6 +58,7 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
                 row.accountId(),
                 row.keyName(),
                 row.keyValue(),
+                row.scope(),
                 arrivals,
                 earlier.size(),
                 claimed
@@ -69,7 +72,8 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
                 row.providerObjectId(),
                 row.stateChanged(),
                 row.transportFault(),
-                row.at()));
+                row.at(),
+                true));
     return 1;
   }
 
@@ -83,7 +87,8 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
 
   public synchronized boolean hasSeen(
       TestRunId testRunId, String accountId, String keyName, String keyValue) {
-    return !under(testRunId, new UnderOneKey(accountId, keyName, keyValue)).isEmpty();
+    return !under(testRunId, new UnderOneKey(accountId, keyName, keyValue, KeyedScope.NONE))
+        .isEmpty();
   }
 
   public synchronized void observed(
@@ -101,7 +106,7 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
       boolean stateChanged,
       @Nullable AppliedFault transportFault,
       Instant at) {
-    UnderOneKey key = new UnderOneKey(accountId, keyName, keyValue);
+    UnderOneKey key = new UnderOneKey(accountId, keyName, keyValue, KeyedScope.NONE);
     arrivals++;
     byTestRun
         .computeIfAbsent(testRunId, run -> new ArrayList<>())
@@ -110,6 +115,7 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
                 accountId,
                 keyName,
                 keyValue,
+                KeyedScope.NONE,
                 arrivals,
                 under(testRunId, key).size(),
                 verdict,
@@ -121,7 +127,8 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
                 providerObjectId,
                 stateChanged,
                 transportFault,
-                at));
+                at,
+                true));
   }
 
   public synchronized List<RecordedKeyedRequest> recorded() {
@@ -148,11 +155,13 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
       if (page.size() == query.limit()) {
         break;
       }
-      page.add(new UnderOneKey(first.accountId(), first.keyName(), first.keyValue()));
+      page.add(
+          new UnderOneKey(first.accountId(), first.keyName(), first.keyValue(), first.scope()));
     }
     List<RecordedKeyedRequest> rows = new ArrayList<>();
     for (RecordedKeyedRequest row : held) {
-      if (page.contains(new UnderOneKey(row.accountId(), row.keyName(), row.keyValue()))) {
+      if (page.contains(
+          new UnderOneKey(row.accountId(), row.keyName(), row.keyValue(), row.scope()))) {
         rows.add(row);
       }
     }
@@ -176,12 +185,13 @@ public final class InMemoryKeyedExchanges implements KeyedExchangeRows {
   private List<RecordedKeyedRequest> under(TestRunId testRunId, UnderOneKey key) {
     List<RecordedKeyedRequest> found = new ArrayList<>();
     for (RecordedKeyedRequest row : byTestRun.getOrDefault(testRunId, List.of())) {
-      if (key.equals(new UnderOneKey(row.accountId(), row.keyName(), row.keyValue()))) {
+      if (key.equals(
+          new UnderOneKey(row.accountId(), row.keyName(), row.keyValue(), row.scope()))) {
         found.add(row);
       }
     }
     return found;
   }
 
-  private record UnderOneKey(String accountId, String keyName, String keyValue) {}
+  private record UnderOneKey(String accountId, String keyName, String keyValue, KeyedScope scope) {}
 }

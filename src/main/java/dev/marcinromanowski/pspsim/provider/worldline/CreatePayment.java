@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.provider.worldline;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
@@ -34,8 +35,17 @@ final class CreatePayment {
       "order.amountOfMoney.currencyCode is required and provider worldline publishes it as"
           + " exactly three characters";
 
+  static final String THE_CURRENCY_HOLDS_A_NUL =
+      "order.amountOfMoney.currencyCode must not contain a NUL character";
+
   static final String THE_REFERENCE_IS_TOO_LONG =
       "order.references.merchantReference is published with maxLength 40 and this one is longer";
+
+  static final String THE_REFERENCE_HOLDS_A_NUL =
+      "order.references.merchantReference must not contain a NUL character";
+
+  static final String THE_CUSTOMER_ID_HOLDS_A_NUL =
+      "order.customer.merchantCustomerId must not contain a NUL character";
 
   static final String ONE_INSTRUMENT_AND_ONLY_ONE =
       "send cardPaymentMethodSpecificInput.token or hostedTokenizationId, and one of the two is"
@@ -145,6 +155,10 @@ final class CreatePayment {
       return answers.refusedValue(
           WorldlineFields.ORDER + "." + WorldlineFields.AMOUNT_OF_MONEY, THE_CURRENCY_IS_REQUIRED);
     }
+    if (!ANulCharacter.isAbsentFrom(currency.get())) {
+      return answers.refusedValue(
+          WorldlineFields.ORDER + "." + WorldlineFields.AMOUNT_OF_MONEY, THE_CURRENCY_HOLDS_A_NUL);
+    }
     String reference = theMerchantReferenceIn(body);
     if (reference != null && reference.length() > LONGEST_MERCHANT_REFERENCE) {
       return answers.refusedValue(
@@ -154,6 +168,25 @@ final class CreatePayment {
               + "."
               + WorldlineFields.MERCHANT_REFERENCE,
           THE_REFERENCE_IS_TOO_LONG);
+    }
+    if (reference != null && !ANulCharacter.isAbsentFrom(reference)) {
+      return answers.refusedValue(
+          WorldlineFields.ORDER
+              + "."
+              + WorldlineFields.REFERENCES
+              + "."
+              + WorldlineFields.MERCHANT_REFERENCE,
+          THE_REFERENCE_HOLDS_A_NUL);
+    }
+    String customer = theMerchantCustomerIdIn(body);
+    if (customer != null && !ANulCharacter.isAbsentFrom(customer)) {
+      return answers.refusedValue(
+          WorldlineFields.ORDER
+              + "."
+              + WorldlineFields.CUSTOMER
+              + "."
+              + WorldlineFields.MERCHANT_CUSTOMER_ID,
+          THE_CUSTOMER_ID_HOLDS_A_NUL);
     }
     boolean token = theTokenIn(body) != null;
     boolean hosted = theHostedTokenizationIdIn(body) != null;
@@ -385,14 +418,36 @@ final class CreatePayment {
         "no Worldline payment.id could be claimed in " + PAYMENT_ID_ATTEMPTS + " attempts");
   }
 
+  private @Nullable WorldlineInstrument theInstrumentHolding(TestRunId testRunId, String token) {
+    Optional<WorldlineTokenization> minted = sessions.holdingTheToken(testRunId, token);
+    if (minted.isPresent()) {
+      WorldlineTokenization held = minted.get();
+      return new WorldlineInstrument(
+          token, held.hostedTokenizationId(), held.cardNumber(), held.expiryDate(), null);
+    }
+    Optional<WorldlinePayerCard> seeded = cards.holdingTheToken(testRunId, token);
+    if (seeded.isPresent()) {
+      WorldlinePayerCard card = seeded.get();
+      return new WorldlineInstrument(
+          token,
+          null,
+          card.theCardNumberAsWorldlineWritesIt(),
+          card.theExpiryDateAsWorldlineWritesIt(),
+          null);
+    }
+    return null;
+  }
+
   private WorldlineInstrument theInstrumentOf(
       WorldlineJson.JsonObject body, TestRunId testRunId, WorldlineMerchant merchant) {
     String hostedTokenizationId = theHostedTokenizationIdIn(body);
     if (hostedTokenizationId != null) {
       Optional<WorldlineTokenization> session =
-          sessions
-              .findById(testRunId, hostedTokenizationId)
-              .filter(held -> held.accountId().equals(merchant.accountId()));
+          ANulCharacter.isAbsentFrom(hostedTokenizationId)
+              ? sessions
+                  .findById(testRunId, hostedTokenizationId)
+                  .filter(held -> held.accountId().equals(merchant.accountId()))
+              : Optional.empty();
       if (session.isEmpty()) {
         return WorldlineInstrument.refused(
             answers.refusedValue(
@@ -413,21 +468,10 @@ final class CreatePayment {
           null);
     }
     String token = String.valueOf(theTokenIn(body));
-    Optional<WorldlineTokenization> minted = sessions.holdingTheToken(testRunId, token);
-    if (minted.isPresent()) {
-      WorldlineTokenization held = minted.get();
-      return new WorldlineInstrument(
-          token, held.hostedTokenizationId(), held.cardNumber(), held.expiryDate(), null);
-    }
-    Optional<WorldlinePayerCard> seeded = cards.holdingTheToken(testRunId, token);
-    if (seeded.isPresent()) {
-      WorldlinePayerCard card = seeded.get();
-      return new WorldlineInstrument(
-          token,
-          null,
-          card.theCardNumberAsWorldlineWritesIt(),
-          card.theExpiryDateAsWorldlineWritesIt(),
-          null);
+    WorldlineInstrument held =
+        ANulCharacter.isAbsentFrom(token) ? theInstrumentHolding(testRunId, token) : null;
+    if (held != null) {
+      return held;
     }
     return WorldlineInstrument.refused(
         answers.refusedValue(

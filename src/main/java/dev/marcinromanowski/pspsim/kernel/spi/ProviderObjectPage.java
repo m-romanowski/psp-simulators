@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,4 +69,12 @@ public sealed interface ProviderObjectPage {
   }
 
   record NoSuchCursor() implements ProviderObjectPage {}
+
+  static ProviderObjectPage of(SimulatorProvider module, ProviderObjectQuery query) {
+    String after = query.after();
+    if (after != null && !ANulCharacter.isAbsentFrom(after)) {
+      return new NoSuchCursor();
+    }
+    return module.objects(query);
+  }
 }

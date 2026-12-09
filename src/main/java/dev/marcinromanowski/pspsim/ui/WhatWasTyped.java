@@ -5,6 +5,8 @@ import org.jspecify.annotations.Nullable;
 
 public record WhatWasTyped(
     Map<String, String> fields,
+    @Nullable String theWayTheFieldsWereTypedFor,
+    @Nullable String theAccountTheFieldsWereTypedOn,
     @Nullable String theObjectAStepWasChosenFor,
     @Nullable String theStepThePayerTook,
     @Nullable String theCardThePayerNamed) {
@@ -16,25 +18,42 @@ public record WhatWasTyped(
   }
 
   public static WhatWasTyped nothing() {
-    return new WhatWasTyped(Map.of(), null, null, null);
+    return new WhatWasTyped(Map.of(), null, null, null, null, null);
   }
 
-  public static WhatWasTyped theFieldsOf(Map<String, String> submitted) {
-    return new WhatWasTyped(submitted, null, null, null);
+  public static WhatWasTyped theFieldsTypedFor(
+      @Nullable String accountId, @Nullable String startedAs, Map<String, String> submitted) {
+    return new WhatWasTyped(
+        submitted,
+        startedAs == null ? null : startedAs.strip(),
+        accountId == null ? null : accountId.strip(),
+        null,
+        null,
+        null);
   }
 
   public static WhatWasTyped theFieldTyped(String field, @Nullable String value) {
-    return theFieldsOf(value == null ? Map.of() : Map.of(field, value));
+    return new WhatWasTyped(
+        value == null ? Map.of() : Map.of(field, value), null, null, null, null, null);
   }
 
   public static WhatWasTyped thePayerStepChosenFor(
       @Nullable String providerObjectId, @Nullable String outcome, @Nullable String card) {
-    return new WhatWasTyped(Map.of(), providerObjectId, outcome, card);
+    return new WhatWasTyped(Map.of(), null, null, providerObjectId, outcome, card);
   }
 
   public String valueOf(String field) {
     String typed = fields.get(field);
     return typed == null ? "" : typed;
+  }
+
+  public String valueTypedFor(String startedAs, String field) {
+    return startedAs.equals(theWayTheFieldsWereTypedFor) ? valueOf(field) : "";
+  }
+
+  public boolean theAccountChosenFor(String startedAs, String accountId) {
+    return startedAs.equals(theWayTheFieldsWereTypedFor)
+        && accountId.equals(theAccountTheFieldsWereTypedOn);
   }
 
   public @Nullable String theStepChosenFor(String providerObjectId) {

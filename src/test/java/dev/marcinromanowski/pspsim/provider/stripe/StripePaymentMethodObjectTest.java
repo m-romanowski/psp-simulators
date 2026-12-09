@@ -171,6 +171,16 @@ class StripePaymentMethodObjectTest {
   }
 
   @Test
+  void a_payment_method_id_is_as_wide_as_its_code_points_however_many_utf16_units_they_span() {
+    accounts.with(stripeAccount());
+    String widest = Character.toString(0x1F600).repeat(128);
+
+    seed(aFixtureNaming(Map.of(ProviderPaymentMethodFields.PAYMENT_METHOD_ID, widest)));
+
+    assertThat(paymentMethods.find(E2E_RUN, widest)).isPresent();
+  }
+
+  @Test
   void a_page_that_ended_on_a_payment_method_carries_on_from_it() {
     accounts.with(stripeAccount());
     seed(aFixtureNaming(Map.of(ProviderPaymentMethodFields.PAYMENT_METHOD_ID, A_CARD)));

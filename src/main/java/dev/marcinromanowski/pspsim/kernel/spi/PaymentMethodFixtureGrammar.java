@@ -1,5 +1,6 @@
 package dev.marcinromanowski.pspsim.kernel.spi;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.fixture.FixtureCard;
@@ -21,6 +22,10 @@ public final class PaymentMethodFixtureGrammar {
 
   public static final String ALIAS = "alias";
 
+  private static final String DEFAULT_SCENARIO = "defaultScenario";
+
+  private static final String PROVIDER_IDS = "providerIds.";
+
   private PaymentMethodFixtureGrammar() {}
 
   public static NewPaymentMethodFixture fixtureOf(
@@ -38,7 +43,7 @@ public final class PaymentMethodFixtureGrammar {
         identityOf(ALIAS, declared.alias()),
         cardOf(type, declared.card()),
         providerIdsOf(declared.providerIds()),
-        namedOrNothing(declared.defaultScenario()),
+        namedOrNothing(DEFAULT_SCENARIO, declared.defaultScenario()),
         askedBy);
   }
 
@@ -91,7 +96,8 @@ public final class PaymentMethodFixtureGrammar {
                 + " left out");
       }
       String id = value.strip();
-      if (id.length() > LONGEST_PROVIDER_NATIVE_ID) {
+      ANulCharacter.refuseIn(PROVIDER_IDS + entry.getKey(), id);
+      if (id.codePointCount(0, id.length()) > LONGEST_PROVIDER_NATIVE_ID) {
         throw new IllegalArgumentException(
             "providerIds."
                 + entry.getKey()
@@ -107,7 +113,7 @@ public final class PaymentMethodFixtureGrammar {
 
   private static String identityOf(String property, @Nullable String declared) {
     String named = required(property, declared);
-    if (named.length() > LONGEST_IDENTITY) {
+    if (named.codePointCount(0, named.length()) > LONGEST_IDENTITY) {
       throw new IllegalArgumentException(
           property + " must be at most " + LONGEST_IDENTITY + " characters");
     }
@@ -118,6 +124,7 @@ public final class PaymentMethodFixtureGrammar {
     if (declared == null || declared.isBlank()) {
       throw new IllegalArgumentException(property + " is required");
     }
+    ANulCharacter.refuseIn(property, declared);
     return declared.strip();
   }
 
@@ -128,10 +135,11 @@ public final class PaymentMethodFixtureGrammar {
     return declared;
   }
 
-  private static @Nullable String namedOrNothing(@Nullable String declared) {
+  private static @Nullable String namedOrNothing(String property, @Nullable String declared) {
     if (declared == null || declared.isBlank()) {
       return null;
     }
+    ANulCharacter.refuseIn(property, declared);
     return declared.strip();
   }
 }

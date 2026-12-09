@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.grow;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
@@ -15,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.fixture.InMemoryPaymentMethodFixtures;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import dev.marcinromanowski.pspsim.kernel.testrun.TestRunResolutionRule;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import java.time.Instant;
 import java.util.List;
@@ -232,7 +234,7 @@ class GrowHostedCompletionTest {
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
     accounts.forgetTargets(RUN);
 
-    GrowHostedCheckout.Rendered refused = checkout.submit(process.hostedLink(), "PAID", CARD);
+    GrowHostedCheckout.Rendered refused = checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     assertThat(refused.httpStatus()).isEqualTo(GrowHostedCheckout.REFUSED);
     assertThat(refused.location()).isNull();
@@ -275,7 +277,7 @@ class GrowHostedCompletionTest {
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
     processes.whileReachingAnOutcome(() -> complete(process, PayerOutcome.DECLINED, null));
 
-    GrowHostedCheckout.Rendered refused = checkout.submit(process.hostedLink(), "PAID", CARD);
+    GrowHostedCheckout.Rendered refused = checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     assertThat(refused.httpStatus()).isEqualTo(GrowHostedCheckout.REFUSED);
     assertThat(refused.location()).isNull();
@@ -310,14 +312,19 @@ class GrowHostedCompletionTest {
   }
 
   @Test
-  void a_card_the_run_does_not_offer_is_refused_and_the_refusal_names_what_it_does() {
+  void
+      a_card_the_run_does_not_offer_is_refused_naming_the_field_and_what_it_offers_not_the_value() {
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    CompleteHostedProcess.Result refused = complete(process, PayerOutcome.PAID, "no-such-card");
+    CompleteHostedProcess.Result refused = complete(process, PayerOutcome.PAID, "4580000000000001");
 
     assertThat(refused).isInstanceOf(CompleteHostedProcess.Result.Refused.class);
     String words = ((CompleteHostedProcess.Result.Refused) refused).inItsOwnWords();
-    assertThat(words).contains("no-such-card").contains(CARD);
+    assertThat(words)
+        .startsWith(
+            "the card field names no card of this test run. The cards a payer may name here are: ")
+        .contains(CARD)
+        .doesNotContain("4580000000000001");
     assertThat(processes.findByProcessId(RUN, process.processId()).orElseThrow().outcome())
         .isNull();
   }
@@ -332,6 +339,57 @@ class GrowHostedCompletionTest {
             completions.byHostedLink(
                 "nothing", PayerOutcome.ABANDONED, null, ObjectOrigin.PROVIDER_API))
         .isInstanceOf(CompleteHostedProcess.Result.NoSuchProcess.class);
+  }
+
+  @Test
+  void a_process_gone_while_it_was_reaching_its_outcome_is_reported_as_no_such_process() {
+    GrowPaymentProcess paid = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+    processes.whileReachingAnOutcome(() -> processes.clear(RUN));
+
+    assertThat(complete(paid, PayerOutcome.PAID, CARD))
+        .isInstanceOf(CompleteHostedProcess.Result.NoSuchProcess.class);
+
+    GrowPaymentProcess left = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+    processes.whileReachingAnOutcome(() -> processes.clear(RUN));
+
+    assertThat(complete(left, PayerOutcome.ABANDONED, null))
+        .isInstanceOf(CompleteHostedProcess.Result.NoSuchProcess.class);
+  }
+
+  @Test
+  void a_process_gone_while_the_page_completed_it_answers_its_request_with_a_row_naming_none() {
+    GrowHostedCheckout checkout = checkout();
+    GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+    processes.whileReachingAnOutcome(() -> processes.clear(RUN));
+
+    GrowHostedCheckout.Rendered answered =
+        checkout.submit(process.hostedLink(), "PAID", CARD, null);
+
+    assertThat(answered.httpStatus()).isEqualTo(404);
+    assertThat(answered.body()).contains("does not belong to any payment process");
+    List<AuditRecord> ofThePage = onThePage();
+    assertThat(ofThePage)
+        .extracting(
+            AuditRecord::direction,
+            AuditRecord::testRunId,
+            AuditRecord::resolutionRule,
+            AuditRecord::accountId)
+        .containsExactly(
+            tuple(
+                AuditDirection.INBOUND_REQUEST,
+                RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                process.merchantId()),
+            tuple(
+                AuditDirection.OUTBOUND_RESPONSE,
+                RUN,
+                TestRunResolutionRule.OBJECT_CORRELATION,
+                process.merchantId()));
+    AuditRecord outbound = ofThePage.get(1);
+    assertThat(outbound.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(outbound.httpStatus()).isEqualTo(404);
+    assertThat(outbound.providerObjectId()).isNull();
+    assertThat(outbound.refusal()).isEqualTo(new RefusalSubject.NoObjectAnsweredTo("l"));
   }
 
   @Test
@@ -354,7 +412,7 @@ class GrowHostedCompletionTest {
     GrowPaymentProcess throughThePage = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
     GrowPaymentProcess throughTheControlApi = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    checkout.submit(throughThePage.hostedLink(), "PAID", CARD);
+    checkout.submit(throughThePage.hostedLink(), "PAID", CARD, null);
     completions.byProcessId(
         RUN, throughTheControlApi.processId(), PayerOutcome.PAID, CARD, ObjectOrigin.CONTROL_API);
 
@@ -386,14 +444,31 @@ class GrowHostedCompletionTest {
   }
 
   @Test
+  void a_link_holding_a_nul_reaches_no_process_even_one_the_store_holds_under_it() {
+    GrowHostedCheckout checkout = checkout();
+    GrowPaymentProcess held =
+        stored(GrowFields.CHARGE_TYPE_SUSPENDED, true, true, String.valueOf((char) 0));
+    GrowPaymentProcess clean = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
+
+    assertThat(checkout.open(held.hostedLink()).httpStatus())
+        .isEqualTo(GrowHostedCheckout.NO_SUCH_LINK);
+    assertThat(checkout.submit(held.hostedLink(), "PAID", CARD, null).httpStatus())
+        .isEqualTo(GrowHostedCheckout.NO_SUCH_LINK);
+    assertThat(reread(held).normalizedStatus()).isEqualTo(NormalizedStatus.NOT_INITIALIZED);
+    assertThat(checkout.open(clean.hostedLink()).httpStatus())
+        .isEqualTo(GrowHostedCheckout.OFFERED);
+  }
+
+  @Test
   void every_document_this_page_answers_with_carries_four_defences_and_the_redirect_none() {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
     GrowHostedCheckout.Rendered offered = checkout.open(process.hostedLink());
     GrowHostedCheckout.Rendered unknown = checkout.open("nothing");
-    GrowHostedCheckout.Rendered refused = checkout.submit(process.hostedLink(), "PAY", CARD);
-    GrowHostedCheckout.Rendered redirected = checkout.submit(process.hostedLink(), "PAID", CARD);
+    GrowHostedCheckout.Rendered refused = checkout.submit(process.hostedLink(), "PAY", CARD, null);
+    GrowHostedCheckout.Rendered redirected =
+        checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     for (GrowHostedCheckout.Rendered document : List.of(offered, unknown, refused)) {
       assertThat(document.headers())
@@ -421,13 +496,20 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    GrowHostedCheckout.Rendered answered = checkout.submit(process.hostedLink(), "PAID", CARD);
+    GrowHostedCheckout.Rendered answered =
+        checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     assertThat(answered.httpStatus()).isEqualTo(GrowHostedCheckout.REDIRECTED);
     assertThat(answered.location()).startsWith("https://merchant.example/thanks");
 
     List<AuditRecord> ofThePage = onThePage();
     assertThat(ofThePage).hasSize(2);
+    assertThat(ofThePage)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isEqualTo(TestRunResolutionRule.OBJECT_CORRELATION);
+            });
     assertThat(ofThePage.get(0).origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
     assertThat(ofThePage.get(0).direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
     assertThat(ofThePage.get(1).direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
@@ -444,7 +526,7 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    checkout.submit(process.hostedLink(), "PAID", CARD);
+    checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     assertThat(onThePage().get(1).refusal()).isNull();
   }
@@ -454,7 +536,7 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    checkout.submit(process.hostedLink(), "EXPIRED", CARD);
+    checkout.submit(process.hostedLink(), "EXPIRED", CARD, null);
 
     assertThat(onThePage().get(1).refusal())
         .isEqualTo(RefusalSubject.theObject(process.processId()));
@@ -465,7 +547,7 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    checkout.submit(process.hostedLink(), "DECLINED", null);
+    checkout.submit(process.hostedLink(), "DECLINED", null, null);
 
     assertThat(onThePage().get(0).sanitizedBody())
         .doesNotContainKey(GrowHostedPage.CARD)
@@ -477,7 +559,7 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    checkout.submit(process.hostedLink(), "PAID", CARD);
+    checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     assertThat(onThePage().get(0).sanitizedBody().keySet())
         .as(
@@ -494,7 +576,7 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    checkout.submit(process.hostedLink(), "PAID", CARD);
+    checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     assertThat(onThePage().get(0).sanitizedBody().get(GrowHostedPage.LINK))
         .doesNotContain(process.hostedLink());
@@ -505,7 +587,8 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    GrowHostedCheckout.Rendered refused = checkout.submit(process.hostedLink(), "EXPIRED", CARD);
+    GrowHostedCheckout.Rendered refused =
+        checkout.submit(process.hostedLink(), "EXPIRED", CARD, null);
 
     assertThat(refused.httpStatus()).isEqualTo(GrowHostedCheckout.REFUSED);
     assertThat(refused.location()).isNull();
@@ -526,9 +609,9 @@ class GrowHostedCompletionTest {
   void the_page_refuses_a_completion_the_provider_refused_and_says_why() {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
-    checkout.submit(process.hostedLink(), "PAID", CARD);
+    checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
-    GrowHostedCheckout.Rendered again = checkout.submit(process.hostedLink(), "PAID", CARD);
+    GrowHostedCheckout.Rendered again = checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     assertThat(again.httpStatus()).isEqualTo(GrowHostedCheckout.REFUSED);
     assertThat(again.body()).contains("already reached an outcome");
@@ -544,10 +627,75 @@ class GrowHostedCompletionTest {
   void the_page_refuses_a_submission_for_a_link_it_holds_no_process_for() {
     GrowHostedCheckout checkout = checkout();
 
-    GrowHostedCheckout.Rendered nothing = checkout.submit("nothing", "PAID", CARD);
+    GrowHostedCheckout.Rendered nothing = checkout.submit("nothing", "PAID", CARD, null);
 
     assertThat(nothing.httpStatus()).isEqualTo(GrowHostedCheckout.NO_SUCH_LINK);
     assertThat(nothing.body()).contains("does not belong to any payment process");
+    assertThat(onThePage())
+        .extracting(AuditRecord::direction, AuditRecord::testRunId, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, TestRunId.UNKNOWN, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, TestRunId.UNKNOWN, null));
+  }
+
+  @Test
+  void a_submission_carrying_no_link_is_refused_and_recorded_with_the_link_it_lacked() {
+    GrowHostedCheckout checkout = checkout();
+
+    GrowHostedCheckout.Rendered nothing = checkout.submit(null, "PAID", CARD, null);
+
+    assertThat(nothing.httpStatus()).isEqualTo(GrowHostedCheckout.NO_SUCH_LINK);
+    List<AuditRecord> ofThePage = onThePage();
+    assertThat(ofThePage)
+        .extracting(AuditRecord::direction, AuditRecord::testRunId, AuditRecord::resolutionRule)
+        .containsExactly(
+            tuple(AuditDirection.INBOUND_REQUEST, TestRunId.UNKNOWN, null),
+            tuple(AuditDirection.OUTBOUND_RESPONSE, TestRunId.UNKNOWN, null));
+    assertThat(ofThePage.get(0).sanitizedBody())
+        .as(
+            "the page's form field is optional on the wire, so a post without it reaches the"
+                + " recorder, and the row keeps the field it lacked as one redacted value")
+        .containsExactly(
+            entry(GrowHostedPage.LINK, List.of("[redacted]")),
+            entry(GrowHostedPage.OUTCOME, List.of("PAID")),
+            entry(GrowHostedPage.CARD, List.of(CARD)));
+    assertThat(ofThePage.get(1).refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo(GrowHostedPage.LINK));
+  }
+
+  @Test
+  void a_submission_for_a_link_no_process_holds_is_recorded_under_the_run_its_query_named() {
+    GrowHostedCheckout checkout = checkout();
+    String link = "a-link-no-process-holds";
+
+    checkout.submit(link, "PAID", CARD, RUN.value());
+
+    List<AuditRecord> ofThePage = onThePage();
+    assertThat(ofThePage).hasSize(2);
+    assertThat(ofThePage)
+        .allSatisfy(
+            row -> {
+              assertThat(row.testRunId()).isEqualTo(RUN);
+              assertThat(row.resolutionRule()).isNull();
+              assertThat(row.provider()).isEqualTo(GrowLightApi.GROW);
+              assertThat(row.origin()).isEqualTo(ObjectOrigin.PROVIDER_API);
+              assertThat(row.accountId()).isNull();
+              assertThat(row.method()).isEqualTo("POST");
+              assertThat(row.providerObjectId()).isNull();
+            });
+    assertThat(ofThePage.get(0).direction()).isEqualTo(AuditDirection.INBOUND_REQUEST);
+    assertThat(ofThePage.get(0).sanitizedBody())
+        .containsExactly(
+            entry(GrowHostedPage.LINK, List.of("[redacted]")),
+            entry(GrowHostedPage.OUTCOME, List.of("PAID")),
+            entry(GrowHostedPage.CARD, List.of(CARD)));
+    assertThat(ofThePage.get(1).direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);
+    assertThat(ofThePage.get(1).outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(ofThePage.get(1).httpStatus()).isEqualTo(GrowHostedCheckout.NO_SUCH_LINK);
+    assertThat(ofThePage.get(1).refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo(GrowHostedPage.LINK));
+    assertThat(ofThePage.get(1).sanitizedBody()).isEmpty();
+    assertThat(String.valueOf(ofThePage)).doesNotContain(link);
   }
 
   @Test
@@ -555,7 +703,8 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    GrowHostedCheckout.Rendered left = checkout.submit(process.hostedLink(), "ABANDONED", CARD);
+    GrowHostedCheckout.Rendered left =
+        checkout.submit(process.hostedLink(), "ABANDONED", CARD, null);
 
     assertThat(left.httpStatus()).isEqualTo(GrowHostedCheckout.REDIRECTED);
     assertThat(left.location()).startsWith("https://merchant.example/cancel");
@@ -608,6 +757,11 @@ class GrowHostedCompletionTest {
 
   private GrowPaymentProcess stored(
       String chargeType, boolean saveCardToken, boolean paymentIntentField) {
+    return stored(chargeType, saveCardToken, paymentIntentField, "");
+  }
+
+  private GrowPaymentProcess stored(
+      String chargeType, boolean saveCardToken, boolean paymentIntentField, String linkSuffix) {
     String processId = ids.digits(6);
     GrowPaymentProcess process =
         new GrowPaymentProcess(
@@ -628,7 +782,7 @@ class GrowHostedCompletionTest {
             paymentIntentField
                 ? Map.of("cField1", "session-abc", "cField2", "intent-99")
                 : Map.of("cField1", "session-abc"),
-            "link-" + processId,
+            "link-" + processId + linkSuffix,
             GrowNativeStatus.NOT_PAID_CODE,
             GrowNativeStatus.NOT_PAID,
             NormalizedStatus.NOT_INITIALIZED,
@@ -646,7 +800,7 @@ class GrowHostedCompletionTest {
     GrowHostedCheckout checkout = checkout();
     GrowPaymentProcess process = stored(GrowFields.CHARGE_TYPE_SUSPENDED, true);
 
-    checkout.submit(process.hostedLink(), "PAID", CARD);
+    checkout.submit(process.hostedLink(), "PAID", CARD, null);
 
     AuditRecord answered = onThePage().get(1);
     assertThat(answered.direction()).isEqualTo(AuditDirection.OUTBOUND_RESPONSE);

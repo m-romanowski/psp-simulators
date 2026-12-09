@@ -652,6 +652,20 @@ class StripePublishableKeyTest {
   }
 
   @Test
+  void a_key_holding_a_nul_is_refused_as_an_invalid_key_even_one_an_account_declares() {
+    String held = "sk_test_51" + (char) 0 + "Simulator";
+    accounts.with(StripeDoubles.account(RUN, ACCOUNT, held, THREE_DAYS));
+
+    StripeApiResponse refused = get(held, PAYMENT_INTENTS + "/pi_nothing", Map.of());
+
+    assertThat(refused.httpStatus()).isEqualTo(401);
+    assertThat(bodyOf(refused))
+        .isEqualTo(
+            "{\"error\":{\"type\":\"invalid_request_error\",\"message\":\"No valid API key"
+                + " provided.\"}}");
+  }
+
+  @Test
   void a_key_no_account_holds_is_refused_as_an_invalid_key() {
     theAccounts();
     Created payment = aPayment();

@@ -61,7 +61,8 @@ class WhoeverWasAskedTest {
           new WhatAProviderAnswersOffItsRoutes(registry),
           registry,
           List.of(surface),
-          trail.asTrail());
+          trail.asTrail(),
+          new TheRunsThisSimulatorHolds());
 
   @Test
   void a_failure_on_a_provider_route_is_answered_in_that_providers_words_and_no_surface_is_asked() {
@@ -97,7 +98,8 @@ class WhoeverWasAskedTest {
             new WhatAProviderAnswersOffItsRoutes(registry),
             registry,
             List.of(silent),
-            trail.asTrail());
+            trail.asTrail(),
+            new TheRunsThisSimulatorHolds());
 
     assertThat(withASilentSurface.answers(failedAt(AN_ADDRESS_THE_SURFACE_OWNS, null)))
         .as(
@@ -113,7 +115,8 @@ class WhoeverWasAskedTest {
   void an_address_no_provider_and_no_surface_owns_is_answered_with_no_body_at_all() {
     for (WireFault fault : WireFault.values()) {
       Optional<WireAnswer> answered =
-          asked.answers(new AFailedRequest(fault, "GET", AN_ADDRESS_NOBODY_OWNS, 404, null, null));
+          asked.answers(
+              new AFailedRequest(fault, "GET", AN_ADDRESS_NOBODY_OWNS, 404, null, List.of(), null));
 
       assertThat(answered)
           .as(
@@ -138,6 +141,7 @@ class WhoeverWasAskedTest {
                 AN_ADDRESS_NOBODY_OWNS,
                 503,
                 null,
+                List.of(),
                 null));
 
     assertThat(answered).isPresent();
@@ -171,7 +175,8 @@ class WhoeverWasAskedTest {
             new WhatAProviderAnswersOffItsRoutes(registry),
             registry,
             List.of(elsewhere),
-            trail.asTrail());
+            trail.asTrail(),
+            new TheRunsThisSimulatorHolds());
 
     assertThat(overIt.answers(failedAt(A_NAMESPACE_A_SURFACE_CLAIMS_FOR_ITSELF + "/x", null)))
         .as(
@@ -216,7 +221,11 @@ class WhoeverWasAskedTest {
     ProviderRegistry both = new ProviderRegistry(List.of(gateway, inner));
     WhoeverWasAsked nested =
         new WhoeverWasAsked(
-            new WhatAProviderAnswersOffItsRoutes(both), both, List.of(surface), trail.asTrail());
+            new WhatAProviderAnswersOffItsRoutes(both),
+            both,
+            List.of(surface),
+            trail.asTrail(),
+            new TheRunsThisSimulatorHolds());
 
     nested.record(failedAt("/cgi-bin/inner/x", "run-7", new IllegalStateException("broken")));
     nested.record(failedAt("/cgi-bin/outer", "run-7", new IllegalStateException("broken")));
@@ -243,7 +252,8 @@ class WhoeverWasAskedTest {
             new WhatAProviderAnswersOffItsRoutes(registry),
             registry,
             List.of(namingNobody),
-            trail.asTrail());
+            trail.asTrail(),
+            new TheRunsThisSimulatorHolds());
 
     overIt.record(failedAt("/__simulator/nothingHere", "run-7", new IllegalStateException("x")));
 
@@ -275,6 +285,7 @@ class WhoeverWasAskedTest {
               A_WIRE_ROUTE_OF_THE_PROVIDER,
               500,
               new IllegalStateException("x"),
+              List.of(),
               null));
     }
 
@@ -325,6 +336,7 @@ class WhoeverWasAskedTest {
               AN_ADDRESS_NOBODY_OWNS,
               404,
               null,
+              List.of(),
               null));
 
       assertThat(serverLog.saidAt(Level.INFO))
@@ -370,6 +382,12 @@ class WhoeverWasAskedTest {
   private static AFailedRequest failedAt(
       String address, @Nullable String theRunItNamed, @Nullable Throwable raised) {
     return new AFailedRequest(
-        WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED, "POST", address, 500, raised, theRunItNamed);
+        WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED,
+        "POST",
+        address,
+        500,
+        raised,
+        List.of(),
+        theRunItNamed);
   }
 }

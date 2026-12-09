@@ -75,7 +75,7 @@ class AutraPixSettlementTest {
   private final AutraCallbacks callbacks =
       new AutraCallbacks(
           pixPayments,
-          AutraWiring.callbackConfiguration(merchants, accounts),
+          AutraWiring.callbackConfiguration(accounts),
           dispatcher,
           new AutraDoubles.CountingIds());
 

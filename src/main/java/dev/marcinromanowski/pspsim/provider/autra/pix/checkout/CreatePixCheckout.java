@@ -129,6 +129,12 @@ final class CreatePixCheckout {
     if (AutraJsonFields.textIn(body, AutraFields.CURRENCY).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.BAD_REQUEST, THE_CURRENCY_IS_REQUIRED);
     }
+    AutraOperationResult unstorable =
+        AutraAnswers.aNulRefusedIn(
+            body, List.of(AutraFields.CURRENCY, AutraFields.ORDER_ID, AutraFields.DESCRIPTION));
+    if (unstorable != null) {
+      return unstorable;
+    }
     Optional<String> amount = AutraAmounts.lexicalIn(body, AutraFields.AMOUNT);
     if (amount.filter(AutraAmounts::isAboveZero).isEmpty()) {
       return AutraAnswers.refusedRequest(AutraErrors.INVALID_AMOUNT, THE_AMOUNT_MUST_BE_ABOVE_ZERO);

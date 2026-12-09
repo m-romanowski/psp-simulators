@@ -1,13 +1,15 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-  <head th:replace="~{fragments :: head('Pix Checkout')}">
-    <meta name="tab" content="Pix Checkout" />
+  <head th:replace="~{fragments :: head('Pix')}">
+    <meta name="tab" content="Pix" />
+    <meta name="switch" content="Pix Checkout" />
     <meta name="group" content="daily-work" />
     <meta name="order" content="15" />
   </head>
   <body>
     <div th:replace="~{fragments :: bar}"></div>
     <main>
+      <nav th:replace="~{fragments :: sharedTab}"></nav>
       <div th:replace="~{fragments :: refusal}"></div>
       <div th:replace="~{fragments :: done}"></div>
       <div th:replace="~{fragments :: choose}"></div>
@@ -103,7 +105,9 @@
               on its own wire. The documentId and the acquiring session token autra requires are
               filled in from the account, and the checks autra's own route makes on a client's
               credential are not made on a Pix Checkout payment an operator started: the audit
-              trail records it as started from this screen and never as one a client sent.
+              trail records the request as made from this screen and never as one a client sent,
+              and a payment it creates carries that origin. An answer that returns a payment a
+              client created earlier keeps the origin that payment already had.
             </p>
           </details>
         </div>

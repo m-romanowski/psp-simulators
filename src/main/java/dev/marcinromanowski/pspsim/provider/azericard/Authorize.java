@@ -1,8 +1,10 @@
 package dev.marcinromanowski.pspsim.provider.azericard;
 
+import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
@@ -130,6 +132,9 @@ final class Authorize {
 
   private Optional<AzericardStoredCard> theCardItWasSent(
       AzericardMessage message, TestRunId testRunId, AzericardTerminal terminal) {
+    if (!ANulCharacter.isAbsentFrom(message.token())) {
+      return Optional.empty();
+    }
     return cards
         .findByToken(testRunId, message.token())
         .filter(card -> terminal.mayUseStoredCardFrom(card.terminalId()));
@@ -337,6 +342,7 @@ final class Authorize {
             terminal.accountId(),
             AzericardKeyMechanisms.ORDER,
             AzericardOrderTrace.exchangeKeyOf(message.order(), traceDay),
+            KeyedScope.NONE,
             message.operationName(),
             outcome,
             message.fingerprinted(),

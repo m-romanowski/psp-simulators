@@ -27,6 +27,48 @@ class AutraBoundariesTest {
           "PixCheckoutAccounts",
           "PixCheckoutSessions",
           "PixCheckoutCallbackConfiguration");
+  private static final Set<String> BANKING_CONTRACTS =
+      Set.of(
+          BANKING + ".AutraPixBanking",
+          BANKING + ".PixBankingAccounts",
+          BANKING + ".PixBankingAccounts$Account",
+          BANKING + ".PixBankingSecrets",
+          BANKING + ".PixBankingSecrets$Active");
+
+  @ArchTest
+  static final ArchRule banking_uses_only_protocol_within_autra =
+      noClasses()
+          .that()
+          .resideInAPackage(BANKING + "..")
+          .should()
+          .dependOnClassesThat(autraOutside(Set.of(BANKING, PROTOCOL), Set.of()));
+
+  @ArchTest
+  static final ArchRule banking_exposes_only_its_facade_and_ports =
+      classes()
+          .that()
+          .resideInAPackage(BANKING + "..")
+          .and()
+          .haveSimpleNameNotStartingWith("package-info")
+          .and(
+              DescribedPredicate.describe(
+                  "are Banking implementation types",
+                  type -> !BANKING_CONTRACTS.contains(type.getName())))
+          .should()
+          .notBePublic();
+
+  @ArchTest
+  static final ArchRule banking_internals_are_used_only_locally =
+      noClasses()
+          .that()
+          .resideOutsideOfPackage(BANKING + "..")
+          .should()
+          .dependOnClassesThat(
+              DescribedPredicate.describe(
+                  "are Banking implementation types",
+                  type ->
+                      type.getPackageName().startsWith(BANKING)
+                          && !BANKING_CONTRACTS.contains(type.getName())));
 
   @ArchTest
   static final ArchRule protocol_has_no_dependency_on_an_autra_flow =
@@ -90,6 +132,15 @@ class AutraBoundariesTest {
           .dependOnClassesThat()
           .resideInAnyPackage(CHECKOUT + "..", ACQUIRING + "..")
           .allowEmptyShould(true);
+
+  @ArchTest
+  static final ArchRule banking_identity_and_wire_errors_do_not_use_acquiring_or_checkout =
+      noClasses()
+          .that()
+          .haveNameMatching(AUTRA + "\\.(AutraBankingIdentity|AutraBankingWireFaults)")
+          .should()
+          .dependOnClassesThat()
+          .resideInAnyPackage(CHECKOUT + "..", ACQUIRING + "..");
 
   @ArchTest
   static final ArchRule card_storage_does_not_own_the_exchange_log =

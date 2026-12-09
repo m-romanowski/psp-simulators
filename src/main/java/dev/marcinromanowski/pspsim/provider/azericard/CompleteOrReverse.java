@@ -4,6 +4,7 @@ import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.LedgerClaim;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -127,6 +128,7 @@ final class CompleteOrReverse {
             terminal.accountId(),
             keyName,
             keyValue,
+            KeyedScope.NONE,
             message.operationName(),
             KeyedOutcome.RAN_THE_OPERATION,
             message.fingerprinted(),
