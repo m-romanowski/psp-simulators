@@ -22,8 +22,6 @@ class TheTrailRowASetupStepLeavesTest {
 
   private static final String PATH = "/__simulator/aprovider/accounts/merchant-1/setup/pix-webhook";
 
-  private static final AccountSetup AFTER = new AccountSetup("merchant-1", "One step.", List.of());
-
   private static final RefusalSubject THE_STEP =
       RefusalSubject.noObjectWasNamed("the setup step it asked this provider to perform");
 
@@ -38,7 +36,7 @@ class TheTrailRowASetupStepLeavesTest {
   void a_performed_step_is_recorded_with_its_account_its_step_and_the_names_of_its_fields_only() {
     AuditedAction row =
         TheTrailRowASetupStepLeaves.of(
-            PROVIDER, PATH, aRequest(), new SetupStepOutcome.Performed(AFTER), 302);
+            PROVIDER, PATH, aRequest(), new SetupStepOutcome.Performed(), 302);
 
     assertThat(row)
         .isEqualTo(
@@ -71,7 +69,7 @@ class TheTrailRowASetupStepLeavesTest {
             PATH,
             new SetupStepRequest(
                 RUN, "merchant-1", "pix-key", new LinkedHashMap<>(), ObjectOrigin.CONTROL_API),
-            new SetupStepOutcome.Performed(AFTER),
+            new SetupStepOutcome.Performed(),
             200);
 
     assertThat(row.facts())
@@ -122,9 +120,8 @@ class TheTrailRowASetupStepLeavesTest {
 
   @Test
   void a_performed_step_has_no_refusal_to_report() {
-    assertThat(TheTrailRowASetupStepLeaves.theRefusalOf(new SetupStepOutcome.Performed(AFTER)))
-        .isNull();
-    assertThat(TheTrailRowASetupStepLeaves.theVerdictOf(new SetupStepOutcome.Performed(AFTER), 200))
+    assertThat(TheTrailRowASetupStepLeaves.theRefusalOf(new SetupStepOutcome.Performed())).isNull();
+    assertThat(TheTrailRowASetupStepLeaves.theVerdictOf(new SetupStepOutcome.Performed(), 200))
         .isEqualTo(new ActionVerdict.Applied(200));
   }
 

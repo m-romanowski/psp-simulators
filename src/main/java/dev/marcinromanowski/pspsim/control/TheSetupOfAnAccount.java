@@ -99,8 +99,9 @@ final class TheSetupOfAnAccount {
     }
     SetupStepOutcome outcome =
         SetupStepControl.perform(module, request, actions, path, HttpStatus.OK.value());
-    if (outcome instanceof SetupStepOutcome.Performed performed) {
-      return new Answer(HttpStatus.OK.value(), performed.setup());
+    if (outcome instanceof SetupStepOutcome.Performed) {
+      return new Answer(
+          HttpStatus.OK.value(), SetupStepControl.theSetupAPerformedStepLeft(module, request));
     }
     return new Answer(
         TheTrailRowASetupStepLeaves.theVerdictOf(outcome, HttpStatus.OK.value()).httpStatus(),

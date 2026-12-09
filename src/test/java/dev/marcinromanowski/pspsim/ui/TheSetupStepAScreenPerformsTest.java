@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.marcinromanowski.pspsim.RecordedActions;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
-import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderRegistry;
 import dev.marcinromanowski.pspsim.kernel.spi.SetupStepOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
@@ -19,8 +18,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 class TheSetupStepAScreenPerformsTest {
 
   private static final String THE_BANKING_SCREEN = "/ui/x/autra/pix-banking";
-
-  private static final AccountSetup AFTER = new AccountSetup("merchant-1", "Done.", List.of());
 
   private final RecordedActions recorded = new RecordedActions();
 
@@ -41,7 +38,7 @@ class TheSetupStepAScreenPerformsTest {
   @Test
   void a_step_the_provider_performed_is_announced_on_the_screen_the_form_came_from() {
     ProviderModuleDouble autra =
-        new ProviderModuleDouble("autra").performingSteps(new SetupStepOutcome.Performed(AFTER));
+        new ProviderModuleDouble("autra").performingSteps(new SetupStepOutcome.Performed());
 
     String where =
         theScreenOf(autra)
@@ -113,7 +110,7 @@ class TheSetupStepAScreenPerformsTest {
   @Test
   void a_request_no_row_can_carry_is_refused_on_that_screen_before_the_provider_is_asked() {
     ProviderModuleDouble autra =
-        new ProviderModuleDouble("autra").performingSteps(new SetupStepOutcome.Performed(AFTER));
+        new ProviderModuleDouble("autra").performingSteps(new SetupStepOutcome.Performed());
 
     String where =
         theScreenOf(autra)
@@ -140,7 +137,7 @@ class TheSetupStepAScreenPerformsTest {
   @Test
   void a_form_naming_an_unknown_provider_is_sent_back_with_the_refusal_and_nothing_recorded() {
     ProviderModuleDouble autra =
-        new ProviderModuleDouble("autra").performingSteps(new SetupStepOutcome.Performed(AFTER));
+        new ProviderModuleDouble("autra").performingSteps(new SetupStepOutcome.Performed());
 
     String where =
         theScreenOf(autra)

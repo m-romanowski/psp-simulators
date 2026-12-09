@@ -13,20 +13,26 @@ public final class SetupStepControl {
       String path,
       int theStatusAPerformedStepIsAnsweredWith) {
     SetupStepOutcome outcome = module.performSetupStep(request);
-    if (outcome instanceof SetupStepOutcome.Performed performed
-        && !performed.setup().accountId().equals(request.accountId())) {
-      throw new IllegalStateException(
-          "provider "
-              + module.id().value()
-              + " performed a step for account "
-              + request.accountId()
-              + " and answered the setup of "
-              + performed.setup().accountId()
-              + ", and a caller shown that setup would read another account's steps as its own");
-    }
     actions.record(
         TheTrailRowASetupStepLeaves.of(
             module.id(), path, request, outcome, theStatusAPerformedStepIsAnsweredWith));
     return outcome;
+  }
+
+  public static AccountSetup theSetupAPerformedStepLeft(
+      SimulatorProvider module, SetupStepRequest request) {
+    return module
+        .accountSetup(request.testRunId(), request.accountId())
+        .orElseThrow(
+            () ->
+                new IllegalStateException(
+                    "provider "
+                        + module.id().value()
+                        + " performed step "
+                        + request.step()
+                        + " for account "
+                        + request.accountId()
+                        + " and then read no setup for that account, so there is no setup to"
+                        + " answer"));
   }
 }

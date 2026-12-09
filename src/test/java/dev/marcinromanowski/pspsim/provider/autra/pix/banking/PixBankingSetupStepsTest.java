@@ -102,8 +102,10 @@ class PixBankingSetupStepsTest {
 
     SetupStepOutcome outcome = banking.performSetupStep(step("pix-key", Map.of()), NOW);
 
+    assertThat(outcome).isEqualTo(new SetupStepOutcome.Performed());
     verify(keys).insertIfAbsent(RUN, ACCOUNT, created);
-    AccountSetup after = ((SetupStepOutcome.Performed) outcome).setup();
+    assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.KEPT);
+    AccountSetup after = banking.setup(RUN, ACCOUNT);
     assertThat(after.accountId()).isEqualTo(ACCOUNT);
     assertThat(after.steps())
         .extracting(AccountSetup.SetupStep::key, AccountSetup.SetupStep::state)
@@ -112,7 +114,6 @@ class PixBankingSetupStepsTest {
             org.assertj.core.groups.Tuple.tuple("pix-webhook", AccountSetup.StepState.TO_DO));
     assertThat(after.steps().getFirst().rows().getFirst().facts().getFirst())
         .isEqualTo(new AccountSetup.SetupFact("value", GENERATED));
-    assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.KEPT);
   }
 
   @Test
@@ -175,13 +176,14 @@ class PixBankingSetupStepsTest {
     verify(subscriptions).save(RUN, ACCOUNT, saved);
     verify(secrets).keepTheActive(RUN, ACCOUNT);
     verify(secrets, never()).reuseOrReplace(any(), anyString(), any());
-    AccountSetup after = ((SetupStepOutcome.Performed) outcome).setup();
+    assertThat(outcome).isEqualTo(new SetupStepOutcome.Performed());
+    assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.KEPT);
+    AccountSetup after = banking.setup(RUN, ACCOUNT);
     assertThat(after.steps().get(1).state()).isEqualTo(AccountSetup.StepState.DONE);
     assertThat(after.steps().get(1).rows().getFirst().facts())
         .contains(
             new AccountSetup.SetupFact("url", URL),
             new AccountSetup.SetupFact("signing secret", "active, the configured webhookSecret"));
-    assertThat(units.endings()).containsExactly(RecordedUnitsOfWork.Ending.KEPT);
   }
 
   @Test

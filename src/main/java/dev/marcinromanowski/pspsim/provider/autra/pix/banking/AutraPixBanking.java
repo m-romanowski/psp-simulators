@@ -379,10 +379,7 @@ public final class AutraPixBanking {
                 PixBankingSetupSteps.theSubscriptionRequest(request.fields()), account, context);
     return refusal
         .<SetupStepOutcome>map(SetupStepOutcome.RefusedByTheProvider::new)
-        .orElseGet(
-            () ->
-                new SetupStepOutcome.Performed(
-                    setupOf(context.testRunId(), context.accountId(), account)));
+        .orElseGet(SetupStepOutcome.Performed::new);
   }
 
   private static Optional<String> refusalOf(AutraOperationResult result) {

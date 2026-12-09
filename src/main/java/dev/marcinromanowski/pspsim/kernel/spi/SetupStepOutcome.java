@@ -2,7 +2,7 @@ package dev.marcinromanowski.pspsim.kernel.spi;
 
 public sealed interface SetupStepOutcome {
 
-  record Performed(AccountSetup setup) implements SetupStepOutcome {}
+  record Performed() implements SetupStepOutcome {}
 
   record RefusedByTheProvider(String inItsOwnWords) implements SetupStepOutcome {
 

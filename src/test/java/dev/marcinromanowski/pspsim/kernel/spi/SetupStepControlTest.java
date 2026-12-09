@@ -2,7 +2,10 @@ package dev.marcinromanowski.pspsim.kernel.spi;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import dev.marcinromanowski.pspsim.RecordedActions;
@@ -12,6 +15,7 @@ import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class SetupStepControlTest {
@@ -33,12 +37,12 @@ class SetupStepControlTest {
 
   @Test
   void a_step_the_provider_performed_is_answered_and_recorded_once_with_the_status_given() {
-    SetupStepOutcome performed =
-        new SetupStepOutcome.Performed(new AccountSetup("merchant-1", "Done.", List.of()));
+    SetupStepOutcome performed = new SetupStepOutcome.Performed();
     when(module.performSetupStep(A_REQUEST)).thenReturn(performed);
 
     assertThat(SetupStepControl.perform(module, A_REQUEST, recorded.asTrail(), PATH, 302))
         .isSameAs(performed);
+    verify(module, never()).accountSetup(any(), any());
 
     assertThat(recorded.written()).hasSize(1);
     AuditRecord row = recorded.written().getFirst();
@@ -64,18 +68,21 @@ class SetupStepControlTest {
   }
 
   @Test
-  void a_provider_answering_the_setup_of_another_account_is_a_defect_and_nothing_is_recorded() {
-    when(module.performSetupStep(A_REQUEST))
-        .thenReturn(
-            new SetupStepOutcome.Performed(new AccountSetup("merchant-2", "Done.", List.of())));
+  void the_setup_a_performed_step_left_is_read_for_the_run_and_account_the_request_named() {
+    AccountSetup after = new AccountSetup("merchant-1", "Done.", List.of());
+    when(module.accountSetup(RUN, "merchant-1")).thenReturn(Optional.of(after));
 
-    assertThatThrownBy(
-            () -> SetupStepControl.perform(module, A_REQUEST, recorded.asTrail(), PATH, 302))
+    assertThat(SetupStepControl.theSetupAPerformedStepLeft(module, A_REQUEST)).isSameAs(after);
+  }
+
+  @Test
+  void a_provider_that_performed_a_step_and_then_reads_no_setup_is_a_defect() {
+    when(module.accountSetup(RUN, "merchant-1")).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> SetupStepControl.theSetupAPerformedStepLeft(module, A_REQUEST))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage(
-            "provider aprovider performed a step for account merchant-1 and answered the setup of"
-                + " merchant-2, and a caller shown that setup would read another account's steps"
-                + " as its own");
-    assertThat(recorded.written()).isEmpty();
+            "provider aprovider performed step pix-key for account merchant-1 and then read no"
+                + " setup for that account, so there is no setup to answer");
   }
 }

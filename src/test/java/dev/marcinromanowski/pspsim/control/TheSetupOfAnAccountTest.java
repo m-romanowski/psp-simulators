@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.control;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -104,7 +105,8 @@ class TheSetupOfAnAccountTest {
     fields.put("url", "https://merchant.example/pix");
     fields.put("eventTypes", "*");
     when(module.performSetupStep(asked("a-run", "register-a-key", fields)))
-        .thenReturn(new SetupStepOutcome.Performed(A_SETUP));
+        .thenReturn(new SetupStepOutcome.Performed());
+    when(module.accountSetup(TestRunId.of("a-run"), "merchant-1")).thenReturn(Optional.of(A_SETUP));
 
     assertThat(setups.performed("aprovider", "a-run", "merchant-1", "register-a-key", fields))
         .isEqualTo(new Answer(200, A_SETUP));
@@ -122,10 +124,26 @@ class TheSetupOfAnAccountTest {
   @Test
   void a_step_with_no_body_and_no_run_is_performed_with_no_field_on_the_default_run() {
     when(module.performSetupStep(asked("the-default-run", "register-a-key", Map.of())))
-        .thenReturn(new SetupStepOutcome.Performed(A_SETUP));
+        .thenReturn(new SetupStepOutcome.Performed());
+    when(module.accountSetup(TestRunId.of("the-default-run"), "merchant-1"))
+        .thenReturn(Optional.of(A_SETUP));
 
     assertThat(setups.performed("aprovider", null, "merchant-1", "register-a-key", null))
         .isEqualTo(new Answer(200, A_SETUP));
+  }
+
+  @Test
+  void a_step_performed_by_a_provider_that_then_reads_no_setup_is_recorded_before_the_defect() {
+    when(module.performSetupStep(asked("a-run", "register-a-key", Map.of())))
+        .thenReturn(new SetupStepOutcome.Performed());
+
+    assertThatThrownBy(
+            () -> setups.performed("aprovider", "a-run", "merchant-1", "register-a-key", Map.of()))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageStartingWith("provider aprovider performed step register-a-key");
+    assertThat(recorded.written())
+        .singleElement()
+        .satisfies(row -> assertThat(row.httpStatus()).isEqualTo(200));
   }
 
   @Test

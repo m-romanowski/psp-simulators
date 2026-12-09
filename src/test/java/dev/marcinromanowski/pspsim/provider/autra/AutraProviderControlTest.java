@@ -343,7 +343,7 @@ class AutraProviderControlTest {
     var request =
         new SetupStepRequest(
             RUN, ACCOUNT, "pix-key", new java.util.LinkedHashMap<>(), ObjectOrigin.CONTROL_API);
-    var performed = new SetupStepOutcome.Performed(new AccountSetup(ACCOUNT, "Done.", List.of()));
+    var performed = new SetupStepOutcome.Performed();
     when(pixBanking.performSetupStep(request, NOW)).thenReturn(performed);
 
     assertThat(provider.performSetupStep(request)).isSameAs(performed);
