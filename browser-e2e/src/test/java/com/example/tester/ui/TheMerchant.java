@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -49,6 +50,7 @@ public final class TheMerchant implements AutoCloseable {
 
   private final HttpServer server;
   private final List<String> callbacks = new CopyOnWriteArrayList<>();
+  private final List<ACallback> callbacksAsSent = new CopyOnWriteArrayList<>();
   private final List<String> callbacksAtTheOtherTarget = new CopyOnWriteArrayList<>();
   private final List<String> returns = new CopyOnWriteArrayList<>();
   private final List<String> hostedFieldsAnswers = new CopyOnWriteArrayList<>();
@@ -61,7 +63,7 @@ public final class TheMerchant implements AutoCloseable {
     }
     server.createContext(PAID, exchange -> writeAPage(exchange, THANKS, returns));
     server.createContext(ABANDONED, exchange -> writeAPage(exchange, NEVER_MIND, returns));
-    server.createContext(CALLBACKS, exchange -> recordACallback(exchange, callbacks));
+    server.createContext(CALLBACKS, this::recordACallbackAsSent);
     server.createContext(
         ANOTHER_TARGET, exchange -> recordACallback(exchange, callbacksAtTheOtherTarget));
     server.createContext(CHECKOUT, TheMerchant::frameThePageItWasGiven);
@@ -186,6 +188,36 @@ public final class TheMerchant implements AutoCloseable {
             + " callbacks for anything else");
   }
 
+  public record ACallback(byte[] body, Map<String, List<String>> headers) {
+
+    public Optional<String> header(String name) {
+      List<String> values = headers.getOrDefault(name, List.of());
+      return values.size() == 1 ? Optional.of(values.get(0)) : Optional.empty();
+    }
+  }
+
+  public ACallback theCallbackAsSentCarrying(String text, Duration within) {
+    Instant deadline = Instant.now().plus(within);
+    while (Instant.now().isBefore(deadline)) {
+      for (ACallback callback : callbacksAsSent) {
+        if (new String(callback.body(), StandardCharsets.UTF_8).contains(text)) {
+          return callback;
+        }
+      }
+      waitForTheNextAttempt();
+    }
+    throw new IllegalStateException(
+        "the shop's endpoint at "
+            + whereCallbacksGo()
+            + " was sent no callback carrying "
+            + text
+            + " within "
+            + within
+            + "; it holds "
+            + callbacksAsSent.size()
+            + " callbacks for anything else");
+  }
+
   public String theCallbackCarrying(String text, Duration within) {
     Instant deadline = Instant.now().plus(within);
     while (Instant.now().isBefore(deadline)) {
@@ -234,6 +266,20 @@ public final class TheMerchant implements AutoCloseable {
   @Override
   public void close() {
     server.stop(0);
+  }
+
+  private void recordACallbackAsSent(HttpExchange exchange) throws IOException {
+    try (exchange) {
+      byte[] sent = exchange.getRequestBody().readAllBytes();
+      Map<String, List<String>> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+      exchange.getRequestHeaders().forEach((name, values) -> headers.put(name, List.copyOf(values)));
+      callbacksAsSent.add(new ACallback(sent, headers));
+      callbacks.add(new String(sent, StandardCharsets.UTF_8));
+      byte[] body = "OK".getBytes(StandardCharsets.UTF_8);
+      exchange.getResponseHeaders().add("Content-Type", "text/plain; charset=utf-8");
+      exchange.sendResponseHeaders(200, body.length);
+      exchange.getResponseBody().write(body);
+    }
   }
 
   private static void recordACallback(HttpExchange exchange, List<String> received)

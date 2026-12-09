@@ -98,6 +98,33 @@ public final class TheTestSetup {
             + "\"}}]}");
   }
 
+  public void configureAPixBankingAccountSigningWith(
+      String testRunId,
+      String accountId,
+      String clientId,
+      String clientSecret,
+      String bankingAccountUuid,
+      String tenantId,
+      String webhookSecret) {
+    configure(
+        "autra",
+        "{\"testRunId\":\""
+            + testRunId
+            + "\",\"accounts\":[{\"accountId\":\""
+            + accountId
+            + "\",\"configuration\":{\"clientId\":\""
+            + clientId
+            + "\",\"clientSecret\":\""
+            + clientSecret
+            + "\",\"bankingAccountUuid\":\""
+            + bankingAccountUuid
+            + "\",\"tenantId\":\""
+            + tenantId
+            + "\",\"webhookSecret\":\""
+            + webhookSecret
+            + "\"}}]}");
+  }
+
   public void configureAPixBankingAccountOnAPinnedClock(
       String testRunId,
       String accountId,
