@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -53,7 +54,7 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
           + " pix_payment.received signed with the configured webhookSecret")
   void bothSetupStepsAreDoneFromTheScreenAndTheReceivedPaymentArrivesSigned() {
     setup()
-        .configureAPixBankingAccountSigningWith(
+        .configureAPixBankingAccount(
             testRunId(),
             MERCHANT,
             A_CLIENT_ID,
@@ -73,10 +74,11 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
         .getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create an EVP key"))
         .click();
 
-    theBrowserLandsOn(
-        theScreen(THE_SCREEN), "a setup step comes back to the screen it was performed from");
     PlaywrightAssertions.assertThat(page().locator("div.done"))
         .hasText("The provider performed setup step pix-key for account " + MERCHANT + ".");
+    theBrowserLandsOn(
+        theScreenWith(THE_SCREEN, "provider", AUTRA),
+        "a setup step comes back to the screen it was performed from");
     PlaywrightAssertions.assertThat(theStateOf(THE_KEY_STEP)).hasText("DONE");
     PlaywrightAssertions.assertThat(theFactOf(THE_KEY_STEP, "status")).hasText("ACTIVE");
     String theKey = theFactOf(THE_KEY_STEP, "value").innerText();
@@ -99,9 +101,7 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
     PlaywrightAssertions.assertThat(theFactOf(THE_WEBHOOK_STEP, "signing secret"))
         .hasText("active, the configured webhookSecret");
     PlaywrightAssertions.assertThat(theStateOf(THE_KEY_STEP)).hasText("DONE");
-    assertThat(page().content())
-        .as("the panel says where the signing secret came from and never what it is")
-        .doesNotContain(THE_WEBHOOK_SECRET);
+    theSecretIsNowhereOnThePage();
 
     List<Map<String, String>> suggested = theKeysTheChargeFormSuggests();
     assertThat(suggested)
@@ -121,6 +121,7 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
         .click();
     PlaywrightAssertions.assertThat(page().locator("div.done"))
         .containsText("The provider answered this start");
+    theSecretIsNowhereOnThePage();
 
     String accessToken =
         outsideTheBrowser().anAutraAccessToken(testRunId(), A_CLIENT_ID, A_CLIENT_SECRET);
@@ -133,6 +134,7 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
     PlaywrightAssertions.assertThat(
             page().getByText("COMPLETED", new Page.GetByTextOptions().setExact(true)))
         .isVisible();
+    theSecretIsNowhereOnThePage();
 
     TheMerchant.ACallback received =
         merchant()
@@ -148,7 +150,6 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
         .contains("sha256=" + hmacSha256(THE_WEBHOOK_SECRET, received.body()));
 
     theBrowserSawNothingGoWrong();
-    setup().forgetTheTestRunAndItsAccount(AUTRA, testRunId(), MERCHANT);
   }
 
   @Test
@@ -172,7 +173,8 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
     PlaywrightAssertions.assertThat(page().locator("div.refusal"))
         .containsText("No signing secret is active for this account");
     theBrowserLandsOn(
-        theScreen(THE_SCREEN), "a refused setup step is answered on the screen it was asked from");
+        theScreenWith(THE_SCREEN, "provider", AUTRA),
+        "a refused setup step is answered on the screen it was asked from");
     assertThat(page().innerText("div.refusal"))
         .as("the refusal names where a tester sets the secret this step will not generate")
         .contains("Set webhookSecret on the account on the Configuration screen");
@@ -183,7 +185,20 @@ class ATesterSetsUpPixBankingFromItsOwnScreenTest extends AJourneyInARealBrowser
     PlaywrightAssertions.assertThat(exactly("url")).hasValue(merchant().whereCallbacksGo());
 
     theBrowserSawNothingGoWrong();
+  }
+
+  @AfterEach
+  void forgetTheRunAndItsAccountWhetherOrNotTheJourneyPassed() {
     setup().forgetTheTestRunAndItsAccount(AUTRA, testRunId(), MERCHANT);
+  }
+
+  private void theSecretIsNowhereOnThePage() {
+    assertThat(page().url())
+        .as("the address a step lands on never carries the signing secret")
+        .doesNotContain(THE_WEBHOOK_SECRET);
+    assertThat(page().content())
+        .as("the panel says where the signing secret came from and never what it is")
+        .doesNotContain(THE_WEBHOOK_SECRET);
   }
 
   private Locator exactly(String label) {

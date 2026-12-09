@@ -81,24 +81,11 @@ public final class TheTestSetup {
       String clientSecret,
       String bankingAccountUuid,
       String tenantId) {
-    configure(
-        "autra",
-        "{\"testRunId\":\""
-            + testRunId
-            + "\",\"accounts\":[{\"accountId\":\""
-            + accountId
-            + "\",\"configuration\":{\"clientId\":\""
-            + clientId
-            + "\",\"clientSecret\":\""
-            + clientSecret
-            + "\",\"bankingAccountUuid\":\""
-            + bankingAccountUuid
-            + "\",\"tenantId\":\""
-            + tenantId
-            + "\"}}]}");
+    configureAPixBankingAccount(
+        testRunId, accountId, clientId, clientSecret, bankingAccountUuid, tenantId, null);
   }
 
-  public void configureAPixBankingAccountSigningWith(
+  public void configureAPixBankingAccount(
       String testRunId,
       String accountId,
       String clientId,
@@ -120,8 +107,7 @@ public final class TheTestSetup {
             + bankingAccountUuid
             + "\",\"tenantId\":\""
             + tenantId
-            + "\",\"webhookSecret\":\""
-            + webhookSecret
+            + (webhookSecret == null ? "" : "\",\"webhookSecret\":\"" + webhookSecret)
             + "\"}}]}");
   }
 
