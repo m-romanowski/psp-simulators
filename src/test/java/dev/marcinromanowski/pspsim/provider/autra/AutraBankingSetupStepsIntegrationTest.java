@@ -309,6 +309,42 @@ class AutraBankingSetupStepsIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void
+      a_number_or_boolean_field_reaches_the_provider_as_its_text_and_null_object_or_array_is_400() {
+    String notEvp =
+        "Autra Banking answered HTTP 400: {\"errors\":[{\"code\":\"INVALID_KEY_TYPE\",\"msg\":\"This"
+            + " simulator supports only EVP keys.\"}]}";
+    for (String body : List.of("{\"type\":1}", "{\"type\":true}")) {
+      ResponseEntity<String> coerced = rawStep("pix-key", body);
+      assertThat(coerced.getStatusCode().value()).as(body).isEqualTo(422);
+      assertThat(messageOf(coerced)).as(body).isEqualTo(notEvp);
+    }
+    for (String body : List.of("{\"type\":null}", "{\"type\":{}}", "{\"type\":[]}")) {
+      assertThat(rawStep("pix-key", body).getStatusCode().value()).as(body).isEqualTo(400);
+    }
+    assertThat(stateOf(json.readTree(setupOf(MERCHANT).getBody()), 0)).isEqualTo("TO_DO");
+  }
+
+  private ResponseEntity<String> rawStep(String step, String body) {
+    ResponseEntity<String> answered =
+        http.post()
+            .uri(
+                "/__simulator/autra/accounts/"
+                    + MERCHANT
+                    + "/setup/"
+                    + step
+                    + "?testRunId="
+                    + RUN.value())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .onStatus(status -> true, (sent, received) -> {})
+            .toEntity(String.class);
+    everythingAnswered.add(String.valueOf(answered.getBody()));
+    return answered;
+  }
+
+  @Test
   void a_nul_in_a_step_or_a_field_key_is_judged_by_the_provider_and_recorded_as_written() {
     String onlyTheType =
         "Autra Banking answered HTTP 400: {\"errors\":[{\"code\":\"BAD_REQUEST\",\"msg\":\"This"
