@@ -219,25 +219,7 @@ public final class TheMerchant implements AutoCloseable {
   }
 
   public String theCallbackCarrying(String text, Duration within) {
-    Instant deadline = Instant.now().plus(within);
-    while (Instant.now().isBefore(deadline)) {
-      for (String callback : callbacks) {
-        if (callback.contains(text)) {
-          return callback;
-        }
-      }
-      waitForTheNextAttempt();
-    }
-    throw new IllegalStateException(
-        "the shop's endpoint at "
-            + whereCallbacksGo()
-            + " was sent no callback carrying "
-            + text
-            + " within "
-            + within
-            + "; it holds "
-            + callbacks.size()
-            + " callbacks for anything else");
+    return new String(theCallbackAsSentCarrying(text, within).body(), StandardCharsets.UTF_8);
   }
 
   private static Map<String, String> fieldsOf(String urlencoded) {
