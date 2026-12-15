@@ -111,7 +111,9 @@ class PixBankingChargeReadsTest {
         .contains("CHARGE_NOT_FOUND");
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     assertThat(
             banking
                 .getCharge(
@@ -244,7 +246,9 @@ class PixBankingChargeReadsTest {
     assertThat(banking.balance(RUN, "owner", NOW)).isEmpty();
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("7.50"));
     when(reversals.ofAccount(RUN, "owner", "bank"))
         .thenReturn(
@@ -293,12 +297,16 @@ class PixBankingChargeReadsTest {
         .isInstanceOf(HostedCompletionOutcome.NoSuchObject.class);
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("other", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "other", "tenant", "12345678000190", "owner-0001", Set.of())));
     assertThat(banking.complete(request, NOW))
         .isInstanceOf(HostedCompletionOutcome.NoSuchObject.class);
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
     assertThat(banking.hostedCompletion(RUN, ADDRESS.encoded(), NOW))
         .isInstanceOf(HostedCompletionOffer.OfferedWithoutACard.class);
@@ -328,7 +336,9 @@ class PixBankingChargeReadsTest {
   void payer_post_and_shared_completion_use_one_received_payment() {
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
     when(ids.hex(20)).thenReturn("0".repeat(20));
     when(ids.hex(11)).thenReturn("1".repeat(11));
@@ -363,7 +373,9 @@ class PixBankingChargeReadsTest {
   void explicit_schedule_commits_a_new_delivery_of_the_saved_received_event() {
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
     var receipt =
         new PixReceipt(
@@ -404,7 +416,8 @@ class PixBankingChargeReadsTest {
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
             Optional.of(
-                new PixBankingAccounts.Account("different-bank", "tenant", null, null, Set.of())));
+                new PixBankingAccounts.Account(
+                    "different-bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(charges.at(RUN, ADDRESS)).thenReturn(Optional.of(CHARGE));
     assertThat(
             banking.complete(

@@ -125,8 +125,7 @@ final class PreAuthorize {
     String orderId = AutraOrders.theOrderIn(body);
     if (orderId != null) {
       AutraOrderClaim claim =
-          payments.claimOrder(
-              testRunId, merchant.accountId(), merchant.acquiringDocumentId(), orderId, now);
+          payments.claimOrder(testRunId, merchant.accountId(), merchant.documentId(), orderId, now);
       if (!(claim instanceof AutraOrderClaim.Fresh)) {
         return refusedAsADuplicate(call, testRunId, merchant, now, orderId, claim);
       }
@@ -141,7 +140,7 @@ final class PreAuthorize {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
     }
-    if (!merchant.acquiringDocumentId().equals(documentId.get())) {
+    if (!merchant.documentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
@@ -223,7 +222,7 @@ final class PreAuthorize {
         scenarios.decide(requestOf(body, headers, testRunId, merchant, paymentId, orderId));
     if (decision instanceof ScenarioDecision.Preempt preempted) {
       if (orderId != null) {
-        payments.releaseOrder(testRunId, merchant.acquiringDocumentId(), orderId);
+        payments.releaseOrder(testRunId, merchant.documentId(), orderId);
       }
       return AutraOperationResult.answeredInsteadOf(preempted.scenarioId(), preempted.answer());
     }
@@ -414,10 +413,10 @@ final class PreAuthorize {
       return;
     }
     if (AutraStatus.releasesTheOrderForReuse(payment.nativeStatus())) {
-      payments.releaseOrder(testRunId, merchant.acquiringDocumentId(), orderId);
+      payments.releaseOrder(testRunId, merchant.documentId(), orderId);
       return;
     }
-    payments.settleOrder(testRunId, merchant.acquiringDocumentId(), orderId, payment.paymentId());
+    payments.settleOrder(testRunId, merchant.documentId(), orderId, payment.paymentId());
   }
 
   private AutraPayment stored(
@@ -439,7 +438,7 @@ final class PreAuthorize {
             testRunId,
             paymentId,
             merchant.accountId(),
-            merchant.acquiringDocumentId(),
+            merchant.documentId(),
             orderId,
             AutraTimeline.PREAUTH,
             AutraFields.CREDIT,

@@ -33,14 +33,8 @@ record PixReversalCompletedEvent(String eventId, Instant occurredAt, String body
     fields.put("occurredAt", AutraJson.text(landed));
     fields.put("tenantId", AutraJson.text(account.tenantId()));
     fields.put("status", AutraJson.text(PixReversalStatus.COMPLETED.name()));
-    String userDocument = account.userDocument();
-    if (userDocument != null) {
-      fields.put("userDocument", AutraJson.text(userDocument));
-    }
-    String ownerId = account.ownerId();
-    if (ownerId != null) {
-      fields.put("ownerId", AutraJson.text(ownerId));
-    }
+    fields.put("userDocument", AutraJson.text(account.userDocument()));
+    fields.put("ownerId", AutraJson.text(account.ownerId()));
     fields.put("accountUuid", AutraJson.text(reversal.address().account()));
     fields.put("endToEnd", AutraJson.text(reversal.endToEnd()));
     fields.put("amount", AutraJson.number(reversal.amount().toPlainString()));

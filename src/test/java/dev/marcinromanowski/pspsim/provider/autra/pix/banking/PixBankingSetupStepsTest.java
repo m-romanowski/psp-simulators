@@ -81,7 +81,9 @@ class PixBankingSetupStepsTest {
   private void banking() {
     when(accounts.lock(RUN, ACCOUNT))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account(BANK, TENANT, null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, TENANT, "12345678000190", "owner-0001", Set.of())));
   }
 
   private static SetupStepRequest step(String step, Map<String, String> fields) {
@@ -211,8 +213,8 @@ class PixBankingSetupStepsTest {
                 new PixBankingAccounts.Account(
                     BANK,
                     TENANT,
-                    null,
-                    null,
+                    "12345678000190",
+                    "owner-0001",
                     Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER))));
     when(secrets.keepTheActive(RUN, ACCOUNT)).thenReturn(true);
     assertThat(

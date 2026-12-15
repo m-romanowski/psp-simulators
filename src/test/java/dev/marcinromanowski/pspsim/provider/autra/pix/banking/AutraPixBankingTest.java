@@ -78,7 +78,10 @@ class AutraPixBankingTest {
   @BeforeEach
   void configureOwnership() {
     when(accounts.lock(RUN, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(BANK, BANK, null, null, Set.of())));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, BANK, "12345678000190", "owner-0001", Set.of())));
   }
 
   @Test
@@ -204,7 +207,10 @@ class AutraPixBankingTest {
   void reset_clears_the_selected_runs_keys_and_all_reset_clears_the_remaining_runtime() {
     TestRunId other = TestRunId.of("banking-keys-another-unit");
     when(accounts.lock(other, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(BANK, BANK, null, null, Set.of())));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, BANK, "12345678000190", "owner-0001", Set.of())));
     when(ids.hex(32)).thenReturn(HEX);
     AutraPixBanking withStorage =
         new AutraPixBanking(

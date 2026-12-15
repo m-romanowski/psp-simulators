@@ -148,7 +148,7 @@ class ProviderAccountFieldsIntegrationTest extends PostgresBackedTest {
           Map.entry("worldline.capture-landing", "WHEN_THE_MOON_IS_FULL"));
 
   private static final Map<String, Integer> FIELDS_EACH_PROVIDER_REQUIRES =
-      Map.of("autra", 2, "grow", 2, "azericard", 3, "stripe", 2, "tranzila", 3, "worldline", 3);
+      Map.of("autra", 3, "grow", 2, "azericard", 3, "stripe", 2, "tranzila", 3, "worldline", 3);
 
   @Autowired private ProviderRegistry providers;
   @Autowired private ConfigurationAdmission configurations;

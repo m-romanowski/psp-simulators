@@ -68,6 +68,10 @@ class AutraBankingSetupIntegrationTest extends PostgresBackedTest {
                                 BANK,
                                 "tenantId",
                                 TENANT,
+                                "documentId",
+                                AutraBankingOwners.documentOf(BANK),
+                                "ownerId",
+                                "owner-0001",
                                 "webhookSecret",
                                 CONFIGURED_SECRET)),
                         Map.of(

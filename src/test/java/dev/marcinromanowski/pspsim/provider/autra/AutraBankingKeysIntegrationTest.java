@@ -142,7 +142,11 @@ class AutraBankingKeysIntegrationTest extends PostgresBackedTest {
             "bankingAccountUuid",
             ANOTHER_BANK,
             "tenantId",
-            ANOTHER_TENANT);
+            ANOTHER_TENANT,
+            "documentId",
+            AutraBankingOwners.documentOf(ANOTHER_BANK),
+            "ownerId",
+            "owner-0001");
     Map<String, String> acquiring =
         Map.of(
             "clientId",
@@ -531,6 +535,17 @@ class AutraBankingKeysIntegrationTest extends PostgresBackedTest {
 
   private static Map<String, String> banking(String bank, String tenant) {
     return Map.of(
-        "clientId", CLIENT, "clientSecret", SECRET, "bankingAccountUuid", bank, "tenantId", tenant);
+        "clientId",
+        CLIENT,
+        "clientSecret",
+        SECRET,
+        "bankingAccountUuid",
+        bank,
+        "tenantId",
+        tenant,
+        "documentId",
+        AutraBankingOwners.documentOf(bank),
+        "ownerId",
+        "owner-0001");
   }
 }

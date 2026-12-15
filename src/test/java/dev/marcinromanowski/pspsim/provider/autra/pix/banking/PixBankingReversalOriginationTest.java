@@ -98,7 +98,9 @@ class PixBankingReversalOriginationTest {
   void aPaidCharge() {
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(charges.paidWith(RUN, "owner", "bank", "E2E")).thenReturn(Optional.of(PAID_CHARGE));
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("20.00"));
     when(receipts.debit(any(), anyString(), anyString(), any())).thenReturn(1);

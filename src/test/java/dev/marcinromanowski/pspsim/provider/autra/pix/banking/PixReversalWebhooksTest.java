@@ -37,9 +37,13 @@ class PixReversalWebhooksTest {
       new PixReversalCompletedEvent("event", NOW, "{\"eventId\":\"event\"}");
   private static final PixBankingAccounts.Account FILTERING =
       new PixBankingAccounts.Account(
-          "bank", "tenant", null, null, Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER));
+          "bank",
+          "tenant",
+          "12345678000190",
+          "owner-0001",
+          Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER));
   private static final PixBankingAccounts.Account LIVE =
-      new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+      new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
   private final PixReversals reversals = mock(PixReversals.class);
   private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
   private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);

@@ -4,14 +4,13 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import java.util.Optional;
 import java.util.Set;
-import org.jspecify.annotations.Nullable;
 
 public interface PixBankingAccounts {
   record Account(
       String accountUuid,
       String tenantId,
-      @Nullable String userDocument,
-      @Nullable String ownerId,
+      String userDocument,
+      String ownerId,
       Set<AutraIncubatingFeature> incubating) {
     static final String A_RETURN_CREDITED = "pix_reversal.received";
 

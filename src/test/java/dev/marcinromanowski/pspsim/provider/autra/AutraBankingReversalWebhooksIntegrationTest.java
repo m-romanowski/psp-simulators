@@ -714,6 +714,8 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
     configuration.put("clientSecret", "synthetic-reversal-webhook-secret");
     configuration.put("bankingAccountUuid", BANK);
     configuration.put("tenantId", TENANT);
+    configuration.put("documentId", "98765432000110");
+    configuration.put("ownerId", "owner-0001");
     configuration.putAll(extra);
     http.put()
         .uri("/__simulator/autra/config")

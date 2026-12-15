@@ -32,7 +32,7 @@ class PixReversalCompletedEventTest {
           "owner-1",
           Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER));
   private static final PixBankingAccounts.Account LIVE =
-      new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+      new PixBankingAccounts.Account("bank", "tenant", "98765432000110", "owner-2", Set.of());
   private final IdGenerator ids = mock(IdGenerator.class);
 
   @Test
@@ -70,7 +70,7 @@ class PixReversalCompletedEventTest {
 
   @Test
   void
-      an_account_without_a_document_or_an_owner_sends_neither_and_the_amount_as_the_response_does() {
+      an_account_with_no_feature_sends_its_document_and_owner_and_the_amount_as_the_response_does() {
     when(ids.hex(20)).thenReturn("0".repeat(20));
 
     PixReversalCompletedEvent event =
@@ -82,7 +82,8 @@ class PixReversalCompletedEventTest {
             "{\"eventId\":\"01a2407f-1500-7000-8000-000000000000\","
                 + "\"eventType\":\"pix_reversal.completed\","
                 + "\"occurredAt\":\"2026-12-04T10:00:00Z\",\"tenantId\":\"tenant\","
-                + "\"status\":\"COMPLETED\",\"accountUuid\":\"bank\","
+                + "\"status\":\"COMPLETED\",\"userDocument\":\"98765432000110\","
+                + "\"ownerId\":\"owner-2\",\"accountUuid\":\"bank\","
                 + "\"endToEnd\":\"E00000000202612041000REVPLAIN\",\"amount\":10,"
                 + "\"counterpartyName\":\"Payer Name\",\"operationData\":{"
                 + "\"txId\":\"TXID\",\"paidAt\":\"2026-12-04T10:00:00Z\","
@@ -95,7 +96,11 @@ class PixReversalCompletedEventTest {
     when(ids.hex(20)).thenReturn("0".repeat(20));
     PixBankingAccounts.Account correlating =
         new PixBankingAccounts.Account(
-            "bank", "tenant", null, null, Set.of(AutraIncubatingFeature.REVERSAL_CORRELATION));
+            "bank",
+            "tenant",
+            "12345678000190",
+            "owner-0001",
+            Set.of(AutraIncubatingFeature.REVERSAL_CORRELATION));
 
     String keyed =
         PixReversalCompletedEvent.of(reversal("rev", "1", NOW), ORIGINAL, correlating, "key-1", ids)

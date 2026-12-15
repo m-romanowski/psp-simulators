@@ -34,7 +34,11 @@ class AutraPixBankingAccountsTest {
                     "bankingAccountUuid",
                     AutraBankingIdentity.AN_ACCOUNT_UUID,
                     "tenantId",
-                    AutraBankingIdentity.A_TENANT_ID)));
+                    AutraBankingIdentity.A_TENANT_ID,
+                    "documentId",
+                    "12345678000190",
+                    "ownerId",
+                    "owner-0001")));
     when(merchants.lock(RUN, List.of(ACCOUNT))).thenReturn(List.of(merchant));
 
     assertThat(accounts.lock(RUN, ACCOUNT))
@@ -42,8 +46,8 @@ class AutraPixBankingAccountsTest {
             new dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixBankingAccounts.Account(
                 AutraBankingIdentity.AN_ACCOUNT_UUID,
                 AutraBankingIdentity.A_TENANT_ID,
-                null,
-                null,
+                "12345678000190",
+                "owner-0001",
                 Set.of()));
     verify(merchants).lock(RUN, List.of(ACCOUNT));
   }

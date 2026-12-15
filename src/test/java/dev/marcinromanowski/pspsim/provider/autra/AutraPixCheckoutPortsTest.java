@@ -45,7 +45,7 @@ class AutraPixCheckoutPortsTest {
   }
 
   @Test
-  void a_banking_only_account_is_not_an_acquiring_account_for_checkout() {
+  void a_banking_account_is_an_acquiring_account_for_checkout_under_its_document() {
     AutraDoubles.Merchants merchants =
         new AutraDoubles.Merchants()
             .with(
@@ -62,9 +62,15 @@ class AutraPixCheckoutPortsTest {
                             "bankingAccountUuid",
                             AutraBankingIdentity.AN_ACCOUNT_UUID,
                             "tenantId",
-                            AutraBankingIdentity.A_TENANT_ID))));
+                            AutraBankingIdentity.A_TENANT_ID,
+                            "documentId",
+                            "98765432000110",
+                            "ownerId",
+                            "owner-0001"))));
 
-    assertThat(new AutraPixCheckoutAccounts(merchants).find(RUN, ACCOUNT)).isEmpty();
+    assertThat(new AutraPixCheckoutAccounts(merchants).find(RUN, ACCOUNT))
+        .map(AutraAcquiringAccount::documentId)
+        .contains("98765432000110");
   }
 
   @Test

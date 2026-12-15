@@ -67,7 +67,10 @@ class PutPixSubscriptionTest {
   @BeforeEach
   void owner() {
     when(accounts.lock(RUN, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(ID, TENANT, null, null, Set.of())));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    ID, TENANT, "12345678000190", "owner-0001", Set.of())));
   }
 
   @Test
@@ -293,7 +296,10 @@ class PutPixSubscriptionTest {
     assertThat(banking.putSubscription(call("{"), "unknown", CONTEXT).body().httpStatus())
         .isEqualTo(404);
     when(accounts.lock(RUN, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(ID, TENANT, null, null, Set.of())));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    ID, TENANT, "12345678000190", "owner-0001", Set.of())));
     assertThat(banking.putSubscription(call("{"), "unknown", CONTEXT).body().fields())
         .containsEntry("errors.code", List.of("UNSUPPORTED_DOMAIN"));
     verifyNoInteractions(subscriptions, secrets, ids);
@@ -329,7 +335,11 @@ class PutPixSubscriptionTest {
         .thenReturn(
             Optional.of(
                 new PixBankingAccounts.Account(
-                    ID, TENANT, null, null, Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER))));
+                    ID,
+                    TENANT,
+                    "12345678000190",
+                    "owner-0001",
+                    Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER))));
   }
 
   private AutraOperationResult put(String body) {

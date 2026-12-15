@@ -59,6 +59,8 @@ final class AutraPixBankingChecks {
 
   private static final String DOCUMENT = "25055662000190";
 
+  private static final String OWNER = "smoke-owner";
+
   private static final String TENANT = "016a5e60-651e-471f-9dcb-5a32ad0a53c4";
 
   private static final String THE_AMOUNT = "20.00";
@@ -496,6 +498,10 @@ final class AutraPixBankingChecks {
                 + AutraBankingIdentity.TENANT_ID
                 + "\":\""
                 + TENANT
+                + "\",\""
+                + AutraMerchant.OWNER_ID_PROPERTY
+                + "\":\""
+                + OWNER
                 + "\",\""
                 + AutraWebhookSecret.SETTING
                 + "\":\""

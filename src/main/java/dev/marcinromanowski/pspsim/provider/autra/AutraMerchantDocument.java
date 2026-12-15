@@ -35,11 +35,6 @@ final class AutraMerchantDocument {
   static final String NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT =
       "the merchant document names no establishment this access token was issued for";
 
-  static AutraOperationResult noAcquiringMerchant() {
-    return AutraAnswers.noSuchMerchantOnARead(
-        "this Autra account configures Banking without an acquiring merchant documentId");
-  }
-
   static Optional<String> askedFor(AutraApiCall call) {
     Optional<String> preferred = call.header(AutraFields.MERCHANT_DOCUMENT_HEADER);
     return preferred.isPresent() ? preferred : call.queryParameter(AutraFields.DOCUMENT_ID);
@@ -59,7 +54,7 @@ final class AutraMerchantDocument {
     if (!isShapedLikeADocument(document)) {
       return AutraAnswers.refusedDocument(A_DOCUMENT_IS_DIGITS_AND_NOTHING_ELSE);
     }
-    if (!merchant.acquiringDocumentId().equals(document)) {
+    if (!merchant.documentId().equals(document)) {
       return AutraAnswers.noSuchMerchantOnARead(NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
     return null;

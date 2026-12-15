@@ -51,7 +51,7 @@ class CreatePixChargeTest {
   private static final AutraCallContext CONTEXT =
       new AutraCallContext(RUN, "owner", NOW, ObjectOrigin.PROVIDER_API);
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+      new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
   private final PixCharges charges = mock(PixCharges.class);
   private final PixKeys keys = mock(PixKeys.class);
   private final IdGenerator ids = mock(IdGenerator.class);
@@ -236,7 +236,8 @@ class CreatePixChargeTest {
             create
                 .handle(
                     call(REQUEST),
-                    new PixBankingAccounts.Account("other", "tenant", null, null, Set.of()),
+                    new PixBankingAccounts.Account(
+                        "other", "tenant", "12345678000190", "owner-0001", Set.of()),
                     CONTEXT)
                 .body()
                 .text())

@@ -14,9 +14,6 @@ final class AutraPixCheckoutAccounts implements PixCheckoutAccounts {
 
   @Override
   public Optional<AutraAcquiringAccount> find(TestRunId run, String accountId) {
-    return merchants
-        .find(run, accountId)
-        .filter(merchant -> merchant.documentId() != null)
-        .map(AutraMerchant::acquiringAccount);
+    return merchants.find(run, accountId).map(AutraMerchant::acquiringAccount);
   }
 }

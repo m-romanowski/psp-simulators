@@ -600,6 +600,7 @@ class AutraPixBankingChecksTest {
                 + "\"documentId\":\"25055662000190\","
                 + "\"bankingAccountUuid\":\"550e8400-e29b-41d4-a716-446655440000\","
                 + "\"tenantId\":\"016a5e60-651e-471f-9dcb-5a32ad0a53c4\","
+                + "\"ownerId\":\"smoke-owner\","
                 + "\"webhookSecret\":\"smoke-webhook-secret-000000000000000000000003\"}}]}");
     assertThat(theRoutesSent(transport).get(0)).isEqualTo("POST " + RESET);
   }

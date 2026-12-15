@@ -263,10 +263,18 @@ class AutraProviderControlTest {
   private static Map<String, String> bankingConfiguration(
       String client, String bank, String tenant) {
     return Map.of(
-        "clientId", client,
-        "clientSecret", "synthetic-banking-secret",
-        "bankingAccountUuid", bank,
-        "tenantId", tenant);
+        "clientId",
+        client,
+        "clientSecret",
+        "synthetic-banking-secret",
+        "bankingAccountUuid",
+        bank,
+        "tenantId",
+        tenant,
+        "documentId",
+        AutraBankingOwners.documentFor(client),
+        "ownerId",
+        "owner-0001");
   }
 
   @Test
@@ -392,26 +400,6 @@ class AutraProviderControlTest {
     when(pixBanking.balance(RUN, ACCOUNT, NOW)).thenReturn(Optional.of(balance));
     assertThat(provider.accountBalance(RUN, ACCOUNT)).contains(balance);
     assertThat(provider.accountBalance(ANOTHER_RUN, ACCOUNT)).isEmpty();
-  }
-
-  @Test
-  void banking_configuration_creates_no_acquiring_story_witness_or_payment() {
-    var plan =
-        provider.parse(
-            configurationOf(
-                new ConfiguredAccount(
-                    ACCOUNT,
-                    bankingConfiguration(
-                        "banking-client",
-                        AutraBankingIdentity.AN_ACCOUNT_UUID,
-                        AutraBankingIdentity.A_TENANT_ID))));
-
-    assertThat(plan.longestStoryKeysItCouldSpell()).isEmpty();
-    plan.store();
-    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().documentId()).isNull();
-    assertThat(payments.all()).isEmpty();
-    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "paymentId"))
-        .isEmpty();
   }
 
   @Test
@@ -596,40 +584,6 @@ class AutraProviderControlTest {
     assertThat(provider.originate(request)).isEqualTo(started);
     assertThat(provider.originationFields().wayNamed(request.startedAs()).orElseThrow().keys())
         .containsExactly("originalEndToEnd", "amount", "reason", "description", "idempotencyKey");
-  }
-
-  @Test
-  void banking_only_accounts_refuse_each_acquiring_origination_before_opening_a_session() {
-    configure(
-        bankingConfiguration(
-            "banking-client",
-            AutraBankingIdentity.AN_ACCOUNT_UUID,
-            AutraBankingIdentity.A_TENANT_ID));
-
-    for (String way :
-        provider.originationFields().names().stream()
-            .filter(name -> !AutraPixBanking.originates(name))
-            .toList()) {
-      assertThat(
-              provider.originate(
-                  OriginationRequest.of(RUN, ACCOUNT, way, Map.of(), ObjectOrigin.CONTROL_API)))
-          .isInstanceOfSatisfying(
-              OriginationOutcome.RefusedByTheProvider.class,
-              refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
-    }
-    assertThat(
-            provider.read(
-                ReadRequest.of(
-                    RUN,
-                    ACCOUNT,
-                    AutraReads.THE_PAYMENTS_OF_ONE_ESTABLISHMENT,
-                    Map.of(),
-                    ObjectOrigin.CONTROL_API)))
-        .isInstanceOfSatisfying(
-            ReadOutcome.RefusedByTheProvider.class,
-            refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
-    assertThat(sessions.all()).isEmpty();
-    assertThat(payments.all()).isEmpty();
   }
 
   @ParameterizedTest
@@ -957,7 +911,9 @@ class AutraProviderControlTest {
     assertThatRefuses(Map.of(AutraMerchant.CLIENT_SECRET_PROPERTY, ""))
         .hasMessageContaining(AutraMerchant.CLIENT_SECRET_IS_REQUIRED);
     assertThatRefuses(Map.of(AutraMerchant.DOCUMENT_ID_PROPERTY, ""))
-        .hasMessageContaining(AutraMerchant.DOCUMENT_ID_IS_THE_ACQUIRING_IDENTITY);
+        .hasMessageContaining(
+            "documentId is required by provider autra, because it names the acquiring merchant"
+                + " and is the userDocument Autra sends in every Pix Banking reversal event");
   }
 
   @Test

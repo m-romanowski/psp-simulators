@@ -33,7 +33,7 @@ class PixBankingDeclarationsTest {
   private static final List<String> ACQUIRING = List.of("AUTHORIZER_REJECTED", "CARD_DECLINED");
   private static final TestRunId RUN = TestRunId.of("declarations-unit");
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+      new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
 
   @Test
   void the_facade_exports_banking_operations_and_their_own_failure_policy() {

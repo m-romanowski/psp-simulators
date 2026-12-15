@@ -31,11 +31,62 @@ class AutraMerchantOwnerAndIncubationTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"", "   "})
-  void a_blank_owner_is_no_owner(String blank) {
-    AutraMerchant account = banking(Map.of("ownerId", blank));
+  void a_banking_account_with_a_blank_owner_is_refused(String blank) {
+    assertThatThrownBy(() -> banking(Map.of("ownerId", blank)))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessage(
+            PREFIX
+                + "ownerId is required together with bankingAccountUuid and tenantId, because"
+                + " Autra sends it in every Pix Banking reversal event");
+  }
+
+  @Test
+  void a_banking_account_without_an_owner_is_refused() {
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put("bankingAccountUuid", BANK);
+    values.put("tenantId", TENANT);
+    values.put("documentId", "12345678000190");
+
+    assertThatThrownBy(() -> account(values))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessage(
+            PREFIX
+                + "ownerId is required together with bankingAccountUuid and tenantId, because"
+                + " Autra sends it in every Pix Banking reversal event");
+  }
+
+  @Test
+  void a_banking_account_without_a_document_is_refused() {
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put("bankingAccountUuid", BANK);
+    values.put("tenantId", TENANT);
+    values.put("ownerId", "owner-1");
+
+    assertThatThrownBy(() -> account(values))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessage(
+            PREFIX
+                + "documentId is required by provider autra, because it names the acquiring"
+                + " merchant and is the userDocument Autra sends in every Pix Banking reversal"
+                + " event");
+  }
+
+  @Test
+  void an_account_without_banking_names_no_owner_and_has_none_to_name() {
+    AutraMerchant account = account(Map.of("documentId", "12345678000190"));
 
     assertThat(account.ownerId()).isNull();
     assertThat(account.disclosure().disclosed()).containsEntry("ownerId", List.of());
+    assertThatThrownBy(account::bankingOwner)
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "a configured Banking account names its ownerId, and this account configures no"
+                + " Banking");
+  }
+
+  @Test
+  void a_banking_account_names_its_owner_to_banking() {
+    assertThat(banking(Map.of("ownerId", " owner 9 ")).bankingOwner()).isEqualTo("owner 9");
   }
 
   @Test
@@ -53,7 +104,7 @@ class AutraMerchantOwnerAndIncubationTest {
     AutraMerchant account = banking(Map.of());
 
     assertThat(account.incubating()).isEmpty();
-    assertThat(account.ownerId()).isNull();
+    assertThat(account.ownerId()).isEqualTo("owner-0001");
     assertThat(account.disclosure().disclosed()).containsEntry("incubating", List.of());
   }
 
@@ -106,8 +157,11 @@ class AutraMerchantOwnerAndIncubationTest {
   }
 
   private static AutraMerchant banking(Map<String, String> overrides) {
-    Map<String, String> values =
-        new LinkedHashMap<>(Map.of("bankingAccountUuid", BANK, "tenantId", TENANT));
+    Map<String, String> values = new LinkedHashMap<>();
+    values.put("bankingAccountUuid", BANK);
+    values.put("tenantId", TENANT);
+    values.put("documentId", "12345678000190");
+    values.put("ownerId", "owner-0001");
     values.putAll(overrides);
     return account(values);
   }

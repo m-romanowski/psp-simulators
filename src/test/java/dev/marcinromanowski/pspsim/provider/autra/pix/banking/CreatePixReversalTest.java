@@ -66,7 +66,7 @@ class CreatePixReversalTest {
   private static final AutraCallContext CONTEXT =
       new AutraCallContext(RUN, "owner", NOW, ObjectOrigin.UI);
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+      new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
   private static final PixBankingAccounts.Account CORRELATING =
       new PixBankingAccounts.Account(
           "bank",
@@ -169,7 +169,7 @@ class CreatePixReversalTest {
     create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
     create.handle(
         call(BY_KEY.replace("key-1", "key-2")),
-        new PixBankingAccounts.Account("bank", "t", null, null, Set.of()),
+        new PixBankingAccounts.Account("bank", "t", "12345678000190", "owner-0001", Set.of()),
         CONTEXT);
     assertThat(decided).hasSize(2);
     var asked = decided.getFirst();
@@ -1204,7 +1204,8 @@ class CreatePixReversalTest {
     var foreign =
         create.handle(
             call(BY_KEY),
-            new PixBankingAccounts.Account("other", "tenant", null, null, Set.of()),
+            new PixBankingAccounts.Account(
+                "other", "tenant", "12345678000190", "owner-0001", Set.of()),
             CONTEXT);
     assertThat(foreign.body().httpStatus()).isEqualTo(404);
     assertThat(foreign.body().text()).contains("ACCOUNT_NOT_FOUND");

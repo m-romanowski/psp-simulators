@@ -567,6 +567,17 @@ class AutraBankingSubscriptionsIntegrationTest extends PostgresBackedTest {
 
   private static Map<String, String> banking(String bank, String tenant) {
     return Map.of(
-        "clientId", CLIENT, "clientSecret", SECRET, "bankingAccountUuid", bank, "tenantId", tenant);
+        "clientId",
+        CLIENT,
+        "clientSecret",
+        SECRET,
+        "bankingAccountUuid",
+        bank,
+        "tenantId",
+        tenant,
+        "documentId",
+        AutraBankingOwners.documentOf(bank),
+        "ownerId",
+        "owner-0001");
   }
 }

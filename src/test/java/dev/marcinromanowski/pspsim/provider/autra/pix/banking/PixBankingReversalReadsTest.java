@@ -285,7 +285,9 @@ class PixBankingReversalReadsTest {
         .hasMessage("This run holds no Pix Banking charge or reversal under that control address.");
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("other", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "other", "tenant", "12345678000190", "owner-0001", Set.of())));
     assertThatThrownBy(() -> banking.schedule(request, NOW.plusSeconds(1)))
         .isInstanceOf(UnknownProviderObjectException.class);
     locked();
@@ -327,7 +329,9 @@ class PixBankingReversalReadsTest {
   private void locked() {
     when(accounts.lock(RUN, "owner"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(receipts.balance(any(), any(), any())).thenReturn(BigDecimal.TEN);
   }
 

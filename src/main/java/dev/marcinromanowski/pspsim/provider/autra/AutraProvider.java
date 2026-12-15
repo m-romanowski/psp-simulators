@@ -202,20 +202,18 @@ final class AutraProvider implements SimulatorProvider {
                 + " is already configured for another account in this test run");
       }
       String document = merchant.documentId();
-      if (document != null && !documentIds.add(document)) {
+      if (!documentIds.add(document)) {
         throw new ProviderConfigurationRejectedException(
             property
                 + AutraMerchant.DOCUMENT_ID_PROPERTY
                 + " is already configured for another account in this test run");
       }
       rejectAClientIdAnAccountThisCallLeavesInPlaceHolds(property, merchant, rewritten);
-      if (document != null) {
-        rejectADocumentAnAccountThisCallLeavesInPlaceHolds(property, merchant, document, rewritten);
-        witnesses.add(
-            new StoryKeyWitness(
-                property + AutraMerchant.DOCUMENT_ID_PROPERTY,
-                AutraStoryKey.theLongestSessionKeyOf(document)));
-      }
+      rejectADocumentAnAccountThisCallLeavesInPlaceHolds(property, merchant, document, rewritten);
+      witnesses.add(
+          new StoryKeyWitness(
+              property + AutraMerchant.DOCUMENT_ID_PROPERTY,
+              AutraStoryKey.theLongestSessionKeyOf(document)));
       AutraBankingIdentity banking = merchant.banking();
       if (banking != null) {
         rejectADuplicateBankingIdentity(
@@ -485,10 +483,6 @@ final class AutraProvider implements SimulatorProvider {
     if (AutraPixBanking.originates(request.startedAs())) {
       return pixBanking.originate(request, clock.now(testRunId));
     }
-    if (merchant.get().documentId() == null) {
-      return new OriginationOutcome.RefusedByTheProvider(
-          AutraAcquiringOutcomes.theWordsOf(AutraMerchantDocument.noAcquiringMerchant()));
-    }
     if (AutraPixCheckout.origination().name().equals(request.startedAs())) {
       return pixCheckout.originate(request);
     }
@@ -543,10 +537,6 @@ final class AutraProvider implements SimulatorProvider {
     if (merchant.isEmpty()) {
       return new ReadOutcome.NoSuchAccount();
     }
-    if (merchant.get().documentId() == null) {
-      return new ReadOutcome.RefusedByTheProvider(
-          AutraAcquiringOutcomes.theWordsOf(AutraMerchantDocument.noAcquiringMerchant()), null);
-    }
     return AutraReads.theAnswerTo(
         request, merchant.get(), lookUpPayment, listPayments, clock.now(request.testRunId()));
   }
@@ -566,11 +556,10 @@ final class AutraProvider implements SimulatorProvider {
     }
     return merchants
         .find(testRunId, accountId)
-        .filter(merchant -> merchant.documentId() != null)
         .map(
             merchant ->
                 AutraReads.thePaymentsThisTestRunHasAlreadyTaken(
-                    payments.ofMerchant(testRunId, merchant.acquiringDocumentId())))
+                    payments.ofMerchant(testRunId, merchant.documentId())))
         .orElseGet(List::of);
   }
 

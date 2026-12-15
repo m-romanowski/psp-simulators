@@ -88,16 +88,16 @@ device registration are not implemented.
 | Configuration field        | Requirement                           | Meaning                                                        |
 |----------------------------|---------------------------------------|----------------------------------------------------------------|
 | `clientId`, `clientSecret` | always required                       | the credential exchanged for a bearer token                    |
-| `documentId`               | required unless Banking is configured | the acquiring merchant's digits-only document                  |
+| `documentId`               | always required                       | the merchant's digits-only document                            |
 | `bankingAccountUuid`       | together with `tenantId`              | one already opened Banking account, a canonical lowercase UUID |
 | `tenantId`                 | together with `bankingAccountUuid`    | the Banking tenant identity, a canonical lowercase UUID        |
-| `ownerId`                  | optional, only with Banking           | the Banking account owner, free text                           |
+| `ownerId`                  | required with Banking, only with it   | the Banking account owner, free text                           |
 | `incubating`               | optional                              | announced Autra features this account already behaves by       |
 
-`ownerId` is sent as the `ownerId` of a `pix_reversal.completed` event. Simulator decision. It is stripped, left empty it is absent, and
-without `bankingAccountUuid` and `tenantId` it is refused. `documentId` is sent as the event's `userDocument`, the CPF or CNPJ of the
-Banking account owner, who is the merchant and not the payer. Simulator decision. Both change at any time, including while the account
-holds Banking state, and apply to the events built afterwards.
+`ownerId` is sent as the `ownerId` of every `pix_reversal.completed` event, and `documentId` as its `userDocument`, the CPF or CNPJ of the
+Banking account owner, who is the merchant and not the payer. Both sources are simulator decisions. Autra's example carries both fields.
+Requiring `ownerId` with the Banking identity, and `documentId` on every account, is a simulator decision. `ownerId` is stripped. Both change
+at any time, including while the account holds Banking state, and apply to the events built afterwards.
 
 `incubating` lists, separated by commas, features Autra announced and has not confirmed live. Each listed feature behaves as Autra
 announced it. Unlisted, the account behaves as Autra describes its live service. A name the simulator does not incubate is refused, and
@@ -112,9 +112,12 @@ simulator incubates. A confirmed feature becomes the default. The features are:
   Autra announced the explicit `pix_reversal.completed` filter for its next deployment. Admitting `pix_reversal.received` under the same
   feature is a simulator decision.
 
-An account requires acquiring configuration, Banking configuration, or both. A Banking-only account can obtain a bearer. Its acquiring API calls,
-control/UI originations and reads return `404 MERCHANT_NOT_FOUND`. This fixed status is a simulator decision. `autra.merchant-not-found-status`
-applies to document mismatches on accounts configured for acquiring.
+Every account configures acquiring through `documentId`, and Banking through `bankingAccountUuid`, `tenantId` and `ownerId` when it
+uses Banking. Simulator decision, because Autra has not said a Banking account has an acquiring establishment. A Banking account's bearer
+therefore also opens acquiring sessions, and the account appears in Pix Checkout, acquiring originations and the payments read. Documents
+are unique per run, so two accounts of one run need distinct documents. A database that holds a Banking account without an owner, or an
+account without a document, cannot apply the schema this simulator runs on and must be reset. `autra.merchant-not-found-status` applies
+to document mismatches.
 
 ```json
 {
@@ -125,8 +128,10 @@ applies to document mismatches on accounts configured for acquiring.
       "configuration": {
         "clientId": "synthetic-client",
         "clientSecret": "synthetic-secret",
+        "documentId": "12345678000190",
         "bankingAccountUuid": "550e8400-e29b-41d4-a716-446655440000",
-        "tenantId": "016a5e60-651e-471f-9dcb-5a32ad0a53c4"
+        "tenantId": "016a5e60-651e-471f-9dcb-5a32ad0a53c4",
+        "ownerId": "owner-0001"
       }
     }
   ]
@@ -142,7 +147,7 @@ selection, using the standard `X-Simulator-Test-Run-Id` header or a route alias.
 sharing a run and account share its state. Reset clears that run's sessions and execution state, retaining configuration. Removing an account releases
 its identity. Configuration creates no Banking keys, subscriptions or balance.
 
-Pairing exposes `AUTRA_BANKING_ACCOUNT_UUID`, `AUTRA_TENANT_ID` and optional `AUTRA_DOCUMENT_ID` alongside credentials. These fields are also
+Pairing exposes `AUTRA_BANKING_ACCOUNT_UUID`, `AUTRA_TENANT_ID` and `AUTRA_DOCUMENT_ID` alongside credentials. These fields are also
 available in the account form.
 
 The `/v1/banking` namespace returns `404 NOT_FOUND` for unknown routes, `405 METHOD_NOT_ALLOWED` for unsupported methods, and `500 INTERNAL_ERROR` for
@@ -217,7 +222,7 @@ account returns `404 ACCOUNT_NOT_FOUND`. These error choices, immediate activati
 ### Control, UI and scenarios
 
 `POST /__simulator/autra/originations` accepts `startedAs=POST /v1/banking/pix/charges/immediate`. Fields are `pixKey`, `amount`, `idempotencyKey` and
-optional `expirationSeconds`. The selected simulator account supplies `accountUuid`. Banking-only accounts can start a charge without an acquiring
+optional `expirationSeconds`. The selected simulator account supplies `accountUuid`. A charge needs no acquiring
 session. The Pix Banking screen at `/ui/x/autra/pix-banking` creates charges and lists their status, account, amount, reference and expiry. Its
 reversal form and list are described in "Pix Banking Reversals".
 
@@ -461,8 +466,8 @@ Webhook:
   `userDocument`, `ownerId`, `accountUuid`, `endToEnd`, `amount`, `counterpartyName` and `operationData` with `txId`, `paidAt` and `creditor`.
 - `eventId` is a UUID v7 from the run clock and IdGenerator. `occurredAt` is the landing moment. `tenantId` and `accountUuid` are the
   configured Banking identity. `amount` is written as in the reversal response, a JSON number.
-- `userDocument` is the configured `documentId`, the CPF or CNPJ of the account owner, and is absent when none is configured. `ownerId` is the
-  configured `ownerId`, absent when none is configured. Both sources and both absences are simulator decisions.
+- `userDocument` is the configured `documentId`, the CPF or CNPJ of the account owner, and `ownerId` is the configured `ownerId`. Both are
+  always present, as in Autra's example. Both sources are simulator decisions.
 - `endToEnd` is the reversal's own synthetic 32-character end-to-end id, generated at acceptance like the receipt's from the run clock and
   IdGenerator. It is unique among the run's reversals, and nothing keeps a receipt from drawing the same value. A reversal rejected at
   submission gets one too. Simulator decision.

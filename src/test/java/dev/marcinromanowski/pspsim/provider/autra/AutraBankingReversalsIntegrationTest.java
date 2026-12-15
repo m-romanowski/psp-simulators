@@ -619,7 +619,11 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                                     "bankingAccountUuid",
                                     OTHER_BANK,
                                     "tenantId",
-                                    OTHER_BANK))),
+                                    OTHER_BANK,
+                                    "documentId",
+                                    AutraBankingOwners.documentOf(OTHER_BANK),
+                                    "ownerId",
+                                    "owner-0001"))),
                         List.of(),
                         List.of(),
                         Map.of())))
@@ -1121,7 +1125,11 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                             "bankingAccountUuid",
                             BANK,
                             "tenantId",
-                            BANK)),
+                            BANK,
+                            "documentId",
+                            AutraBankingOwners.documentOf(BANK),
+                            "ownerId",
+                            "owner-0001")),
                     Map.of(
                         "accountId",
                         "other",
@@ -1134,7 +1142,11 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                             "bankingAccountUuid",
                             OTHER_BANK,
                             "tenantId",
-                            OTHER_BANK)))))
+                            OTHER_BANK,
+                            "documentId",
+                            AutraBankingOwners.documentOf(OTHER_BANK),
+                            "ownerId",
+                            "owner-0001")))))
         .retrieve()
         .toBodilessEntity();
   }

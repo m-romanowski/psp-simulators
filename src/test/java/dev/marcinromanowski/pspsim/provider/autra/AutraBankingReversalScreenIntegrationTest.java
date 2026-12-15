@@ -998,7 +998,11 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
             "bankingAccountUuid",
             bank,
             "tenantId",
-            bank));
+            bank,
+            "documentId",
+            AutraBankingOwners.documentOf(bank),
+            "ownerId",
+            "owner-0001"));
   }
 
   private String token(TestRunId run, String owner) {

@@ -25,7 +25,7 @@ final class AutraPixBankingAccounts implements PixBankingAccounts {
                                 identity.accountUuid(),
                                 identity.tenantId(),
                                 merchant.documentId(),
-                                merchant.ownerId(),
+                                merchant.bankingOwner(),
                                 merchant.incubating())));
   }
 }

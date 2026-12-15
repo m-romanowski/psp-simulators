@@ -13,6 +13,10 @@ import java.util.stream.Collectors;
 
 public final class TheTestSetup {
 
+  private static final String A_BANKING_OWNER_DOCUMENT = "12345678000190";
+
+  private static final String A_BANKING_OWNER = "owner-0001";
+
   private final String baseUrl;
 
   public TheTestSetup(String baseUrl) {
@@ -103,10 +107,14 @@ public final class TheTestSetup {
             + clientId
             + "\",\"clientSecret\":\""
             + clientSecret
+            + "\",\"documentId\":\""
+            + A_BANKING_OWNER_DOCUMENT
             + "\",\"bankingAccountUuid\":\""
             + bankingAccountUuid
             + "\",\"tenantId\":\""
             + tenantId
+            + "\",\"ownerId\":\""
+            + A_BANKING_OWNER
             + (webhookSecret == null ? "" : "\",\"webhookSecret\":\"" + webhookSecret)
             + "\"}}]}");
   }
@@ -131,10 +139,14 @@ public final class TheTestSetup {
             + clientId
             + "\",\"clientSecret\":\""
             + clientSecret
+            + "\",\"documentId\":\""
+            + A_BANKING_OWNER_DOCUMENT
             + "\",\"bankingAccountUuid\":\""
             + bankingAccountUuid
             + "\",\"tenantId\":\""
             + tenantId
+            + "\",\"ownerId\":\""
+            + A_BANKING_OWNER
             + "\"}}]}");
   }
 

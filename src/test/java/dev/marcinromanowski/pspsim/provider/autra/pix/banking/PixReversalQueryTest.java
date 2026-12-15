@@ -99,7 +99,8 @@ class PixReversalQueryTest {
     PixReversals reversals = mock(PixReversals.class);
     when(reversals.ofAccount(RUN, "owner", "bank")).thenReturn(List.of(EARLY, LATE));
     var context = new AutraCallContext(RUN, "owner", NOW, ObjectOrigin.PROVIDER_API);
-    var account = new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+    var account =
+        new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
     var all =
         ReadPixReversals.listed(call(Map.of("accountUuid", "bank")), account, reversals, context);
     assertThat(all.body().httpStatus()).isEqualTo(200);

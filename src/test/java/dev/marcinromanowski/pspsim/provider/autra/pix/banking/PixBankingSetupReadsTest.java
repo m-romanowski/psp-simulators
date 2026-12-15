@@ -67,7 +67,9 @@ class PixBankingSetupReadsTest {
     PixKey key = new PixKey("key-1", BANK, CREATED);
     when(accounts.lock(RUN, "merchant"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account(BANK, "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, "tenant", "12345678000190", "owner-0001", Set.of())));
     when(keys.of(RUN, "merchant")).thenReturn(List.of(key));
     when(subscriptions.find(RUN, "merchant")).thenReturn(Optional.of(subscription));
     when(secrets.theActiveSecret(RUN, "merchant"))
@@ -79,7 +81,8 @@ class PixBankingSetupReadsTest {
         .isEqualTo(
             PixBankingSetup.of(
                 "merchant",
-                new PixBankingAccounts.Account(BANK, "tenant", null, null, Set.of()),
+                new PixBankingAccounts.Account(
+                    BANK, "tenant", "12345678000190", "owner-0001", Set.of()),
                 List.of(key),
                 subscription,
                 PixBankingSecrets.Active.THE_CONFIGURED_WEBHOOK_SECRET));
@@ -93,7 +96,9 @@ class PixBankingSetupReadsTest {
   void a_configured_account_with_no_subscription_reads_step_two_to_do() {
     when(accounts.lock(RUN, "merchant"))
         .thenReturn(
-            Optional.of(new PixBankingAccounts.Account(BANK, "tenant", null, null, Set.of())));
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, "tenant", "12345678000190", "owner-0001", Set.of())));
     when(keys.of(RUN, "merchant")).thenReturn(List.of());
     when(subscriptions.find(RUN, "merchant")).thenReturn(Optional.empty());
     when(secrets.theActiveSecret(RUN, "merchant")).thenReturn(PixBankingSecrets.Active.NONE);

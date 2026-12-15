@@ -339,7 +339,8 @@ class ReceivePixChargeTest {
   }
 
   private static PixBankingAccounts.Account account() {
-    return new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+    return new PixBankingAccounts.Account(
+        "bank", "tenant", "12345678000190", "owner-0001", Set.of());
   }
 
   private static PixSubscription subscription(boolean enabled, String filter) {
