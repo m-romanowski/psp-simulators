@@ -9,6 +9,7 @@ import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
 import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
@@ -994,6 +995,38 @@ class StripePaymentIntentTest {
   }
 
   @Test
+  void
+      a_faulted_payment_in_flight_answers_the_fault_after_its_creation_commits_and_still_settles() {
+    accounts.with(stripeAccount(THREE_DAYS));
+    scenarioRules.add(
+        new NewScenarioRule(
+            StripeApi.STRIPE,
+            E2E_RUN,
+            0,
+            ScenarioMatch.anyRequest().naming(StripeOperations.CREATE),
+            new ScenarioAction.ProcessingThenTerminal(
+                Duration.ofSeconds(5), null, new TransportFault.ServerError(503)),
+            null));
+
+    StripeApiResponse created = api(NOW).createPaymentIntent(create(chargeOf("1099")));
+
+    assertThat(created.httpStatus()).isEqualTo(503);
+    assertThat(bodyOf(created)).doesNotContain("\"status\":\"processing\"");
+    assertThat(intents.all()).hasSize(1);
+    assertThat(theStoredIntent().settlesAt()).isEqualTo(NOW.plus(Duration.ofSeconds(5)));
+    assertThat(
+            bodyOf(
+                api(NOW.plus(Duration.ofSeconds(4)))
+                    .retrievePaymentIntent(get(intentPath(FIRST_INTENT)), FIRST_INTENT)))
+        .contains("\"status\":\"processing\"");
+    assertThat(
+            bodyOf(
+                api(NOW.plus(Duration.ofSeconds(5)))
+                    .retrievePaymentIntent(get(intentPath(FIRST_INTENT)), FIRST_INTENT)))
+        .contains("\"status\":\"succeeded\"");
+  }
+
+  @Test
   void a_payment_still_in_flight_answers_processing_to_a_lookup_taken_before_it_was_owed() {
     accounts.with(stripeAccount(THREE_DAYS));
     inFlightOn(StripeOperations.CREATE, null);
@@ -1109,7 +1142,8 @@ class StripePaymentIntentTest {
             ScenarioMatch.anyRequest().naming(operation),
             new ScenarioAction.ProcessingThenTerminal(
                 Duration.ofSeconds(5),
-                comingToRestWith == null ? null : comingToRestWith.scenarioCode()),
+                comingToRestWith == null ? null : comingToRestWith.scenarioCode(),
+                null),
             null));
   }
 

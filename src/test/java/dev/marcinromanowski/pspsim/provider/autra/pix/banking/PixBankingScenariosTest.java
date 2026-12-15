@@ -226,7 +226,7 @@ class PixBankingScenariosTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("AUTHORIZER_REJECTED");
     when(engine.decide(any()))
-        .thenReturn(new ScenarioDecision.Pend("pending", Duration.ofSeconds(1), null));
+        .thenReturn(new ScenarioDecision.Pend("pending", Duration.ofSeconds(1), null, null));
     assertThatThrownBy(
             () ->
                 scenarios.decide(
@@ -286,11 +286,11 @@ class PixBankingScenariosTest {
     assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
         .isEqualTo("rejecting");
     when(engine.decide(any()))
-        .thenReturn(new ScenarioDecision.Pend("settling", Duration.ofSeconds(3), null));
+        .thenReturn(new ScenarioDecision.Pend("settling", Duration.ofSeconds(3), null, null));
     assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
         .isEqualTo("settling");
     when(engine.decide(any()))
-        .thenReturn(new ScenarioDecision.Pend("failing", Duration.ofSeconds(4), "AM05"));
+        .thenReturn(new ScenarioDecision.Pend("failing", Duration.ofSeconds(4), "AM05", null));
     assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
         .isEqualTo("failing");
     var fault = new TransportFault.ServerError(502);

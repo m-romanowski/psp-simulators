@@ -72,7 +72,8 @@ public sealed interface ScenarioAction {
     }
   }
 
-  record ProcessingThenTerminal(Duration settlesAfter, @Nullable String providerCode)
+  record ProcessingThenTerminal(
+      Duration settlesAfter, @Nullable String providerCode, @Nullable TransportFault fault)
       implements OnTheRequest {
 
     public static final Duration LONGEST_WAIT = Duration.ofHours(1);

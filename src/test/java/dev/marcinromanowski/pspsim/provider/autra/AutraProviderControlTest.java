@@ -1375,7 +1375,7 @@ class AutraProviderControlTest {
               RUN,
               10,
               ScenarioMatch.anyRequest().naming(operation),
-              new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), null),
+              new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), null, null),
               null);
       if (operation.equals("POST " + AutraPixBanking.REVERSALS_PATH)) {
         assertThat(provider.vocabulary().refusals(settling)).isEmpty();

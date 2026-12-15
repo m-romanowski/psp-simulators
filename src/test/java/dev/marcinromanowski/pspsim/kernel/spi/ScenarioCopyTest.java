@@ -97,7 +97,7 @@ class ScenarioCopyTest {
         ScenarioCopy.asDeclared(
             rule(
                 ScenarioMatch.anyRequest().naming(LOOKUP),
-                new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "101"),
+                new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "101", null),
                 null));
 
     assertThat(theActionOf(declared).settlesAfterMs()).isEqualTo(5000L);

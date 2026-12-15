@@ -129,7 +129,10 @@ public final class ScenarioEngine {
           new ScenarioDecision.Preempt(rule.scenarioId(), instead.answer());
       case ScenarioAction.ProcessingThenTerminal settling ->
           new ScenarioDecision.Pend(
-              rule.scenarioId(), settling.settlesAfter(), settling.providerCode());
+              rule.scenarioId(),
+              settling.settlesAfter(),
+              settling.providerCode(),
+              settling.fault());
     };
   }
 

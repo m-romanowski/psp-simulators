@@ -197,7 +197,7 @@ class CreatePixReversalTest {
                     PAID,
                     PAID)));
     when(dispatcher.schedule(any())).thenReturn(List.of());
-    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), null));
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), null, null));
 
     var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
 
@@ -223,7 +223,7 @@ class CreatePixReversalTest {
 
   @Test
   void a_pending_decision_naming_a_code_lands_failed_with_it_and_records_no_event() {
-    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04"));
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04", null));
 
     var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
 
@@ -330,7 +330,7 @@ class CreatePixReversalTest {
     assertThat(decided.getLast().amount().number())
         .as("a replay is judged as the reversal its key holds, whatever amount it sends")
         .contains(new BigDecimal("5.50"));
-    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04"));
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04", null));
     assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).scenarioId()).isEqualTo("pending");
     var fault = new TransportFault.ServerError(503);
     decidedAs(
@@ -700,7 +700,7 @@ class CreatePixReversalTest {
 
   @Test
   void the_same_key_answers_the_held_reversal_at_the_run_clock_whatever_the_body_says() {
-    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04"));
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04", null));
     var first = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
     var captured = ArgumentCaptor.forClass(PixReversal.class);
     verify(reversals).insert(captured.capture());

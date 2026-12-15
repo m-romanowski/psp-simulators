@@ -122,7 +122,8 @@ final class StripePresets {
     ScenarioAction settling =
         new ScenarioAction.ProcessingThenTerminal(
             ScenarioPreset.THE_OUTCOME_SETTLES_AFTER,
-            comingToRestWith == null ? null : comingToRestWith.scenarioCode());
+            comingToRestWith == null ? null : comingToRestWith.scenarioCode(),
+            null);
     return rules(
         rule(request, StripeOperations.CREATE, settling),
         rule(request, StripeOperations.CONFIRM, settling));

@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDecision;
@@ -96,11 +97,19 @@ final class PixBankingScenarios {
               .apply(PixReversalLanding.rejectedWith(failed.providerCode()))
               .proceededUnder(failed.scenarioId());
       case ScenarioDecision.Pend pending ->
-          action
-              .apply(
-                  PixReversalLanding.settlingAfter(pending.settlesAfter(), pending.providerCode()))
-              .proceededUnder(pending.scenarioId());
+          settled(
+              action.apply(
+                  PixReversalLanding.settlingAfter(pending.settlesAfter(), pending.providerCode())),
+              pending);
     };
+  }
+
+  private static AutraOperationResult settled(
+      AutraOperationResult result, ScenarioDecision.Pend pending) {
+    TransportFault fault = pending.fault();
+    return fault == null
+        ? result.proceededUnder(pending.scenarioId())
+        : result.faultedBy(pending.scenarioId(), fault);
   }
 
   private ScenarioDecision decision(

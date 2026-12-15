@@ -17,7 +17,11 @@ public sealed interface ScenarioDecision {
 
   record Preempt(String scenarioId, FaultedDelivery answer) implements ScenarioDecision {}
 
-  record Pend(String scenarioId, Duration settlesAfter, @Nullable String providerCode)
+  record Pend(
+      String scenarioId,
+      Duration settlesAfter,
+      @Nullable String providerCode,
+      @Nullable TransportFault fault)
       implements ScenarioDecision {
 
     public IllegalStateException theOperationAnswersNoProcessingState() {

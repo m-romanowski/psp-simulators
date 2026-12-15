@@ -3,11 +3,11 @@ package dev.marcinromanowski.pspsim.kernel.scenario.internal;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.clock.SimulatorClock;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
-import dev.marcinromanowski.pspsim.kernel.fault.TransportFaultKind;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.NewScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
+import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioGrammar;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioRules;
@@ -365,32 +365,22 @@ public final class JdbcScenarioRules implements ScenarioRules {
         : null;
   }
 
-  private static @Nullable TransportFault faultOf(ScenarioAction action) {
-    return switch (action) {
-      case ScenarioAction.TransportFaultAlways always -> always.fault();
-      case ScenarioAction.TransportFaultInsteadOfOperation instead -> instead.fault();
-      case ScenarioAction.FixedSuccess _,
-          ScenarioAction.TerminalFailure _,
-          ScenarioAction.ProcessingThenTerminal _,
-          ScenarioAction.OnTheDelivery _ ->
-          null;
-    };
-  }
-
   private static @Nullable String faultNameOf(ScenarioAction action) {
-    TransportFault fault = faultOf(action);
+    TransportFault fault = ScenarioGrammar.faultOf(action);
     return fault == null ? null : fault.kind().name();
   }
 
   private static @Nullable Integer faultStatusOf(ScenarioAction action) {
-    return faultOf(action) instanceof TransportFault.ServerError error ? error.httpStatus() : null;
+    return ScenarioGrammar.faultOf(action) instanceof TransportFault.ServerError error
+        ? error.httpStatus()
+        : null;
   }
 
   private static @Nullable Long delayMillisOf(ScenarioAction action) {
     if (action instanceof ScenarioAction.DeliveryDelayed held) {
       return held.held().toMillis();
     }
-    return faultOf(action) instanceof TransportFault.DelayedResponse delayed
+    return ScenarioGrammar.faultOf(action) instanceof TransportFault.DelayedResponse delayed
         ? delayed.delay().toMillis()
         : null;
   }
@@ -432,15 +422,17 @@ public final class JdbcScenarioRules implements ScenarioRules {
       return new ScenarioAction.FixedSuccess();
     }
     if (TRANSPORT_FAULT.equals(type)) {
-      return new ScenarioAction.TransportFaultAlways(storedFaultOf(rs));
+      return new ScenarioAction.TransportFaultAlways(Objects.requireNonNull(storedFaultOf(rs)));
     }
     if (TRANSPORT_FAULT_INSTEAD_OF_OPERATION.equals(type)) {
-      return new ScenarioAction.TransportFaultInsteadOfOperation(storedFaultOf(rs));
+      return new ScenarioAction.TransportFaultInsteadOfOperation(
+          Objects.requireNonNull(storedFaultOf(rs)));
     }
     if (PROCESSING_THEN_TERMINAL.equals(type)) {
       return new ScenarioAction.ProcessingThenTerminal(
           Duration.ofMillis(rs.getLong("action_settles_after_ms")),
-          rs.getString("action_provider_code"));
+          rs.getString("action_provider_code"),
+          storedFaultOf(rs));
     }
     if (DELIVERY_DELAYED.equals(type)) {
       return new ScenarioAction.DeliveryDelayed(Duration.ofMillis(rs.getLong("action_delay_ms")));
@@ -454,14 +446,10 @@ public final class JdbcScenarioRules implements ScenarioRules {
     return new ScenarioAction.TerminalFailure(rs.getString("action_provider_code"));
   }
 
-  private static TransportFault storedFaultOf(ResultSet rs) throws SQLException {
-    return switch (TransportFaultKind.valueOf(rs.getString("action_fault"))) {
-      case SERVER_ERROR -> new TransportFault.ServerError(rs.getInt("action_http_status"));
-      case TRUNCATED_BODY -> new TransportFault.TruncatedBody();
-      case CORRUPTED_BODY -> new TransportFault.CorruptedBody();
-      case DROPPED_CONNECTION -> new TransportFault.DroppedConnection();
-      case DELAYED_RESPONSE ->
-          new TransportFault.DelayedResponse(Duration.ofMillis(rs.getLong("action_delay_ms")));
-    };
+  private static @Nullable TransportFault storedFaultOf(ResultSet rs) throws SQLException {
+    return ScenarioGrammar.theFaultStoredAs(
+        rs.getString("action_fault"),
+        rs.getObject("action_http_status", Integer.class),
+        rs.getObject("action_delay_ms", Long.class));
   }
 }

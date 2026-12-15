@@ -656,7 +656,8 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
             RUN,
             10,
             ScenarioMatch.anyRequest().naming("POST " + PATH),
-            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), "AUTHORIZER_REJECTED"),
+            new ScenarioAction.ProcessingThenTerminal(
+                Duration.ofSeconds(1), "AUTHORIZER_REJECTED", null),
             null);
     assertThat(provider.vocabulary().refusals(processing)).isNotEmpty();
     scenarios.add(

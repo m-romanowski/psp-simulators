@@ -143,7 +143,8 @@ class ScenarioScreenTest {
                         0,
                         1L,
                         ScenarioMatch.anyRequest().naming(SETTLE),
-                        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "813"))),
+                        new ScenarioAction.ProcessingThenTerminal(
+                            Duration.ofSeconds(5), "813", null))),
                 "scn_1",
                 true));
 
@@ -164,7 +165,8 @@ class ScenarioScreenTest {
                         0,
                         1L,
                         ScenarioMatch.anyRequest().naming(SETTLE),
-                        new ScenarioAction.ProcessingThenTerminal(Duration.ofMillis(1500), null))),
+                        new ScenarioAction.ProcessingThenTerminal(
+                            Duration.ofMillis(1500), null, null))),
                 "scn_1",
                 true));
 
@@ -615,7 +617,7 @@ class ScenarioScreenTest {
                         new TransportFault.ServerError(502))),
                 proposing(
                     SETTLE,
-                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null))),
+                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null))),
             "{}");
 
     assertThat(preview.rules().get(0).fault()).isEqualTo("DELAYED_RESPONSE");

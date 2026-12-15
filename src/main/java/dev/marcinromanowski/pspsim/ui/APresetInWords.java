@@ -166,7 +166,10 @@ public record APresetInWords(
       case ScenarioAction.TransportFaultInsteadOfOperation instead ->
           "is answered HTTP " + instead.answer().httpStatus() + " and does not happen at all";
       case ScenarioAction.ProcessingThenTerminal settling ->
-          "answers processing and comes to rest " + whatItComesToRestAs(settling);
+          "answers processing"
+              + whatTheFaultDoesToItsProcessingAnswer(settling.fault())
+              + " and comes to rest "
+              + whatItComesToRestAs(settling);
       case ScenarioAction.DeliveryDelayed held -> "is held back by " + howLong(held.held());
       case ScenarioAction.DeliveryDuplicated _ -> "is delivered twice";
       case ScenarioAction.DeliveryDropped _ -> "is never delivered";
@@ -180,6 +183,10 @@ public record APresetInWords(
       return after + " as a success";
     }
     return after + " as a failure with code " + code;
+  }
+
+  private static String whatTheFaultDoesToItsProcessingAnswer(@Nullable TransportFault fault) {
+    return fault == null ? "" : ", " + whatTheFaultDoesToItsAnswer(fault) + ",";
   }
 
   private static String whatTheFaultDoesToItsAnswer(TransportFault fault) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.NewScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
@@ -738,6 +739,52 @@ class ProviderVocabularyTest {
   }
 
   @Test
+  void refuses_a_faulted_pending_decline_only_where_the_provider_settles_one_only_as_a_success() {
+    ProviderVocabulary onlySucceeding =
+        new ProviderVocabulary(
+            PROVIDER,
+            SOME_CALLS_REST_IN_FLIGHT.operations(),
+            Map.of(),
+            new FailureCodes("[A-Z_]+", "an upper-case word"),
+            ProcessingStates.onTheseOperations("openSession")
+                .whereAFaultedAnswerOnlySucceedsOn("openSession", "a lost answer only succeeds"));
+
+    assertThat(onlySucceeding.refusals(faultedUntil("openSession", "DECLINED")))
+        .singleElement()
+        .satisfies(
+            refusal -> {
+              assertThat(refusal.property()).isEqualTo("action.providerCode");
+              assertThat(refusal.reason()).isEqualTo("a lost answer only succeeds");
+            });
+    assertThat(onlySucceeding.refusals(faultedUntil("openSession", null))).isEmpty();
+    assertThat(onlySucceeding.refusals(pendingUntil("openSession", "DECLINED"))).isEmpty();
+    assertThat(SOME_CALLS_REST_IN_FLIGHT.refusals(faultedUntil("openSession", "DECLINED")))
+        .isEmpty();
+  }
+
+  @Test
+  void a_faulted_answer_settles_only_as_a_success_on_an_operation_reaching_a_processing_state() {
+    var reached = ProcessingStates.onTheseOperations("openSession");
+
+    assertThatThrownBy(() -> reached.whereAFaultedAnswerOnlySucceedsOn("capture", "because"))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("capture");
+    assertThatThrownBy(() -> reached.whereAFaultedAnswerOnlySucceedsOn("openSession", " "))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("its own words");
+    assertThat(
+            reached
+                .whereAFaultedAnswerOnlySucceedsOn("openSession", "because")
+                .whyAFaultedAnswerOfItComesToRestWithNoCode("openSession"))
+        .contains("because");
+    assertThat(reached.whyAFaultedAnswerOfItComesToRestWithNoCode("openSession")).isEmpty();
+    assertThat(
+            ProcessingStates.noneOfThem("none")
+                .whyAFaultedAnswerOfItComesToRestWithNoCode("openSession"))
+        .isEmpty();
+  }
+
+  @Test
   void answers_no_operation_at_all_where_the_provider_reports_no_processing_state() {
     assertThat(vocabulary.theOperationsThatReportAProcessingState()).isEmpty();
   }
@@ -777,6 +824,17 @@ class ProviderVocabularyTest {
         .hasMessageContaining(ProcessingStates.NoneOfThem.class.getSimpleName());
   }
 
+  private static NewScenarioRule faultedUntil(String operation, @Nullable String comingToRestWith) {
+    return new NewScenarioRule(
+        PROVIDER,
+        RUN,
+        0,
+        ScenarioMatch.anyRequest().naming(operation),
+        new ScenarioAction.ProcessingThenTerminal(
+            Duration.ofSeconds(5), comingToRestWith, new TransportFault.ServerError(503)),
+        null);
+  }
+
   private static NewScenarioRule pending(String operation) {
     return pendingUntil(operation, null);
   }
@@ -787,7 +845,7 @@ class ProviderVocabularyTest {
         RUN,
         0,
         ScenarioMatch.anyRequest().naming(operation),
-        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), comingToRestWith),
+        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), comingToRestWith, null),
         null);
   }
 

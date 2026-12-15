@@ -373,7 +373,7 @@ class ScenarioComparisonTest {
             "scn_settling",
             1L,
             ScenarioMatch.anyRequest().naming(LOOKUP),
-            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null),
             null);
     ScenarioRule answered =
         rule("scn_answered", 2L, ScenarioMatch.anyRequest().naming(LOOKUP), aSuccess(), null);
