@@ -42,7 +42,8 @@ public final class KeyedExchanges {
       List<RecordedKeyedRequest> group) {
     List<RecordedKeyedRequest> ordered = new ArrayList<>(group);
     ordered.sort(Comparator.comparingInt(RecordedKeyedRequest::sequence));
-    refuseAHeldClaimTheKeyCannotHave(mechanisms, key, ordered);
+    DeclaredKey declared = mechanisms.declarationOf(key.keyName(), ordered.get(0).operation());
+    refuseAHeldClaimTheKeyCannotHave(mechanisms, declared, key, ordered);
     List<KeyedRequest> requests = new ArrayList<>();
     for (RecordedKeyedRequest row : ordered) {
       requests.add(row.asRequest());
@@ -52,7 +53,7 @@ public final class KeyedExchanges {
         testRunId,
         key.accountId(),
         key.keyName(),
-        mechanisms.roleOf(key.keyName()),
+        declared.role(),
         key.keyValue(),
         key.scope(),
         ordered.get(0).arrival(),
@@ -60,8 +61,11 @@ public final class KeyedExchanges {
   }
 
   private static void refuseAHeldClaimTheKeyCannotHave(
-      ProviderKeyMechanisms mechanisms, UnderOneKey key, List<RecordedKeyedRequest> ordered) {
-    KeyClaim claim = mechanisms.claimOf(key.keyName());
+      ProviderKeyMechanisms mechanisms,
+      DeclaredKey declared,
+      UnderOneKey key,
+      List<RecordedKeyedRequest> ordered) {
+    KeyClaim claim = declared.whileItIsHeld();
     if (claim.canBeHeld()) {
       return;
     }

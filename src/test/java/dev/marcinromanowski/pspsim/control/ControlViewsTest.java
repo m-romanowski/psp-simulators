@@ -109,8 +109,13 @@ class ControlViewsTest {
             });
     assertThat(answered.withoutAMechanism())
         .extracting(ControlPayloads.AbsentMechanismView::role)
-        .containsExactly("true idempotency key", "correlation key");
+        .containsExactly(
+            "true idempotency key", "current-state idempotency key", "correlation key");
     assertThat(answered.withoutAMechanism().get(0).instead()).isEqualTo(NO_REPLAY);
+    assertThat(answered.withoutAMechanism().get(1).instead())
+        .isEqualTo("this double answers no repeat with the object as it stands now");
+    assertThat(answered.withoutAMechanism().get(1).roleMeans()).contains("as it stands now");
+    assertThat(answered.keys().get(0).operations()).isEmpty();
     assertThat(answered.exchanges()).isEmpty();
     assertThat(answered.nextCursor()).isNull();
   }
@@ -143,6 +148,122 @@ class ControlViewsTest {
     assertThat(exchange.requests().get(0).providerObjectId()).isEqualTo("123456");
   }
 
+  @Test
+  void the_inspector_read_names_the_operations_a_key_covers_and_a_repeat_answered_as_it_stands() {
+    ProviderKeyMechanisms reversing =
+        new ProviderKeyMechanisms(
+            PROVIDER,
+            List.of(
+                new DeclaredKey(
+                    "idempotencyKey",
+                    KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+                    KeyCarriage.REQUEST_FIELD,
+                    "the tenant",
+                    TestKeyClaims.CLAIMED,
+                    List.of("POST /reversals"))),
+            Map.of(
+                KeyRole.TRUE_IDEMPOTENCY_KEY,
+                NO_REPLAY,
+                KeyRole.DUPLICATE_DETECTION_KEY,
+                "no duplicate check",
+                KeyRole.CORRELATION_KEY,
+                "no correlation key"),
+            answered -> answered);
+    KeyedExchange repeated =
+        new KeyedExchange(
+            PROVIDER,
+            RUN,
+            "merchant-1",
+            "idempotencyKey",
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            "k-1",
+            new KeyedScope(Map.of("operation", "POST /reversals")),
+            4L,
+            List.of(
+                new KeyedRequest(
+                    0,
+                    ExchangeVerdict.FIRST_REQUEST,
+                    "fingerprint-one",
+                    "POST /reversals",
+                    200,
+                    "application/json",
+                    "{\"status\":\"ACCEPTED\"}",
+                    "reversal-1",
+                    true,
+                    null,
+                    AT),
+                new KeyedRequest(
+                    1,
+                    ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS,
+                    "fingerprint-two",
+                    "POST /reversals",
+                    200,
+                    "application/json",
+                    "{\"status\":\"FAILED\"}",
+                    "reversal-1",
+                    false,
+                    null,
+                    AT.plusSeconds(1))));
+
+    KeyInspectorResponse answered =
+        ControlViews.viewOf(RUN, reversing, new KeyedExchangePage(List.of(repeated)), 50);
+
+    assertThat(answered.keys())
+        .singleElement()
+        .satisfies(
+            key -> {
+              assertThat(key.role()).isEqualTo("current-state idempotency key");
+              assertThat(key.operations()).containsExactly("POST /reversals");
+            });
+    assertThat(answered.withoutAMechanism())
+        .extracting(ControlPayloads.AbsentMechanismView::role)
+        .containsExactly("true idempotency key", "duplicate-detection key", "correlation key");
+    KeyedExchangeView exchange = answered.exchanges().get(0);
+    assertThat(exchange.role()).isEqualTo("current-state idempotency key");
+    assertThat(exchange.replayTimestamps()).isEmpty();
+    assertThat(exchange.requests().get(1).verdict()).isEqualTo("OBJECT_ANSWERED_AS_IT_STANDS");
+    assertThat(exchange.requests().get(1).body()).isEqualTo("{\"status\":\"FAILED\"}");
+  }
+
+  @Test
+  void the_inspector_read_of_a_key_whose_first_request_was_not_recorded_names_no_operation() {
+    KeyedExchange answeredOnly =
+        new KeyedExchange(
+            PROVIDER,
+            RUN,
+            "merchant-1",
+            "idempotencyKey",
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            "k-1",
+            KeyedScope.NONE,
+            4L,
+            List.of(
+                new KeyedRequest(
+                    0,
+                    ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS,
+                    "fingerprint-two",
+                    "POST /reversals",
+                    200,
+                    "application/json",
+                    "{\"status\":\"FAILED\"}",
+                    "reversal-1",
+                    false,
+                    null,
+                    AT)));
+
+    KeyedExchangeView exchange =
+        ControlViews.viewOf(
+                RUN, aDuplicateCheckingProvider(), new KeyedExchangePage(List.of(answeredOnly)), 50)
+            .exchanges()
+            .get(0);
+
+    assertThat(exchange.notRecorded())
+        .isEqualTo(KeyedExchange.THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED);
+    assertThat(exchange.operation()).isNull();
+    assertThat(exchange.requestFingerprint()).isNull();
+    assertThat(exchange.requests().get(0).requestFingerprint()).isEqualTo("fingerprint-two");
+  }
+
   private static ProviderKeyMechanisms aDuplicateCheckingProvider() {
     return new ProviderKeyMechanisms(
         PROVIDER,
@@ -152,12 +273,15 @@ class ControlViewsTest {
                 KeyRole.DUPLICATE_DETECTION_KEY,
                 KeyCarriage.REQUEST_FIELD,
                 "every submission of this business",
-                TestKeyClaims.NEVER_HELD)),
+                TestKeyClaims.NEVER_HELD,
+                List.of())),
         Map.of(
             KeyRole.TRUE_IDEMPOTENCY_KEY,
             NO_REPLAY,
             KeyRole.CORRELATION_KEY,
-            "provider grow correlates nothing"),
+            "provider grow correlates nothing",
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            TestKeyClaims.NO_CURRENT_STATE_KEY),
         answered -> answered);
   }
 

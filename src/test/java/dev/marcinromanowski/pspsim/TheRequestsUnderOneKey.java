@@ -52,7 +52,7 @@ public final class TheRequestsUnderOneKey {
     List<String> ran = new ArrayList<>();
     for (ARecordedRequest request : recorded) {
       ExchangeVerdict verdict = ExchangeVerdict.valueOf(request.verdict());
-      if (verdict.couldHaveChangedState() || verdict.answersFromWhatTheRequestThatRanStored()) {
+      if (verdict.couldHaveChangedState() || verdict.isAnsweredAfterTheRequestThatRan()) {
         ran.add(request.verdict());
       }
     }

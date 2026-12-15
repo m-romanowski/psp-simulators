@@ -28,10 +28,15 @@ class KeyedExchangeLogsTest {
                   KeyRole.DUPLICATE_DETECTION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   "every order",
-                  TestKeyClaims.NEVER_HELD)),
+                  TestKeyClaims.NEVER_HELD,
+                  List.of())),
           Map.of(
-              KeyRole.TRUE_IDEMPOTENCY_KEY, "none",
-              KeyRole.CORRELATION_KEY, "none"),
+              KeyRole.TRUE_IDEMPOTENCY_KEY,
+              "none",
+              KeyRole.CORRELATION_KEY,
+              "none",
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              TestKeyClaims.NO_CURRENT_STATE_KEY),
           answered -> answered);
 
   private final SequencedRows sequenced = new SequencedRows();

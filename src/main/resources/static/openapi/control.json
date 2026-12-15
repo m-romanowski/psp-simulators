@@ -3748,6 +3748,12 @@
           },
           "whileItIsHeld": {
             "type": "string"
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -3757,7 +3763,8 @@
           "carriedIn",
           "scopedBy",
           "canBeHeld",
-          "whileItIsHeld"
+          "whileItIsHeld",
+          "operations"
         ],
         "additionalProperties": false
       },
@@ -4644,10 +4651,16 @@
             }
           },
           "operation": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "requestFingerprint": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "firstRequestAt": {
             "type": "string",
@@ -4684,8 +4697,6 @@
           "roleMeans",
           "keyValue",
           "scope",
-          "operation",
-          "requestFingerprint",
           "firstRequestAt",
           "replayTimestamps",
           "stateChanged",

@@ -61,9 +61,9 @@ public final class AutraPixBanking {
   public static final String REVERSAL_PATH = "/v1/banking/pix/reversals/{id}";
   public static final String PAYER_PATH = "/autra/pix-banking/pay";
   private static final int KEY_ATTEMPTS = 5;
-  private static final KeyClaim ACCOUNT_TRANSACTION_CLAIM =
+  private static final KeyClaim CHARGE_TRANSACTION_CLAIM =
       new KeyClaim.ClaimedBeforeTheOperationRuns(
-          "A concurrent request waits for the account transaction, then receives the original charge answer or a payload conflict on POST immediate charge, and the reversal the key holds on POST reversal.");
+          "A concurrent request waits for the account transaction, then receives the original charge answer or a payload conflict.");
   private static final KeyClaim REVERSAL_TRANSACTION_CLAIM =
       new KeyClaim.ClaimedBeforeTheOperationRuns(
           "A concurrent request waits for the account transaction, then receives the reversal the key holds.");
@@ -207,22 +207,38 @@ public final class AutraPixBanking {
         });
   }
 
-  public static DeclaredKey idempotencyKey() {
+  public static List<DeclaredKey> keys() {
+    return List.of(chargeIdempotencyKey(), reversalIdempotencyKey(), reversalIdempotencyHeader());
+  }
+
+  static DeclaredKey chargeIdempotencyKey() {
     return new DeclaredKey(
         CreatePixCharge.KEY,
         KeyRole.TRUE_IDEMPOTENCY_KEY,
         KeyCarriage.REQUEST_FIELD,
-        "On POST immediate charge, the test run, simulator account, accountUuid and operation, and this simulator replays the original response and answers 409 IDEMPOTENCY_CONFLICT for different validated data. On POST reversal, the test run and the Autra tenant of the Banking account, and a request under a key a reversal holds answers 200 with that reversal in its current state whatever the rest of its validated data says, executing nothing again.",
-        ACCOUNT_TRANSACTION_CLAIM);
+        "The test run, simulator account, accountUuid and operation. A repeat with the same validated data replays the original response, and a repeat with different validated data answers 409 IDEMPOTENCY_CONFLICT.",
+        CHARGE_TRANSACTION_CLAIM,
+        List.of(CreatePixCharge.OPERATION));
   }
 
-  public static DeclaredKey idempotencyHeader() {
+  static DeclaredKey reversalIdempotencyKey() {
+    return new DeclaredKey(
+        PixReversalRequest.KEY_FIELD,
+        KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+        KeyCarriage.REQUEST_FIELD,
+        "The test run and the Autra tenant of the Banking account. A request under a key a reversal holds answers 200 with that reversal in its current state whatever the rest of its validated data says, executing nothing again.",
+        REVERSAL_TRANSACTION_CLAIM,
+        List.of(CreatePixReversal.OPERATION));
+  }
+
+  static DeclaredKey reversalIdempotencyHeader() {
     return new DeclaredKey(
         PixReversalRequest.HEADER,
-        KeyRole.TRUE_IDEMPOTENCY_KEY,
+        KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
         KeyCarriage.HEADER,
-        "POST reversal only, scoped like the idempotencyKey field of a reversal: the test run and the Autra tenant of the Banking account. When the header and the idempotencyKey field are both sent they must be equal. Every keyed request is recorded under the idempotencyKey field, whichever way the key was sent. A request under a key a reversal holds answers 200 with that reversal in its current state whatever the rest of its validated data says, executing nothing again.",
-        REVERSAL_TRANSACTION_CLAIM);
+        "Scoped like the idempotencyKey field of a reversal: the test run and the Autra tenant of the Banking account. When the header and the idempotencyKey field are both sent they must be equal. Every keyed request is recorded under the idempotencyKey field, whichever way the key was sent. A request under a key a reversal holds answers 200 with that reversal in its current state whatever the rest of its validated data says, executing nothing again.",
+        REVERSAL_TRANSACTION_CLAIM,
+        List.of(CreatePixReversal.OPERATION));
   }
 
   public AutraOperationResult createCharge(AutraApiCall call, AutraCallContext context) {

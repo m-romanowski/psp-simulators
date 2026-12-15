@@ -3,7 +3,6 @@ package dev.marcinromanowski.pspsim.kernel.spi;
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,16 +14,20 @@ public record ProviderKeyMechanisms(
     AnswerWithholding withholding) {
 
   public ProviderKeyMechanisms {
-    Map<String, DeclaredKey> byName = new LinkedHashMap<>();
+    List<DeclaredKey> before = new ArrayList<>();
     for (DeclaredKey key : keys) {
-      if (byName.put(key.name(), key) != null) {
-        throw new IllegalArgumentException(
-            "key "
-                + key.name()
-                + " is declared twice by provider "
-                + provider.value()
-                + ", so one recorded request would be read under two mechanisms");
+      for (DeclaredKey earlier : before) {
+        if (earlier.overlaps(key)) {
+          throw new IllegalArgumentException(
+              "key "
+                  + key.name()
+                  + " is declared twice by provider "
+                  + provider.value()
+                  + " for an operation both declarations cover, so one recorded request would be"
+                  + " read under two mechanisms");
+        }
       }
+      before.add(key);
       if (rolesItHasNoMechanismFor.containsKey(key.role())) {
         throw new IllegalArgumentException(
             "provider "
@@ -81,18 +84,17 @@ public record ProviderKeyMechanisms(
     return List.copyOf(named);
   }
 
-  public Optional<DeclaredKey> key(String name) {
+  public Optional<DeclaredKey> key(String name, String operation) {
     for (DeclaredKey declared : keys) {
-      if (declared.name().equals(name)) {
+      if (declared.name().equals(name) && declared.covers(operation)) {
         return Optional.of(declared);
       }
     }
     return Optional.empty();
   }
 
-  public KeyRole roleOf(String name) {
-    return key(name)
-        .map(DeclaredKey::role)
+  public DeclaredKey declarationOf(String name, String operation) {
+    return key(name, operation)
         .orElseThrow(
             () ->
                 new IllegalStateException(
@@ -100,22 +102,11 @@ public record ProviderKeyMechanisms(
                         + provider.value()
                         + " recorded a request under key "
                         + name
-                        + ", which it declares nowhere, so nothing says whether a repeat of it"
-                        + " replays, is refused or addresses the object it names"));
-  }
-
-  public KeyClaim claimOf(String name) {
-    return key(name)
-        .map(DeclaredKey::whileItIsHeld)
-        .orElseThrow(
-            () ->
-                new IllegalStateException(
-                    "provider "
-                        + provider.value()
-                        + " recorded a request under key "
-                        + name
-                        + ", which it declares nowhere, so nothing says whether a request can ever"
-                        + " find this key held by one that has not finished"));
+                        + " for "
+                        + operation
+                        + ", which it declares nowhere for that operation, so nothing says whether"
+                        + " a repeat of it replays, is refused or addresses the object it names, or"
+                        + " whether a request can ever find it held by one that has not finished"));
   }
 
   public boolean has(KeyRole role) {

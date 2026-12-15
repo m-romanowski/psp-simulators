@@ -469,18 +469,29 @@ that ran, or a body text, so no provider can number, judge or redact an exchange
   `SequencedRows.ATTEMPTS` times, and then the request fails. Autra's payment timeline is numbered by the same helper.
 - Verdict. The verdict of a request that ran the operation is decided by the insert from the rows it follows: a first
   request only where no request that ran precedes it, otherwise the repeat its key's role names (`REPEAT_ADMITTED` for a
-  duplicate check, `CORRELATED_RETRY` for a correlation key, a first request for a true idempotency key, where it means
-  the provider forgot the key). The reason: a read separate from the insert lets concurrent requests all read "first".
+  duplicate check, `CORRELATED_RETRY` for a correlation key, a first request for a true idempotency key or a
+  current-state idempotency key, where it means the provider forgot the key). The reason: a read separate from the insert
+  lets concurrent requests all read "first". A repeat that ran nothing keeps the verdict its outcome names:
+  `TRUE_IDEMPOTENT_REPLAY` under a true idempotency key, `OBJECT_ANSWERED_AS_IT_STANDS` under a current-state idempotency
+  key, and `CONFLICTING_PAYLOAD` under either for a payload the provider refuses as different. Only `FIRST_REQUEST`, `REPEAT_ADMITTED` and `CORRELATED_RETRY` count as having run the operation.
   A key value is scoped to what the provider's duplicate rule scopes, so azericard's `ORDER` value is the UTC day of the
   trace a request holds, a space, and the trace: a trace reused on another day is a first request, and a payer page
   paid on a later day is recorded under the day its trace was held. A screen asked for the value a client sent finds
   the scoped value that ends in it (`KeyedExchange.isKeyedBy`).
+- Role. A request is read under the `DeclaredKey` of its key name that covers its operation. A declaration naming no
+  operation covers every operation. Two declarations of one name covering one operation are refused when the provider is
+  built. `KeyedExchangeLog` refuses to record a request under a key declared per operation unless its scope's
+  `operation` is that operation, so one exchange never holds requests of two declarations and a read never meets one.
+  The reason: one key name can mean different repeat behaviour on different endpoints, as Autra's `idempotencyKey`
+  does.
 - Order. Rows are numbered in the order they are recorded. A refusal keeps its verdict wherever it lands, so a
   duplicate refusal may precede the request that ran: azericard's payer page claims a trace and records nothing under
   it, and a claim is visible to a duplicate before its claimant records. A replay and a conflict answer from a stored
   answer, and stripe and worldline record the request that ran before storing its answer. When that record fails, the
   key is still completed, so a later replay or conflict has no recorded request before it; `KeyedExchange` then names
-  that state (`THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED`) and every surface shows the key with it. `KeyedExchange` refuses
+  that state (`THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED`) and every surface shows the key with it. A repeat answered with
+  its object as it stands is named the same way. Such an exchange gives no operation and no fingerprint, because the
+  ones it holds belong to a later request. `KeyedExchange` refuses
   only an exchange whose earliest request that ran is not a first request, which the insert cannot produce.
 - Body. The stored body is the answer's fields after the provider's `ProviderKeyMechanisms.withholding`, the redaction
   its `OUTBOUND_RESPONSE` rows apply, written as JSON of each field to its values, and its `content_type` is

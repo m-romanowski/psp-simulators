@@ -146,7 +146,7 @@ class TimelineUiIntegrationTest extends PostgresBackedTest {
         .contains("a callback that was scheduled")
         .contains("a state transition of its own")
         .contains("the delivery an attempt on the trail belongs to")
-        .contains("a replay or a conflict under a key");
+        .contains("a replay, a repeat answered as its object stands, or a conflict under a key");
   }
 
   @Test

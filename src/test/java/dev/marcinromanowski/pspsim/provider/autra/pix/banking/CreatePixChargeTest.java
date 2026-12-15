@@ -58,7 +58,7 @@ class CreatePixChargeTest {
   private final ProviderKeyMechanisms mechanisms =
       new ProviderKeyMechanisms(
           ProviderId.of("autra"),
-          List.of(AutraPixBanking.idempotencyKey()),
+          AutraPixBanking.keys(),
           Map.of(
               KeyRole.DUPLICATE_DETECTION_KEY,
               "No duplicate check on charge.",

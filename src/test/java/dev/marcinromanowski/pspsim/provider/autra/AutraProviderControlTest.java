@@ -1172,44 +1172,78 @@ class AutraProviderControlTest {
 
   @Test
   void the_order_is_declared_a_duplicate_check_whose_key_a_running_request_can_hold() {
-    assertThat(provider.keyMechanisms().roleOf(AutraKeyMechanisms.ORDER_ID))
-        .isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
-    assertThat(provider.keyMechanisms().claimOf(AutraKeyMechanisms.ORDER_ID))
-        .isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
-    assertThat(provider.keyMechanisms().claimOf(AutraKeyMechanisms.ORDER_ID).describedAs())
-        .contains("antes da chamada ao adquirente");
+    DeclaredKey order =
+        provider
+            .keyMechanisms()
+            .declarationOf(AutraKeyMechanisms.ORDER_ID, AutraOperations.PRE_AUTHORIZATION);
+
+    assertThat(order.role()).isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
+    assertThat(order.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(order.whileItIsHeld().describedAs()).contains("antes da chamada ao adquirente");
   }
 
   @Test
-  void a_reversal_takes_its_true_idempotency_key_from_a_header_recorded_under_the_body_field() {
-    DeclaredKey header = provider.keyMechanisms().key("Idempotency-Key").orElseThrow();
+  void a_reversal_takes_its_current_state_key_from_a_header_recorded_under_the_body_field() {
+    DeclaredKey header =
+        provider.keyMechanisms().declarationOf("Idempotency-Key", "POST /v1/banking/pix/reversals");
 
-    assertThat(header.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(header.role()).isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(header.carriedIn()).isEqualTo(KeyCarriage.HEADER);
     assertThat(header.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
-    assertThat(header.scopedBy())
-        .startsWith("POST reversal only")
-        .contains("recorded under the idempotencyKey field");
-    assertThat(provider.keyMechanisms().key("idempotencyKey").orElseThrow().carriedIn())
+    assertThat(header.operations()).containsExactly("POST /v1/banking/pix/reversals");
+    assertThat(
+            provider
+                .keyMechanisms()
+                .key("Idempotency-Key", "POST /v1/banking/pix/charges/immediate"))
+        .isEmpty();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/reversals")
+                .carriedIn())
         .isEqualTo(KeyCarriage.REQUEST_FIELD);
   }
 
   @Test
   void the_payment_path_segment_is_declared_a_correlation_key_no_request_can_find_held() {
-    assertThat(provider.keyMechanisms().roleOf(AutraKeyMechanisms.PAYMENT_ID))
-        .isEqualTo(KeyRole.CORRELATION_KEY);
-    assertThat(provider.keyMechanisms().claimOf(AutraKeyMechanisms.PAYMENT_ID).canBeHeld())
-        .isFalse();
+    DeclaredKey payment =
+        provider.keyMechanisms().declarationOf(AutraKeyMechanisms.PAYMENT_ID, AutraOperations.VOID);
+
+    assertThat(payment.role()).isEqualTo(KeyRole.CORRELATION_KEY);
+    assertThat(payment.whileItIsHeld().canBeHeld()).isFalse();
   }
 
   @Test
-  void banking_declares_true_idempotency_while_acquiring_retains_its_own_key_roles() {
+  void banking_scopes_its_one_key_name_by_operation_while_acquiring_retains_its_own_key_roles() {
     assertThat(provider.keyMechanisms().has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isTrue();
-    assertThat(provider.keyMechanisms().roleOf("idempotencyKey"))
+    assertThat(provider.keyMechanisms().has(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY)).isTrue();
+    assertThat(provider.keyMechanisms().rolesItHasNoMechanismFor()).isEmpty();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/charges/immediate")
+                .role())
         .isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
-    assertThat(provider.keyMechanisms().roleOf(AutraFields.ORDER_ID))
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/reversals")
+                .role())
+        .isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
+    assertThat(provider.keyMechanisms().key("idempotencyKey", AutraOperations.SALE)).isEmpty();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf(AutraFields.ORDER_ID, AutraOperations.SALE)
+                .role())
         .isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
-    assertThat(provider.keyMechanisms().claimOf("idempotencyKey").canBeHeld()).isTrue();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/charges/immediate")
+                .whileItIsHeld()
+                .canBeHeld())
+        .isTrue();
   }
 
   @Test

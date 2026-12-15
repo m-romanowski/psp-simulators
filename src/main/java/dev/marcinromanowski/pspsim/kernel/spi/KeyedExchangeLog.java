@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.kernel.spi;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedOutcome;
+import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedScope;
 import dev.marcinromanowski.pspsim.kernel.idempotency.RequestFingerprint;
 import dev.marcinromanowski.pspsim.kernel.testrun.FingerprintKeys;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -51,7 +52,9 @@ public final class KeyedExchangeLog {
   }
 
   public void record(KeyedObservation observed) {
-    KeyRole role = mechanisms.roleOf(observed.keyName());
+    DeclaredKey declared = mechanisms.declarationOf(observed.keyName(), observed.operation());
+    refuseAGroupTwoDeclarationsCouldShare(declared, observed);
+    KeyRole role = declared.role();
     KeyedOutcome outcome = observed.outcome();
     KeyedAnswer answer = observed.answer();
     KeyedExchangeRow row =
@@ -79,6 +82,25 @@ public final class KeyedExchangeLog {
             + observed.keyName()
             + ", and that exchange",
         () -> rows.recordedAtTheNextFreeSequence(row));
+  }
+
+  private void refuseAGroupTwoDeclarationsCouldShare(
+      DeclaredKey declared, KeyedObservation observed) {
+    if (declared.operations().isEmpty()
+        || observed.operation().equals(observed.scope().dimensions().get(KeyedScope.OPERATION))) {
+      return;
+    }
+    throw new IllegalArgumentException(
+        "provider "
+            + mechanisms.provider().value()
+            + " recorded a request under key "
+            + observed.keyName()
+            + " for "
+            + observed.operation()
+            + " in a scope whose "
+            + KeyedScope.OPERATION
+            + " is not that operation, and that key is declared per operation, so requests read"
+            + " under two declarations could share one exchange");
   }
 
   private @Nullable String withheldBodyOf(@Nullable KeyedAnswer answer) {

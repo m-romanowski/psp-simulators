@@ -309,7 +309,8 @@ Idempotency:
   answers that reversal like any keyed request.
 - Refusals by validation, the Banking account, the original lookup and the window hold no key and record no keyed exchange. Autra answered:
   "The reversal is recorded before it is processed, so a missing record means it was not executed." A reversal rejected at submission holds
-  its `businessKey` like an accepted one, and its `422` is the first keyed exchange under it. A repeat is recorded as an idempotent replay.
+  its `businessKey` like an accepted one, and its `422` is the first keyed exchange under it. The reversal key is a current-state
+  idempotency key, so a repeat is recorded as `OBJECT_ANSWERED_AS_IT_STANDS` and never as a replay of the original response.
   Every keyed exchange of a reversal is recorded under the `idempotencyKey` key name, whichever carriage sent it, and keyed history groups
   it by run, simulator account, Banking account and operation.
 
@@ -1702,7 +1703,8 @@ payment, not of the rendering, which is why no representation can contradict ano
 
 ## Idempotency
 
-Pix Banking immediate charges and reversals use the `idempotencyKey` request field, reversals also the `Idempotency-Key` header, with the replay policies described above. Acquiring has no idempotency header. Its
+Pix Banking immediate charges use the `idempotencyKey` request field as a true idempotency key. Reversals use that field and the
+`Idempotency-Key` header as a current-state idempotency key. Both policies are described above. Acquiring has no idempotency header. Its
 `orderId` policy differs by endpoint:
 
 | Endpoint          | Published rule                                                                                                                                                                                                                                                                                     | Conflict                                                                     | Simulator                                                                           |

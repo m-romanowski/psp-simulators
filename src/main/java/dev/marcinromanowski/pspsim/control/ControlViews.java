@@ -551,7 +551,8 @@ final class ControlViews {
               key.carriedIn().describedAs(),
               key.scopedBy(),
               key.whileItIsHeld().canBeHeld(),
-              key.whileItIsHeld().describedAs()));
+              key.whileItIsHeld().describedAs(),
+              key.operations()));
     }
     List<AbsentMechanismView> absent = new ArrayList<>();
     for (KeyRole role : KeyRole.values()) {

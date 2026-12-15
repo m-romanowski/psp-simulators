@@ -180,7 +180,13 @@ final class CreatePixReversal {
             held.amount(),
             landing -> current);
     if (replay.outcome() != ProviderOutcome.UNKNOWN) {
-      recorded(context, request, held.businessKey(), KeyedOutcome.REPLAYED, replay, false);
+      recorded(
+          context,
+          request,
+          held.businessKey(),
+          KeyedOutcome.ANSWERED_THE_OBJECT_AS_IT_STANDS,
+          replay,
+          false);
     }
     return replay;
   }
@@ -291,9 +297,10 @@ final class CreatePixReversal {
         new KeyedObservation(
             context.testRunId(),
             context.accountId(),
-            CreatePixCharge.KEY,
+            PixReversalRequest.KEY_FIELD,
             key,
-            new KeyedScope(Map.of("operation", OPERATION, "accountUuid", request.accountUuid())),
+            new KeyedScope(
+                Map.of(KeyedScope.OPERATION, OPERATION, "accountUuid", request.accountUuid())),
             OPERATION,
             outcome,
             request.fingerprinted(),

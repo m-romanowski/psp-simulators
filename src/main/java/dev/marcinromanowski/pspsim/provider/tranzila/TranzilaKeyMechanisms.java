@@ -78,11 +78,21 @@ final class TranzilaKeyMechanisms {
           TranzilaDcDisableKey.keyNameOf(TranzilaTxnType.CREDIT, null),
           TranzilaDcDisableKey.keyNameOf(TranzilaTxnType.CANCEL, null));
 
+  static final String NO_CURRENT_STATE_KEY =
+      "provider tranzila publishes no key whose repeat is answered with the transaction an"
+          + " earlier request made, as that transaction stands now. A repeat under DCdisable or"
+          + " track_id is a duplicate, and reference_txn_id names an original a follow-on acts on"
+          + " rather than repeating the request that made it";
+
   static final ProviderKeyMechanisms MECHANISMS =
       new ProviderKeyMechanisms(
           TranzilaApi.TRANZILA,
           theKeys(),
-          Map.of(KeyRole.TRUE_IDEMPOTENCY_KEY, NO_IDEMPOTENCY_KEY),
+          Map.of(
+              KeyRole.TRUE_IDEMPOTENCY_KEY,
+              NO_IDEMPOTENCY_KEY,
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              NO_CURRENT_STATE_KEY),
           answered -> Redaction.redact(answered, TranzilaFields.SENSITIVE_RESPONSE_FIELDS));
 
   private static List<DeclaredKey> theKeys() {
@@ -95,21 +105,24 @@ final class TranzilaKeyMechanisms {
                     KeyRole.DUPLICATE_DETECTION_KEY,
                     KeyCarriage.REQUEST_FIELD,
                     SCOPED_BY_THE_TERMINAL_AND_A_DAY,
-                    ONE_REQUEST_AT_A_TIME_UNDER_A_DC_DISABLE)));
+                    ONE_REQUEST_AT_A_TIME_UNDER_A_DC_DISABLE,
+                    List.of())));
     keys.add(
         new DeclaredKey(
             TranzilaFields.REFERENCE_TXN_ID,
             KeyRole.CORRELATION_KEY,
             KeyCarriage.REQUEST_FIELD,
             SCOPED_BY_THE_ORIGINAL,
-            THE_ORIGINAL_IS_NEVER_CLAIMED));
+            THE_ORIGINAL_IS_NEVER_CLAIMED,
+            List.of()));
     keys.add(
         new DeclaredKey(
             TranzilaThreeDSecureAnswers.TRACK_ID,
             KeyRole.DUPLICATE_DETECTION_KEY,
             KeyCarriage.REQUEST_FIELD,
             SCOPED_BY_THE_CHALLENGE,
-            ONE_COMPLETE_AT_A_TIME_UNDER_A_TRACK_ID));
+            ONE_COMPLETE_AT_A_TIME_UNDER_A_TRACK_ID,
+            List.of()));
     return List.copyOf(keys);
   }
 

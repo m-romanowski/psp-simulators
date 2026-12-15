@@ -89,7 +89,7 @@ class CreatePixReversalTest {
   private final ProviderKeyMechanisms mechanisms =
       new ProviderKeyMechanisms(
           ProviderId.of("autra"),
-          List.of(AutraPixBanking.idempotencyKey()),
+          AutraPixBanking.keys(),
           Map.of(
               KeyRole.DUPLICATE_DETECTION_KEY,
               "No duplicate check on reversal.",
@@ -333,8 +333,8 @@ class CreatePixReversalTest {
         .extracting(KeyedRequest::verdict)
         .containsExactly(
             ExchangeVerdict.FIRST_REQUEST,
-            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY,
-            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY);
+            ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS,
+            ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS);
   }
 
   @Test
@@ -538,8 +538,8 @@ class CreatePixReversalTest {
         .extracting(KeyedRequest::verdict)
         .containsExactly(
             ExchangeVerdict.FIRST_REQUEST,
-            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY,
-            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY);
+            ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS,
+            ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS);
     assertThat(exchange.requests())
         .extracting(KeyedRequest::stateChanged)
         .containsExactly(true, false, false);
@@ -659,8 +659,8 @@ class CreatePixReversalTest {
         .extracting(KeyedRequest::verdict, KeyedRequest::httpStatus)
         .containsExactly(
             tuple(ExchangeVerdict.FIRST_REQUEST, 200),
-            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200),
-            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200));
+            tuple(ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, 200),
+            tuple(ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, 200));
   }
 
   @Test
@@ -912,8 +912,8 @@ class CreatePixReversalTest {
         .extracting(KeyedRequest::verdict, KeyedRequest::httpStatus, KeyedRequest::stateChanged)
         .containsExactly(
             tuple(ExchangeVerdict.FIRST_REQUEST, 422, true),
-            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200, false),
-            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200, false));
+            tuple(ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, 200, false),
+            tuple(ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, 200, false));
   }
 
   @Test

@@ -49,6 +49,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
   private static final TestRunId RUN = TestRunId.of("autra-reversal-it");
@@ -64,6 +66,7 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
   @Autowired private JdbcClient jdbc;
   @Autowired private AutraProvider provider;
   @Autowired private FixedTimes clock;
+  @Autowired private ObjectMapper json;
   private RestClient http;
   private String bearer;
   private String pixKey;
@@ -333,10 +336,10 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                 .list())
         .containsExactly(
             "FIRST_REQUEST 200",
-            "TRUE_IDEMPOTENT_REPLAY 200",
-            "TRUE_IDEMPOTENT_REPLAY 200",
-            "TRUE_IDEMPOTENT_REPLAY 200",
-            "TRUE_IDEMPOTENT_REPLAY 200",
+            "OBJECT_ANSWERED_AS_IT_STANDS 200",
+            "OBJECT_ANSWERED_AS_IT_STANDS 200",
+            "OBJECT_ANSWERED_AS_IT_STANDS 200",
+            "OBJECT_ANSWERED_AS_IT_STANDS 200",
             "FIRST_REQUEST 200");
   }
 
@@ -424,8 +427,8 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                 .list())
         .containsExactly(
             "FIRST_REQUEST 422 " + reversalAddress(id),
-            "TRUE_IDEMPOTENT_REPLAY 200 " + reversalAddress(id),
-            "TRUE_IDEMPOTENT_REPLAY 200 " + reversalAddress(id));
+            "OBJECT_ANSWERED_AS_IT_STANDS 200 " + reversalAddress(id),
+            "OBJECT_ANSWERED_AS_IT_STANDS 200 " + reversalAddress(id));
     assertThat(
             jdbc.sql(
                     "select http_status from simulator_audit_record where test_run_id = ? and method = 'POST' and path = ? and direction = 'OUTBOUND_RESPONSE' order by seq")
@@ -700,7 +703,83 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                 .params(RUN.value(), generated)
                 .query(String.class)
                 .list())
-        .containsExactly("FIRST_REQUEST", "TRUE_IDEMPOTENT_REPLAY", "TRUE_IDEMPOTENT_REPLAY");
+        .containsExactly(
+            "FIRST_REQUEST", "OBJECT_ANSWERED_AS_IT_STANDS", "OBJECT_ANSWERED_AS_IT_STANDS");
+  }
+
+  @Test
+  void
+      the_keyed_history_reads_a_reversal_repeat_as_answered_as_it_stands_and_a_charge_as_replayed() {
+    String chargeKey = nextKey();
+    assertThat(post(charge("20.00", chargeKey)).getStatusCode().value()).isEqualTo(200);
+    assertThat(post(charge("20.00", chargeKey)).getStatusCode().value()).isEqualTo(200);
+    Paid paid = paid("20.00");
+    String body =
+        byBusinessKey(paid, "2", "REFUND").replace("}", ",\"idempotencyKey\":\"inspected-1\"}");
+    assertThat(reverse(body).getStatusCode().value()).isEqualTo(200);
+    assertThat(reverse(body).getStatusCode().value()).isEqualTo(200);
+
+    JsonNode inspected =
+        json.readTree(
+            http.get()
+                .uri("/__simulator/autra/idempotency?testRunId=" + RUN.value())
+                .retrieve()
+                .body(String.class));
+
+    assertThat(exchangeUnder(inspected, "inspected-1").path("role").asString())
+        .isEqualTo("current-state idempotency key");
+    assertThat(verdictsOf(exchangeUnder(inspected, "inspected-1")))
+        .containsExactly("FIRST_REQUEST", "OBJECT_ANSWERED_AS_IT_STANDS");
+    assertThat(exchangeUnder(inspected, chargeKey).path("role").asString())
+        .isEqualTo("true idempotency key");
+    assertThat(verdictsOf(exchangeUnder(inspected, chargeKey)))
+        .containsExactly("FIRST_REQUEST", "TRUE_IDEMPOTENT_REPLAY");
+    List<String> declared = new ArrayList<>();
+    for (JsonNode key : inspected.path("keys")) {
+      if (Set.of("idempotencyKey", "Idempotency-Key").contains(key.path("name").asString())) {
+        declared.add(
+            key.path("name").asString()
+                + " "
+                + key.path("role").asString()
+                + " "
+                + key.path("operations").get(0).asString());
+      }
+    }
+    assertThat(declared)
+        .containsExactly(
+            "idempotencyKey true idempotency key POST /v1/banking/pix/charges/immediate",
+            "idempotencyKey current-state idempotency key POST /v1/banking/pix/reversals",
+            "Idempotency-Key current-state idempotency key POST /v1/banking/pix/reversals");
+    String html =
+        http.get()
+            .uri("/ui/idempotency?provider=autra&testRunId=" + RUN.value())
+            .retrieve()
+            .body(String.class);
+    assertThat(html)
+        .contains(
+            "current-state idempotency key",
+            "OBJECT_ANSWERED_AS_IT_STANDS",
+            "TRUE_IDEMPOTENT_REPLAY",
+            "inspected-1",
+            chargeKey,
+            "POST /v1/banking/pix/reversals");
+  }
+
+  private static JsonNode exchangeUnder(JsonNode inspected, String keyValue) {
+    for (JsonNode exchange : inspected.path("exchanges")) {
+      if (exchange.path("keyValue").asString().equals(keyValue)) {
+        return exchange;
+      }
+    }
+    throw new AssertionError("no exchange under " + keyValue + " in " + inspected);
+  }
+
+  private static List<String> verdictsOf(JsonNode exchange) {
+    List<String> verdicts = new ArrayList<>();
+    for (JsonNode request : exchange.path("requests")) {
+      verdicts.add(request.path("verdict").asString());
+    }
+    return verdicts;
   }
 
   @Test

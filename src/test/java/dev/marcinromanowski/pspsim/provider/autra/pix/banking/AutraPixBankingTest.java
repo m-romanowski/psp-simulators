@@ -382,13 +382,39 @@ class AutraPixBankingTest {
   }
 
   @Test
-  void the_reversal_header_is_declared_a_true_idempotency_key_carried_in_a_header() {
-    DeclaredKey header = AutraPixBanking.idempotencyHeader();
+  void the_charge_key_replays_its_answer_on_the_charge_operation_alone() {
+    DeclaredKey charge = AutraPixBanking.chargeIdempotencyKey();
 
+    assertThat(charge.name()).isEqualTo("idempotencyKey");
+    assertThat(charge.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(charge.carriedIn()).isEqualTo(KeyCarriage.REQUEST_FIELD);
+    assertThat(charge.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(charge.operations()).containsExactly("POST /v1/banking/pix/charges/immediate");
+  }
+
+  @Test
+  void the_reversal_field_and_header_answer_the_reversal_as_it_stands_on_the_reversal_alone() {
+    DeclaredKey field = AutraPixBanking.reversalIdempotencyKey();
+    DeclaredKey header = AutraPixBanking.reversalIdempotencyHeader();
+
+    assertThat(field.name()).isEqualTo("idempotencyKey");
+    assertThat(field.role()).isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
+    assertThat(field.carriedIn()).isEqualTo(KeyCarriage.REQUEST_FIELD);
+    assertThat(field.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(field.operations()).containsExactly("POST /v1/banking/pix/reversals");
     assertThat(header.name()).isEqualTo("Idempotency-Key");
-    assertThat(header.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(header.role()).isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(header.carriedIn()).isEqualTo(KeyCarriage.HEADER);
     assertThat(header.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
-    assertThat(header.scopedBy()).startsWith("POST reversal only");
+    assertThat(header.operations()).containsExactly("POST /v1/banking/pix/reversals");
+    assertThat(AutraPixBanking.keys())
+        .extracting(
+            key -> key.name() + " " + key.role() + " " + key.carriedIn() + " " + key.operations())
+        .containsExactly(
+            "idempotencyKey TRUE_IDEMPOTENCY_KEY REQUEST_FIELD"
+                + " [POST /v1/banking/pix/charges/immediate]",
+            "idempotencyKey CURRENT_STATE_IDEMPOTENCY_KEY REQUEST_FIELD"
+                + " [POST /v1/banking/pix/reversals]",
+            "Idempotency-Key CURRENT_STATE_IDEMPOTENCY_KEY HEADER [POST /v1/banking/pix/reversals]");
   }
 }

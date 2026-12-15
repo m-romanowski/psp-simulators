@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
@@ -54,12 +55,15 @@ class InspectorScreenTest {
                   KeyRole.DUPLICATE_DETECTION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   "every submission of this business, successful or failed",
-                  TestKeyClaims.NEVER_HELD)),
+                  TestKeyClaims.NEVER_HELD,
+                  List.of())),
           Map.of(
               KeyRole.TRUE_IDEMPOTENCY_KEY,
               NO_REPLAY,
               KeyRole.CORRELATION_KEY,
-              "provider grow correlates nothing on this contract"),
+              "provider grow correlates nothing on this contract",
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              TestKeyClaims.NO_CURRENT_STATE_KEY),
           answered -> answered);
 
   private static final ProviderKeyMechanisms REPLAYING =
@@ -71,12 +75,15 @@ class InspectorScreenTest {
                   KeyRole.TRUE_IDEMPOTENCY_KEY,
                   KeyCarriage.HEADER,
                   "the account of the key, for twenty-four hours",
-                  TestKeyClaims.CLAIMED)),
+                  TestKeyClaims.CLAIMED,
+                  List.of())),
           Map.of(
               KeyRole.DUPLICATE_DETECTION_KEY,
               "this contract refuses no repeat of a merchant's own reference",
               KeyRole.CORRELATION_KEY,
-              "this contract correlates nothing"),
+              "this contract correlates nothing",
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              TestKeyClaims.NO_CURRENT_STATE_KEY),
           answered -> answered);
 
   @Test
@@ -133,7 +140,8 @@ class InspectorScreenTest {
 
     assertThat(view.absences())
         .extracting(InspectorScreen.Absence::role)
-        .containsExactly("true idempotency key", "correlation key");
+        .containsExactly(
+            "true idempotency key", "current-state idempotency key", "correlation key");
     assertThat(view.absences().get(0).instead()).isEqualTo(NO_REPLAY);
     assertThat(view.absences().get(0).roleMeans()).contains("returns the original response");
     assertThat(view.rows()).isEmpty();
@@ -639,6 +647,131 @@ class InspectorScreenTest {
 
     assertThat(row.theRequestThatRanIsMissing()).isTrue();
     assertThat(row.notRecorded()).isEqualTo(KeyedExchange.THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED);
+  }
+
+  private static final ProviderKeyMechanisms ONE_NAME_PER_OPERATION =
+      new ProviderKeyMechanisms(
+          GROW,
+          List.of(
+              new DeclaredKey(
+                  "idempotencyKey",
+                  KeyRole.TRUE_IDEMPOTENCY_KEY,
+                  KeyCarriage.REQUEST_FIELD,
+                  "the account and the charge",
+                  TestKeyClaims.CLAIMED,
+                  List.of("POST /charges")),
+              new DeclaredKey(
+                  "idempotencyKey",
+                  KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+                  KeyCarriage.REQUEST_FIELD,
+                  "the tenant",
+                  TestKeyClaims.CLAIMED,
+                  List.of("POST /reversals"))),
+          Map.of(
+              KeyRole.DUPLICATE_DETECTION_KEY,
+              "no duplicate check",
+              KeyRole.CORRELATION_KEY,
+              "no correlation key"),
+          answered -> answered);
+
+  @Test
+  void a_key_name_declared_per_operation_is_printed_once_per_declaration_with_its_operations() {
+    InspectorScreen.View view =
+        InspectorScreen.of(
+            RUN.value(), ONE_NAME_PER_OPERATION, KeyedExchangePage.empty(), 50, List.of());
+
+    assertThat(view.mechanisms())
+        .extracting(
+            InspectorScreen.Mechanism::name,
+            InspectorScreen.Mechanism::role,
+            InspectorScreen.Mechanism::operations,
+            InspectorScreen.Mechanism::coversEveryOperation)
+        .containsExactly(
+            tuple("idempotencyKey", "true idempotency key", List.of("POST /charges"), false),
+            tuple(
+                "idempotencyKey",
+                "current-state idempotency key",
+                List.of("POST /reversals"),
+                false));
+    assertThat(view.mechanisms().get(1).roleMeans())
+        .isEqualTo(
+            "a repeat under this key runs nothing again and answers the object the first request"
+                + " created, as it stands now: the provider keeps the object rather than the"
+                + " answer, so a repeat reads whatever has happened to that object since");
+    assertThat(view.absences())
+        .extracting(InspectorScreen.Absence::role)
+        .containsExactly("duplicate-detection key", "correlation key");
+  }
+
+  @Test
+  void a_key_declared_for_every_operation_says_so_rather_than_naming_none() {
+    InspectorScreen.View view =
+        InspectorScreen.of(RUN.value(), MECHANISMS, KeyedExchangePage.empty(), 50, List.of());
+
+    assertThat(view.mechanisms().get(0).operations()).isEmpty();
+    assertThat(view.mechanisms().get(0).coversEveryOperation()).isTrue();
+  }
+
+  @Test
+  void the_absence_of_a_current_state_key_is_printed_in_the_provider_words() {
+    InspectorScreen.View view =
+        InspectorScreen.of(RUN.value(), MECHANISMS, KeyedExchangePage.empty(), 50, List.of());
+
+    assertThat(view.absences().get(1).role()).isEqualTo("current-state idempotency key");
+    assertThat(view.absences().get(1).instead())
+        .isEqualTo("this double answers no repeat with the object as it stands now");
+    assertThat(view.absences().get(1).roleMeans()).contains("as it stands now");
+  }
+
+  @Test
+  void a_repeat_answered_with_the_object_as_it_stands_is_neither_a_replay_nor_a_run() {
+    KeyedExchange reversal =
+        underOneKey(
+            "idempotencyKey",
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            aRequest(0, ExchangeVerdict.FIRST_REQUEST),
+            aRequest(1, ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS));
+
+    InspectorScreen.Row row =
+        InspectorScreen.of(RUN.value(), ONE_NAME_PER_OPERATION, aPageOf(reversal), 50, List.of())
+            .rows()
+            .get(0);
+
+    assertThat(row.role()).isEqualTo("current-state idempotency key");
+    assertThat(row.wasReplayed()).isFalse();
+    assertThat(row.replayResponses()).isEmpty();
+    assertThat(row.repeats())
+        .singleElement()
+        .satisfies(
+            repeat -> {
+              assertThat(repeat.verdict()).isEqualTo("OBJECT_ANSWERED_AS_IT_STANDS");
+              assertThat(repeat.verdictMeans())
+                  .isEqualTo(
+                      "the object the request that ran the operation created, answered as it"
+                          + " stood when this repeat arrived, without running the operation"
+                          + " again");
+              assertThat(repeat.replaysTheOriginal()).isFalse();
+              assertThat(repeat.ranTheOperation()).isFalse();
+            });
+  }
+
+  @Test
+  void a_current_state_key_whose_first_request_was_not_recorded_shows_no_repeat_as_its_first() {
+    KeyedExchange reversal =
+        underOneKey(
+            "idempotencyKey",
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            aRequest(0, ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS));
+
+    InspectorScreen.Row row =
+        InspectorScreen.of(RUN.value(), ONE_NAME_PER_OPERATION, aPageOf(reversal), 50, List.of())
+            .rows()
+            .get(0);
+
+    assertThat(row.theRequestThatRanIsMissing()).isTrue();
+    assertThat(row.notRecorded()).isEqualTo(KeyedExchange.THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED);
+    assertThat(row.operation()).isNull();
+    assertThat(row.requestFingerprint()).isNull();
   }
 
   private static KeyedExchange underOneKey(String keyName, KeyRole role, KeyedRequest... requests) {

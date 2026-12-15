@@ -236,14 +236,20 @@ final class ProviderModuleDouble implements SimulatorProvider {
                 KeyRole.TRUE_IDEMPOTENCY_KEY,
                 KeyCarriage.HEADER,
                 "the account this key was sent under",
-                TestKeyClaims.NEVER_HELD),
+                TestKeyClaims.NEVER_HELD,
+                List.of()),
             new DeclaredKey(
                 "orderReference",
                 KeyRole.DUPLICATE_DETECTION_KEY,
                 KeyCarriage.REQUEST_FIELD,
                 "every charge this account has submitted",
-                TestKeyClaims.NEVER_HELD)),
-        Map.of(KeyRole.CORRELATION_KEY, "this double correlates nothing"),
+                TestKeyClaims.NEVER_HELD,
+                List.of())),
+        Map.of(
+            KeyRole.CORRELATION_KEY,
+            "this double correlates nothing",
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            TestKeyClaims.NO_CURRENT_STATE_KEY),
         answered -> answered);
   }
 
