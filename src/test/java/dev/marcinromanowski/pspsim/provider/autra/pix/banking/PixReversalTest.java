@@ -10,6 +10,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedSessionFacts;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -89,6 +90,81 @@ class PixReversalTest {
                   + "\"createdAt\":\"2026-12-04T10:00:00Z\","
                   + "\"failedAt\":\"2026-12-04T10:00:10Z\"}");
     }
+  }
+
+  @Test
+  void only_a_reversal_landing_failed_at_its_creation_was_rejected_at_submission() {
+    assertThat(
+            reversal(
+                    "f",
+                    "1",
+                    PixReversalReason.REFUND,
+                    null,
+                    NOW,
+                    NOW,
+                    PixReversalStatus.FAILED,
+                    "The account balance does not cover the reversal amount.")
+                .rejectedAtSubmission())
+        .as("a reversal that lands FAILED at the moment it is created was rejected at submission")
+        .isTrue();
+    assertThat(
+            reversal(
+                    "f",
+                    "1",
+                    PixReversalReason.REFUND,
+                    null,
+                    NOW,
+                    NOW.plusNanos(1000),
+                    PixReversalStatus.FAILED,
+                    "AM04")
+                .rejectedAtSubmission())
+        .as("a reversal that lands FAILED after its creation failed in processing")
+        .isFalse();
+    assertThat(
+            reversal(
+                    "r",
+                    "1",
+                    PixReversalReason.REFUND,
+                    null,
+                    NOW,
+                    NOW,
+                    PixReversalStatus.REJECTED,
+                    "AM04")
+                .rejectedAtSubmission())
+        .as("a reversal that lands REJECTED at its creation was accepted and rejected by a rule")
+        .isFalse();
+    assertThat(reversal("c", "1", NOW).rejectedAtSubmission())
+        .as("a reversal that lands COMPLETED at its creation was accepted")
+        .isFalse();
+  }
+
+  @Test
+  void a_reversal_created_released_is_stored_released_at_its_creation_and_any_other_unreleased() {
+    PixReversal rejected =
+        ReversalFixtures.released(
+            reversal(
+                "f",
+                "1",
+                PixReversalReason.REFUND,
+                null,
+                NOW,
+                NOW,
+                PixReversalStatus.FAILED,
+                "The account balance does not cover the reversal amount."));
+    assertThat(rejected.releasedAtCreation())
+        .isEqualTo(OffsetDateTime.parse("2026-12-04T10:00:00Z"));
+    assertThat(
+            reversal(
+                    "f",
+                    "1",
+                    PixReversalReason.REFUND,
+                    null,
+                    NOW,
+                    NOW.plusSeconds(10),
+                    PixReversalStatus.FAILED,
+                    "AM04")
+                .releasedAtCreation())
+        .isNull();
   }
 
   @Test

@@ -136,8 +136,10 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                         + paid.txId()
                         + "\",\"amount\":0.01,\"reason\":\"REFUND\"}")
                 .getBody())
-        .contains("INVALID_AMOUNT");
-    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(2);
+        .contains("\"code\":\"REVERSAL_REJECTED\"");
+    assertThat(count(RUN, "autra_banking_pix_reversal"))
+        .as("the rejected reversal is stored beside the two accepted ones")
+        .isEqualTo(3);
 
     assertThat(object(get("/v1/banking/pix/charges/" + paid.id())).text("status"))
         .contains("COMPLETED");
@@ -318,17 +320,153 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void
+      a_reversal_the_balance_cannot_cover_is_answered_422_and_read_failed_wherever_reversals_are() {
+    Paid paid = paid("20");
+    jdbc.sql("update autra_banking_balance set balance = 3 where test_run_id = ?")
+        .param(RUN.value())
+        .update();
+    String body =
+        byBusinessKey(paid, "5", "REFUND").replace("}", ",\"idempotencyKey\":\"short-1\"}");
+
+    ResponseEntity<String> rejected = reverse(body);
+
+    assertThat(rejected.getStatusCode().value()).isEqualTo(422);
+    assertThat(rejected.getBody())
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"REVERSAL_REJECTED\",\"msg\":\"The account balance does"
+                + " not cover the reversal amount.\"}]}");
+    String id = idUnder("short-1");
+    assertThat(get(REVERSALS + "/" + id).getBody())
+        .isEqualTo(
+            "{\"id\":\""
+                + id
+                + "\",\"accountUuid\":\""
+                + BANK
+                + "\",\"originalBusinessKey\":\""
+                + paid.txId()
+                + "\",\"businessKey\":\"short-1\",\"amount\":5,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+                + "\"lastError\":\"The account balance does not cover the reversal amount.\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\",\"failedAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(ids(list("?accountUuid=" + BANK + "&status=FAILED"))).containsExactly(id);
+    assertThat(ids(list("?accountUuid=" + BANK + "&status=ACCEPTED"))).isEmpty();
+    ProviderObjectState state = provider.state(RUN, reversalAddress(id)).orElseThrow();
+    assertThat(state.nativeStatus()).isEqualTo("FAILED");
+    assertThat(state.normalizedStatus()).isEqualTo(NormalizedStatus.FAILED);
+    assertThat(state.relatedObjects())
+        .containsEntry("lastError", "The account balance does not cover the reversal amount.")
+        .containsEntry("originalCharge", paid.address());
+    var page = (ProviderObjectPage.Listed) provider.objects(new ProviderObjectQuery(RUN, null, 5));
+    assertThat(page.objects())
+        .extracting(object -> object.providerObjectId())
+        .containsExactly(reversalAddress(id), paid.address());
+    ProviderObjectState charge = provider.state(RUN, paid.address()).orElseThrow();
+    assertThat(charge.normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
+    assertThat(charge.ledger().operations())
+        .extracting(operation -> operation.kind())
+        .containsExactly(OperationKind.CAPTURE);
+    assertBalance("3");
+    assertThat(count(RUN, "autra_banking_pix_reversal_event")).isZero();
+    assertThat(
+            jdbc.sql(
+                    "select provider_object_id from simulator_audit_record where test_run_id = ? and path = ? and direction = 'OUTBOUND_RESPONSE' and http_status = 422")
+                .params(RUN.value(), REVERSALS)
+                .query(String.class)
+                .list())
+        .as("the trail row of the rejection names the reversal it stored")
+        .containsExactly(reversalAddress(id));
+
+    ResponseEntity<String> replay = reverse(body);
+
+    assertThat(replay.getStatusCode().value()).isEqualTo(422);
+    assertThat(replay.getBody()).isEqualTo(rejected.getBody());
+    ResponseEntity<String> conflict = reverse(body.replace("\"amount\":5", "\"amount\":4"));
+    assertThat(conflict.getStatusCode().value()).isEqualTo(409);
+    assertThat(conflict.getBody()).contains("IDEMPOTENCY_CONFLICT");
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+    assertThat(
+            jdbc.sql(
+                    "select verdict || ' ' || http_status || ' ' || provider_object_id from autra_keyed_exchange where test_run_id = ? and key_value = 'short-1' order by seq")
+                .param(RUN.value())
+                .query(String.class)
+                .list())
+        .containsExactly(
+            "FIRST_REQUEST 422 " + reversalAddress(id),
+            "TRUE_IDEMPOTENT_REPLAY 422 " + reversalAddress(id),
+            "CONFLICTING_PAYLOAD 409 " + reversalAddress(id));
+
+    reset(RUN);
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
+  }
+
+  @Test
+  void a_rejection_above_the_remaining_value_never_counts_toward_the_sum_nor_holds_the_balance() {
+    Paid paid = paid("20");
+    pinned(NOW.plusSeconds(60));
+    object(reverse(byBusinessKey(paid, "15", "REFUND")));
+    ResponseEntity<String> rejected = reverse(byBusinessKey(paid, "6", "REFUND"));
+    assertThat(rejected.getStatusCode().value()).isEqualTo(422);
+    assertThat(rejected.getBody())
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"REVERSAL_REJECTED\",\"msg\":\"The reversals of the"
+                + " original Pix would exceed its amount.\"}]}");
+    String keyless =
+        jdbc.sql(
+                "select business_key from autra_banking_pix_reversal where test_run_id = ? and lands_as = 'FAILED'")
+            .param(RUN.value())
+            .query(String.class)
+            .single();
+    assertThat(keyless).matches(UUID_V4);
+    assertThat(
+            jdbc.sql(
+                    "select verdict || ' ' || http_status from autra_keyed_exchange where test_run_id = ? and key_value = ?")
+                .params(RUN.value(), keyless)
+                .query(String.class)
+                .list())
+        .containsExactly("FIRST_REQUEST 422");
+    assertThat(
+            jdbc.sql(
+                    "select released_at = created_at and lands_at = created_at from autra_banking_pix_reversal where test_run_id = ? and lands_as = 'FAILED'")
+                .param(RUN.value())
+                .query(Boolean.class)
+                .single())
+        .as("a rejection is stored landed and released at its creation")
+        .isTrue();
+    assertBalance("5");
+
+    pinned(NOW.plusSeconds(30));
+
+    assertBalance("5");
+    var last = object(reverse(byBusinessKey(paid, "5", "REFUND")));
+    assertThat(last.text("status"))
+        .as("the rejected amount neither caps the remainder nor holds the balance read before it")
+        .contains("ACCEPTED");
+    assertBalance("0");
+    pinned(NOW.plusSeconds(60));
+    assertThat(provider.state(RUN, paid.address()).orElseThrow().ledger().operations())
+        .extracting(operation -> operation.kind())
+        .containsExactly(OperationKind.CAPTURE, OperationKind.REFUND, OperationKind.REFUND);
+  }
+
+  @Test
   void parallel_reversals_of_one_receipt_never_exceed_its_amount() throws Exception {
     Paid paid = paid("20");
     List<ResponseEntity<String>> answers =
         inParallel(8, i -> reverse(byBusinessKey(paid, "5", "REFUND")));
     assertThat(answers.stream().filter(answer -> answer.getStatusCode().value() == 200)).hasSize(4);
-    assertThat(
-            answers.stream()
-                .filter(answer -> String.valueOf(answer.getBody()).contains("INVALID_AMOUNT")))
-        .hasSize(4);
+    assertThat(answers)
+        .filteredOn(answer -> answer.getStatusCode().value() == 422)
+        .hasSize(4)
+        .allSatisfy(
+            answer ->
+                assertThat(answer.getBody())
+                    .isEqualTo(
+                        "{\"errors\":[{\"code\":\"REVERSAL_REJECTED\",\"msg\":\"The reversals"
+                            + " of the original Pix would exceed its amount.\"}]}"));
     assertBalance("0");
-    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(4);
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(8);
+    assertThat(ids(list("?accountUuid=" + BANK + "&status=FAILED"))).hasSize(4);
   }
 
   @Test
@@ -342,9 +480,14 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
         inParallel(2, i -> reverse(byBusinessKey(i == 0 ? first : second, "20", "REFUND")));
     assertThat(answers.stream().filter(answer -> answer.getStatusCode().value() == 200)).hasSize(1);
     assertThat(answers)
-        .filteredOn(answer -> answer.getStatusCode().value() == 409)
+        .filteredOn(answer -> answer.getStatusCode().value() == 422)
         .singleElement()
-        .satisfies(answer -> assertThat(answer.getBody()).contains("INSUFFICIENT_BALANCE"));
+        .satisfies(
+            answer ->
+                assertThat(answer.getBody())
+                    .isEqualTo(
+                        "{\"errors\":[{\"code\":\"REVERSAL_REJECTED\",\"msg\":\"The account"
+                            + " balance does not cover the reversal amount.\"}]}"));
     assertBalance("5");
   }
 
@@ -687,6 +830,14 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
             .orElseThrow();
     assertThat(new BigDecimal(response.number("balance").orElseThrow()))
         .isEqualByComparingTo(expected);
+  }
+
+  private String idUnder(String businessKey) {
+    return jdbc.sql(
+            "select id from autra_banking_pix_reversal where test_run_id = ? and business_key = ?")
+        .params(RUN.value(), businessKey)
+        .query(String.class)
+        .single();
   }
 
   private int count(TestRunId run, String table) {

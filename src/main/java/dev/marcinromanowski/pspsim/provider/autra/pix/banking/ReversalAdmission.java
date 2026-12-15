@@ -8,23 +8,17 @@ import java.util.Optional;
 final class ReversalAdmission {
   private ReversalAdmission() {}
 
-  static Optional<ReversalRefusal> refusalOf(
-      PixReversalReason reason,
+  static Optional<ReversalRejection> rejectionOf(
       BigDecimal amount,
-      Instant paidAt,
       BigDecimal original,
       List<PixReversal> earlier,
       BigDecimal balance,
       Instant now) {
-    Optional<ReversalRefusal> window = reason.refusalAt(paidAt, now);
-    if (window.isPresent()) {
-      return window;
-    }
     if (heldAt(earlier, now).add(amount).compareTo(original) > 0) {
-      return Optional.of(ReversalRefusal.INVALID_AMOUNT);
+      return Optional.of(ReversalRejection.ABOVE_THE_REMAINING_VALUE);
     }
     if (balance.compareTo(amount) < 0) {
-      return Optional.of(ReversalRefusal.INSUFFICIENT_BALANCE);
+      return Optional.of(ReversalRejection.INSUFFICIENT_BALANCE);
     }
     return Optional.empty();
   }

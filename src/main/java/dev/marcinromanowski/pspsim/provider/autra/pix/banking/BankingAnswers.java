@@ -79,13 +79,15 @@ final class BankingAnswers {
 
   static AutraOperationResult refused(
       int status, String code, String message, RefusalSubject subject) {
+    return AutraOperationResult.failed(subject, error(status, code, message));
+  }
+
+  static AutraBody error(int status, String code, String message) {
     Map<String, AutraJson> error = new LinkedHashMap<>();
     error.put("code", AutraJson.text(code));
     error.put("msg", AutraJson.text(message));
-    return AutraOperationResult.failed(
-        subject,
-        AutraBody.of(
-            status,
-            AutraJson.object(Map.of("errors", AutraJson.array(List.of(AutraJson.object(error)))))));
+    return AutraBody.of(
+        status,
+        AutraJson.object(Map.of("errors", AutraJson.array(List.of(AutraJson.object(error))))));
   }
 }

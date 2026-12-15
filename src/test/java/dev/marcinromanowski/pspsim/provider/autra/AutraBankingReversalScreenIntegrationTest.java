@@ -237,8 +237,8 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
                     theReversalForm("owner", paid.endToEnd(), "20.01", "REFUND", "", "over-1"))));
 
     assertThat(overTheOriginal)
-        .contains("Autra Banking answered HTTP 400")
-        .contains("INVALID_AMOUNT")
+        .contains("Autra Banking answered HTTP 422")
+        .contains("REVERSAL_REJECTED")
         .contains("The reversals of the original Pix would exceed its amount.");
 
     jdbc.sql(
@@ -253,8 +253,8 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
                     theReversalForm("owner", paid.endToEnd(), "2", "REFUND", "", "short-1"))));
 
     assertThat(withoutTheBalance)
-        .contains("Autra Banking answered HTTP 409")
-        .contains("INSUFFICIENT_BALANCE")
+        .contains("Autra Banking answered HTTP 422")
+        .contains("REVERSAL_REJECTED")
         .contains("The account balance does not cover the reversal amount.");
 
     clock.pin(RUN, paid.paidAt().plus(Duration.ofDays(90)));
@@ -269,7 +269,14 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
         .contains("Autra Banking answered HTTP 409")
         .contains("REFUND_WINDOW_EXPIRED")
         .contains("A REFUND reversal is accepted for 90 days after the original Pix was paid.");
-    assertThat(theReversalsOn(theScreenOf(RUN))).contains(THE_EMPTY_LIST);
+    String shortOfTheBalance = reversalAddress("owner", BANK, idUnder("short-1"));
+    String screen = theScreenOf(RUN);
+    assertThat(theRowIdsOn(screen))
+        .as(
+            "both rejections at submission are listed newest first and the closed window stored none")
+        .containsExactly(shortOfTheBalance, reversalAddress("owner", BANK, idUnder("over-1")));
+    assertThat(theRowOf(screen, shortOfTheBalance))
+        .contains("FAILED", "The account balance does not cover the reversal amount.");
   }
 
   @Test
@@ -402,7 +409,7 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
                 "/ui/objects/start",
                 theReversalForm("owner", owners.endToEnd(), "20.01", "REFUND", "", "back-w")));
 
-    assertThat(theRefusalOn(fromOther)).contains("INVALID_AMOUNT");
+    assertThat(theRefusalOn(fromOther)).contains("REVERSAL_REJECTED");
     assertThat(theAccountsChosenIn(fromOther, "reversalAccountId"))
         .as("a resubmit after a refusal went to whichever banking account the list drew first")
         .containsExactly("other");
@@ -647,6 +654,14 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
                 .build());
     assertThat(screen.statusCode()).isEqualTo(200);
     return screen.body();
+  }
+
+  private String idUnder(String businessKey) {
+    return jdbc.sql(
+            "select id from autra_banking_pix_reversal where test_run_id = ? and business_key = ?")
+        .params(RUN.value(), businessKey)
+        .query(String.class)
+        .single();
   }
 
   private static String theReversalsOn(String screen) {

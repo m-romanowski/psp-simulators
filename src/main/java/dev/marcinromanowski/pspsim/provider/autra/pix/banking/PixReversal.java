@@ -10,6 +10,8 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -65,6 +67,14 @@ record PixReversal(
 
   boolean completedBy(Instant now) {
     return statusAt(now) == PixReversalStatus.COMPLETED;
+  }
+
+  boolean rejectedAtSubmission() {
+    return landsAs == PixReversalStatus.FAILED && landsAt.equals(createdAt);
+  }
+
+  @Nullable OffsetDateTime releasedAtCreation() {
+    return released ? createdAt.atOffset(ZoneOffset.UTC) : null;
   }
 
   boolean debitsTheStoredBalance() {

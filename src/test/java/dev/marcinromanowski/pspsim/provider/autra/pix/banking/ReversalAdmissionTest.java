@@ -5,7 +5,6 @@ import static dev.marcinromanowski.pspsim.provider.autra.pix.banking.ReversalFix
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -21,24 +20,17 @@ class ReversalAdmissionTest {
   }
 
   @Test
-  void the_window_is_checked_before_the_amount_and_the_balance() {
-    assertThat(
-            ReversalAdmission.refusalOf(
-                PixReversalReason.REFUND,
-                new BigDecimal("100"),
-                NOW,
-                ORIGINAL,
-                List.of(),
-                BigDecimal.ZERO,
-                NOW.plus(Duration.ofDays(90))))
-        .contains(ReversalRefusal.REFUND_WINDOW_EXPIRED);
+  void the_remainder_is_checked_before_the_balance() {
+    assertThat(admitted("21", List.of(), "0", NOW))
+        .contains(ReversalRejection.ABOVE_THE_REMAINING_VALUE);
   }
 
   @Test
   void reversals_that_still_hold_the_original_cap_what_remains() {
     var held = List.of(reversal("a", "15", NOW), reversal("b", "4.99", NOW));
     assertThat(admitted("0.01", held, "100", NOW)).isEmpty();
-    assertThat(admitted("0.02", held, "100", NOW)).contains(ReversalRefusal.INVALID_AMOUNT);
+    assertThat(admitted("0.02", held, "100", NOW))
+        .contains(ReversalRejection.ABOVE_THE_REMAINING_VALUE);
     var released =
         List.of(
             reversal(
@@ -62,7 +54,8 @@ class ReversalAdmissionTest {
                 NOW.plusSeconds(5),
                 PixReversalStatus.FAILED,
                 "AM04"));
-    assertThat(admitted("1", accepted, "100", NOW)).contains(ReversalRefusal.INVALID_AMOUNT);
+    assertThat(admitted("1", accepted, "100", NOW))
+        .contains(ReversalRejection.ABOVE_THE_REMAINING_VALUE);
     assertThat(ReversalAdmission.heldAt(accepted, NOW)).isEqualByComparingTo("20");
     assertThat(ReversalAdmission.heldAt(accepted, NOW.plusSeconds(5))).isEqualByComparingTo("0");
   }
@@ -89,18 +82,22 @@ class ReversalAdmissionTest {
   void the_balance_must_cover_the_whole_amount() {
     assertThat(admitted("10", List.of(), "10.00", NOW)).isEmpty();
     assertThat(admitted("10", List.of(), "9.99", NOW))
-        .contains(ReversalRefusal.INSUFFICIENT_BALANCE);
+        .contains(ReversalRejection.INSUFFICIENT_BALANCE);
   }
 
-  private static Optional<ReversalRefusal> admitted(
+  @Test
+  void a_rejection_names_its_rule_in_the_reason_it_answers_and_stores() {
+    assertThat(ReversalRejection.STATUS).isEqualTo(422);
+    assertThat(ReversalRejection.CODE).isEqualTo("REVERSAL_REJECTED");
+    assertThat(ReversalRejection.ABOVE_THE_REMAINING_VALUE.reason())
+        .isEqualTo("The reversals of the original Pix would exceed its amount.");
+    assertThat(ReversalRejection.INSUFFICIENT_BALANCE.reason())
+        .isEqualTo("The account balance does not cover the reversal amount.");
+  }
+
+  private static Optional<ReversalRejection> admitted(
       String amount, List<PixReversal> earlier, String balance, Instant now) {
-    return ReversalAdmission.refusalOf(
-        PixReversalReason.REFUND,
-        new BigDecimal(amount),
-        NOW,
-        ORIGINAL,
-        earlier,
-        new BigDecimal(balance),
-        now);
+    return ReversalAdmission.rejectionOf(
+        new BigDecimal(amount), ORIGINAL, earlier, new BigDecimal(balance), now);
   }
 }

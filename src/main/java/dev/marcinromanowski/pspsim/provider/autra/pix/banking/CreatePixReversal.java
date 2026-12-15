@@ -18,6 +18,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 
 final class CreatePixReversal {
   static final String OPERATION = "POST " + AutraPixBanking.REVERSALS_PATH;
@@ -85,20 +87,25 @@ final class CreatePixReversal {
       return refused(ReversalRefusal.ORIGINAL_NOT_FOUND);
     }
     PixCharge charge = original.get();
-    Optional<ReversalRefusal> refusal =
-        ReversalAdmission.refusalOf(
-            request.reason(),
+    Optional<ReversalRefusal> closed = request.reason().refusalAt(receipt.paidAt(), context.now());
+    if (closed.isPresent()) {
+      return refused(closed.get());
+    }
+    Optional<ReversalRejection> rejection =
+        ReversalAdmission.rejectionOf(
             request.amount().value(),
-            receipt.paidAt(),
             charge.amount(),
             charge.reversals(),
             balances.at(
                 context.testRunId(), context.accountId(), request.accountUuid(), context.now()),
             context.now());
-    if (refusal.isPresent()) {
-      return refused(refusal.get());
-    }
     String businessKey = key != null ? key : unusedBusinessKey(context, request.accountUuid());
+    if (rejection.isPresent()) {
+      AutraOperationResult rejected =
+          rejected(request, businessKey, charge, receipt, fingerprint, rejection.get(), context);
+      recorded(context, request, businessKey, KeyedOutcome.RAN_THE_OPERATION, rejected, true);
+      return rejected;
+    }
     AutraOperationResult result =
         scenarios.reverse(
             call,
@@ -137,7 +144,25 @@ final class CreatePixReversal {
       AutraCallContext context) {
     Instant now = context.now().truncatedTo(ChronoUnit.MICROS);
     PixReversal created =
-        created(request, businessKey, charge, receipt, fingerprint, now, landing, context);
+        inserted(
+            id -> {
+              PixReversal drafted =
+                  drafted(
+                      id,
+                      request,
+                      businessKey,
+                      charge,
+                      receipt,
+                      fingerprint,
+                      now,
+                      landing.landsAt(now),
+                      landing.landsAs(),
+                      landing.lastError(),
+                      false,
+                      "",
+                      context);
+              return drafted.withOriginalResponse(AutraBody.of(200, drafted.acceptedJson()).text());
+            });
     if (created.debitsTheStoredBalance()
         && receipts.debit(
                 context.testRunId(), context.accountId(), request.accountUuid(), created.amount())
@@ -167,6 +192,7 @@ final class CreatePixReversal {
       recorded(context, request, key, KeyedOutcome.REFUSED_AS_A_CONFLICT, conflict, false);
       return conflict;
     }
+    AutraOperationResult original = originalAnswerOf(held);
     AutraOperationResult replay =
         scenarios.reverse(
             call,
@@ -174,13 +200,21 @@ final class CreatePixReversal {
             request.accountUuid(),
             key,
             request.amount().value(),
-            landing ->
-                AutraOperationResult.succeeded(
-                    held.address().encoded(), AutraBody.restored(200, held.originalResponse())));
-    if (replay.outcome() == ProviderOutcome.SUCCESS) {
+            landing -> original);
+    if (replay.outcome() != ProviderOutcome.UNKNOWN) {
       recorded(context, request, key, KeyedOutcome.REPLAYED, replay, false);
     }
     return replay;
+  }
+
+  private static AutraOperationResult originalAnswerOf(PixReversal held) {
+    if (held.rejectedAtSubmission()) {
+      return AutraOperationResult.failed(
+          RefusalSubject.theObject(held.address().encoded()),
+          AutraBody.restored(ReversalRejection.STATUS, held.originalResponse()));
+    }
+    return AutraOperationResult.succeeded(
+        held.address().encoded(), AutraBody.restored(200, held.originalResponse()));
   }
 
   private Optional<PixCharge> originalOf(PixReversalRequest request, AutraCallContext context) {
@@ -200,44 +234,81 @@ final class CreatePixReversal {
                     context.testRunId(), context.accountId(), request.accountUuid(), endToEnd));
   }
 
-  private PixReversal created(
+  private AutraOperationResult rejected(
+      PixReversalRequest request,
+      String businessKey,
+      PixCharge charge,
+      PixReceipt receipt,
+      String fingerprint,
+      ReversalRejection rejection,
+      AutraCallContext context) {
+    Instant now = context.now().truncatedTo(ChronoUnit.MICROS);
+    AutraBody answer =
+        BankingAnswers.error(ReversalRejection.STATUS, ReversalRejection.CODE, rejection.reason());
+    PixReversal created =
+        inserted(
+            id ->
+                drafted(
+                    id,
+                    request,
+                    businessKey,
+                    charge,
+                    receipt,
+                    fingerprint,
+                    now,
+                    now,
+                    PixReversalStatus.FAILED,
+                    rejection.reason(),
+                    true,
+                    answer.text(),
+                    context));
+    return AutraOperationResult.failed(
+        RefusalSubject.theObject(created.address().encoded()), answer);
+  }
+
+  private PixReversal inserted(Function<String, PixReversal> withId) {
+    for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+      PixReversal reversal = withId.apply(AutraIdentifiers.uuidOf(ids));
+      if (reversals.insert(reversal)) {
+        return reversal;
+      }
+    }
+    throw new IllegalStateException(
+        "No unused reversal id could be generated in " + ATTEMPTS + " attempts.");
+  }
+
+  private static PixReversal drafted(
+      String id,
       PixReversalRequest request,
       String businessKey,
       PixCharge charge,
       PixReceipt receipt,
       String fingerprint,
       Instant now,
-      PixReversalLanding landing,
+      Instant landsAt,
+      PixReversalStatus landsAs,
+      @Nullable String lastError,
+      boolean released,
+      String originalResponse,
       AutraCallContext context) {
-    for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
-      PixReversal reversal =
-          new PixReversal(
-              context.testRunId(),
-              new PixReversalAddress(
-                  context.accountId(), request.accountUuid(), AutraIdentifiers.uuidOf(ids)),
-              charge.address(),
-              charge.txId(),
-              receipt.endToEnd(),
-              businessKey,
-              request.amount().value(),
-              request.reason(),
-              request.description(),
-              now,
-              landing.landsAt(now),
-              landing.landsAs(),
-              landing.lastError(),
-              false,
-              fingerprint,
-              "",
-              context.origin());
-      PixReversal stored =
-          reversal.withOriginalResponse(AutraBody.of(200, reversal.acceptedJson()).text());
-      if (reversals.insert(stored)) {
-        return stored;
-      }
-    }
-    throw new IllegalStateException(
-        "No unused reversal id could be generated in " + ATTEMPTS + " attempts.");
+    return new PixReversal(
+        context.testRunId(),
+        new PixReversalAddress(context.accountId(), request.accountUuid(), id),
+        charge.address(),
+        charge.txId(),
+        receipt.endToEnd(),
+        businessKey,
+        request.amount().value(),
+        request.reason(),
+        request.description(),
+        now,
+        landsAt,
+        landsAs,
+        lastError,
+        released,
+        fingerprint,
+        originalResponse,
+        context.origin());
   }
 
   private static AutraOperationResult refused(ReversalRefusal refusal) {

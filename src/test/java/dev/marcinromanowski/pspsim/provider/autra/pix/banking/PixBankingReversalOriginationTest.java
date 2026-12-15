@@ -155,7 +155,8 @@ class PixBankingReversalOriginationTest {
   }
 
   @Test
-  void a_reversal_the_use_case_refuses_is_reported_in_autras_code_and_message() {
+  void
+      a_reversal_the_use_case_rejects_is_reported_in_autras_words_and_stored_failed_with_its_origin() {
     OriginationOutcome outcome =
         banking.originate(
             reversal(
@@ -164,15 +165,16 @@ class PixBankingReversalOriginationTest {
             NOW);
 
     assertThat(outcome)
-        .isInstanceOfSatisfying(
-            OriginationOutcome.RefusedByTheProvider.class,
-            refused ->
-                assertThat(refused.inItsOwnWords())
-                    .startsWith("Autra Banking answered HTTP 400: ")
-                    .contains(
-                        "INVALID_AMOUNT",
-                        "The reversals of the original Pix would exceed its amount."));
-    verify(reversals, never()).insert(any());
+        .isEqualTo(
+            new OriginationOutcome.RefusedByTheProvider(
+                "Autra Banking answered HTTP 422: {\"errors\":[{\"code\":\"REVERSAL_REJECTED\","
+                    + "\"msg\":\"The reversals of the original Pix would exceed its amount.\"}]}"));
+    var stored = ArgumentCaptor.forClass(PixReversal.class);
+    verify(reversals).insert(stored.capture());
+    assertThat(stored.getValue().origin()).isEqualTo(ObjectOrigin.UI);
+    assertThat(stored.getValue().landsAs()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(stored.getValue().lastError())
+        .isEqualTo("The reversals of the original Pix would exceed its amount.");
     verify(receipts, never()).debit(any(), anyString(), anyString(), any());
   }
 

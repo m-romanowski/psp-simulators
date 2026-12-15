@@ -16,15 +16,7 @@ enum ReversalRefusal {
   MED_WINDOW_EXPIRED(
       409,
       "A MED reversal is accepted for 80 days after the original Pix was paid.",
-      "The MED window of the original Pix has closed."),
-  INVALID_AMOUNT(
-      400,
-      "The reversals of the original Pix would exceed its amount.",
-      "The reversal exceeds what remains of the original Pix."),
-  INSUFFICIENT_BALANCE(
-      409,
-      "The account balance does not cover the reversal amount.",
-      "The Banking balance does not cover the reversal.");
+      "The MED window of the original Pix has closed.");
 
   private final int status;
   private final String message;

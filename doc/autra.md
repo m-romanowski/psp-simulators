@@ -239,11 +239,11 @@ payment or read the charge to recover its state. Webhook delivery scenarios supp
 
 ## Pix Banking Reversals
 
-| Method | Path                                | Response                                         |
-|--------|-------------------------------------|--------------------------------------------------|
-| POST   | `/v1/banking/pix/reversals`         | `200`, the accepted reversal or original response |
-| GET    | `/v1/banking/pix/reversals/{id}`    | `200`, the current reversal                       |
-| GET    | `/v1/banking/pix/reversals`         | `200`, `{"items":[...]}`                          |
+| Method | Path                             | Response                                                                              |
+|--------|----------------------------------|---------------------------------------------------------------------------------------|
+| POST   | `/v1/banking/pix/reversals`      | `200`, the accepted reversal, `422 REVERSAL_REJECTED` with a stored `FAILED` reversal, or the original response |
+| GET    | `/v1/banking/pix/reversals/{id}` | `200`, the current reversal                                                           |
+| GET    | `/v1/banking/pix/reversals`      | `200`, `{"items":[...]}`                                                              |
 
 All routes use OAuth and standard test-run resolution. The [POST reference](https://autra.readme.io/reference/post_v1-banking-pix-reversals),
 [GET reference](https://autra.readme.io/reference/get_v1-banking-pix-reversals-id),
@@ -267,13 +267,19 @@ Request:
 
 Rules, checked under the account lock in one transaction, in this order:
 
-- Window, counted from the receipt's `paidAt` in 24-hour days of the run clock. It closes when `now >= paidAt + N days`, `REFUND` after 90 days with
-  `409 REFUND_WINDOW_EXPIRED`, `MED_OPERATIONAL` and `MED_FRAUD` after 80 days with `409 MED_WINDOW_EXPIRED`. `WITHDRAW_ERROR` has no window. The
-  start of the window is a simulator decision.
-- The sum of this receipt's `ACCEPTED` and `COMPLETED` reversals plus the amount must not exceed the receipt amount, otherwise `400 INVALID_AMOUNT`.
-  Simulator decision.
-- The balance must cover the amount, otherwise `409 INSUFFICIENT_BALANCE`. Acceptance debits the balance. Simulator decision. The balance falls only through
-  reversals, which never exceed their receipts, so this refusal is reachable only after the balance is changed outside the API.
+- Window, counted from the receipt's `paidAt`, `REFUND` after 90 days with `409 REFUND_WINDOW_EXPIRED`, `MED_OPERATIONAL` and `MED_FRAUD` after
+  80 days with `409 MED_WINDOW_EXPIRED`. `WITHDRAW_ERROR` has no window. Autra confirmed the start, the lengths and the codes. A closed window
+  stores nothing.
+- The days are 24-hour days of the run clock, and the window closes when `now >= paidAt + N days`. Simulator decision.
+- Under Pix rules, the sum of all reversals for one original payment cannot exceed the original amount, as Autra answered. The sum of this
+  receipt's unreleased `ACCEPTED` and `COMPLETED` reversals plus the amount must not exceed the receipt amount. Simulator decision.
+- The balance must cover the amount, as Autra answered. Acceptance debits the balance. Simulator decision. The balance falls only through
+  reversals, which never exceed their receipts, so this rule is reached only after the balance is changed outside the API.
+- A reversal refused by the sum or the balance is rejected at submission. The POST answers `422` with code `REVERSAL_REJECTED` and the reason
+  in `msg`, and the reversal is stored as `FAILED`, as Autra describes. It is never executed. The `msg` is
+  `The reversals of the original Pix would exceed its amount.` for the sum and `The account balance does not cover the reversal amount.` for
+  the balance, wordings Autra does not publish, so both are simulator decisions. Autra refuses a reversal above the remaining value either at
+  submission or during processing. This simulator always rejects it at submission. Simulator decision.
 - The sum and the balance are judged at the run clock. A reversal that has landed `FAILED` or `REJECTED` no longer counts toward the sum and its
   amount is available again.
 - `409 ORIGINAL_BUSINESS_KEY_MISSING` is not answered, because every receipt has a `txId`.
@@ -289,8 +295,9 @@ Idempotency:
   the original response bytes, different data returns `409 IDEMPOTENCY_CONFLICT`, and a request under the key waits for the account transaction.
   The validated data are `accountUuid`, the amount compared without trailing zeros, `reason`, the references as sent and `description`. A key equal to
   an existing `businessKey`, sent or generated, names that reversal. Simulator decisions.
-- Refusals by validation or by the rules hold no key and record no keyed exchange. Every keyed exchange of a reversal is recorded under the
-  `idempotencyKey` key name, whichever carriage sent it.
+- Refusals by validation, the Banking account, the original lookup and the window hold no key and record no keyed exchange. A reversal rejected
+  at submission holds its `businessKey` like an accepted one, its `422` is the first keyed exchange under it, and a replay answers the same
+  `422` bytes. Every keyed exchange of a reversal is recorded under the `idempotencyKey` key name, whichever carriage sent it.
 
 Response, `BankingPixReversal` in this field order: `id`, `accountUuid`, `originalBusinessKey`, `businessKey`, `amount`, `currency` `BRL`, `reason`,
 `dockReasonCode`, `status`, `description` when sent, `lastError` when `FAILED` or `REJECTED`, `createdAt`, `completedAt` when `COMPLETED`, and
@@ -298,29 +305,33 @@ Response, `BankingPixReversal` in this field order: `id`, `accountUuid`, `origin
 
 Settlement:
 
-- POST answers `200` with `ACCEPTED`. The reference lists `200` with `SENDING` or `ACCEPTED`. `SENDING` never occurs, because the simulator has no
+- An accepted POST answers `200` with `ACCEPTED`. The reference lists `200` with `SENDING` or `ACCEPTED`. `SENDING` never occurs, because the simulator has no
   upstream call. Simulator decision.
 - Each reversal stores the moment it lands and the status it lands as. By default it lands as `COMPLETED` at acceptance, so every later read answers
   `COMPLETED` with `completedAt` equal to `createdAt`. Status is derived from the run clock on each read, `ACCEPTED` before the landing moment and the
-  landing status from then on. Reads write nothing. A replayed POST still answers the original `ACCEPTED` bytes. Simulator decisions.
+  landing status from then on. Reads write nothing. A replayed POST answers the original bytes. Simulator decisions.
 - The landing status is fixed at acceptance. Only a reversal that will land `COMPLETED` debits the stored balance. A reversal that will land
   `FAILED` or `REJECTED` leaves the stored balance untouched and holds its amount back while it is `ACCEPTED`. Every balance read, the control
-  route, the Pix Banking screen and the `INSUFFICIENT_BALANCE` check, is the stored balance minus the amounts of reversals that will land `FAILED`
+  route, the Pix Banking screen and the balance rule, is the stored balance minus the amounts of reversals that will land `FAILED`
   or `REJECTED`, are not released, and are still `ACCEPTED` by the run clock, so the amount returns when such a reversal lands and a read writes
   nothing. The stored balance never falls below zero, and the database refuses it. Simulator decision.
 - Every reversal POST past request validation, the Banking account check and the replay or conflict check, whatever it then answers, a missing
-  original, a refusal by the rules and an answer before the operation included, first records under the account lock that every reversal landed
+  original, a closed window, a rejection at submission and an answer before the operation included, first records under the account lock that every reversal landed
   `FAILED` or `REJECTED` by the run clock is released. Once set, a release is never undone or moved, and the database refuses it. A released
   reversal never again holds its amount from the balance or counts toward the sum, even when the clock is later pinned before its landing and its
   status reads `ACCEPTED` again, so money a later reversal relied on never returns. Simulator decision.
+- A reversal rejected at submission lands `FAILED` at its creation, with `lastError` equal to the `msg` of its `422` and `failedAt` equal to
+  `createdAt`. `lastError` equal to `msg` is a simulator decision. It is created released, so it never debits the stored balance, holds its amount or counts toward the sum, also when the clock is
+  later pinned before its creation and its status reads `ACCEPTED`.
 - The charge's ledger and kernel status count `COMPLETED` reversals only. A `FAILED` or `REJECTED` reversal leaves the charge as it was.
 
 Scenarios:
 
 - `POST /v1/banking/pix/reversals` is a scenario operation. Matching uses the simulator account as `merchantId`, the reversal amount and BRL
   currency. FLOW stories use a stable fingerprint of the run, simulator account, Banking account and `businessKey`, a generated one included, apart
-  from the charge's stories. Validation, the original lookup, the rules and a payload conflict precede the scenario decision. A replay passes
-  through the decision, moves a story on as on the charge, and answers the original bytes. A keyless reversal gets a fresh `businessKey` on each
+  from the charge's stories. Validation, the original lookup, the rules and a payload conflict precede the scenario decision, so a rejection at
+  submission consults no rule and moves no story. A replay passes through the decision, moves a story on as on the charge, and answers the
+  original bytes, a `422` of a rejection at submission included. A keyless reversal gets a fresh `businessKey` on each
   call, so a FLOW-keyed story never advances for a client that sends no key.
 - Fixed success, or no rule, lands `COMPLETED` at acceptance.
 - `PROCESSING_THEN_TERMINAL` accepts as usual, answers `ACCEPTED`, and lands after `settlesAfterMs`. Without `providerCode` it lands `COMPLETED`
@@ -358,6 +369,7 @@ Webhook:
 
 Reads:
 
+- A reversal rejected at submission is read like any other reversal, by id, in the listing, in state reads and on the screen.
 - GET by id accepts an optional `accountUuid` query. An unknown or malformed id, another account's reversal, or a different or blank `accountUuid`
   return `404 REVERSAL_NOT_FOUND`.
 - The listing requires `accountUuid`, otherwise `400 BAD_REQUEST`. A different account returns `404 ACCOUNT_NOT_FOUND`. Optional filters are
@@ -384,15 +396,17 @@ Control and UI:
 - `POST /__simulator/autra/originations` accepts `startedAs=POST /v1/banking/pix/reversals`. Fields are `originalEndToEnd`, `amount` and
   `reason`, and optional `description` and `idempotencyKey`. The selected simulator account supplies `accountUuid`.
 - The start runs the reversal POST's own use case, so validation, the window, the sum, the balance, idempotency, scenarios and the webhook are
-  those of the POST. The reversal records the control or UI origin. Autra's refusal is `422` with its HTTP status, code and message.
+  those of the POST, and a rejection at submission stores its `FAILED` reversal. The reversal records the control or UI origin. Autra's refusal
+  is `422` with its HTTP status, code and message.
 - The Pix Banking screen at `/ui/x/autra/pix-banking` starts a reversal with the same fields. `reason` suggests the four published values and
   imposes none, so `400 INVALID_REASON` stays reachable. `originalEndToEnd` suggests the `endToEnd` of each paid charge the screen lists, and
   the wizard and the declaration the control route publishes suggest those the selected account received. Both still take any value, so
   `404 ORIGINAL_NOT_FOUND` stays reachable.
 - A refusal is drawn on the screen with Autra's code and message. The form that was submitted, charge or reversal, gets back its typed field
   values and its selected simulator account. The other form stays empty with no account selected.
-- `whatItLeavesBehind` and the screen state the balance effect by landing: debited at acceptance when the reversal lands `COMPLETED`, held
-  while `ACCEPTED` and released when it lands `FAILED`, and unchanged when it lands `REJECTED`.
+- `whatItLeavesBehind` and the screen state the balance effect. A reversal rejected at submission is answered `422 REVERSAL_REJECTED`, is
+  stored `FAILED` and holds nothing. An accepted reversal is debited at acceptance when it lands `COMPLETED`, held while `ACCEPTED` and
+  released when it lands `FAILED`, and leaves the balance unchanged when it lands `REJECTED`.
 - The screen lists the reversals of the selected run, newest first, each with its control address, simulator account, Banking account UUID,
   id, `businessKey`, original `endToEnd` and `businessKey`, amount, `reason`, status at the run clock, `lastError` once `FAILED` or
   `REJECTED`, `createdAt` and a link to its object page. The balance it shows is the projected balance described under Settlement.

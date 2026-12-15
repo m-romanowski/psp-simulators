@@ -114,7 +114,7 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
           "This Pix Banking reversal has not completed yet, so its pix_reversal.completed cannot be"
               + " delivered.");
       assertThat(reverse(RUN, byKey(paid.txId(), "15.01", "over")).getBody())
-          .contains("INVALID_AMOUNT");
+          .contains("\"code\":\"REVERSAL_REJECTED\"");
 
       pinned(RUN, LANDED);
       assertThat(get(RUN, REVERSALS + "/" + id).getBody())
@@ -167,7 +167,7 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
       assertThat(get(RUN, REVERSALS + "/" + id).getBody()).isEqualTo(answer.getBody());
       assertBalance(RUN, "0");
       assertThat(reverse(RUN, byKey(paid.txId(), "0.01", "early")).getBody())
-          .contains("INVALID_AMOUNT");
+          .contains("\"code\":\"REVERSAL_REJECTED\"");
 
       pinned(RUN, LANDED);
       assertThat(get(RUN, REVERSALS + "/" + id).getBody())
@@ -176,7 +176,9 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
                   .replace("\"ACCEPTED\"", "\"FAILED\"")
                   .replace(",\"createdAt\"", ",\"lastError\":\"AM04\",\"createdAt\"")
                   .replace("}", ",\"failedAt\":\"" + LANDED + "\"}"));
-      assertThat(ids(list(RUN, "&status=FAILED"))).containsExactly(id);
+      assertThat(ids(list(RUN, "&status=FAILED")))
+          .as("the failure in processing and the earlier rejection at submission both read FAILED")
+          .containsExactly(id, idUnder("early"));
       assertThat(ids(list(RUN, "&status=ACCEPTED"))).isEmpty();
       assertBalance(RUN, "20");
       assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
@@ -267,7 +269,7 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
     forget(RUN, rule);
 
     assertThat(reverse(RUN, byKey(paid.txId(), "5", "early")).getBody())
-        .contains("INSUFFICIENT_BALANCE");
+        .contains("The account balance does not cover the reversal amount.");
     assertBalance(RUN, "1");
 
     pinned(RUN, LANDED);
@@ -275,7 +277,7 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
     object(reverse(RUN, byKey(paid.txId(), "16", "returned")));
     assertBalance(RUN, "0");
     assertThat(reverse(RUN, byKey(paid.txId(), "0.01", "more")).getBody())
-        .contains("INSUFFICIENT_BALANCE");
+        .contains("The account balance does not cover the reversal amount.");
     assertThat(storedBalance(RUN)).isEqualByComparingTo("0");
   }
 
@@ -524,7 +526,7 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
     assertBalance(RUN, "0");
     assertThat(storedBalance(RUN)).isEqualByComparingTo("0");
     assertThat(reverse(RUN, byKey(paid.txId(), "0.01", "beyond")).getBody())
-        .contains("INVALID_AMOUNT");
+        .contains("\"code\":\"REVERSAL_REJECTED\"");
     assertThat(releasedAt(failing)).isEqualTo(LANDED);
     assertThat(released(relied)).isFalse();
     assertThat(
@@ -660,8 +662,8 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
       assertThat(within.getStatusCode().value()).as(within.getBody()).isEqualTo(503);
     }
     ResponseEntity<String> beyond = probed(paid, room.add(new BigDecimal("0.01")).toPlainString());
-    assertThat(beyond.getStatusCode().value()).as(beyond.getBody()).isEqualTo(400);
-    assertThat(beyond.getBody()).contains("\"code\":\"INVALID_AMOUNT\"");
+    assertThat(beyond.getStatusCode().value()).as(beyond.getBody()).isEqualTo(422);
+    assertThat(beyond.getBody()).contains("\"code\":\"REVERSAL_REJECTED\"");
   }
 
   private ResponseEntity<String> probed(Paid paid, String amount) {
@@ -687,6 +689,14 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
         .query(OffsetDateTime.class)
         .single()
         .toInstant();
+  }
+
+  private String idUnder(String businessKey) {
+    return jdbc.sql(
+            "select id from autra_banking_pix_reversal where test_run_id = ? and business_key = ?")
+        .params(RUN.value(), businessKey)
+        .query(String.class)
+        .single();
   }
 
   private boolean released(String id) {

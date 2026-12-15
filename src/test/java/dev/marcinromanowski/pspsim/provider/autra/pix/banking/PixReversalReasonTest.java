@@ -63,9 +63,7 @@ class PixReversalReasonTest {
     "ORIGINAL_REQUIRED,400",
     "ORIGINAL_NOT_FOUND,404",
     "REFUND_WINDOW_EXPIRED,409",
-    "MED_WINDOW_EXPIRED,409",
-    "INVALID_AMOUNT,400",
-    "INSUFFICIENT_BALANCE,409"
+    "MED_WINDOW_EXPIRED,409"
   })
   void a_refusal_answers_its_http_status_with_a_message_and_a_subject(
       ReversalRefusal refusal, int status) {
