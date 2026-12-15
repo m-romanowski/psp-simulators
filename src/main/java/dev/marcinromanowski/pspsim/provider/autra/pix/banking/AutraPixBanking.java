@@ -640,6 +640,10 @@ public final class AutraPixBanking {
     return PixChargeAddress.decoded(value).map(PixChargeAddress::owner).orElse("");
   }
 
+  public static String reversalAddress(String accountId, String bankingAccount, String reversal) {
+    return new PixReversalAddress(accountId, bankingAccount, reversal).encoded();
+  }
+
   public static boolean ownsAddress(String value) {
     return value.startsWith(PixBankingAddresses.SPACE);
   }

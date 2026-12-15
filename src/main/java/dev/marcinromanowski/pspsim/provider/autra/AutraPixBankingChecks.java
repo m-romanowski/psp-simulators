@@ -78,8 +78,6 @@ final class AutraPixBankingChecks {
 
   private static final List<String> THE_REFUND_FIELDS_OBSERVED = List.of("eventType", "status");
 
-  private static final String THE_REFUND_EVENT = "pix_reversal.completed";
-
   private static final String WEBHOOKS = "/__simulator/autra/webhooks";
 
   private static final String RESET = "/__simulator/autra/reset";
@@ -210,7 +208,7 @@ final class AutraPixBankingChecks {
                   bearer));
       Observed.put(read, "reversal.status", json.at(settled.body(), "/status"));
       String deliveries = transport.send(CheckRequest.get(WEBHOOKS)).body();
-      Integer delivered = theDeliveryOfTheRefund(deliveries, amount);
+      Integer delivered = theDeliveryOfTheRefund(deliveries, reversal);
       if (delivered != null) {
         for (String field : THE_REFUND_FIELDS_OBSERVED) {
           Observed.put(
@@ -449,11 +447,11 @@ final class AutraPixBankingChecks {
     return amount;
   }
 
-  private @Nullable Integer theDeliveryOfTheRefund(String deliveries, String amount) {
+  private @Nullable Integer theDeliveryOfTheRefund(String deliveries, String reversal) {
+    String address = AutraPixBanking.reversalAddress(ACCOUNT, THE_ACCOUNT, reversal);
     for (int at = 0; json.at(deliveries, "/" + at + "/payload/eventType/0") != null; at++) {
-      if (THE_REFUND_EVENT.equals(json.at(deliveries, "/" + at + "/payload/eventType/0"))
-          && THE_ACCOUNT.equals(json.at(deliveries, "/" + at + "/payload/accountUuid/0"))
-          && amount.equals(json.at(deliveries, "/" + at + "/payload/amount/0"))) {
+      if (THE_ACCOUNT.equals(json.at(deliveries, "/" + at + "/payload/accountUuid/0"))
+          && address.equals(json.at(deliveries, "/" + at + "/providerObjectId"))) {
         return at;
       }
     }

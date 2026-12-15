@@ -89,7 +89,8 @@ class AutraPixBankingChecksTest {
           + "\"accountUuid\":[\"550e8400-e29b-41d4-a716-446655440000\"],\"amount\":[\"20.00\"]}},"
           + "{\"payload\":{\"eventType\":[\"a decoy\"],\"status\":[\"COMPLETED\"],"
           + "\"accountUuid\":[\"another-account\"],\"amount\":[\"10.50\"]}},"
-          + "{\"payload\":{\"eventType\":[\"pix_reversal.completed\"],\"status\":[\"COMPLETED\"],"
+          + "{\"providerObjectId\":\"pix-banking:reversal:bWVyY2hhbnQtMQ:NTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAw:cmV2LTE\","
+          + "\"payload\":{\"eventType\":[\"pix_reversal.completed\"],\"status\":[\"COMPLETED\"],"
           + "\"accountUuid\":[\"550e8400-e29b-41d4-a716-446655440000\"],\"amount\":[\"10.50\"]}}]";
 
   private final List<ContractCheck> checks =
@@ -649,11 +650,7 @@ class AutraPixBankingChecksTest {
   void the_refund_check_fails_naming_the_event_when_no_delivery_names_the_refund() {
     for (String elsewhere :
         List.of(
-            THE_REFUND_WAS_DELIVERED_BESIDE_THE_PAYMENT.replace(
-                "\"eventType\":[\"pix_reversal.completed\"]",
-                "\"eventType\":[\"pix_payment.received\"]"),
-            THE_REFUND_WAS_DELIVERED_BESIDE_THE_PAYMENT.replace(
-                "\"amount\":[\"10.50\"]}}]", "\"amount\":[\"10.5\"]}}]"),
+            THE_REFUND_WAS_DELIVERED_BESIDE_THE_PAYMENT.replace("cmV2LTE\"", "cmV2LTI\""),
             THE_REFUND_WAS_DELIVERED_BESIDE_THE_PAYMENT.replace(
                 "\"accountUuid\":[\"550e8400-e29b-41d4-a716-446655440000\"],\"amount\":[\"10.50\"]",
                 "\"accountUuid\":[\"another\"],\"amount\":[\"10.50\"]"))) {
@@ -664,6 +661,43 @@ class AutraPixBankingChecksTest {
       assertThat(failed.field()).isEqualTo("webhook.eventType");
       assertThat(failed.kind()).isEqualTo(FailureKind.NOT_OBSERVED);
     }
+  }
+
+  @Test
+  void
+      the_refund_check_finds_the_refund_behind_a_payment_delivered_to_its_account_for_its_amount() {
+    String paymentFirst =
+        "[{\"providerObjectId\":\"pix-banking:charge:bWVyY2hhbnQtMQ:NTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAw:Y2hnLTE\","
+            + "\"payload\":{\"eventType\":[\"pix_payment.received\"],\"status\":[\"RECEIVED\"],"
+            + "\"accountUuid\":[\"550e8400-e29b-41d4-a716-446655440000\"],\"amount\":[\"10.50\"]}},"
+            + "{\"providerObjectId\":\"pix-banking:reversal:bWVyY2hhbnQtMQ:NTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAw:cmV2LTE\","
+            + "\"payload\":{\"eventType\":[\"pix_reversal.completed\"],\"status\":[\"COMPLETED\"],"
+            + "\"accountUuid\":[\"550e8400-e29b-41d4-a716-446655440000\"],\"amount\":[\"10.50\"]}}]";
+    CannedTransport transport =
+        aRefund().answeringInTurn("GET", WEBHOOKS, ok(THE_PAYMENT_WAS_DELIVERED), ok(paymentFirst));
+
+    SmokeRun run = runner.run(List.of(checks.get(2)), transport);
+
+    assertThat(run.verdicts()).singleElement().isInstanceOf(SmokeVerdict.Passed.class);
+  }
+
+  @Test
+  void the_refund_check_fails_naming_the_event_type_the_delivery_of_the_refund_carried_otherwise() {
+    CannedTransport transport =
+        aRefund()
+            .answeringInTurn(
+                "GET",
+                WEBHOOKS,
+                ok(THE_PAYMENT_WAS_DELIVERED),
+                ok(
+                    THE_REFUND_WAS_DELIVERED_BESIDE_THE_PAYMENT.replace(
+                        "\"eventType\":[\"pix_reversal.completed\"]",
+                        "\"eventType\":[\"pix_reversal.received\"]")));
+
+    SmokeVerdict.Failed failed = theFailure(runner.run(List.of(checks.get(2)), transport));
+    assertThat(failed.field()).isEqualTo("webhook.eventType");
+    assertThat(failed.kind()).isEqualTo(FailureKind.NOT_AS_PUBLISHED);
+    assertThat(failed.provenance().sample()).isEqualTo("autra/pix-reversal-completed");
   }
 
   @Test

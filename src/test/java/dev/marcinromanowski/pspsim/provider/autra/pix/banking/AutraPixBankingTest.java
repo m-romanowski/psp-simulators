@@ -424,4 +424,13 @@ class AutraPixBankingTest {
                 + " [POST /v1/banking/pix/reversals]",
             "Idempotency-Key CURRENT_STATE_IDEMPOTENCY_KEY HEADER [POST /v1/banking/pix/reversals]");
   }
+
+  @Test
+  void the_reversal_address_names_the_account_the_banking_account_and_the_reversal() {
+    assertThat(
+            AutraPixBanking.reversalAddress(
+                "merchant-1", "550e8400-e29b-41d4-a716-446655440000", "rev-1"))
+        .isEqualTo(
+            "pix-banking:reversal:bWVyY2hhbnQtMQ:NTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAw:cmV2LTE");
+  }
 }

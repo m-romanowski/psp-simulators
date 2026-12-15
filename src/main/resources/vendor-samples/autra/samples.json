@@ -93,7 +93,7 @@
   },
   "pix-reversal-completed": {
     "evidence": "published example",
-    "note": "the payload Autra answered for pix_reversal.completed, read from this simulator's record of the delivery because a check runs no receiver, found by eventType, accountUuid and amount, as Autra advises the latter two, and confirmed by GET. The check reads the refund once, relying on this simulator landing it at acceptance",
+    "note": "the payload Autra answered for pix_reversal.completed, read from this simulator's record of the delivery because a check runs no receiver, found by accountUuid, as Autra advises, and by the reversal the check created, its eventType and status compared with this example, and confirmed by GET. The check reads the refund once, relying on this simulator landing it at acceptance",
     "source": "Autra's answer to the Pix Banking reversal questions, and https://autra.readme.io/reference/get_v1-banking-pix-reversals-id",
     "reference": "autra.md, Pix Banking Reversals",
     "body": "pix-reversal-completed.json"

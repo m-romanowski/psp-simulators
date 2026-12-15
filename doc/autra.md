@@ -640,8 +640,8 @@ account.
   guide's charge, opens its `qrCode` on this simulator, presses Pay, reads the charge back `COMPLETED` and reads the
   `pix_payment.received` delivery, steps 2 to 4.
 - `POST /v1/banking/pix/reversals` refunds part of that payment by the delivered `endToEnd`, the `amount` of Autra's
-  `pix_reversal.completed` example, reads the refund back `COMPLETED` and finds its delivery by `eventType`
-  `pix_reversal.completed`, `accountUuid` and `amount`, the last two as Autra advises, expecting the example's
+  `pix_reversal.completed` example, reads the refund back `COMPLETED` and finds its delivery by `accountUuid`, as Autra
+  advises, and by the reversal its POST created, which this simulator's record of the delivery names, expecting the example's
   `eventType` and `status`, step 5. An example amount the 20.00 payment cannot cover refuses startup.
 - `POST /v1/banking/pix/reversals 91 days after the payment` pins the run clock, pays, advances the clock 91 days and
   expects `409 REFUND_WINDOW_EXPIRED`.
