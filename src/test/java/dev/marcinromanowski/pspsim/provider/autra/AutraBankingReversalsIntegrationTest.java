@@ -272,22 +272,42 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void a_key_replays_its_original_bytes_refuses_other_data_and_header_and_body_must_agree() {
+  void a_key_answers_its_reversal_now_whatever_the_body_says_and_header_and_body_must_agree() {
     Paid paid = paid("20");
     String body = byBusinessKey(paid, "2", "REFUND").replace("}", ",\"idempotencyKey\":\"k-1\"}");
     ResponseEntity<String> first = reverse(body);
     assertThat(object(first).text("status")).contains("ACCEPTED");
+    String id = idUnder("k-1");
     pinned(NOW.plusSeconds(3600));
-    assertThat(reverse(body).getBody()).isEqualTo(first.getBody());
+    String current =
+        "{\"id\":\""
+            + id
+            + "\",\"accountUuid\":\""
+            + BANK
+            + "\",\"originalBusinessKey\":\""
+            + paid.txId()
+            + "\",\"businessKey\":\"k-1\",\"amount\":2,\"currency\":\"BRL\","
+            + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\","
+            + "\"createdAt\":\"2026-12-04T10:00:00Z\",\"completedAt\":\"2026-12-04T10:00:00Z\"}";
+    ResponseEntity<String> replay = reverse(body);
+    assertThat(replay.getStatusCode().value()).isEqualTo(200);
+    assertThat(replay.getBody()).isEqualTo(current);
+    assertThat(replay.getBody()).isEqualTo(get(REVERSALS + "/" + id).getBody());
     assertThat(reverseWithHeader(byBusinessKey(paid, "2.00", "REFUND"), "k-1").getBody())
-        .isEqualTo(first.getBody());
-    ResponseEntity<String> conflict = reverse(body.replace("\"amount\":2", "\"amount\":3"));
-    assertThat(conflict.getStatusCode().value()).isEqualTo(409);
-    assertThat(conflict.getBody()).contains("IDEMPOTENCY_CONFLICT");
+        .isEqualTo(current);
+    ResponseEntity<String> otherBody =
+        reverse(
+            body.replace("\"amount\":2", "\"amount\":30")
+                .replace("REFUND", "MED_FRAUD")
+                .replace(paid.txId(), "NOTAPAIDCHARGEOFTHISACCOUNT"));
+    assertThat(otherBody.getStatusCode().value())
+        .as("the body is not compared, and a key a reversal holds answers that reversal")
+        .isEqualTo(200);
+    assertThat(otherBody.getBody()).isEqualTo(current);
     ResponseEntity<String> disagreeing = reverseWithHeader(body, "k-2");
     assertThat(disagreeing.getStatusCode().value()).isEqualTo(400);
     assertThat(disagreeing.getBody()).contains("INVALID_IDEMPOTENCY_KEY");
-    assertThat(reverseWithHeader(body, "k-1").getBody()).isEqualTo(first.getBody());
+    assertThat(reverseWithHeader(body, "k-1").getBody()).isEqualTo(current);
     String longest = "k".repeat(255);
     assertThat(
             object(reverseWithHeader(byBusinessKey(paid, "1", "REFUND"), longest))
@@ -304,19 +324,20 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
     }
     assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(2);
     assertBalance("17");
+    assertThat(count(RUN, "autra_banking_pix_reversal_event")).isEqualTo(2);
     assertThat(
             jdbc.sql(
-                    "select verdict from autra_keyed_exchange where test_run_id = ? and operation = ? order by arrival")
+                    "select verdict || ' ' || http_status from autra_keyed_exchange where test_run_id = ? and operation = ? order by arrival, seq")
                 .params(RUN.value(), "POST " + REVERSALS)
                 .query(String.class)
                 .list())
         .containsExactly(
-            "FIRST_REQUEST",
-            "TRUE_IDEMPOTENT_REPLAY",
-            "TRUE_IDEMPOTENT_REPLAY",
-            "CONFLICTING_PAYLOAD",
-            "TRUE_IDEMPOTENT_REPLAY",
-            "FIRST_REQUEST");
+            "FIRST_REQUEST 200",
+            "TRUE_IDEMPOTENT_REPLAY 200",
+            "TRUE_IDEMPOTENT_REPLAY 200",
+            "TRUE_IDEMPOTENT_REPLAY 200",
+            "TRUE_IDEMPOTENT_REPLAY 200",
+            "FIRST_REQUEST 200");
   }
 
   @Test
@@ -377,14 +398,24 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
         .as("the trail row of the rejection names the reversal it stored")
         .containsExactly(reversalAddress(id));
 
+    jdbc.sql("update autra_banking_balance set balance = 20 where test_run_id = ?")
+        .param(RUN.value())
+        .update();
     ResponseEntity<String> replay = reverse(body);
+    ResponseEntity<String> otherBody = reverse(body.replace("\"amount\":5", "\"amount\":4"));
 
-    assertThat(replay.getStatusCode().value()).isEqualTo(422);
-    assertThat(replay.getBody()).isEqualTo(rejected.getBody());
-    ResponseEntity<String> conflict = reverse(body.replace("\"amount\":5", "\"amount\":4"));
-    assertThat(conflict.getStatusCode().value()).isEqualTo(409);
-    assertThat(conflict.getBody()).contains("IDEMPOTENCY_CONFLICT");
+    assertThat(replay.getStatusCode().value())
+        .as("a repeat answers the FAILED reversal even where the balance would now cover it")
+        .isEqualTo(200);
+    assertThat(replay.getBody()).isEqualTo(get(REVERSALS + "/" + id).getBody());
+    assertThat(object(replay).text("status")).contains("FAILED");
+    assertThat(object(replay).text("lastError"))
+        .contains("The account balance does not cover the reversal amount.");
+    assertThat(object(replay).text("failedAt")).contains("2026-12-04T10:00:00Z");
+    assertThat(otherBody.getStatusCode().value()).isEqualTo(200);
+    assertThat(otherBody.getBody()).isEqualTo(replay.getBody());
     assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+    assertBalance("20");
     assertThat(
             jdbc.sql(
                     "select verdict || ' ' || http_status || ' ' || provider_object_id from autra_keyed_exchange where test_run_id = ? and key_value = 'short-1' order by seq")
@@ -393,8 +424,15 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
                 .list())
         .containsExactly(
             "FIRST_REQUEST 422 " + reversalAddress(id),
-            "TRUE_IDEMPOTENT_REPLAY 422 " + reversalAddress(id),
-            "CONFLICTING_PAYLOAD 409 " + reversalAddress(id));
+            "TRUE_IDEMPOTENT_REPLAY 200 " + reversalAddress(id),
+            "TRUE_IDEMPOTENT_REPLAY 200 " + reversalAddress(id));
+    assertThat(
+            jdbc.sql(
+                    "select http_status from simulator_audit_record where test_run_id = ? and method = 'POST' and path = ? and direction = 'OUTBOUND_RESPONSE' order by seq")
+                .params(RUN.value(), REVERSALS)
+                .query(Integer.class)
+                .list())
+        .containsExactly(422, 200, 200);
 
     reset(RUN);
     assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
@@ -492,17 +530,22 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void parallel_identical_keyed_requests_create_one_reversal_and_answer_its_bytes()
-      throws Exception {
+  void parallel_identical_keyed_requests_create_one_reversal_and_all_answer_it() throws Exception {
     Paid paid = paid("20");
     String body = byBusinessKey(paid, "5", "REFUND").replace("}", ",\"idempotencyKey\":\"same\"}");
     List<ResponseEntity<String>> answers = inParallel(6, i -> reverse(body));
-    Set<String> bodies = new HashSet<>();
+    Set<String> ids = new HashSet<>();
+    List<String> statuses = new ArrayList<>();
     for (ResponseEntity<String> answer : answers) {
-      object(answer);
-      bodies.add(String.valueOf(answer.getBody()));
+      assertThat(answer.getStatusCode().value()).as(answer.getBody()).isEqualTo(200);
+      ids.add(object(answer).text("id").orElseThrow());
+      statuses.add(object(answer).text("status").orElseThrow());
     }
-    assertThat(bodies).hasSize(1);
+    assertThat(ids).containsExactly(idUnder("same"));
+    assertThat(statuses)
+        .as("the request that executed answers ACCEPTED and each that waited reads it now")
+        .containsOnly("ACCEPTED", "COMPLETED")
+        .containsOnlyOnce("ACCEPTED");
     assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
     assertBalance("15");
   }
@@ -626,22 +669,38 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
     String body = byBusinessKey(paid, "2", "REFUND");
     ResponseEntity<String> first = reverse(body);
     String generated = object(first).text("businessKey").orElseThrow();
-    assertThat(reverseWithHeader(body, generated).getBody()).isEqualTo(first.getBody());
-    ResponseEntity<String> conflict =
+    String id = object(first).text("id").orElseThrow();
+    ResponseEntity<String> repeated = reverseWithHeader(body, generated);
+    assertThat(repeated.getStatusCode().value()).isEqualTo(200);
+    assertThat(repeated.getBody())
+        .isEqualTo(
+            "{\"id\":\""
+                + id
+                + "\",\"accountUuid\":\""
+                + BANK
+                + "\",\"originalBusinessKey\":\""
+                + paid.txId()
+                + "\",\"businessKey\":\""
+                + generated
+                + "\",\"amount\":2,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\",\"completedAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(repeated.getBody()).isEqualTo(get(REVERSALS + "/" + id).getBody());
+    ResponseEntity<String> otherBody =
         reverse(
             body.replace("\"amount\":2", "\"amount\":3")
                 .replace("}", ",\"idempotencyKey\":\"" + generated + "\"}"));
-    assertThat(conflict.getStatusCode().value()).isEqualTo(409);
-    assertThat(conflict.getBody()).contains("IDEMPOTENCY_CONFLICT");
+    assertThat(otherBody.getStatusCode().value()).isEqualTo(200);
+    assertThat(otherBody.getBody()).isEqualTo(repeated.getBody());
     assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
     assertBalance("18");
     assertThat(
             jdbc.sql(
-                    "select verdict from autra_keyed_exchange where test_run_id = ? and key_value = ? order by arrival")
+                    "select verdict from autra_keyed_exchange where test_run_id = ? and key_value = ? order by arrival, seq")
                 .params(RUN.value(), generated)
                 .query(String.class)
                 .list())
-        .containsExactly("FIRST_REQUEST", "TRUE_IDEMPOTENT_REPLAY", "CONFLICTING_PAYLOAD");
+        .containsExactly("FIRST_REQUEST", "TRUE_IDEMPOTENT_REPLAY", "TRUE_IDEMPOTENT_REPLAY");
   }
 
   @Test

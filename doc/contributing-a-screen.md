@@ -205,7 +205,7 @@ model as `typed`. A page redraws a field from it, or the tester types the value 
 
 | Form | What `typed` carries | Read it as |
 | --- | --- | --- |
-| `/ui/objects/start` | every input the provider declared, under the bare field name, and the way of starting and the account the form named | `typed.valueOf('amount')`, or `typed.valueTypedFor(startedAs, 'amount')` and `typed.theAccountChosenFor(startedAs, account)` on a screen drawing several start forms |
+| `/ui/objects/start` | every input the provider declared, under the bare field name, and the way of starting and the account the form named. A field declared by `AFieldATesterFillsIn.aValueTheStoredObjectHolds` is left out when the provider's refusal names a stored object, because that object holds the value and a resubmission would reach it (`OriginationForm.theValuesAFormHandsBack`). The Start a payment screen redraws the same values | `typed.valueOf('amount')`, or `typed.valueTypedFor(startedAs, 'amount')` and `typed.theAccountChosenFor(startedAs, account)` on a screen drawing several start forms |
 | `/ui/accounts/setup` | every `field.<name>` input under the bare name, and the step and the account the form named | `typed.valueOf('url')` once `typed.theAccountChosenFor(step, accountId)` holds, because a screen draws one form per account and step |
 | `/ui/objects/complete` | the payer step and the card, against the object they were chosen for | `typed.theStepChosenFor(id)`, `typed.theCardChosenFor(id)` |
 | `/ui/objects/act` | the amount, keyed by the action it was typed against | `ObjectScreen.Offered.amountDrawnFrom(typed)` |

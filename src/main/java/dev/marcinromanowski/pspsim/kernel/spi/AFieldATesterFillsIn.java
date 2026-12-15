@@ -13,7 +13,8 @@ public record AFieldATesterFillsIn(
     String whatItIsFor,
     WhereAFieldsValuesComeFrom offering,
     List<AValueAFieldOffers> choices,
-    @Nullable String example) {
+    @Nullable String example,
+    WhenARefusalNamesAStoredObject whenARefusalNamesAStoredObject) {
 
   public AFieldATesterFillsIn {
     if (key.isBlank()) {
@@ -95,7 +96,21 @@ public record AFieldATesterFillsIn(
         whatItIsFor,
         WhereAFieldsValuesComeFrom.WHATEVER_THE_TESTER_TYPES,
         List.of(),
-        example);
+        example,
+        WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK);
+  }
+
+  public static AFieldATesterFillsIn aValueTheStoredObjectHolds(
+      String key, String label, boolean required, String whatItIsFor) {
+    return new AFieldATesterFillsIn(
+        key,
+        label,
+        required,
+        whatItIsFor,
+        WhereAFieldsValuesComeFrom.WHATEVER_THE_TESTER_TYPES,
+        List.of(),
+        null,
+        WhenARefusalNamesAStoredObject.THE_STORED_OBJECT_HOLDS_THE_VALUE);
   }
 
   public static AFieldATesterFillsIn chosenFrom(
@@ -111,7 +126,8 @@ public record AFieldATesterFillsIn(
         whatItIsFor,
         WhereAFieldsValuesComeFrom.THE_VALUES_THE_PROVIDER_DECLARES,
         choices,
-        null);
+        null,
+        WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK);
   }
 
   public static AFieldATesterFillsIn theCallbackTarget(
@@ -123,7 +139,8 @@ public record AFieldATesterFillsIn(
         whatItIsFor,
         WhereAFieldsValuesComeFrom.THE_CALLBACK_TARGETS_THIS_RUN_CONFIGURES,
         List.of(),
-        null);
+        null,
+        WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK);
   }
 
   public static AFieldATesterFillsIn theValuesThisTestRunHasAlreadyProduced(
@@ -135,7 +152,8 @@ public record AFieldATesterFillsIn(
         whatItIsFor,
         WhereAFieldsValuesComeFrom.THE_VALUES_THIS_TEST_RUN_HAS_ALREADY_PRODUCED,
         List.of(),
-        null);
+        null,
+        WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK);
   }
 
   public boolean thisSimulatorIsTheOneThatConsumesTheValue() {
@@ -144,6 +162,11 @@ public record AFieldATesterFillsIn(
 
   public boolean namesTheCallbackTarget() {
     return thisSimulatorIsTheOneThatConsumesTheValue();
+  }
+
+  public boolean isHandedBackAfterARefusalNamingAStoredObject() {
+    return whenARefusalNamesAStoredObject
+        == WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK;
   }
 
   public boolean namesAValueThisTestRunHasAlreadyProduced() {

@@ -155,7 +155,7 @@
             <div>
               <label for="reversalIdempotencyKey">Reversal idempotency key</label>
               <input id="reversalIdempotencyKey" type="text" name="field.idempotencyKey" th:value="${typed.valueTypedFor('POST /v1/banking/pix/reversals', 'idempotencyKey')}" />
-              <span class="note">At most 255 characters, kept as businessKey. Left empty, Autra generates a UUID v4. Reuse the key to replay the original reversal. Different data under the same key returns IDEMPOTENCY_CONFLICT.</span>
+              <span class="note">At most 255 characters, kept as businessKey. Left empty, Autra generates a UUID v4. A key a reversal already holds answers that reversal as it stands now, whatever the other valid fields say, so a rejected reversal reads FAILED. After a rejection this form keeps every value but the key.</span>
             </div>
             <div class="actions"><button type="submit">Start a Pix Banking reversal</button></div>
           </form>

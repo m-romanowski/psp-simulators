@@ -41,8 +41,6 @@ final class ReversalFixtures {
         landed.landsAs(),
         landed.lastError(),
         true,
-        landed.fingerprint(),
-        landed.originalResponse(),
         landed.origin());
   }
 
@@ -70,8 +68,6 @@ final class ReversalFixtures {
         landsAs,
         lastError,
         false,
-        "fp",
-        "{\"stored\":true}",
         ObjectOrigin.PROVIDER_API);
   }
 }

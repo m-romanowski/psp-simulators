@@ -111,7 +111,7 @@ final class PixBankingDeclarations {
       new DeclaredOrigination(
           REVERSE,
           "Start a Pix Banking reversal",
-          "A Pix Banking reversal in BRL on the selected account, returning all or part of a payment that account received. When the balance or what remains of that payment cannot cover the amount, this simulator rejects the reversal at submission: Autra answers 422 REVERSAL_REJECTED and the reversal is stored FAILED, holding nothing and never debited. Autra may instead refuse a reversal above what remains during processing, which this simulator does not do. Otherwise Autra answers it ACCEPTED, and a later read shows where it lands: COMPLETED at acceptance unless a scenario of this test run holds it or refuses it. The balance loses the amount at acceptance when an accepted reversal lands COMPLETED, holds the amount back while an accepted reversal that lands FAILED is still ACCEPTED and releases it when it lands, and is unchanged by a reversal that lands REJECTED. Repeating the same key and validated data returns the original answer. A different payload under that key is refused with IDEMPOTENCY_CONFLICT.",
+          "A Pix Banking reversal in BRL on the selected account, returning all or part of a payment that account received. When the balance or what remains of that payment cannot cover the amount, this simulator rejects the reversal at submission: Autra answers 422 REVERSAL_REJECTED and the reversal is stored FAILED, holding nothing and never debited. Autra may instead refuse a reversal above what remains during processing, which this simulator does not do. Otherwise Autra answers it ACCEPTED, and a later read shows where it lands: COMPLETED at acceptance unless a scenario of this test run holds it or refuses it. The balance loses the amount at acceptance when an accepted reversal lands COMPLETED, holds the amount back while an accepted reversal that lands FAILED is still ACCEPTED and releases it when it lands, and is unchanged by a reversal that lands REJECTED. Repeating a key a reversal holds, with a request that passes validation and names the same account, whatever the rest of it says, answers 200 with that reversal as it stands now and executes nothing again, so a rejected reversal reads FAILED.",
           new ThePayerStep.NoPageThisSimulatorServes(
               "Nothing waits for a payer here. Autra returns the money to the payer's bank, so a"
                   + " reversal has no page and no payer step at all."),
@@ -145,13 +145,13 @@ final class PixBankingDeclarations {
                       .toList()),
               AFieldATesterFillsIn.typed(
                   "description", "description", false, "Free text kept on the reversal.", null),
-              AFieldATesterFillsIn.typed(
+              AFieldATesterFillsIn.aValueTheStoredObjectHolds(
                   PixReversalRequest.KEY_FIELD,
                   "idempotency key",
                   false,
                   "At most 255 characters, kept as businessKey. Left empty, Autra generates a UUID"
-                      + " v4.",
-                  null)));
+                      + " v4. A key a reversal already holds returns that reversal as it stands"
+                      + " now, whatever the other valid fields say.")));
   static final List<DeclaredOrigination> ORIGINATIONS = List.of(ORIGINATION, REVERSAL_ORIGINATION);
 
   private PixBankingDeclarations() {}

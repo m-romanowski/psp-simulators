@@ -79,8 +79,8 @@ final class JdbcPixReversals implements PixReversals {
         insert into autra_banking_pix_reversal
           (test_run_id, account_id, banking_account_uuid, id, control_id, original_control_id,
            business_key, amount, reason, description, created_at, lands_at, lands_as, last_error,
-           released_at, fingerprint, original_response, origin)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           released_at, origin)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on conflict do nothing
         """)
             .param(reversal.run().value())
@@ -98,8 +98,6 @@ final class JdbcPixReversals implements PixReversals {
             .param(reversal.landsAs().name())
             .param(reversal.lastError())
             .param(reversal.releasedAtCreation())
-            .param(reversal.fingerprint())
-            .param(reversal.originalResponse())
             .param(reversal.origin().name())
             .update()
         == 1;
@@ -197,8 +195,6 @@ final class JdbcPixReversals implements PixReversals {
         PixReversalStatus.valueOf(rs.getString("lands_as")),
         rs.getString("last_error"),
         rs.getBoolean("released"),
-        rs.getString("fingerprint"),
-        rs.getString("original_response"),
         ObjectOrigin.valueOf(rs.getString("origin")));
   }
 }

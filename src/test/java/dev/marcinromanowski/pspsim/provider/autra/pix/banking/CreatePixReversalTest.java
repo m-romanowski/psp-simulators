@@ -290,18 +290,34 @@ class CreatePixReversalTest {
   }
 
   @Test
-  void a_replay_passes_through_the_decision_and_answers_its_original_bytes_whatever_it_says() {
+  void
+      a_replay_passes_through_the_decision_and_answers_the_current_state_under_the_deciding_rule() {
     create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
     PixReversal held = stored();
     when(reversals.underKey(RUN, "owner", "bank", "key-1")).thenReturn(Optional.of(held));
     decidedAs(new ScenarioDecision.Fail("rejecting", "BACEN_UNAVAILABLE"));
 
-    var replay = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    var replay = create.handle(call(BY_KEY.replace("5.50", "6")), ACCOUNT, CONTEXT);
 
-    assertThat(replay.body().text()).isEqualTo(held.originalResponse());
+    assertThat(replay.body().httpStatus()).isEqualTo(200);
+    assertThat(replay.body().text())
+        .isEqualTo(
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\",\"description\":\"d\","
+                + "\"createdAt\":\"2026-12-04T10:00:05.123456Z\","
+                + "\"completedAt\":\"2026-12-04T10:00:05.123456Z\"}");
+    assertThat(replay.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(replay.providerObjectId()).isEqualTo(held.address().encoded());
     assertThat(replay.scenarioId()).isEqualTo("rejecting");
     assertThat(decided).hasSize(2);
     assertThat(decided.getLast().storyKey()).isEqualTo(decided.getFirst().storyKey());
+    assertThat(decided.getLast().amount().number())
+        .as("a replay is judged as the reversal its key holds, whatever amount it sends")
+        .contains(new BigDecimal("5.50"));
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04"));
+    assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).scenarioId()).isEqualTo("pending");
     var fault = new TransportFault.ServerError(503);
     decidedAs(
         new ScenarioDecision.Preempt(
@@ -312,13 +328,17 @@ class CreatePixReversalTest {
         .isEqualTo(503);
     verify(reversals, times(1)).insert(any());
     verify(receipts, times(1)).debit(any(), anyString(), anyString(), any());
+    verify(reversals, times(1)).record(any(), any(), any());
     assertThat(onlyExchange().requests())
         .extracting(KeyedRequest::verdict)
-        .containsExactly(ExchangeVerdict.FIRST_REQUEST, ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY);
+        .containsExactly(
+            ExchangeVerdict.FIRST_REQUEST,
+            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY,
+            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY);
   }
 
   @Test
-  void refusals_rejections_and_conflicts_are_answered_before_any_scenario_is_consulted() {
+  void refusals_and_rejections_are_answered_before_any_scenario_is_consulted() {
     create.handle(call("[]"), ACCOUNT, CONTEXT);
     create.handle(
         call(BY_KEY),
@@ -327,10 +347,6 @@ class CreatePixReversalTest {
             RUN, "owner", PAID.plus(Duration.ofDays(90)), ObjectOrigin.PROVIDER_API));
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(BigDecimal.ONE);
     assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).body().httpStatus()).isEqualTo(422);
-    when(reversals.underKey(RUN, "owner", "bank", "key-1"))
-        .thenReturn(Optional.of(ReversalFixtures.reversal("held", "1", PAID)));
-    assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).body().text())
-        .contains("IDEMPOTENCY_CONFLICT");
     verifyNoInteractions(engine);
   }
 
@@ -404,12 +420,15 @@ class CreatePixReversalTest {
     assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.COMPLETED);
     assertThat(stored.lastError()).isNull();
     assertThat(stored.released()).as("an accepted reversal is stored unreleased").isFalse();
-    assertThat(stored.fingerprint())
-        .isEqualTo(log.fingerprintOf(RUN, PixReversalRequest.parsed(call(BY_KEY)).fingerprinted()));
     assertThat(stored.origin()).isEqualTo(ObjectOrigin.UI);
-    assertThat(stored.originalResponse()).isEqualTo(result.body().text());
     assertThat(result.body().httpStatus()).isEqualTo(200);
-    assertThat(result.body().fields()).containsEntry("status", List.of("ACCEPTED"));
+    assertThat(result.body().text())
+        .isEqualTo(
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"ACCEPTED\",\"description\":\"d\","
+                + "\"createdAt\":\"2026-12-04T10:00:05.123456Z\"}");
     assertThat(result.providerObjectId()).isEqualTo(stored.address().encoded());
     verify(receipts).debit(RUN, "owner", "bank", new BigDecimal("5.50"));
     var exchange =
@@ -463,14 +482,14 @@ class CreatePixReversalTest {
   }
 
   @Test
-  void a_replay_a_conflict_and_a_refusal_record_and_queue_no_event() {
+  void a_replay_whatever_its_body_and_a_refusal_record_and_queue_no_event() {
     create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
     var captured = ArgumentCaptor.forClass(PixReversal.class);
     verify(reversals).insert(captured.capture());
     when(reversals.underKey(RUN, "owner", "bank", "key-1"))
         .thenReturn(Optional.of(captured.getValue()));
     var replay = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
-    var conflict = create.handle(call(BY_KEY.replace("5.50", "6")), ACCOUNT, CONTEXT);
+    var otherBody = create.handle(call(BY_KEY.replace("5.50", "6")), ACCOUNT, CONTEXT);
     var refusal =
         create.handle(
             call(BY_KEY.replace("key-1", "key-2")),
@@ -478,9 +497,8 @@ class CreatePixReversalTest {
             new AutraCallContext(
                 RUN, "owner", PAID.plus(Duration.ofDays(90)), ObjectOrigin.PROVIDER_API));
     assertThat(replay.body().httpStatus()).isEqualTo(200);
-    assertThat(replay.body().text()).isEqualTo(captured.getValue().originalResponse());
-    assertThat(conflict.body().httpStatus()).isEqualTo(409);
-    assertThat(conflict.body().text()).contains("IDEMPOTENCY_CONFLICT");
+    assertThat(otherBody.body().httpStatus()).isEqualTo(200);
+    assertThat(otherBody.body().bytes()).containsExactly(replay.body().bytes());
     assertThat(refusal.body().httpStatus()).isEqualTo(409);
     assertThat(refusal.body().text()).contains("REFUND_WINDOW_EXPIRED");
     verify(reversals, times(1)).record(any(), any(), any());
@@ -502,10 +520,13 @@ class CreatePixReversalTest {
         .thenReturn(Optional.of(captured.getValue()));
     String keyed = keyless.replace("}", ",\"idempotencyKey\":\"" + generated + "\"}");
     var replay = create.handle(call(keyed), ACCOUNT, CONTEXT);
-    assertThat(replay.body().bytes()).containsExactly(result.body().bytes());
-    var conflict = create.handle(call(keyed.replace("5.50", "6")), ACCOUNT, CONTEXT);
-    assertThat(conflict.body().httpStatus()).isEqualTo(409);
-    assertThat(conflict.body().text()).contains("IDEMPOTENCY_CONFLICT");
+    assertThat(replay.body().fields())
+        .containsEntry("id", List.of("ffeeddcc-bbaa-9988-7766-554433221100"))
+        .containsEntry("businessKey", List.of(generated))
+        .containsEntry("status", List.of("COMPLETED"));
+    var otherBody = create.handle(call(keyed.replace("5.50", "6")), ACCOUNT, CONTEXT);
+    assertThat(otherBody.body().httpStatus()).isEqualTo(200);
+    assertThat(otherBody.body().bytes()).containsExactly(replay.body().bytes());
     verify(reversals, times(1)).insert(any());
     var exchange =
         history
@@ -518,7 +539,7 @@ class CreatePixReversalTest {
         .containsExactly(
             ExchangeVerdict.FIRST_REQUEST,
             ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY,
-            ExchangeVerdict.CONFLICTING_PAYLOAD);
+            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY);
     assertThat(exchange.requests())
         .extracting(KeyedRequest::stateChanged)
         .containsExactly(true, false, false);
@@ -593,35 +614,53 @@ class CreatePixReversalTest {
   }
 
   @Test
-  void the_same_key_replays_the_stored_bytes_and_other_data_is_a_conflict() {
+  void the_same_key_answers_the_held_reversal_at_the_run_clock_whatever_the_body_says() {
+    decidedAs(new ScenarioDecision.Pend("pending", Duration.ofSeconds(30), "AM04"));
     var first = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
     var captured = ArgumentCaptor.forClass(PixReversal.class);
     verify(reversals).insert(captured.capture());
     when(reversals.underKey(RUN, "owner", "bank", "key-1"))
         .thenReturn(Optional.of(captured.getValue()));
-    var later = new AutraCallContext(RUN, "owner", NOW.plusSeconds(60), ObjectOrigin.PROVIDER_API);
-    var replay = create.handle(call(BY_KEY.replace("5.50", "5.5")), ACCOUNT, later);
-    assertThat(replay.body().bytes()).containsExactly(first.body().bytes());
-    assertThat(replay.providerObjectId()).isEqualTo(first.providerObjectId());
-    var conflict = create.handle(call(BY_KEY.replace("5.50", "6")), ACCOUNT, later);
-    assertThat(conflict.body().httpStatus()).isEqualTo(409);
-    assertThat(conflict.body().text())
+    decidedAs(new ScenarioDecision.NoScenario());
+    var before = new AutraCallContext(RUN, "owner", NOW.plusSeconds(10), ObjectOrigin.PROVIDER_API);
+    var after = new AutraCallContext(RUN, "owner", NOW.plusSeconds(60), ObjectOrigin.PROVIDER_API);
+
+    var stillAccepted = create.handle(call(BY_KEY.replace("5.50", "5.5")), ACCOUNT, before);
+    var landed =
+        create.handle(
+            call(
+                BY_KEY
+                    .replace("5.50", "6")
+                    .replace("REFUND", "MED_FRAUD")
+                    .replace("\"description\":\"d\"", "\"description\":\"other\"")),
+            ACCOUNT,
+            after);
+
+    assertThat(stillAccepted.body().bytes()).containsExactly(first.body().bytes());
+    assertThat(landed.body().httpStatus()).isEqualTo(200);
+    assertThat(landed.body().text())
         .isEqualTo(
-            "{\"errors\":[{\"code\":\"IDEMPOTENCY_CONFLICT\",\"msg\":\"This key was used with a"
-                + " different reversal request.\"}]}");
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\",\"description\":\"d\","
+                + "\"lastError\":\"AM04\",\"createdAt\":\"2026-12-04T10:00:05.123456Z\","
+                + "\"failedAt\":\"2026-12-04T10:00:35.123456Z\"}");
+    assertThat(landed.providerObjectId()).isEqualTo(first.providerObjectId());
     verify(reversals, times(1)).insert(any());
-    verify(receipts, times(1)).debit(any(), anyString(), anyString(), any());
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    verify(reversals, times(1)).releaseLandedFailures(any(), anyString(), anyString(), any());
     assertThat(
             history
                 .exchanges(mechanisms, new KeyedExchangeQuery(RUN, Long.MAX_VALUE, 10))
                 .exchanges()
                 .getFirst()
                 .requests())
-        .extracting(KeyedRequest::verdict)
+        .extracting(KeyedRequest::verdict, KeyedRequest::httpStatus)
         .containsExactly(
-            ExchangeVerdict.FIRST_REQUEST,
-            ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY,
-            ExchangeVerdict.CONFLICTING_PAYLOAD);
+            tuple(ExchangeVerdict.FIRST_REQUEST, 200),
+            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200),
+            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200));
   }
 
   @Test
@@ -763,12 +802,11 @@ class CreatePixReversalTest {
     assertThat(stored.released())
         .as("a rejection is created released, so it never holds the balance or the original")
         .isTrue();
-    assertThat(stored.originalResponse())
+    assertThat(exceeding.body().httpStatus()).isEqualTo(422);
+    assertThat(exceeding.body().text())
         .isEqualTo(
             "{\"errors\":[{\"code\":\"REVERSAL_REJECTED\",\"msg\":\"The reversals of the"
                 + " original Pix would exceed its amount.\"}]}");
-    assertThat(exceeding.body().httpStatus()).isEqualTo(422);
-    assertThat(exceeding.body().text()).isEqualTo(stored.originalResponse());
     assertThat(exceeding.outcome()).isEqualTo(ProviderOutcome.FAILURE);
     assertThat(exceeding.providerObjectId())
         .isEqualTo(
@@ -797,9 +835,6 @@ class CreatePixReversalTest {
     assertThat(stored.released()).isTrue();
     assertThat(stored.origin()).isEqualTo(ObjectOrigin.CONTROL_API);
     assertThat(stored.description()).isEqualTo("d");
-    assertThat(stored.fingerprint())
-        .isEqualTo(log.fingerprintOf(RUN, PixReversalRequest.parsed(call(BY_KEY)).fingerprinted()));
-    assertThat(stored.rejectedAtSubmission()).isTrue();
     assertThat(poor.body().httpStatus()).isEqualTo(422);
     assertThat(poor.body().text())
         .isEqualTo(
@@ -838,34 +873,47 @@ class CreatePixReversalTest {
   }
 
   @Test
-  void a_replayed_rejection_answers_its_422_bytes_naming_the_reversal_and_is_recorded_a_replay() {
+  void a_replayed_rejection_answers_200_with_its_failed_reversal_and_keeps_the_deciding_rule() {
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(BigDecimal.ZERO);
-    var first = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
     PixReversal held = stored();
     when(reversals.underKey(RUN, "owner", "bank", "key-1")).thenReturn(Optional.of(held));
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("20.00"));
     var later = new AutraCallContext(RUN, "owner", NOW.plusSeconds(60), ObjectOrigin.PROVIDER_API);
 
     var replay = create.handle(call(BY_KEY.replace("5.50", "5.5")), ACCOUNT, later);
-    var conflict = create.handle(call(BY_KEY.replace("5.50", "6")), ACCOUNT, later);
+    decidedAs(new ScenarioDecision.Fail("rejecting", "BACEN_UNAVAILABLE"));
+    var underARule = create.handle(call(BY_KEY.replace("5.50", "6")), ACCOUNT, later);
 
-    assertThat(replay.body().httpStatus()).isEqualTo(422);
-    assertThat(replay.body().bytes()).containsExactly(first.body().bytes());
-    assertThat(replay.outcome()).isEqualTo(ProviderOutcome.FAILURE);
-    assertThat(replay.refusal()).isEqualTo(RefusalSubject.theObject(held.address().encoded()));
-    assertThat(conflict.body().httpStatus()).isEqualTo(409);
-    assertThat(conflict.body().text()).contains("IDEMPOTENCY_CONFLICT");
+    assertThat(replay.body().httpStatus()).isEqualTo(200);
+    assertThat(replay.body().text())
+        .isEqualTo(
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\",\"description\":\"d\","
+                + "\"lastError\":\"The account balance does not cover the reversal amount.\","
+                + "\"createdAt\":\"2026-12-04T10:00:05.123456Z\","
+                + "\"failedAt\":\"2026-12-04T10:00:05.123456Z\"}");
+    assertThat(replay.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(replay.refusal()).isNull();
+    assertThat(replay.providerObjectId()).isEqualTo(held.address().encoded());
+    assertThat(replay.scenarioId()).isNull();
+    assertThat(underARule.body().bytes()).containsExactly(replay.body().bytes());
+    assertThat(underARule.scenarioId())
+        .as("a replay of a FAILED reversal keeps the rule that decided it")
+        .isEqualTo("rejecting");
     assertThat(decided)
-        .as("the rejection consulted no rule and its replay passed through the decision")
-        .hasSize(1);
+        .as("the rejection consulted no rule and each replay passed through the decision")
+        .hasSize(2);
     verify(reversals, times(1)).insert(any());
     verify(receipts, never()).debit(any(), anyString(), anyString(), any());
     assertThat(onlyExchange().requests())
-        .extracting(KeyedRequest::verdict, KeyedRequest::httpStatus)
+        .extracting(KeyedRequest::verdict, KeyedRequest::httpStatus, KeyedRequest::stateChanged)
         .containsExactly(
-            tuple(ExchangeVerdict.FIRST_REQUEST, 422),
-            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 422),
-            tuple(ExchangeVerdict.CONFLICTING_PAYLOAD, 409));
+            tuple(ExchangeVerdict.FIRST_REQUEST, 422, true),
+            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200, false),
+            tuple(ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, 200, false));
   }
 
   @Test

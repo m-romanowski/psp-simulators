@@ -141,12 +141,15 @@ class OriginationController {
     if (turnedAway != null) {
       record(chosen, request, outcome);
       String inItsOwnWords = String.valueOf(OriginationForm.refusalOf(outcome));
+      Map<String, String> handedBack =
+          OriginationForm.theValuesAFormHandsBack(
+              module.originationFields(), request.startedAs(), submitted, outcome);
       return answers.aRefusalIsDrawnOn(
           returnTo,
           PATH,
           inItsOwnWords,
           chosen,
-          WhatWasTyped.theFieldsTypedFor(accountId, startedAs, submitted),
+          WhatWasTyped.theFieldsTypedFor(accountId, startedAs, handedBack),
           attributes,
           () ->
               render(
@@ -154,7 +157,7 @@ class OriginationController {
                   testRunId,
                   accountId,
                   startedAs,
-                  submitted,
+                  handedBack,
                   null,
                   inItsOwnWords,
                   model));

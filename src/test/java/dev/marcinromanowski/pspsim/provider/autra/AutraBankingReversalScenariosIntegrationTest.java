@@ -242,12 +242,17 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
       assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
       assertThat(count(RUN, EVENTS)).isZero();
       assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
-      assertThat(
-              reverse(
-                      RUN,
-                      byKey(paid.txId(), "5", "rejected").replace("}", ",\"description\":\"d\"}"))
-                  .getBody())
-          .isEqualTo(answer.getBody());
+      ResponseEntity<String> repeated =
+          reverse(RUN, byKey(paid.txId(), "5", "rejected").replace("}", ",\"description\":\"d\"}"));
+      assertThat(repeated.getStatusCode().value()).isEqualTo(200);
+      var asItReadsNow = object(repeated);
+      assertThat(asItReadsNow.text("id")).contains(id);
+      assertThat(asItReadsNow.text("status"))
+          .as("a repeat answers the reversal as it reads now, REJECTED")
+          .contains("REJECTED");
+      assertThat(asItReadsNow.text("lastError")).contains("BACEN_UNAVAILABLE");
+      assertThat(asItReadsNow.text("failedAt")).contains("2026-12-04T10:00:00Z");
+      assertThat(repeated.getBody()).isEqualTo(get(RUN, REVERSALS + "/" + id).getBody());
       assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
       assertBalance(RUN, "20");
       assertRefused(
@@ -301,8 +306,14 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
                 .single())
         .isEqualTo("SERVER_ERROR");
     forget(RUN, lost);
-    var recovered = object(reverse(RUN, body));
-    assertThat(recovered.text("status")).contains("ACCEPTED");
+    ResponseEntity<String> retried = reverse(RUN, body);
+    assertThat(retried.getStatusCode().value())
+        .as("a 5xx after the operation is followed by a 2xx on the retry under the same key")
+        .isEqualTo(200);
+    var recovered = object(retried);
+    assertThat(recovered.text("status")).contains("COMPLETED");
+    assertThat(retried.getBody())
+        .isEqualTo(get(RUN, REVERSALS + "/" + recovered.text("id").orElseThrow()).getBody());
     assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
 
     written(
@@ -363,9 +374,51 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
     assertBalance(RUN, "15");
     assertThat(reverse(RUN, byKey(paid.txId(), "5", "another")).getStatusCode().value())
         .isEqualTo(503);
-    assertThat(reverse(RUN, body).getBody()).isEqualTo(created.getBody());
+    assertThat(reverse(RUN, body).getBody())
+        .isEqualTo(
+            String.valueOf(created.getBody())
+                .replace("\"ACCEPTED\"", "\"COMPLETED\"")
+                .replace("}", ",\"completedAt\":\"" + NOW + "\"}"));
     assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
     assertBalance(RUN, "15");
+  }
+
+  @Test
+  void
+      a_repeat_of_a_rejected_reversal_answers_it_failed_and_its_trail_row_names_the_deciding_rule() {
+    Paid paid = paid(RUN, "20");
+    String body = byKey(paid.txId(), "20.01", "over");
+    ResponseEntity<String> rejected = reverse(RUN, body);
+    assertThat(rejected.getStatusCode().value()).isEqualTo(422);
+    String id = idUnder("over");
+
+    String failing = written(RUN, action("TERMINAL_FAILURE", "BACEN_UNAVAILABLE", null));
+    ResponseEntity<String> underAFailure = reverse(RUN, body);
+    forget(RUN, failing);
+    String through = written(RUN, Map.<String, Object>of("type", "FIXED_SUCCESS"));
+    ResponseEntity<String> underASuccess = reverse(RUN, body);
+
+    for (ResponseEntity<String> repeat : List.of(underAFailure, underASuccess)) {
+      assertThat(repeat.getStatusCode().value()).as(repeat.getBody()).isEqualTo(200);
+      assertThat(repeat.getBody()).isEqualTo(get(RUN, REVERSALS + "/" + id).getBody());
+      assertThat(object(repeat).text("status")).contains("FAILED");
+      assertThat(object(repeat).text("lastError"))
+          .contains("The reversals of the original Pix would exceed its amount.");
+    }
+    for (String rule : List.of(failing, through)) {
+      assertThat(audited(RUN, rule))
+          .as(rule)
+          .filteredOn(record -> "OUTBOUND_RESPONSE".equals(record.get("direction")))
+          .singleElement()
+          .satisfies(
+              record -> {
+                assertThat(record).containsEntry("path", REVERSALS);
+                assertThat(record).containsEntry("status", 200);
+                assertThat(record).containsEntry("scenarioId", rule);
+              });
+    }
+    assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+    assertBalance(RUN, "20");
   }
 
   @Test

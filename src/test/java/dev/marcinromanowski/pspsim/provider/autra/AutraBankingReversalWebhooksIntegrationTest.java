@@ -132,12 +132,23 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
               });
       assertThat(object(get(RUN, REVERSALS + "/" + id)).text("status")).contains("COMPLETED");
 
-      assertThat(
-              reverse(
-                      RUN,
-                      byKey(txId, "5.5", ",\"description\":\"partial\",\"idempotencyKey\":\"r1\""))
-                  .getBody())
-          .isEqualTo(accepted.getBody());
+      ResponseEntity<String> repeated =
+          reverse(
+              RUN, byKey(txId, "5.5", ",\"description\":\"partial\",\"idempotencyKey\":\"r1\""));
+      assertThat(repeated.getStatusCode().value()).isEqualTo(200);
+      assertThat(repeated.getBody())
+          .isEqualTo(
+              "{\"id\":\""
+                  + id
+                  + "\",\"accountUuid\":\""
+                  + BANK
+                  + "\",\"originalBusinessKey\":\""
+                  + txId
+                  + "\",\"businessKey\":\"r1\",\"amount\":5.50,\"currency\":\"BRL\","
+                  + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\","
+                  + "\"description\":\"partial\",\"createdAt\":\"2026-12-04T10:00:00Z\","
+                  + "\"completedAt\":\"2026-12-04T10:00:00Z\"}");
+      assertThat(repeated.getBody()).isEqualTo(get(RUN, REVERSALS + "/" + id).getBody());
       assertThat(endpoint.received()).hasSize(1);
       assertThat(count(RUN, EVENTS)).isEqualTo(1);
     }

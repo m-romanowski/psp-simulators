@@ -230,7 +230,7 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void a_start_refused_as_a_conflict_names_the_reversal_its_key_holds_on_its_trail_row() {
+  void a_start_repeating_a_held_key_with_other_data_answers_the_reversal_that_key_holds() {
     Paid paid = paid(RUN, "owner", BANK, "20");
     ResponseEntity<String> held =
         originate(
@@ -242,31 +242,31 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
             "idempotencyKey=control-held");
     assertThat(held.getStatusCode().value()).as(held.getBody()).isEqualTo(201);
 
-    ResponseEntity<String> conflicting =
+    ResponseEntity<String> repeated =
         originate(
             RUN,
             "owner",
             "originalEndToEnd=" + paid.endToEnd(),
             "amount=5",
-            "reason=WITHDRAW_ERROR",
+            "reason=REFUND",
             "idempotencyKey=control-held");
 
-    assertThat(conflicting.getStatusCode().value()).isEqualTo(422);
-    assertThat(conflicting.getBody())
-        .isEqualTo(
-            "{\"message\":\"Autra Banking answered HTTP 409: {\\\"errors\\\":[{\\\"code\\\":"
-                + "\\\"IDEMPOTENCY_CONFLICT\\\",\\\"msg\\\":\\\"This key was used with a"
-                + " different reversal request.\\\"}]}\"}");
+    assertThat(repeated.getStatusCode().value()).as(repeated.getBody()).isEqualTo(201);
+    String address = reversalAddress("owner", BANK, idUnder("control-held"));
     assertThat(
-            jdbc.sql(
-                    "select path || ' ' || origin || ' ' || provider_object_id from simulator_audit_record where test_run_id = ? and http_status = 422 and path = '/__simulator/autra/originations' order by seq")
+            AutraJsonReader.objectIn(String.valueOf(repeated.getBody()))
+                .orElseThrow()
+                .text("providerObjectId"))
+        .contains(address);
+    assertThat(apiReversalByKey(RUN, "owner", BANK, "control-held").text("reason"))
+        .as("the body is not compared, so the reversal the key holds is answered unchanged")
+        .contains("WITHDRAW_ERROR");
+    assertThat(
+            jdbc.sql("select count(*) from autra_banking_pix_reversal where test_run_id = ?")
                 .param(RUN.value())
-                .query(String.class)
-                .list())
-        .as("a conflict stores nothing and names the reversal the key already holds")
-        .containsExactly(
-            "/__simulator/autra/originations CONTROL_API "
-                + reversalAddress("owner", BANK, idUnder("control-held")));
+                .query(Integer.class)
+                .single())
+        .isEqualTo(1);
     assertThat(balanceOf(RUN, "owner")).isEqualByComparingTo("16");
   }
 
@@ -366,26 +366,61 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
 
   @Test
   void a_refused_start_comes_back_in_the_reversal_form_and_not_in_the_charge_form() {
-    Paid paid = paid(RUN, "owner", BANK, "20");
+    paid(RUN, "owner", BANK, "20");
 
     HttpResponse<String> refused =
         post(
             "/ui/objects/start",
-            theReversalForm("owner", paid.endToEnd(), "20.01", "MED_FRAUD", "Pedido 9", "back-1"));
+            theReversalForm("owner", "E2EOFNOPAYMENT", "20.01", "MED_FRAUD", "Pedido 9", "back-1"));
 
     assertThat(refused.statusCode()).isEqualTo(302);
     assertThat(URI.create(where(refused)).getPath()).isEqualTo(THE_SCREEN);
     String screen = follow(refused);
+    assertThat(theRefusalOn(screen)).contains("ORIGINAL_NOT_FOUND");
     assertThat(theInputOn(screen, "reversalAmount")).contains("value=\"20.01\"");
     assertThat(theInputOn(screen, "reason")).contains("value=\"MED_FRAUD\"");
     assertThat(theInputOn(screen, "reversalDescription")).contains("value=\"Pedido 9\"");
-    assertThat(theInputOn(screen, "reversalIdempotencyKey")).contains("value=\"back-1\"");
-    assertThat(theInputOn(screen, "originalEndToEnd"))
-        .contains("value=\"" + paid.endToEnd() + "\"");
+    assertThat(theInputOn(screen, "reversalIdempotencyKey"))
+        .as("a refusal that stored nothing leaves the key free, so it comes back")
+        .contains("value=\"back-1\"");
+    assertThat(theInputOn(screen, "originalEndToEnd")).contains("value=\"E2EOFNOPAYMENT\"");
     assertThat(theInputOn(screen, "amount"))
         .as("the charge form reads amount too, and it was not the form the tester submitted")
         .contains("value=\"\"");
     assertThat(theInputOn(screen, "idempotencyKey")).contains("value=\"\"");
+  }
+
+  @Test
+  void a_rejected_start_comes_back_with_every_value_but_the_key_its_failed_reversal_holds() {
+    Paid paid = paid(RUN, "owner", BANK, "20");
+
+    String screen =
+        follow(
+            post(
+                "/ui/objects/start",
+                theReversalForm(
+                    "owner", paid.endToEnd(), "20.01", "MED_FRAUD", "Pedido 9", "taken-1")));
+    Map<String, String> onTheWizard =
+        theReversalForm("owner", paid.endToEnd(), "20.01", "MED_FRAUD", "Pedido 9", "taken-2");
+    onTheWizard.remove("returnTo");
+    String wizard = post("/ui/objects/start", onTheWizard).body();
+
+    assertThat(theRefusalOn(screen)).contains("REVERSAL_REJECTED");
+    assertThat(theInputOn(screen, "reversalAmount")).contains("value=\"20.01\"");
+    assertThat(theInputOn(screen, "reason")).contains("value=\"MED_FRAUD\"");
+    assertThat(theInputOn(screen, "reversalDescription")).contains("value=\"Pedido 9\"");
+    assertThat(theInputOn(screen, "originalEndToEnd"))
+        .contains("value=\"" + paid.endToEnd() + "\"");
+    assertThat(theInputOn(screen, "reversalIdempotencyKey"))
+        .as("the FAILED reversal holds the key, and a resubmission would only answer it")
+        .contains("value=\"\"");
+    assertThat(theRefusalOn(wizard)).contains("REVERSAL_REJECTED");
+    assertThat(theInputOn(wizard, "amount")).contains("value=\"20.01\"");
+    assertThat(theInputOn(wizard, "description")).contains("value=\"Pedido 9\"");
+    assertThat(theInputOn(wizard, "idempotencyKey"))
+        .as("the Start a payment screen hands back the same values")
+        .contains("value=\"\"");
+    assertThat(idUnder("taken-1")).isNotEqualTo(idUnder("taken-2"));
   }
 
   @Test
@@ -821,7 +856,7 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
 
   private static String theInputOn(String screen, String id) {
     Matcher input =
-        Pattern.compile("<input id=\"" + Pattern.quote(id) + "\"[^>]*>").matcher(screen);
+        Pattern.compile("<input\\s+id=\"" + Pattern.quote(id) + "\"[^>]*>").matcher(screen);
     assertThat(input.find()).as("an input " + id).isTrue();
     return input.group();
   }

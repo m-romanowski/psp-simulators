@@ -412,6 +412,72 @@ class OriginationFormTest {
   }
 
   @Test
+  void a_refusal_naming_a_stored_object_hands_back_every_value_but_the_one_that_object_holds() {
+    AFieldATesterFillsIn key =
+        AFieldATesterFillsIn.aValueTheStoredObjectHolds(
+            "orderKey", "order key", false, "the key the order keeps.");
+    ProviderOriginationFields declared =
+        new ProviderOriginationFields(
+            APROVIDER,
+            List.of(
+                new DeclaredOrigination(
+                    A_HOLD,
+                    "Hold the money and settle it later",
+                    LEAVES_A_HOLD,
+                    THE_PAGE_A_PAYER_FINISHES_IT_ON,
+                    List.of(SUM, key)),
+                new DeclaredOrigination(
+                    A_SAVED_CARD,
+                    "Save the card and take nothing",
+                    LEAVES_A_CARD,
+                    THE_PAGE_A_PAYER_FINISHES_IT_ON,
+                    List.of(SUM))),
+            new LinkedHashMap<>());
+    Map<String, String> submitted = new LinkedHashMap<>();
+    submitted.put("sum", "20.01");
+    submitted.put("orderKey", "order-1");
+
+    assertThat(
+            OriginationForm.theValuesAFormHandsBack(
+                declared,
+                A_HOLD,
+                submitted,
+                new OriginationOutcome.RefusedByTheProvider("rejected", null, "obj_1")))
+        .as("the stored object holds the key, so a resubmission would silently reach it")
+        .containsExactly(Map.entry("sum", "20.01"));
+    assertThat(
+            OriginationForm.theValuesAFormHandsBack(
+                declared,
+                A_HOLD,
+                submitted,
+                new OriginationOutcome.RefusedByTheProvider("refused", "sc_1", null)))
+        .as("a refusal naming no object leaves the key free")
+        .containsExactly(Map.entry("sum", "20.01"), Map.entry("orderKey", "order-1"));
+    assertThat(
+            OriginationForm.theValuesAFormHandsBack(
+                declared,
+                A_SAVED_CARD,
+                submitted,
+                new OriginationOutcome.RefusedByTheProvider("rejected", null, "obj_1")))
+        .as("a way that declares no such field keeps every value")
+        .containsExactly(Map.entry("sum", "20.01"), Map.entry("orderKey", "order-1"));
+    assertThat(
+            OriginationForm.theValuesAFormHandsBack(
+                declared,
+                "aWayNobodyDeclared",
+                submitted,
+                new OriginationOutcome.RefusedByTheProvider("rejected", null, "obj_1")))
+        .containsExactly(Map.entry("sum", "20.01"), Map.entry("orderKey", "order-1"));
+    assertThat(
+            OriginationForm.theValuesAFormHandsBack(
+                declared,
+                A_HOLD,
+                submitted,
+                new OriginationOutcome.AnsweredByAScenarioInstead("sc_1")))
+        .containsExactly(Map.entry("sum", "20.01"), Map.entry("orderKey", "order-1"));
+  }
+
+  @Test
   void an_account_a_reset_took_away_mid_wizard_is_said_in_the_screens_own_words() {
     assertThat(OriginationForm.refusalOf(new OriginationOutcome.NoSuchAccount()))
         .isEqualTo(OriginationForm.THE_ACCOUNT_IS_GONE);

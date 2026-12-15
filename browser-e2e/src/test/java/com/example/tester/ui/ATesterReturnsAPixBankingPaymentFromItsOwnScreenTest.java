@@ -95,6 +95,7 @@ class ATesterReturnsAPixBankingPaymentFromItsOwnScreenTest extends AJourneyInARe
     PlaywrightAssertions.assertThat(theFactIn(theReversalRowOf("screen-refund-0"), "Status"))
         .hasText("FAILED");
     PlaywrightAssertions.assertThat(exactly("Amount to return in BRL")).hasValue("99.00");
+    PlaywrightAssertions.assertThat(exactly("Reversal idempotency key")).hasValue("");
     PlaywrightAssertions.assertThat(exactly("Amount in BRL")).hasValue("");
 
     exactly("Amount to return in BRL").fill("7.50");

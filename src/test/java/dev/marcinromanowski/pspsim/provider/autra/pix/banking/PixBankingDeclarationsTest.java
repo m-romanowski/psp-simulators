@@ -176,9 +176,10 @@ class PixBankingDeclarationsTest {
                 + " balance loses the amount at acceptance when an accepted reversal lands"
                 + " COMPLETED, holds the amount back while an accepted reversal that lands FAILED"
                 + " is still ACCEPTED and releases it when it lands, and is unchanged by a reversal"
-                + " that lands REJECTED. Repeating the same key and validated data returns the"
-                + " original answer. A different payload under that key is refused with"
-                + " IDEMPOTENCY_CONFLICT.");
+                + " that lands REJECTED. Repeating a key a reversal holds, with a request that"
+                + " passes validation and names the same account, whatever the rest of it says,"
+                + " answers 200 with that reversal as it stands now and executes nothing again, so a"
+                + " rejected reversal reads FAILED.");
     assertThat(way.thePayerStep())
         .isEqualTo(
             new ThePayerStep.NoPageThisSimulatorServes(
@@ -193,6 +194,14 @@ class PixBankingDeclarationsTest {
             "description=false",
             "idempotencyKey=false");
     assertThat(way.field("amount").orElseThrow().example()).isEqualTo("5.00");
+    assertThat(way.fields())
+        .filteredOn(field -> !field.isHandedBackAfterARefusalNamingAStoredObject())
+        .extracting(AFieldATesterFillsIn::key)
+        .as(
+            "the reversal a rejection stores holds its key, so a form hands back every value but the key")
+        .containsExactly("idempotencyKey");
+    assertThat(AutraPixBanking.origination().fields())
+        .allMatch(AFieldATesterFillsIn::isHandedBackAfterARefusalNamingAStoredObject);
   }
 
   @Test

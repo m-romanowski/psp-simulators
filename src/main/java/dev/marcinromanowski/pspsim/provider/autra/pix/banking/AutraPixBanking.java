@@ -63,7 +63,10 @@ public final class AutraPixBanking {
   private static final int KEY_ATTEMPTS = 5;
   private static final KeyClaim ACCOUNT_TRANSACTION_CLAIM =
       new KeyClaim.ClaimedBeforeTheOperationRuns(
-          "A concurrent request waits for the account transaction, then receives the original answer or a payload conflict.");
+          "A concurrent request waits for the account transaction, then receives the original charge answer or a payload conflict on POST immediate charge, and the reversal the key holds on POST reversal.");
+  private static final KeyClaim REVERSAL_TRANSACTION_CLAIM =
+      new KeyClaim.ClaimedBeforeTheOperationRuns(
+          "A concurrent request waits for the account transaction, then receives the reversal the key holds.");
 
   private final PixReceipts receipts;
   private final PixBankingBalances balances;
@@ -209,7 +212,7 @@ public final class AutraPixBanking {
         CreatePixCharge.KEY,
         KeyRole.TRUE_IDEMPOTENCY_KEY,
         KeyCarriage.REQUEST_FIELD,
-        "The test run, simulator account, accountUuid and operation, POST immediate charge or POST reversal. This simulator replays the original response, and answers 409 IDEMPOTENCY_CONFLICT for different validated data.",
+        "On POST immediate charge, the test run, simulator account, accountUuid and operation, and this simulator replays the original response and answers 409 IDEMPOTENCY_CONFLICT for different validated data. On POST reversal, the test run and the Autra tenant of the Banking account, and a request under a key a reversal holds answers 200 with that reversal in its current state whatever the rest of its validated data says, executing nothing again.",
         ACCOUNT_TRANSACTION_CLAIM);
   }
 
@@ -218,8 +221,8 @@ public final class AutraPixBanking {
         PixReversalRequest.HEADER,
         KeyRole.TRUE_IDEMPOTENCY_KEY,
         KeyCarriage.HEADER,
-        "POST reversal only, scoped like the idempotencyKey field: the test run, simulator account, accountUuid and the POST reversal operation. When the header and the idempotencyKey field are both sent they must be equal. Every keyed request is recorded under the idempotencyKey field, whichever way the key was sent. This simulator replays the original response, and answers 409 IDEMPOTENCY_CONFLICT for different validated data.",
-        ACCOUNT_TRANSACTION_CLAIM);
+        "POST reversal only, scoped like the idempotencyKey field of a reversal: the test run and the Autra tenant of the Banking account. When the header and the idempotencyKey field are both sent they must be equal. Every keyed request is recorded under the idempotencyKey field, whichever way the key was sent. A request under a key a reversal holds answers 200 with that reversal in its current state whatever the rest of its validated data says, executing nothing again.",
+        REVERSAL_TRANSACTION_CLAIM);
   }
 
   public AutraOperationResult createCharge(AutraApiCall call, AutraCallContext context) {

@@ -93,52 +93,6 @@ class PixReversalTest {
   }
 
   @Test
-  void only_a_reversal_landing_failed_at_its_creation_was_rejected_at_submission() {
-    assertThat(
-            reversal(
-                    "f",
-                    "1",
-                    PixReversalReason.REFUND,
-                    null,
-                    NOW,
-                    NOW,
-                    PixReversalStatus.FAILED,
-                    "The account balance does not cover the reversal amount.")
-                .rejectedAtSubmission())
-        .as("a reversal that lands FAILED at the moment it is created was rejected at submission")
-        .isTrue();
-    assertThat(
-            reversal(
-                    "f",
-                    "1",
-                    PixReversalReason.REFUND,
-                    null,
-                    NOW,
-                    NOW.plusNanos(1000),
-                    PixReversalStatus.FAILED,
-                    "AM04")
-                .rejectedAtSubmission())
-        .as("a reversal that lands FAILED after its creation failed in processing")
-        .isFalse();
-    assertThat(
-            reversal(
-                    "r",
-                    "1",
-                    PixReversalReason.REFUND,
-                    null,
-                    NOW,
-                    NOW,
-                    PixReversalStatus.REJECTED,
-                    "AM04")
-                .rejectedAtSubmission())
-        .as("a reversal that lands REJECTED at its creation was accepted and rejected by a rule")
-        .isFalse();
-    assertThat(reversal("c", "1", NOW).rejectedAtSubmission())
-        .as("a reversal that lands COMPLETED at its creation was accepted")
-        .isFalse();
-  }
-
-  @Test
   void a_reversal_created_released_is_stored_released_at_its_creation_and_any_other_unreleased() {
     PixReversal rejected =
         ReversalFixtures.released(
@@ -295,14 +249,6 @@ class PixReversalTest {
     }
     assertThat(LANDING_LATER.stateAt(NOW.plusSeconds(10)).relatedObjects())
         .doesNotContainKey("lastError");
-  }
-
-  @Test
-  void the_original_response_is_the_only_value_a_copy_changes() {
-    PixReversal copy = LANDING_LATER.withOriginalResponse("{\"new\":true}");
-    assertThat(copy.originalResponse()).isEqualTo("{\"new\":true}");
-    assertThat(copy.withOriginalResponse(LANDING_LATER.originalResponse()))
-        .isEqualTo(LANDING_LATER);
   }
 
   @Test

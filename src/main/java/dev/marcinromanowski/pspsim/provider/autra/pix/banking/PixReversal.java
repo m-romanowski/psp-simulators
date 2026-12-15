@@ -31,8 +31,6 @@ record PixReversal(
     PixReversalStatus landsAs,
     @Nullable String lastError,
     boolean released,
-    String fingerprint,
-    String originalResponse,
     ObjectOrigin origin) {
   private static final ProviderObjectKind KIND =
       new ProviderObjectKind(
@@ -40,37 +38,12 @@ record PixReversal(
           "A full or partial return of a received Pix Banking payment, debited from the Banking"
               + " account balance.");
 
-  PixReversal withOriginalResponse(String response) {
-    return new PixReversal(
-        run,
-        address,
-        original,
-        originalBusinessKey,
-        originalEndToEnd,
-        businessKey,
-        amount,
-        reason,
-        description,
-        createdAt,
-        landsAt,
-        landsAs,
-        lastError,
-        released,
-        fingerprint,
-        response,
-        origin);
-  }
-
   PixReversalStatus statusAt(Instant now) {
     return now.isBefore(landsAt) ? PixReversalStatus.ACCEPTED : landsAs;
   }
 
   boolean completedBy(Instant now) {
     return statusAt(now) == PixReversalStatus.COMPLETED;
-  }
-
-  boolean rejectedAtSubmission() {
-    return landsAs == PixReversalStatus.FAILED && landsAt.equals(createdAt);
   }
 
   @Nullable OffsetDateTime releasedAtCreation() {

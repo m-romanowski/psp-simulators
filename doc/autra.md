@@ -241,7 +241,7 @@ payment or read the charge to recover its state. Webhook delivery scenarios supp
 
 | Method | Path                             | Response                                                                              |
 |--------|----------------------------------|---------------------------------------------------------------------------------------|
-| POST   | `/v1/banking/pix/reversals`      | `200`, the accepted reversal, `422 REVERSAL_REJECTED` with a stored `FAILED` reversal, or the original response |
+| POST   | `/v1/banking/pix/reversals`      | `200`, the accepted reversal, `422 REVERSAL_REJECTED` with a stored `FAILED` reversal, or `200` with the reversal its key holds |
 | GET    | `/v1/banking/pix/reversals/{id}` | `200`, the current reversal                                                           |
 | GET    | `/v1/banking/pix/reversals`      | `200`, `{"items":[...]}`                                                              |
 
@@ -286,18 +286,32 @@ Rules, checked under the account lock in one transaction, in this order:
 
 Idempotency:
 
-- The key comes from the `Idempotency-Key` header or the `idempotencyKey` field. It must be non-blank, at most 255 characters and free of NUL,
-  and both, when sent, must be equal, otherwise `400 INVALID_IDEMPOTENCY_KEY`. The key becomes `businessKey`.
-- Without a key, `businessKey` is a generated UUID v4 that no reversal of the Banking account holds, drawn under the account lock before the
-  scenario decision. The creation is recorded as the first keyed exchange under that value, so a later request
-  sending it as the key replays or conflicts like any keyed request.
-- The key belongs to a run, simulator account, Banking account and the POST reversal operation, separate from charges. Equal validated data returns
-  the original response bytes, different data returns `409 IDEMPOTENCY_CONFLICT`, and a request under the key waits for the account transaction.
-  The validated data are `accountUuid`, the amount compared without trailing zeros, `reason`, the references as sent and `description`. A key equal to
-  an existing `businessKey`, sent or generated, names that reversal. Simulator decisions.
-- Refusals by validation, the Banking account, the original lookup and the window hold no key and record no keyed exchange. A reversal rejected
-  at submission holds its `businessKey` like an accepted one, its `422` is the first keyed exchange under it, and a replay answers the same
-  `422` bytes. Every keyed exchange of a reversal is recorded under the `idempotencyKey` key name, whichever carriage sent it.
+- Autra answered: "The key can go in the body field or in the Idempotency-Key header." It must be non-blank, at most 255 characters and
+  free of NUL, and both, when sent, must be equal, otherwise `400 INVALID_IDEMPOTENCY_KEY`. Simulator decision. The key becomes `businessKey`.
+- Autra answered: "The same key returns the same reversal (same id) with 200 and its current status, and the reversal is executed only
+  once. The body is not compared, so never reuse a key for a different request." A request under a key a reversal holds answers `200` with
+  that reversal as GET by id renders it at the run clock, whatever the rest of its validated data says. It debits nothing, creates nothing
+  and queues no webhook.
+  A reversal rejected at submission is answered the same way, with status `FAILED`.
+- The held key is checked after request validation and the Banking account check, and before the original lookup and every rule, so a
+  repeat with a malformed field, a NUL or another `accountUuid` still gets that `400` or `404`, and a valid repeat is answered whatever the
+  original, the window, the sum or the balance say now. Simulator decision.
+- Autra answered: "Scope is per tenant, across all accounts, for the reversals endpoint. Keys do not expire." The key belongs to the run,
+  the tenant and the POST reversal operation, separate from charges, and never expires. The run is an isolation boundary. Simulator
+  decision. A configured account holds one Banking account and one tenant, each unique within its run, and its Banking identity cannot
+  change while it holds charges, so a tenant's reversal keys are those of one simulator account and one Banking account. The database
+  enforces one reversal per run, simulator account, Banking account and `businessKey`.
+- Autra answered: "With concurrent requests using the same key, only one is executed. If a concurrent duplicate receives an error, retry
+  with the same key to get the existing record." A request under the key waits for the account transaction and then answers the reversal
+  it holds, so a concurrent duplicate receives no error here. Simulator decision.
+- Without a key, `businessKey` is a generated UUID v4 that no reversal of the tenant holds, drawn under the account lock before the
+  scenario decision. The creation is recorded as the first keyed exchange under that value, so a later request sending it as the key
+  answers that reversal like any keyed request.
+- Refusals by validation, the Banking account, the original lookup and the window hold no key and record no keyed exchange. Autra answered:
+  "The reversal is recorded before it is processed, so a missing record means it was not executed." A reversal rejected at submission holds
+  its `businessKey` like an accepted one, and its `422` is the first keyed exchange under it. A repeat is recorded as an idempotent replay.
+  Every keyed exchange of a reversal is recorded under the `idempotencyKey` key name, whichever carriage sent it, and keyed history groups
+  it by run, simulator account, Banking account and operation.
 
 Response, `BankingPixReversal` in this field order: `id`, `accountUuid`, `originalBusinessKey`, `businessKey`, `amount`, `currency` `BRL`, `reason`,
 `dockReasonCode`, `status`, `description` when sent, `lastError` when `FAILED` or `REJECTED`, `createdAt`, `completedAt` when `COMPLETED`, and
@@ -309,13 +323,13 @@ Settlement:
   upstream call. Simulator decision.
 - Each reversal stores the moment it lands and the status it lands as. By default it lands as `COMPLETED` at acceptance, so every later read answers
   `COMPLETED` with `completedAt` equal to `createdAt`. Status is derived from the run clock on each read, `ACCEPTED` before the landing moment and the
-  landing status from then on. Reads write nothing. A replayed POST answers the original bytes. Simulator decisions.
+  landing status from then on. Reads write nothing. A repeated POST answers the current state like a read. Simulator decisions.
 - The landing status is fixed at acceptance. Only a reversal that will land `COMPLETED` debits the stored balance. A reversal that will land
   `FAILED` or `REJECTED` leaves the stored balance untouched and holds its amount back while it is `ACCEPTED`. Every balance read, the control
   route, the Pix Banking screen and the balance rule, is the stored balance minus the amounts of reversals that will land `FAILED`
   or `REJECTED`, are not released, and are still `ACCEPTED` by the run clock, so the amount returns when such a reversal lands and a read writes
   nothing. The stored balance never falls below zero, and the database refuses it. Simulator decision.
-- Every reversal POST past request validation, the Banking account check and the replay or conflict check, whatever it then answers, a missing
+- Every reversal POST past request validation, the Banking account check and the held-key check, whatever it then answers, a missing
   original, a closed window, a rejection at submission and an answer before the operation included, first records under the account lock that every reversal landed
   `FAILED` or `REJECTED` by the run clock is released. Once set, a release is never undone or moved, and the database refuses it. A released
   reversal never again holds its amount from the balance or counts toward the sum, even when the clock is later pinned before its landing and its
@@ -329,10 +343,12 @@ Scenarios:
 
 - `POST /v1/banking/pix/reversals` is a scenario operation. Matching uses the simulator account as `merchantId`, the reversal amount and BRL
   currency. FLOW stories use a stable fingerprint of the run, simulator account, Banking account and `businessKey`, a generated one included, apart
-  from the charge's stories. Validation, the original lookup, the rules and a payload conflict precede the scenario decision, so a rejection at
-  submission consults no rule and moves no story. A replay passes through the decision, moves a story on as on the charge, and answers the
-  original bytes, a `422` of a rejection at submission included. A keyless reversal gets a fresh `businessKey` on each
-  call, so a FLOW-keyed story never advances for a client that sends no key.
+  from the charge's stories. Validation, the original lookup and the rules precede the scenario decision, so a rejection at submission
+  consults no rule and moves no story. A repeat passes through the decision with the held reversal's amount and `businessKey`, and moves a
+  story on as on the charge. Unless a rule answers instead of the operation, the repeat answers the reversal's current state, a rejection
+  at submission included, and its trail row names the rule that decided it. A failure or settling action changes nothing stored on a repeat.
+  Simulator decisions. A keyless reversal gets a fresh `businessKey` on each call, so a FLOW-keyed story never advances for a client that
+  sends no key.
 - Fixed success, or no rule, lands `COMPLETED` at acceptance.
 - `PROCESSING_THEN_TERMINAL` accepts as usual, answers `ACCEPTED`, and lands after `settlesAfterMs`. Without `providerCode` it lands `COMPLETED`
   and debits the stored balance at acceptance, holding nothing. With one it lands `FAILED` with `lastError` equal to the code and holds its amount
@@ -345,8 +361,8 @@ Scenarios:
 - A reversal failure needs a rule naming `match.operation` `POST /v1/banking/pix/reversals`. A rule naming no operation is judged by the
   acquiring decline codes, which the reversal never answers, so such a rule leaves a reversal as it would be without it.
 - Transport faults behave as on the charge POST. An answer before the operation creates no reversal, debit, event or keyed exchange, though the POST may
-  still release landed failures. A fault after
-  the operation keeps the reversal, its debit and its event, and keyed history retains the fault.
+  still release landed failures. A fault after the operation keeps the reversal, its debit and its event, and keyed history retains the
+  fault. A retry under the same key then answers `200` with the reversal's current state.
 
 Webhook:
 
@@ -361,7 +377,7 @@ Webhook:
   from the run clock and IdGenerator. `occurredAt` and `completedAt` are the landing moment. The stored bytes are kept for retry and redelivery.
 - Acceptance queues the event for an enabled pix-payments subscription whose eventTypes contain `*` or `pix_reversal.completed`. The first attempt
   waits until the landing moment, or follows the retry plan once landed. Without such a subscription the reversal and its event still persist, and
-  a later subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of `pix_payment.received`. A replayed POST
+  a later subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of `pix_payment.received`. A repeated POST
   queues nothing.
 - Explicit scheduling on the reversal's control address queues the stored event again as a new job, with the original `eventId` and bytes, to the
   current matching subscription. Another event type, another `reuseEventId`, no matching subscription, a request before the landing moment, or a
@@ -369,7 +385,8 @@ Webhook:
 
 Reads:
 
-- A reversal rejected at submission is read like any other reversal, by id, in the listing, in state reads and on the screen.
+- A reversal rejected at submission is read like any other reversal, by id, in the listing, in state reads, on the screen and by a POST
+  repeating its key.
 - GET by id accepts an optional `accountUuid` query. An unknown or malformed id, another account's reversal, or a different or blank `accountUuid`
   return `404 REVERSAL_NOT_FOUND`.
 - The listing requires `accountUuid`, otherwise `400 BAD_REQUEST`. A different account returns `404 ACCOUNT_NOT_FOUND`. Optional filters are
@@ -403,7 +420,9 @@ Control and UI:
   the wizard and the declaration the control route publishes suggest those the selected account received. Both still take any value, so
   `404 ORIGINAL_NOT_FOUND` stays reachable.
 - A refusal is drawn on the screen with Autra's code and message. The form that was submitted, charge or reversal, gets back its typed field
-  values and its selected simulator account. The other form stays empty with no account selected.
+  values and its selected simulator account. The other form stays empty with no account selected. After a rejection at submission the
+  reversal form, here and in the Start a payment wizard, gets back every value but `idempotencyKey`, because the `FAILED` reversal holds that
+  key and a resubmission under it would only answer that reversal.
 - `whatItLeavesBehind` and the screen state the balance effect. A reversal rejected at submission is answered `422 REVERSAL_REJECTED`, is
   stored `FAILED` and holds nothing. An accepted reversal is debited at acceptance when it lands `COMPLETED`, held while `ACCEPTED` and
   released when it lands `FAILED`, and leaves the balance unchanged when it lands `REJECTED`.
