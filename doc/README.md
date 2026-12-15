@@ -353,9 +353,6 @@ holding one finds no rule.
   refused `422`, naming both. A rule naming no operation is judged by the provider-wide list, and its `providerCode`
   matches only the operations that answer that code: elsewhere it is no match, the next rule or the provider's default
   decides, and its story does not move.
-- A provider may declare that a faulted processing answer of one of its operations comes to rest only as a success. A
-  `PROCESSING_THEN_TERMINAL` rule naming that operation with both a `fault` and a `providerCode` is then refused `422`
-  on `action.providerCode`, in the provider's words (`ProcessingStates.OnTheseOperations.faultedOnlyToSucceed`).
 - A delivery rule narrows only on `merchantId`, `providerObjectId` and `eventType`, and takes no `story`.
   `match.eventType` is refused on a request rule.
 - `action.failuresBeforeSuccess` and `action.terminalStatus` are refused. A retry-then-success is a two-step story.

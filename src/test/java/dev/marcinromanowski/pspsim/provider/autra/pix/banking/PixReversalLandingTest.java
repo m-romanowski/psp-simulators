@@ -111,7 +111,7 @@ class PixReversalLandingTest {
 
   @Test
   void an_unconfirmed_answer_reads_failed_until_it_lands_completed_after_its_delay() {
-    var unconfirmed = PixReversalLanding.unconfirmedUntil(Duration.ofSeconds(30));
+    var unconfirmed = PixReversalLanding.unconfirmedUntil(Duration.ofSeconds(30), null);
     assertThat(unconfirmed)
         .isEqualTo(
             new PixReversalLanding(
@@ -121,6 +121,20 @@ class PixReversalLandingTest {
                 null,
                 false));
     assertThat(unconfirmed.landsAt(ACCEPTED)).isEqualTo(ACCEPTED.plusSeconds(30));
+  }
+
+  @Test
+  void an_unconfirmed_answer_naming_a_code_reads_failed_and_lands_failed_with_it_after_its_delay() {
+    var unconfirmed = PixReversalLanding.unconfirmedUntil(Duration.ofSeconds(45), "AM04");
+    assertThat(unconfirmed)
+        .isEqualTo(
+            new PixReversalLanding(
+                Duration.ofSeconds(45),
+                PixReversalStatus.FAILED,
+                PixReversalStatus.FAILED,
+                "AM04",
+                false));
+    assertThat(unconfirmed.landsAt(ACCEPTED)).isEqualTo(ACCEPTED.plusSeconds(45));
   }
 
   @Test
@@ -143,17 +157,27 @@ class PixReversalLandingTest {
   }
 
   @Test
-  void only_a_completion_after_a_delay_reads_failed_before_it_lands() {
+  void only_a_completion_or_a_failure_after_a_delay_reads_failed_before_it_lands() {
     String refusal =
         "A Pix Banking reversal reads FAILED before it lands only while its unconfirmed answer"
-            + " waits to land COMPLETED later.";
+            + " waits to land COMPLETED or FAILED later.";
     assertThatThrownBy(
             () ->
                 new PixReversalLanding(
                     Duration.ofSeconds(1),
-                    PixReversalStatus.FAILED,
+                    PixReversalStatus.REJECTED,
                     PixReversalStatus.FAILED,
                     "AM04",
+                    false))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(refusal);
+    assertThatThrownBy(
+            () ->
+                new PixReversalLanding(
+                    Duration.ofSeconds(1),
+                    PixReversalStatus.SENDING,
+                    PixReversalStatus.FAILED,
+                    null,
                     false))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(refusal);
@@ -164,6 +188,16 @@ class PixReversalLandingTest {
                     PixReversalStatus.COMPLETED,
                     PixReversalStatus.FAILED,
                     null,
+                    false))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(refusal);
+    assertThatThrownBy(
+            () ->
+                new PixReversalLanding(
+                    Duration.ZERO,
+                    PixReversalStatus.FAILED,
+                    PixReversalStatus.FAILED,
+                    "AM04",
                     false))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessage(refusal);
@@ -183,6 +217,15 @@ class PixReversalLandingTest {
                     PixReversalStatus.COMPLETED,
                     PixReversalStatus.FAILED,
                     null,
+                    false)
+                .readsBeforeLanding())
+        .isEqualTo(PixReversalStatus.FAILED);
+    assertThat(
+            new PixReversalLanding(
+                    Duration.ofNanos(1),
+                    PixReversalStatus.FAILED,
+                    PixReversalStatus.FAILED,
+                    "AM04",
                     false)
                 .readsBeforeLanding())
         .isEqualTo(PixReversalStatus.FAILED);

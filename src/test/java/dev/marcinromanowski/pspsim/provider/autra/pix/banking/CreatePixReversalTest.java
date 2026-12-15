@@ -304,6 +304,34 @@ class CreatePixReversalTest {
   }
 
   @Test
+  void a_faulted_pending_decision_naming_a_code_debits_nothing_and_records_no_event() {
+    var fault = new TransportFault.ServerError(503);
+    decidedAs(new ScenarioDecision.Pend("declining", Duration.ofSeconds(30), "AM04", fault));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    PixReversal stored = stored();
+    assertThat(stored.landsAt()).isEqualTo(STORED.plusSeconds(30));
+    assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(stored.readsBeforeLanding()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(stored.lastError()).isEqualTo("AM04");
+    assertThat(stored.answeredCompleted()).isFalse();
+    assertThat(stored.released()).isFalse();
+    assertThat(result.scenarioId()).isEqualTo("declining");
+    assertThat(result.fault()).isEqualTo(fault);
+    assertThat(result.body().text())
+        .isEqualTo(
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"ACCEPTED\",\"description\":\"d\","
+                + "\"createdAt\":\"2026-12-04T10:00:05.123456Z\"}");
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    verify(reversals, never()).record(any(), any(), any());
+    verifyNoInteractions(subscriptions, dispatcher);
+  }
+
+  @Test
   void a_terminal_failure_accepts_and_lands_rejected_at_acceptance_without_an_event() {
     decidedAs(new ScenarioDecision.Fail("rejecting", "BACEN_UNAVAILABLE"));
 

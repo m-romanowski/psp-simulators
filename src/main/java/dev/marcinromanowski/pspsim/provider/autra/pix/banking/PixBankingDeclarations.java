@@ -42,13 +42,7 @@ final class PixBankingDeclarations {
   static final String REVERSAL_SHAPE = "[A-Z][A-Z0-9_]{0,63}";
   static final String REVERSAL_CODES =
       "an uppercase letter followed by at most 63 uppercase letters, digits or underscores that is not one of the codes the acquiring operations decline with, which the reversal lands FAILED or REJECTED with as lastError. Autra publishes lastError as free text with no list of values, so this shape is a simulator decision. A rule that fails a reversal names this operation, because a rule naming no operation is judged by the acquiring codes, which the reversal never answers";
-  static final String AN_UNCONFIRMED_REVERSAL_COMPLETES =
-      "a reversal whose POST answer is faulted is debited at acceptance, reads FAILED with lastError"
-          + " \"The outcome of this reversal is not confirmed yet.\" until it lands and then lands"
-          + " COMPLETED, so it takes no providerCode. Simulator decision.";
-  static final ProcessingStates PROCESSING =
-      ProcessingStates.onTheseOperations(REVERSE)
-          .whereAFaultedAnswerOnlySucceedsOn(REVERSE, AN_UNCONFIRMED_REVERSAL_COMPLETES);
+  static final ProcessingStates PROCESSING = ProcessingStates.onTheseOperations(REVERSE);
   static final List<ProviderOperation> OPERATIONS =
       List.of(
           new ProviderOperation(
@@ -117,7 +111,7 @@ final class PixBankingDeclarations {
       new DeclaredOrigination(
           REVERSE,
           "Start a Pix Banking reversal",
-          "A Pix Banking reversal in BRL on the selected account, returning all or part of a payment that account received. When the balance or what remains of that payment cannot cover the amount, this simulator rejects the reversal at submission: Autra answers 422 REVERSAL_REJECTED and the reversal is stored FAILED, holding nothing and never debited. Autra may instead refuse a reversal above what remains during processing, which this simulator does not do. Otherwise Autra answers it ACCEPTED, and a later read shows where it lands: COMPLETED at acceptance unless a scenario of this test run holds it or refuses it. A fixed-success scenario answers it COMPLETED instead, which is its confirmation, so no pix_reversal.completed follows. A settling scenario that faults its answer debits the amount at acceptance and reads it FAILED, its outcome not confirmed yet, until it lands COMPLETED. The balance loses the amount at acceptance when an accepted reversal lands COMPLETED, holds the amount back while an accepted reversal that lands FAILED is still ACCEPTED and releases it when it lands, and is unchanged by a reversal that lands REJECTED. Repeating a key a reversal holds, with a request that passes validation and names the same account, whatever the rest of it says, answers 200 with that reversal as it stands now and executes nothing again, so a rejected reversal reads FAILED.",
+          "A Pix Banking reversal in BRL on the selected account, returning all or part of a payment that account received. When the balance or what remains of that payment cannot cover the amount, this simulator rejects the reversal at submission: Autra answers 422 REVERSAL_REJECTED and the reversal is stored FAILED, holding nothing and never debited. Autra may instead refuse a reversal above what remains during processing, which this simulator does not do. Otherwise Autra answers it ACCEPTED, and a later read shows where it lands: COMPLETED at acceptance unless a scenario of this test run holds it or refuses it. A fixed-success scenario answers it COMPLETED instead, which is its confirmation, so no pix_reversal.completed follows. A settling scenario that faults its answer reads it FAILED, its outcome not confirmed yet, until it lands COMPLETED, or FAILED with the code the scenario names. The balance loses the amount at acceptance when an accepted reversal lands COMPLETED, holds the amount back until an accepted reversal that lands FAILED has landed and then releases it, and is unchanged by a reversal that lands REJECTED. Repeating a key a reversal holds, with a request that passes validation and names the same account, whatever the rest of it says, answers 200 with that reversal as it stands now and executes nothing again, so a rejected reversal reads FAILED.",
           new ThePayerStep.NoPageThisSimulatorServes(
               "Nothing waits for a payer here. Autra returns the money to the payer's bank, so a"
                   + " reversal has no page and no payer step at all."),

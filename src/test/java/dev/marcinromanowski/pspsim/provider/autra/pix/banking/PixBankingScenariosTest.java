@@ -378,32 +378,34 @@ class PixBankingScenariosTest {
   }
 
   @Test
-  void a_faulted_settling_reversal_with_a_code_is_outside_the_declared_contract() {
-    when(engine.decide(any()))
-        .thenReturn(
-            new ScenarioDecision.Pend(
-                "declining", Duration.ofSeconds(30), "AM04", new TransportFault.ServerError(503)));
+  void a_faulted_settling_reversal_naming_a_code_reads_failed_lands_failed_and_answers_the_fault() {
     List<PixReversalLanding> landings = new ArrayList<>();
+    var fault = new TransportFault.ServerError(503);
+    when(engine.decide(any()))
+        .thenReturn(new ScenarioDecision.Pend("declining", Duration.ofSeconds(30), "AM04", fault));
 
-    assertThatThrownBy(
-            () ->
-                scenarios.reverse(
-                    CALL,
-                    CONTEXT,
-                    "bank",
-                    "key",
-                    BigDecimal.ONE,
-                    landing -> {
-                      landings.add(landing);
-                      return ANSWER;
-                    }))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessage(
-            "A faulted settling Pix Banking reversal carries no providerCode, because a reversal"
-                + " whose POST answer is faulted is debited at acceptance, reads FAILED with"
-                + " lastError \"The outcome of this reversal is not confirmed yet.\" until it"
-                + " lands and then lands COMPLETED, so it takes no providerCode. Simulator"
-                + " decision.");
-    assertThat(landings).isEmpty();
+    var answered =
+        scenarios.reverse(
+            CALL,
+            CONTEXT,
+            "bank",
+            "key",
+            BigDecimal.ONE,
+            landing -> {
+              landings.add(landing);
+              return ANSWER;
+            });
+
+    assertThat(answered.scenarioId()).isEqualTo("declining");
+    assertThat(answered.fault()).isEqualTo(fault);
+    assertThat(answered.body()).isEqualTo(ANSWER.body());
+    assertThat(landings)
+        .containsExactly(
+            new PixReversalLanding(
+                Duration.ofSeconds(30),
+                PixReversalStatus.FAILED,
+                PixReversalStatus.FAILED,
+                "AM04",
+                false));
   }
 }

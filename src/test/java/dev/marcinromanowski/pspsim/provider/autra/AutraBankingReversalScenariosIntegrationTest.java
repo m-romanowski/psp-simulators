@@ -385,7 +385,7 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void a_faulted_settling_reversal_naming_a_code_is_refused_in_autra_s_words() {
+  void a_faulted_settling_reversal_naming_a_code_is_admitted() {
     Map<String, Object> rule = new LinkedHashMap<>();
     rule.put("testRunId", RUN.value());
     rule.put("match", Map.of("operation", REVERSE));
@@ -401,12 +401,105 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
             "fault",
             "DROPPED_CONNECTION"));
 
-    ResponseEntity<String> refused = scenario(rule);
+    ResponseEntity<String> admitted = scenario(rule);
 
-    assertThat(refused.getStatusCode().value()).isEqualTo(422);
-    assertThat(refused.getBody())
-        .contains("action.providerCode")
-        .contains("takes no providerCode. Simulator decision.");
+    assertThat(admitted.getStatusCode().value()).as(admitted.getBody()).isEqualTo(201);
+  }
+
+  @Test
+  void a_faulted_settling_reversal_naming_a_code_reads_failed_unconfirmed_then_lands_failed() {
+    Paid paid = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url());
+      Map<String, Object> rule = new LinkedHashMap<>();
+      rule.put("testRunId", RUN.value());
+      rule.put("priority", 10);
+      rule.put("story", "unconfirmed-failure");
+      rule.put("whenState", "Started");
+      rule.put("thenState", "retried");
+      rule.put("match", Map.of("operation", REVERSE));
+      rule.put(
+          "action",
+          Map.of(
+              "type",
+              "PROCESSING_THEN_TERMINAL",
+              "settlesAfterMs",
+              30_000,
+              "providerCode",
+              "AM04",
+              "fault",
+              "SERVER_ERROR",
+              "httpStatus",
+              503));
+      ResponseEntity<String> stored = scenario(rule);
+      assertThat(stored.getStatusCode().value()).as(stored.getBody()).isEqualTo(201);
+      String body = byKey(paid.txId(), "15", "unconfirmed-failure");
+
+      assertThat(reverse(RUN, body).getStatusCode().value()).isEqualTo(503);
+
+      String id = idUnder("unconfirmed-failure");
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody())
+          .isEqualTo(
+              "{\"id\":\""
+                  + id
+                  + "\",\"accountUuid\":\""
+                  + BANK
+                  + "\",\"originalBusinessKey\":\""
+                  + paid.txId()
+                  + "\",\"businessKey\":\"unconfirmed-failure\",\"amount\":15,"
+                  + "\"currency\":\"BRL\",\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\","
+                  + "\"status\":\"FAILED\","
+                  + "\"lastError\":\"The outcome of this reversal is not confirmed yet.\","
+                  + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+                  + "\"failedAt\":\"2026-12-04T10:00:00Z\"}");
+      assertThat(ids(list(RUN, "&status=FAILED"))).containsExactly(id);
+      assertThat(provider.state(RUN, reversalAddress(id)).orElseThrow().relatedObjects())
+          .containsEntry("lastError", "The outcome of this reversal is not confirmed yet.");
+      assertBalance(RUN, "5");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
+      assertThat(reverse(RUN, byKey(paid.txId(), "5.01", "over")).getBody())
+          .contains("The reversals of the original Pix would exceed its amount.");
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
+
+      pinned(RUN, LANDED);
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody())
+          .isEqualTo(
+              "{\"id\":\""
+                  + id
+                  + "\",\"accountUuid\":\""
+                  + BANK
+                  + "\",\"originalBusinessKey\":\""
+                  + paid.txId()
+                  + "\",\"businessKey\":\"unconfirmed-failure\",\"amount\":15,"
+                  + "\"currency\":\"BRL\",\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\","
+                  + "\"status\":\"FAILED\",\"lastError\":\"AM04\","
+                  + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+                  + "\"failedAt\":\"2026-12-04T10:00:30Z\"}");
+      assertThat(provider.state(RUN, reversalAddress(id)).orElseThrow().relatedObjects())
+          .containsEntry("lastError", "AM04");
+      assertBalance(RUN, "20");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isZero();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
+      assertThat(endpoint.received()).isEmpty();
+      assertRefused(
+          send(RUN, reversalAddress(id)),
+          "This Pix Banking reversal has no completed event to deliver.");
+      assertThat(released(id)).isFalse();
+      assertThat(reverse(RUN, byKey(paid.txId(), "20.01", "over-after")).getBody())
+          .contains("\"code\":\"REVERSAL_REJECTED\"");
+      assertThat(released(id)).isTrue();
+      assertThat(releasedAt(id)).isEqualTo(LANDED);
+      assertHeadroom(paid, "20");
+      assertBalance(RUN, "20");
+      assertThat(provider.state(RUN, paid.address()).orElseThrow().ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE);
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(endpoint.received()).isEmpty();
+    }
   }
 
   @Test

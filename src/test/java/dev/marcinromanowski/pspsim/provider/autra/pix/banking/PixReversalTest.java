@@ -164,6 +164,74 @@ class PixReversalTest {
   }
 
   @Test
+  void an_unconfirmed_failure_reads_failed_not_confirmed_until_it_lands_failed_with_its_code() {
+    PixReversal unconfirmed =
+        ReversalFixtures.unconfirmedFailure("lost", "15", NOW, NOW.plusSeconds(30), "AM04");
+    String interim =
+        "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+            + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+            + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+            + "\"lastError\":\"The outcome of this reversal is not confirmed yet.\","
+            + "\"createdAt\":\"2026-12-04T10:00:00Z\",\"failedAt\":\"2026-12-04T10:00:00Z\"}";
+
+    assertThat(AutraJsonWriter.toText(unconfirmed.answeredJson()))
+        .as("the POST answers what it always answers, never FAILED")
+        .isEqualTo(
+            "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"ACCEPTED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW))).isEqualTo(interim);
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW.plusSeconds(30).minusNanos(1))))
+        .isEqualTo(interim);
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW.plusSeconds(30))))
+        .isEqualTo(
+            "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+                + "\"lastError\":\"AM04\",\"createdAt\":\"2026-12-04T10:00:00Z\","
+                + "\"failedAt\":\"2026-12-04T10:00:30Z\"}");
+    assertThat(unconfirmed.statusAt(NOW.minusSeconds(1))).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(unconfirmed.statusAt(NOW.plusSeconds(30))).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(unconfirmed.completedBy(NOW.plusSeconds(30))).isFalse();
+  }
+
+  @Test
+  void an_unconfirmed_failure_holds_its_amount_from_the_balance_and_the_original_until_it_lands() {
+    PixReversal unconfirmed =
+        ReversalFixtures.unconfirmedFailure("lost", "15", NOW, NOW.plusSeconds(30), "AM04");
+
+    assertThat(unconfirmed.debitsTheStoredBalance()).isFalse();
+    for (var at : List.of(NOW.minusSeconds(1), NOW, NOW.plusSeconds(30).minusNanos(1))) {
+      assertThat(unconfirmed.holdsTheOriginalAt(at)).as(at.toString()).isTrue();
+      assertThat(unconfirmed.heldFromTheBalanceAt(at)).as(at.toString()).isTrue();
+    }
+    for (var at : List.of(NOW.plusSeconds(30), NOW.plusSeconds(90))) {
+      assertThat(unconfirmed.holdsTheOriginalAt(at)).as(at.toString()).isFalse();
+      assertThat(unconfirmed.heldFromTheBalanceAt(at)).as(at.toString()).isFalse();
+    }
+    assertThat(ReversalFixtures.released(unconfirmed).heldFromTheBalanceAt(NOW)).isFalse();
+  }
+
+  @Test
+  void an_unconfirmed_failure_state_is_a_kernel_failure_naming_its_code_once_it_lands() {
+    PixReversal unconfirmed =
+        ReversalFixtures.unconfirmedFailure("lost", "15", NOW, NOW.plusSeconds(30), "AM04");
+
+    var interim = unconfirmed.stateAt(NOW.plusSeconds(10));
+    assertThat(interim.nativeStatus()).isEqualTo("FAILED");
+    assertThat(interim.normalizedStatus()).isEqualTo(NormalizedStatus.FAILED);
+    assertThat(interim.updatedAt()).isEqualTo(NOW);
+    assertThat(interim.relatedObjects())
+        .containsEntry("lastError", "The outcome of this reversal is not confirmed yet.");
+    var landed = unconfirmed.stateAt(NOW.plusSeconds(30));
+    assertThat(landed.nativeStatus()).isEqualTo("FAILED");
+    assertThat(landed.normalizedStatus()).isEqualTo(NormalizedStatus.FAILED);
+    assertThat(landed.updatedAt()).isEqualTo(NOW.plusSeconds(30));
+    assertThat(landed.relatedObjects()).containsEntry("lastError", "AM04");
+  }
+
+  @Test
   void a_failed_or_rejected_body_adds_last_error_before_created_at_and_failed_at_last() {
     for (PixReversalStatus landed : List.of(PixReversalStatus.FAILED, PixReversalStatus.REJECTED)) {
       PixReversal failing =

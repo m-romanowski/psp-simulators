@@ -246,7 +246,7 @@ public record ProviderVocabulary(
 
   private void refuseAProcessingStateThisProviderCannotReport(
       NewScenarioRule rule, List<ScenarioRefusal> refused) {
-    if (!(rule.action() instanceof ScenarioAction.ProcessingThenTerminal settling)) {
+    if (!(rule.action() instanceof ScenarioAction.ProcessingThenTerminal)) {
       return;
     }
     if (processingStates instanceof ProcessingStates.NoneOfThem none) {
@@ -265,11 +265,6 @@ public record ProviderVocabulary(
                   + " and on no other operation of this contract, so a rule that asks "
                   + named
                   + " to report one could never be performed"));
-    }
-    if (named != null && settling.fault() != null && settling.providerCode() != null) {
-      processingStates
-          .whyAFaultedAnswerOfItComesToRestWithNoCode(named)
-          .ifPresent(because -> refused.add(new ScenarioRefusal("action.providerCode", because)));
     }
   }
 

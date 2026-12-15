@@ -24,10 +24,11 @@ record PixReversalLanding(
               + ".");
     }
     if (readsBeforeLanding == PixReversalStatus.FAILED
-        && (landsAs != PixReversalStatus.COMPLETED || !after.isPositive())) {
+        && ((landsAs != PixReversalStatus.COMPLETED && landsAs != PixReversalStatus.FAILED)
+            || !after.isPositive())) {
       throw new IllegalArgumentException(
           "A Pix Banking reversal reads FAILED before it lands only while its unconfirmed answer"
-              + " waits to land COMPLETED later.");
+              + " waits to land COMPLETED or FAILED later.");
     }
   }
 
@@ -58,9 +59,12 @@ record PixReversalLanding(
             false);
   }
 
-  static PixReversalLanding unconfirmedUntil(Duration settlesAfter) {
-    return new PixReversalLanding(
-        settlesAfter, PixReversalStatus.COMPLETED, PixReversalStatus.FAILED, null, false);
+  static PixReversalLanding unconfirmedUntil(Duration settlesAfter, @Nullable String providerCode) {
+    return providerCode == null
+        ? new PixReversalLanding(
+            settlesAfter, PixReversalStatus.COMPLETED, PixReversalStatus.FAILED, null, false)
+        : new PixReversalLanding(
+            settlesAfter, PixReversalStatus.FAILED, PixReversalStatus.FAILED, providerCode, false);
   }
 
   Instant landsAt(Instant acceptedAt) {

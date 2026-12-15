@@ -61,6 +61,19 @@ class ReversalAdmissionTest {
   }
 
   @Test
+  void an_unconfirmed_failure_caps_what_remains_until_it_lands() {
+    var unconfirmed =
+        List.of(ReversalFixtures.unconfirmedFailure("u", "20", NOW, NOW.plusSeconds(5), "AM04"));
+    assertThat(admitted("1", unconfirmed, "100", NOW))
+        .contains(ReversalRejection.ABOVE_THE_REMAINING_VALUE);
+    assertThat(ReversalAdmission.heldAt(unconfirmed, NOW)).isEqualByComparingTo("20");
+    assertThat(ReversalAdmission.heldAt(unconfirmed, NOW.plusSeconds(5).minusNanos(1)))
+        .isEqualByComparingTo("20");
+    assertThat(ReversalAdmission.heldAt(unconfirmed, NOW.plusSeconds(5))).isEqualByComparingTo("0");
+    assertThat(admitted("20", unconfirmed, "100", NOW.plusSeconds(5))).isEmpty();
+  }
+
+  @Test
   void a_released_failure_never_caps_the_remainder_even_when_the_clock_reads_it_accepted() {
     var released =
         List.of(

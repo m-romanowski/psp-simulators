@@ -99,6 +99,29 @@ final class ReversalFixtures {
         ObjectOrigin.PROVIDER_API);
   }
 
+  static PixReversal unconfirmedFailure(
+      String id, String amount, Instant createdAt, Instant landsAt, String lastError) {
+    return new PixReversal(
+        RUN,
+        new PixReversalAddress("owner", "bank", id),
+        CHARGE,
+        "TXID",
+        "E2E",
+        "key-" + id,
+        "E00000000202612041000REV" + id.toUpperCase(java.util.Locale.ROOT),
+        new BigDecimal(amount),
+        PixReversalReason.REFUND,
+        null,
+        createdAt,
+        landsAt,
+        PixReversalStatus.FAILED,
+        PixReversalStatus.FAILED,
+        lastError,
+        false,
+        false,
+        ObjectOrigin.PROVIDER_API);
+  }
+
   static PixReversal answeredCompleted(String id, String amount, Instant createdAt) {
     return new PixReversal(
         RUN,

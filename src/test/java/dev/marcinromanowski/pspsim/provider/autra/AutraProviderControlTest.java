@@ -1365,7 +1365,7 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void a_faulted_settling_reversal_may_not_name_a_code_because_it_lands_completed() {
+  void a_faulted_settling_reversal_may_name_a_code_it_lands_failed_with() {
     var fault = new TransportFault.ServerError(503);
     var declining =
         new NewScenarioRule(
@@ -1392,18 +1392,7 @@ class AutraProviderControlTest {
             new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), "AM04", null),
             null);
 
-    assertThat(provider.vocabulary().refusals(declining))
-        .singleElement()
-        .satisfies(
-            refusal -> {
-              assertThat(refusal.property()).isEqualTo("action.providerCode");
-              assertThat(refusal.reason())
-                  .isEqualTo(
-                      "a reversal whose POST answer is faulted is debited at acceptance, reads"
-                          + " FAILED with lastError \"The outcome of this reversal is not"
-                          + " confirmed yet.\" until it lands and then lands COMPLETED, so it"
-                          + " takes no providerCode. Simulator decision.");
-            });
+    assertThat(provider.vocabulary().refusals(declining)).isEmpty();
     assertThat(provider.vocabulary().refusals(completing)).isEmpty();
     assertThat(provider.vocabulary().refusals(unfaulted)).isEmpty();
   }

@@ -739,49 +739,10 @@ class ProviderVocabularyTest {
   }
 
   @Test
-  void refuses_a_faulted_pending_decline_only_where_the_provider_settles_one_only_as_a_success() {
-    ProviderVocabulary onlySucceeding =
-        new ProviderVocabulary(
-            PROVIDER,
-            SOME_CALLS_REST_IN_FLIGHT.operations(),
-            Map.of(),
-            new FailureCodes("[A-Z_]+", "an upper-case word"),
-            ProcessingStates.onTheseOperations("openSession")
-                .whereAFaultedAnswerOnlySucceedsOn("openSession", "a lost answer only succeeds"));
-
-    assertThat(onlySucceeding.refusals(faultedUntil("openSession", "DECLINED")))
-        .singleElement()
-        .satisfies(
-            refusal -> {
-              assertThat(refusal.property()).isEqualTo("action.providerCode");
-              assertThat(refusal.reason()).isEqualTo("a lost answer only succeeds");
-            });
-    assertThat(onlySucceeding.refusals(faultedUntil("openSession", null))).isEmpty();
-    assertThat(onlySucceeding.refusals(pendingUntil("openSession", "DECLINED"))).isEmpty();
+  void admits_a_faulted_pending_decline_on_an_operation_that_reaches_a_processing_state() {
     assertThat(SOME_CALLS_REST_IN_FLIGHT.refusals(faultedUntil("openSession", "DECLINED")))
         .isEmpty();
-  }
-
-  @Test
-  void a_faulted_answer_settles_only_as_a_success_on_an_operation_reaching_a_processing_state() {
-    var reached = ProcessingStates.onTheseOperations("openSession");
-
-    assertThatThrownBy(() -> reached.whereAFaultedAnswerOnlySucceedsOn("capture", "because"))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("capture");
-    assertThatThrownBy(() -> reached.whereAFaultedAnswerOnlySucceedsOn("openSession", " "))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("its own words");
-    assertThat(
-            reached
-                .whereAFaultedAnswerOnlySucceedsOn("openSession", "because")
-                .whyAFaultedAnswerOfItComesToRestWithNoCode("openSession"))
-        .contains("because");
-    assertThat(reached.whyAFaultedAnswerOfItComesToRestWithNoCode("openSession")).isEmpty();
-    assertThat(
-            ProcessingStates.noneOfThem("none")
-                .whyAFaultedAnswerOfItComesToRestWithNoCode("openSession"))
-        .isEmpty();
+    assertThat(SOME_CALLS_REST_IN_FLIGHT.refusals(faultedUntil("openSession", null))).isEmpty();
   }
 
   @Test

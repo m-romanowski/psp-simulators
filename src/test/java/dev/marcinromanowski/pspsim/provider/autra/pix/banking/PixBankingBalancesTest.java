@@ -57,6 +57,23 @@ class PixBankingBalancesTest {
   }
 
   @Test
+  void the_projected_balance_holds_back_an_unconfirmed_failure_until_it_lands() {
+    List<PixReversal> unconfirmed =
+        List.of(
+            ReversalFixtures.unconfirmedFailure("lost", "2.50", NOW, NOW.plusSeconds(10), "AM04"),
+            ReversalFixtures.unconfirmed("pending", "1", NOW, NOW.plusSeconds(10)));
+    assertThat(PixBankingBalances.projected(new BigDecimal("7.50"), unconfirmed, NOW))
+        .isEqualByComparingTo("5.00");
+    assertThat(
+            PixBankingBalances.projected(
+                new BigDecimal("7.50"), unconfirmed, NOW.plusSeconds(10).minusNanos(1)))
+        .isEqualByComparingTo("5.00");
+    assertThat(
+            PixBankingBalances.projected(new BigDecimal("7.50"), unconfirmed, NOW.plusSeconds(10)))
+        .isEqualByComparingTo("7.50");
+  }
+
+  @Test
   void a_released_failure_is_never_held_back_whatever_the_clock_reads() {
     PixReversal released =
         ReversalFixtures.released(
