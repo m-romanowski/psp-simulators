@@ -16,6 +16,7 @@ import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraOperationResult;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -23,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,7 +67,7 @@ class PutPixSubscriptionTest {
   @BeforeEach
   void owner() {
     when(accounts.lock(RUN, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(ID, TENANT)));
+        .thenReturn(Optional.of(new PixBankingAccounts.Account(ID, TENANT, null, null, Set.of())));
   }
 
   @Test
@@ -106,6 +108,7 @@ class PutPixSubscriptionTest {
 
   @Test
   void replacement_preserves_identity_and_creation_but_replaces_url_filters_enabled_and_secret() {
+    filtering();
     Instant created = NOW.minusSeconds(30).truncatedTo(ChronoUnit.MICROS);
     when(subscriptions.find(RUN, ACCOUNT))
         .thenReturn(
@@ -215,13 +218,43 @@ class PutPixSubscriptionTest {
     verifyNoInteractions(subscriptions, secrets, ids);
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"[\"pix_reversal.completed\"]", "[\"*\",\"pix_reversal.completed\"]"})
+  void naming_the_reversal_event_is_refused_until_the_incubated_filter_is_listed(String filter) {
+    AutraOperationResult result = put("{\"url\":\"" + URL + "\",\"eventTypes\":" + filter + "}");
+
+    assertThat(result.body().httpStatus()).isEqualTo(400);
+    assertThat(result.body().fields())
+        .containsEntry("errors.code", List.of("INVALID_EVENT_TYPE"))
+        .containsEntry(
+            "errors.msg",
+            List.of(
+                "pix_reversal.completed cannot be subscribed to by name yet. Subscribe with * to"
+                    + " receive it."));
+    verifyNoInteractions(subscriptions, secrets, ids);
+  }
+
+  @Test
+  void with_the_incubated_filter_listed_the_reversal_event_is_subscribed_by_name() {
+    filtering();
+    when(ids.hex(32)).thenReturn("00112233445566778899aabbccddeeff");
+    when(secrets.reuseOrReplace(RUN, ACCOUNT, null)).thenReturn(SECRET);
+
+    AutraOperationResult result =
+        put("{\"url\":\"" + URL + "\",\"eventTypes\":[\"pix_reversal.completed\"]}");
+
+    assertThat(result.body().httpStatus()).isEqualTo(200);
+    assertThat(result.body().fields())
+        .containsEntry("eventTypes", List.of("pix_reversal.completed"));
+  }
+
   @Test
   void ownership_precedes_domain_and_body_validation_and_wrong_domain_changes_nothing() {
     when(accounts.lock(RUN, ACCOUNT)).thenReturn(Optional.empty());
     assertThat(banking.putSubscription(call("{"), "unknown", CONTEXT).body().httpStatus())
         .isEqualTo(404);
     when(accounts.lock(RUN, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(ID, TENANT)));
+        .thenReturn(Optional.of(new PixBankingAccounts.Account(ID, TENANT, null, null, Set.of())));
     assertThat(banking.putSubscription(call("{"), "unknown", CONTEXT).body().fields())
         .containsEntry("errors.code", List.of("UNSUPPORTED_DOMAIN"));
     verifyNoInteractions(subscriptions, secrets, ids);
@@ -250,6 +283,14 @@ class PutPixSubscriptionTest {
     PixSubscription subscription = new PixSubscription(ID, TENANT, URL, filters, true, NOW, NOW);
     filters.clear();
     assertThat(subscription.eventTypes()).containsExactly("*");
+  }
+
+  private void filtering() {
+    when(accounts.lock(RUN, ACCOUNT))
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    ID, TENANT, null, null, Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER))));
   }
 
   private AutraOperationResult put(String body) {

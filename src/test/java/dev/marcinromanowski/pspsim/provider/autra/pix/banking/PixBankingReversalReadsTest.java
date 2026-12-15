@@ -37,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class PixBankingReversalReadsTest {
@@ -283,7 +284,8 @@ class PixBankingReversalReadsTest {
         .isInstanceOf(UnknownProviderObjectException.class)
         .hasMessage("This run holds no Pix Banking charge or reversal under that control address.");
     when(accounts.lock(RUN, "owner"))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account("other", "tenant")));
+        .thenReturn(
+            Optional.of(new PixBankingAccounts.Account("other", "tenant", null, null, Set.of())));
     assertThatThrownBy(() -> banking.schedule(request, NOW.plusSeconds(1)))
         .isInstanceOf(UnknownProviderObjectException.class);
     locked();
@@ -324,7 +326,8 @@ class PixBankingReversalReadsTest {
 
   private void locked() {
     when(accounts.lock(RUN, "owner"))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
+        .thenReturn(
+            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
     when(receipts.balance(any(), any(), any())).thenReturn(BigDecimal.TEN);
   }
 

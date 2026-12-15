@@ -5,11 +5,8 @@ import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIdentifiers;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 record PixReceipt(
@@ -19,13 +16,9 @@ record PixReceipt(
     String tenantId,
     AutraJson.JsonObject payer,
     ObjectOrigin origin) {
-  private static final Instant LAST_PAYMENT = Instant.parse("9999-12-31T23:59:59.999999Z");
-  private static final DateTimeFormatter END_TIME =
-      DateTimeFormatter.ofPattern("uuuuMMddHHmm", Locale.ROOT).withZone(ZoneOffset.UTC);
-
   static PixReceipt received(String tenantId, Instant now, IdGenerator ids, ObjectOrigin origin) {
     Instant paid = now.truncatedTo(ChronoUnit.MICROS);
-    if (paid.isBefore(Instant.EPOCH) || paid.isAfter(LAST_PAYMENT)) {
+    if (!PixEndToEnd.fits(paid)) {
       throw new IllegalArgumentException(
           "The payment time must fit a UUID v7 timestamp and a four-digit Pix year, from 1970 through 9999.");
     }
@@ -37,11 +30,6 @@ record PixReceipt(
     payer.put("branch", AutraJson.text("0001"));
     payer.put("account", AutraJson.text("00000001"));
     return new PixReceipt(
-        "E00000000" + END_TIME.format(paid) + ids.hex(11).toUpperCase(Locale.ROOT),
-        paid,
-        event,
-        tenantId,
-        AutraJson.object(payer),
-        origin);
+        PixEndToEnd.at(paid, ids), paid, event, tenantId, AutraJson.object(payer), origin);
   }
 }

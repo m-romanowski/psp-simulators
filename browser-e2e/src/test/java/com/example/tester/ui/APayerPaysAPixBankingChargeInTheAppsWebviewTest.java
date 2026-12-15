@@ -45,7 +45,8 @@ class APayerPaysAPixBankingChargeInTheAppsWebviewTest extends AJourneyInAMobileA
       "the shop subscribes and creates a Pix Banking charge, the app's webview opens its qrCode,"
           + " the payer pays it, the shop receives pix_payment.received and reads the charge back"
           + " as COMPLETED by its id and by its txId, then refunds part of it, receives"
-          + " pix_reversal.completed and reads the reversal back as COMPLETED")
+          + " pix_reversal.completed for its account and amount and confirms the reversal as"
+          + " COMPLETED by its id")
   void aPayerPaysTheChargeTheShopCreatedThroughTheQrCodeItWasHanded() {
     String accessToken =
         shopsServer().anAutraAccessToken(testRunId(), A_CLIENT_ID, A_CLIENT_SECRET);
@@ -128,15 +129,23 @@ class APayerPaysAPixBankingChargeInTheAppsWebviewTest extends AJourneyInAMobileA
             .theCallbackCarrying(
                 "\"eventType\":\"pix_reversal.completed\"", THE_WEBHOOK_ARRIVES_WITHIN);
     assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "status")).isEqualTo("COMPLETED");
-    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "id"))
-        .as("the webhook names the reversal the shop created")
-        .isEqualTo(reversalId);
-    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "businessKey")).isEqualTo(THE_REFUND);
-    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "originalBusinessKey"))
-        .isEqualTo(THE_ORDER);
+    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "accountUuid"))
+        .as("the shop correlates the webhook by the account and the amount, as Autra advises")
+        .isEqualTo(THE_BANKING_ACCOUNT);
     assertThat(completed)
         .as("the webhook carries the amount the shop refunded, written as the shop wrote it")
         .contains("\"amount\":7.50,");
+    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "txId"))
+        .as("the webhook names the charge the refund returns")
+        .isEqualTo(THE_ORDER);
+    assertThat(NotThroughTheBrowser.theTextFieldIn(completed, "endToEnd"))
+        .as("the reversal has an endToEnd of its own")
+        .matches("E[0-9A-Z]{31}")
+        .isNotEqualTo(endToEnd);
+    assertThat(completed)
+        .as("Autra has not shipped reversalId and idempotencyKey in the event yet")
+        .doesNotContain("reversalId")
+        .doesNotContain("idempotencyKey");
     assertThat(
             NotThroughTheBrowser.theTextFieldIn(
                 shopsServer().thePixReversalAutraReads(testRunId(), accessToken, reversalId),

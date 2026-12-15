@@ -23,6 +23,7 @@ record PixReversal(
     String originalBusinessKey,
     String originalEndToEnd,
     String businessKey,
+    String endToEnd,
     BigDecimal amount,
     PixReversalReason reason,
     @Nullable String description,
@@ -103,6 +104,7 @@ record PixReversal(
     related.put("accountUuid", address.account());
     related.put("reversalId", address.id());
     related.put("businessKey", businessKey);
+    related.put("endToEnd", endToEnd);
     related.put("originalCharge", original.encoded());
     related.put("originalBusinessKey", originalBusinessKey);
     related.put("originalEndToEnd", originalEndToEnd);

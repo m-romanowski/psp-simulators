@@ -91,6 +91,25 @@ device registration are not implemented.
 | `documentId`               | required unless Banking is configured | the acquiring merchant's digits-only document                  |
 | `bankingAccountUuid`       | together with `tenantId`              | one already opened Banking account, a canonical lowercase UUID |
 | `tenantId`                 | together with `bankingAccountUuid`    | the Banking tenant identity, a canonical lowercase UUID        |
+| `ownerId`                  | optional, only with Banking           | the Banking account owner, free text                           |
+| `incubating`               | optional                              | announced Autra features this account already behaves by       |
+
+`ownerId` is sent as the `ownerId` of a `pix_reversal.completed` event. Simulator decision. It is stripped, left empty it is absent, and
+without `bankingAccountUuid` and `tenantId` it is refused. `documentId` is sent as the event's `userDocument`, the CPF or CNPJ of the
+Banking account owner, who is the merchant and not the payer. Simulator decision. Both change at any time, including while the account
+holds Banking state, and apply to the events built afterwards.
+
+`incubating` lists, separated by commas, features Autra announced and has not confirmed live. Each listed feature behaves as Autra
+announced it. Unlisted, the account behaves as Autra describes its live service. A name the simulator does not incubate is refused, and
+so is any feature without `bankingAccountUuid` and `tenantId`, because every feature belongs to Banking. Changing the list is accepted at
+any time and applies from the next request. When Autra confirms a feature, or withdraws it, the feature leaves this list by a migration
+that removes it from the stored accounts and from the `autra_merchant_incubating` constraint, which admits exactly the features this
+simulator incubates. A confirmed feature becomes the default. The features are:
+
+- `reversal-correlation`: `operationData` of `pix_reversal.completed` also carries `reversalId` and `idempotencyKey`. Autra announced
+  both fields.
+- `reversal-event-filter`: a `pix-payments` subscription may name `pix_reversal.completed` in `eventTypes`. Autra announced it for its
+  next deployment.
 
 An account requires acquiring configuration, Banking configuration, or both. A Banking-only account can obtain a bearer. Its acquiring API calls,
 control/UI originations and reads return `404 MERCHANT_NOT_FOUND`. This fixed status is a simulator decision. `autra.merchant-not-found-status`
@@ -232,7 +251,12 @@ clock and IdGenerator. paidAt and occurredAt use the payment time. The saved eve
 Payment queues a webhook only for an enabled pix-payments subscription whose eventTypes contain * or pix_payment.received. Without one, payment and
 its event still persist. Registering a subscription later does not backfill events. Explicit scheduling on a paid charge delivers its saved event to
 the current matching subscription, with the original eventId and payload. A different reuseEventId is refused. Retry uses the job's saved target and
-the current tenant signing secret. A delivery failure leaves the payment completed. The event audit redacts payer details.
+the current tenant signing secret. A delivery failure leaves the payment completed. A run clock outside 1970 through 9999, the years an
+endToEnd names, refuses the payment and records nothing. Simulator decision.
+
+The recorded body of a delivery, read by the event audit, the webhook history and `/__simulator/autra/webhooks`, withholds the payer.
+For `pix_payment.received` that is `counterpartyName` and `operationData.payer`, for `pix_reversal.completed` `counterpartyName` and
+`operationData.creditor`, each field written `[redacted]`. The receiver is sent every field.
 
 POST /autra/pix-banking/pay supports request scenarios, including an error before payment and a disrupted response after commit. A caller can retry
 payment or read the charge to recover its state. Webhook delivery scenarios support drop, delay and duplicate without another credit.
@@ -271,6 +295,8 @@ Rules, checked under the account lock in one transaction, in this order:
   80 days with `409 MED_WINDOW_EXPIRED`. `WITHDRAW_ERROR` has no window. Autra confirmed the start, the lengths and the codes. A closed window
   stores nothing.
 - The days are 24-hour days of the run clock, and the window closes when `now >= paidAt + N days`. Simulator decision.
+- A run clock outside 1970 through 9999, the years an `endToEnd` names, answers `422 END_TO_END_YEAR_OUT_OF_RANGE` and stores nothing.
+  Simulator decision.
 - Under Pix rules, the sum of all reversals for one original payment cannot exceed the original amount, as Autra answered. The sum of this
   receipt's unreleased `ACCEPTED` and `COMPLETED` reversals plus the amount must not exceed the receipt amount. Simulator decision.
 - The balance must cover the amount, as Autra answered. Acceptance debits the balance. Simulator decision. The balance falls only through
@@ -372,11 +398,30 @@ Webhook:
 - The Pix Banking guide supplied by Autra names this event and delivers it on the pix-payments webhook. The
   [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) page does not list it and says intermediate states, `ACCEPTED`
   included, send no webhook, consistent with an event sent only on completion.
-- The payload is a simulator decision until Autra publishes an example. It is flat, like `pix_payment.received`, in this order: `eventId`,
-  `eventType`, `occurredAt`, `tenantId`, `status` `COMPLETED`, `accountUuid`, `id`, `businessKey`, `originalBusinessKey`, `amount` written as in
-  the reversal response, `currency`, `reason`, `dockReasonCode`, `description` when sent, `createdAt` and `completedAt`. `eventId` is a UUID v7
-  from the run clock and IdGenerator. `occurredAt` and `completedAt` are the landing moment. The stored bytes are kept for retry and redelivery.
-- Acceptance queues the event for an enabled pix-payments subscription whose eventTypes contain `*` or `pix_reversal.completed`. The first attempt
+- The payload is the one Autra answered, in its order: `eventId`, `eventType`, `occurredAt`, `tenantId`, `status` `COMPLETED`,
+  `userDocument`, `ownerId`, `accountUuid`, `endToEnd`, `amount`, `counterpartyName` and `operationData` with `txId`, `paidAt` and `creditor`.
+- `eventId` is a UUID v7 from the run clock and IdGenerator. `occurredAt` is the landing moment. `tenantId` and `accountUuid` are the
+  configured Banking identity. `amount` is written as in the reversal response, a JSON number.
+- `userDocument` is the configured `documentId`, the CPF or CNPJ of the account owner, and is absent when none is configured. `ownerId` is the
+  configured `ownerId`, absent when none is configured. Both sources and both absences are simulator decisions.
+- `endToEnd` is the reversal's own synthetic 32-character end-to-end id, generated at acceptance like the receipt's from the run clock and
+  IdGenerator. It is unique among the run's reversals, and nothing keeps a receipt from drawing the same value. A reversal rejected at
+  submission gets one too. Simulator decision.
+- `counterpartyName` is the receiver of the refund, the `name` of the original receipt's payer snapshot. Simulator decision.
+- In `operationData`, `txId` is the original charge's `txId`, `paidAt` is the landing moment, and `creditor` is the original receipt's payer
+  snapshot, `name`, `document`, `bank`, `branch` and `account`. All three are simulator decisions, because Autra's example names the fields
+  and not their source.
+- With `reversal-correlation` incubated, `operationData` also carries `reversalId`, the reversal's `id`, and `idempotencyKey`, the key
+  the client sent. Autra announced both fields and has not confirmed them live. Their place after `creditor`, `reversalId` first, and the
+  absence of `idempotencyKey` for a keyless reversal are simulator decisions. The feature is read when the event is built, at acceptance.
+- Autra advises correlating by `accountUuid` and `amount` until `reversalId` is live, and confirming with GET by id, which answers the
+  authoritative status.
+- The stored bytes are kept for retry and redelivery and are never rebuilt, so an event stored in an earlier payload shape is redelivered
+  in that shape.
+- Acceptance queues the event for an enabled pix-payments subscription whose eventTypes contain `*`, or `pix_reversal.completed` while
+  `reversal-event-filter` is incubated. The feature is read when the event is queued. Once it is unlisted, a subscription stored with
+  `pix_reversal.completed` and without `*` receives no further reversal event, and explicit scheduling then finds no recipient in it. A
+  subscription that also holds `*` keeps receiving them through `*`. Simulator decision. The first attempt
   waits until the landing moment, or follows the retry plan once landed. Without such a subscription the reversal and its event still persist, and
   a later subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of `pix_payment.received`. A repeated POST
   queues nothing.
@@ -403,8 +448,9 @@ Control and state:
   while reversals exist.
 - Reversal status maps to the kernel status as `SENDING` and `ACCEPTED` to `PROCESSING`, `COMPLETED` to `SUCCEEDED`, `FAILED` and `REJECTED` to
   `FAILED`. Simulator decision.
-- A reversal's state names `accountId`, `accountUuid`, `reversalId`, `businessKey`, `originalCharge`, `originalBusinessKey`,
-  `originalEndToEnd`, `reason`, `createdAt`, and `lastError` once it is `FAILED` or `REJECTED` by the run clock.
+- A reversal's state names `accountId`, `accountUuid`, `reversalId`, `businessKey`, `endToEnd`, `originalCharge`, `originalBusinessKey`,
+  `originalEndToEnd`, `reason`, `createdAt`, and `lastError` once it is `FAILED` or `REJECTED` by the run clock. `endToEnd` is not in the
+  `BankingPixReversal` response, because Autra's reference does not list it there.
 - The paid charge's ledger adds one `REFUND` per `COMPLETED` reversal at its landing moment, naming the reversal. The charge's kernel status becomes
   `PARTIALLY_REFUNDED` while completed reversals sum below its amount and `REFUNDED` when they reach it. The Autra GET charge still answers
   `COMPLETED`. Simulator decision.
@@ -428,7 +474,7 @@ Control and UI:
   stored `FAILED` and holds nothing. An accepted reversal is debited at acceptance when it lands `COMPLETED`, held while `ACCEPTED` and
   released when it lands `FAILED`, and leaves the balance unchanged when it lands `REJECTED`.
 - The screen lists the reversals of the selected run, newest first, each with its control address, simulator account, Banking account UUID,
-  id, `businessKey`, original `endToEnd` and `businessKey`, amount, `reason`, status at the run clock, `lastError` once `FAILED` or
+  id, `businessKey`, `endToEnd`, original `endToEnd` and `businessKey`, amount, `reason`, status at the run clock, `lastError` once `FAILED` or
   `REJECTED`, `createdAt` and a link to its object page. The balance it shows is the projected balance described under Settlement.
 
 ## Pix Banking Webhook Subscription
@@ -450,6 +496,12 @@ Autra requires HTTPS. The simulator also accepts HTTP for any host, so a receive
 Supported filters are `*`, `pix_payment.completed`, `pix_payment.failed`, `pix_payment.rejected`, `pix_payment.error`,
 `pix_payment.received` and `pix_reversal.completed`. The last two follow the inbound flow supplied for this simulator, the PUT schema lists only
 outbound payment events. Incoming Banking payment and reversal delivery use the subscription described below.
+
+Autra answered that `eventTypes: ["pix_reversal.completed"]` can be subscribed from its next deployment, and that until then a client
+subscribes with `["*"]`. Unless the account incubates `reversal-event-filter`, an `eventTypes` naming `pix_reversal.completed` is
+refused `400 INVALID_EVENT_TYPE` with `msg` `pix_reversal.completed cannot be subscribed to by name yet. Subscribe with * to receive it.`,
+and a reversal event reaches only a subscription holding `*`. Simulator decision. Autra did not say what production does with the
+explicit filter today. The setup panel's `pix-webhook` step refuses it the same way.
 
 The `200` response contains `id`, `tenantId`, `domain`, `url`, `secret`, `eventTypes`, `enabled`, `auth`, `createdAt`, `updatedAt` and
 `_secretShownOnce: true`. Repeated PUT replaces the subscription, retaining `id` and `createdAt`. Timestamps use the run clock at microsecond precision.
@@ -519,8 +571,10 @@ account.
 - `POST /v1/banking/pix/charges/immediate paid through its qrCode` subscribes `pix-payments` without a secret, creates the
   guide's charge, opens its `qrCode` on this simulator, presses Pay, reads the charge back `COMPLETED` and reads the
   `pix_payment.received` delivery, steps 2 to 4.
-- `POST /v1/banking/pix/reversals` refunds that payment by the delivered `endToEnd`, reads the refund back `COMPLETED`
-  and finds its `pix_reversal.completed` delivery, step 5.
+- `POST /v1/banking/pix/reversals` refunds part of that payment by the delivered `endToEnd`, the `amount` of Autra's
+  `pix_reversal.completed` example, reads the refund back `COMPLETED` and finds its delivery by `eventType`
+  `pix_reversal.completed`, `accountUuid` and `amount`, the last two as Autra advises, expecting the example's
+  `eventType` and `status`, step 5. An example amount the 20.00 payment cannot cover refuses startup.
 - `POST /v1/banking/pix/reversals 91 days after the payment` pins the run clock, pays, advances the clock 91 days and
   expects `409 REFUND_WINDOW_EXPIRED`.
 
@@ -529,8 +583,8 @@ It sees that an attempt left signed with a `sha256=` signature, not that a recei
 HMAC, because the record keeps a flattened payload and not the bytes sent. For the reuse of the acquiring signing
 secret it reads the `secret` the subscription answers, which shows the secret held, not that a delivery was signed with it.
 The refund check reads the refund back once, right after creating it. It relies on this simulator landing a refund
-`COMPLETED` at acceptance by default, while Autra settles it a few seconds later, so the check fails rather than waits
-when the landing moment is later.
+`COMPLETED` at acceptance by default, while Autra settles it later and advises against relying on a fixed duration, so
+the check fails rather than waits when the landing moment is later.
 
 ## Authentication and Transport
 

@@ -129,7 +129,10 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
     assertThat(read.text("originalBusinessKey")).contains(paid.txId());
     assertThat(read.number("amount")).contains("7.50");
     assertThat(provider.state(RUN, address).orElseThrow().origin()).isEqualTo(ObjectOrigin.UI);
+    String endToEnd = provider.state(RUN, address).orElseThrow().relatedObjects().get("endToEnd");
+    assertThat(endToEnd).matches("E00000000202612041000[0-9A-F]{11}").isNotEqualTo(paid.endToEnd());
     assertThat(theRowOf(screen, address))
+        .contains("<dt>endToEnd</dt><dd class=\"id\">" + endToEnd + "</dd>")
         .contains(">owner<", BANK, id, "screen-1", paid.endToEnd(), paid.txId())
         .contains("7.50</span> BRL", ">REFUND<", ">COMPLETED<", NOW.toString())
         .contains(

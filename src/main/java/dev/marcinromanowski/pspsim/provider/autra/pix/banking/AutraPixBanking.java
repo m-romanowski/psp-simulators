@@ -560,8 +560,11 @@ public final class AutraPixBanking {
           Optional<PixChargeAddress> charge = PixChargeAddress.decoded(request.providerObjectId());
           if (charge.isPresent()) {
             return lockedFor(request.testRunId(), charge.get().owner(), charge.get().account())
-                .flatMap(account -> charges.at(request.testRunId(), charge.get()))
-                .map(found -> receive.schedule(request, found))
+                .flatMap(
+                    account ->
+                        charges
+                            .at(request.testRunId(), charge.get())
+                            .map(found -> receive.schedule(request, found, account)))
                 .orElseThrow(
                     () ->
                         new UnknownProviderObjectException(
@@ -571,8 +574,14 @@ public final class AutraPixBanking {
               .flatMap(
                   address ->
                       lockedFor(request.testRunId(), address.owner(), address.account())
-                          .flatMap(account -> reversals.at(request.testRunId(), address)))
-              .map(reversal -> reversalWebhooks.schedule(request, reversal, now))
+                          .flatMap(
+                              account ->
+                                  reversals
+                                      .at(request.testRunId(), address)
+                                      .map(
+                                          reversal ->
+                                              reversalWebhooks.schedule(
+                                                  request, reversal, account, now))))
               .orElseThrow(
                   () ->
                       new UnknownProviderObjectException(

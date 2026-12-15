@@ -12,6 +12,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -29,6 +30,10 @@ final class ReceivePixCharge {
           Map.of(PayerOutcome.PAID, "the payer paid this Pix Banking charge"),
           Map.of(PayerOutcome.DECLINED, NO_DECLINE, PayerOutcome.ABANDONED, NO_ABANDON),
           "Records one incoming Pix payment, credits the full BRL amount to the banking account and queues pix_payment.received for a matching subscription. Repeating payment returns the existing result.");
+  static final String NO_END_TO_END_YEAR =
+      "A Pix endToEnd names a four-digit year, so a payment is recorded only while the run clock"
+          + " reads 1970 through 9999.";
+
   private final PixReceipts receipts;
   private final PixWebhookQueue queue;
   private final IdGenerator ids;
@@ -69,16 +74,22 @@ final class ReceivePixCharge {
     if (!charge.payableAt(now)) {
       return new HostedCompletionOutcome.RefusedByTheProvider(EXPIRED);
     }
+    if (!PixEndToEnd.fits(now.truncatedTo(ChronoUnit.MICROS))) {
+      return new HostedCompletionOutcome.RefusedByTheProvider(NO_END_TO_END_YEAR);
+    }
     PixReceipt receipt = PixReceipt.received(account.tenantId(), now, ids, request.askedBy());
     PixReceivedEvent event = PixReceivedEvent.of(charge, receipt);
     receipts.record(charge, receipt, event);
     List<String> jobs =
-        scheduled(charge, event, null).stream().map(ScheduledWebhook::webhookJobId).toList();
+        scheduled(charge, account, event, null).stream()
+            .map(ScheduledWebhook::webhookJobId)
+            .toList();
     return new HostedCompletionOutcome.Completed(
         charge.address().encoded(), null, PayerOutcome.PAID, jobs);
   }
 
-  List<ScheduledWebhook> schedule(WebhookScheduleRequest request, PixCharge charge) {
+  List<ScheduledWebhook> schedule(
+      WebhookScheduleRequest request, PixCharge charge, PixBankingAccounts.Account account) {
     String eventType = request.eventType();
     if (eventType != null
         && !eventType.isBlank()
@@ -99,7 +110,7 @@ final class ReceivePixCharge {
       throw new WebhookNotSchedulableException(
           "Redelivery must reuse the eventId of this received payment.");
     }
-    List<ScheduledWebhook> scheduled = scheduled(charge, event, request.delay());
+    List<ScheduledWebhook> scheduled = scheduled(charge, account, event, request.delay());
     if (scheduled.isEmpty()) {
       throw new WebhookNotSchedulableException(
           "No enabled pix-payments subscription accepts pix_payment.received on this account.");
@@ -108,10 +119,14 @@ final class ReceivePixCharge {
   }
 
   private List<ScheduledWebhook> scheduled(
-      PixCharge charge, PixReceivedEvent event, @Nullable Duration delay) {
+      PixCharge charge,
+      PixBankingAccounts.Account account,
+      PixReceivedEvent event,
+      @Nullable Duration delay) {
     return queue.queued(
         charge.run(),
         charge.address().owner(),
+        account,
         PixReceivedEvent.TYPE,
         charge.address().encoded(),
         event.eventId(),

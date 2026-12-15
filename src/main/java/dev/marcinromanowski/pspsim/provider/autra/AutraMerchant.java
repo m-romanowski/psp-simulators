@@ -11,6 +11,7 @@ import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAcquiringAccount;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraAuthorizerMessage;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,7 +35,13 @@ record AutraMerchant(
     AutraSaleDecline saleDecline,
     AutraAcquirerReport acquirerReport,
     @Nullable String webhookSecret,
-    @Nullable AutraBankingIdentity banking) {
+    @Nullable AutraBankingIdentity banking,
+    @Nullable String ownerId,
+    Set<AutraIncubatingFeature> incubating) {
+
+  AutraMerchant {
+    incubating = Set.copyOf(incubating);
+  }
 
   static final int LONGEST_DOCUMENT_THE_STORE_HOLDS = 32;
 
@@ -43,6 +50,10 @@ record AutraMerchant(
   static final String CLIENT_SECRET_PROPERTY = "clientSecret";
 
   static final String DOCUMENT_ID_PROPERTY = "documentId";
+
+  static final String OWNER_ID_PROPERTY = "ownerId";
+
+  static final String AN_OWNER_ID = "owner-0001";
 
   static final String DIGITS_ONLY_AS_WIDE_AS_THE_STORE_HOLDS =
       "[0-9]{1," + LONGEST_DOCUMENT_THE_STORE_HOLDS + "}";
@@ -109,6 +120,16 @@ record AutraMerchant(
                   false,
                   List.of(),
                   AutraBankingIdentity.A_TENANT_ID),
+              new ConfigurableField(
+                  OWNER_ID_PROPERTY,
+                  "Banking owner id",
+                  "The owner of the Banking account as Autra names it in ownerId of a Pix Banking"
+                      + " reversal event, free text. Configure it with bankingAccountUuid and"
+                      + " tenantId. Leaving it empty sends no ownerId.",
+                  false,
+                  false,
+                  List.of(),
+                  AN_OWNER_ID),
               new ConfigurableField(
                   AutraOauthFailure.SETTING,
                   "how a refused credential reads",
@@ -189,7 +210,19 @@ record AutraMerchant(
                   false,
                   true,
                   List.of(),
-                  AutraWebhookSecret.A_SECRET_AUTRA_WOULD_TAKE)));
+                  AutraWebhookSecret.A_SECRET_AUTRA_WOULD_TAKE),
+              new ConfigurableField(
+                  AutraIncubatingFeature.SETTING,
+                  "incubating features",
+                  "A comma-separated list of features Autra announced and has not confirmed live."
+                      + " reversal-correlation adds reversalId and idempotencyKey to the"
+                      + " operationData of pix_reversal.completed. reversal-event-filter lets a"
+                      + " pix-payments subscription name pix_reversal.completed. Leaving it empty"
+                      + " behaves as Autra describes its live service.",
+                  false,
+                  false,
+                  List.of(),
+                  AutraIncubatingFeature.BOTH_FEATURES_SEPARATED_THE_WAY_THIS_BOX_READS_THEM)));
 
   static final Set<String> CONFIGURATION_KEYS = Set.copyOf(ACCOUNT_FIELDS.keys());
 
@@ -218,6 +251,16 @@ record AutraMerchant(
           + " every order it claims in a column that wide, and a wider one accepted here would be"
           + " refused by that store on every request of the account: provider autra publishes no"
           + " length for this field at all";
+
+  static final String OWNER_ID_NAMES_THE_BANKING_OWNER =
+      OWNER_ID_PROPERTY
+          + " names the owner of the Banking account, so it is configured only together with"
+          + " bankingAccountUuid and tenantId";
+
+  static final String INCUBATING_NAMES_BANKING_FEATURES =
+      AutraIncubatingFeature.SETTING
+          + " names features of a Banking account, so it is configured only together with"
+          + " bankingAccountUuid and tenantId";
 
   static AutraMerchant of(String propertyPrefix, TestRunId testRunId, ConfiguredAccount account) {
     Map<String, String> configuration = account.configuration();
@@ -283,7 +326,33 @@ record AutraMerchant(
                     propertyPrefix + AutraAcquirerReport.SETTING,
                     configuration.get(AutraAcquirerReport.SETTING))),
         theSecretItSignsWith(propertyPrefix, configuration.get(AutraWebhookSecret.SETTING)),
-        banking);
+        banking,
+        theOwnerOf(propertyPrefix, banking, configuration.get(OWNER_ID_PROPERTY)),
+        theFeaturesIncubatedBy(
+            propertyPrefix, banking, configuration.get(AutraIncubatingFeature.SETTING)));
+  }
+
+  private static Set<AutraIncubatingFeature> theFeaturesIncubatedBy(
+      String propertyPrefix, @Nullable AutraBankingIdentity banking, @Nullable String configured) {
+    Set<AutraIncubatingFeature> features =
+        refused(() -> AutraIncubatingFeature.of(propertyPrefix, configured));
+    if (!features.isEmpty() && banking == null) {
+      throw new ProviderConfigurationRejectedException(
+          propertyPrefix + INCUBATING_NAMES_BANKING_FEATURES);
+    }
+    return features;
+  }
+
+  private static @Nullable String theOwnerOf(
+      String propertyPrefix, @Nullable AutraBankingIdentity banking, @Nullable String configured) {
+    if (configured == null || configured.isBlank()) {
+      return null;
+    }
+    if (banking == null) {
+      throw new ProviderConfigurationRejectedException(
+          propertyPrefix + OWNER_ID_NAMES_THE_BANKING_OWNER);
+    }
+    return configured.strip();
   }
 
   private static String required(
@@ -321,6 +390,8 @@ record AutraMerchant(
     disclosed.put(
         AutraBankingIdentity.TENANT_ID,
         identity == null ? List.of() : List.of(identity.tenantId()));
+    String owner = ownerId;
+    disclosed.put(OWNER_ID_PROPERTY, owner == null ? List.of() : List.of(owner));
     disclosed.put(AutraOauthFailure.SETTING, List.of(oauthFailure.name()));
     disclosed.put(AutraOauthFieldCasing.SETTING, List.of(oauthFieldCasing.name()));
     disclosed.put(
@@ -332,6 +403,9 @@ record AutraMerchant(
     disclosed.put(AutraAcquirerReport.SETTING, List.of(acquirerReport.name()));
     String secret = webhookSecret;
     disclosed.put(AutraWebhookSecret.SETTING, secret == null ? List.of() : List.of(secret));
+    disclosed.put(
+        AutraIncubatingFeature.SETTING,
+        incubating.isEmpty() ? List.of() : List.of(AutraIncubatingFeature.written(incubating)));
     return new DisclosedAccount(
         accountId, Redaction.redact(disclosed, ACCOUNT_FIELDS.secretKeys()));
   }

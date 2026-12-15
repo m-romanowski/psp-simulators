@@ -10,12 +10,14 @@ import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup.SetupStep;
 import dev.marcinromanowski.pspsim.kernel.spi.AccountSetup.StepState;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class PixBankingSetupTest {
   private static final String BANK = "550e8400-e29b-41d4-a716-446655440000";
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account(BANK, "016a5e60-651e-471f-9dcb-5a32ad0a53c4");
+      new PixBankingAccounts.Account(
+          BANK, "016a5e60-651e-471f-9dcb-5a32ad0a53c4", null, null, Set.of());
   private static final Instant CREATED = Instant.parse("2026-12-08T10:00:00.123456Z");
   private static final Instant UPDATED = Instant.parse("2026-12-08T10:05:00Z");
   private static final PixKey FIRST = new PixKey("key-1", BANK, CREATED);

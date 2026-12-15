@@ -92,14 +92,11 @@
     }
   },
   "pix-reversal-completed": {
-    "evidence": "published rule",
-    "note": "a settled refund is announced by pix_reversal.completed on the step 2 subscription and read back COMPLETED. The check reads it once, relying on this simulator landing a refund at acceptance, while Autra settles it a few seconds later",
-    "source": "the Pix Banking guide supplied by Autra, step 5, and https://autra.readme.io/reference/get_v1-banking-pix-reversals-id",
+    "evidence": "published example",
+    "note": "the payload Autra answered for pix_reversal.completed, read from this simulator's record of the delivery because a check runs no receiver, found by eventType, accountUuid and amount, as Autra advises the latter two, and confirmed by GET. The check reads the refund once, relying on this simulator landing it at acceptance",
+    "source": "Autra's answer to the Pix Banking reversal questions, and https://autra.readme.io/reference/get_v1-banking-pix-reversals-id",
     "reference": "autra.md, Pix Banking Reversals",
-    "rules": {
-      "status": "COMPLETED",
-      "eventType": "pix_reversal.completed"
-    }
+    "body": "pix-reversal-completed.json"
   },
   "pix-reversal-window-expired": {
     "evidence": "published rule",

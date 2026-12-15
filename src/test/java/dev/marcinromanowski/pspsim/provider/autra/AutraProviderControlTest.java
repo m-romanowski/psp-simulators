@@ -119,6 +119,7 @@ import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import dev.marcinromanowski.pspsim.ui.APresetReadsBackInWords;
 import java.io.IOException;
@@ -474,6 +475,33 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void banking_state_leaves_the_owner_the_document_and_the_incubated_features_free_to_change() {
+    Map<String, String> original =
+        new LinkedHashMap<>(
+            bankingConfiguration(
+                "banking-client",
+                AutraBankingIdentity.AN_ACCOUNT_UUID,
+                AutraBankingIdentity.A_TENANT_ID));
+    original.put("ownerId", "owner-1");
+    configure(original);
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+    Map<String, String> changed = new LinkedHashMap<>(original);
+    changed.put("ownerId", "owner-2");
+    changed.put("documentId", "12345678000190");
+    changed.put("incubating", "reversal-event-filter");
+
+    configure(changed);
+
+    AutraMerchant stored = merchants.find(RUN, ACCOUNT).orElseThrow();
+    assertThat(stored.ownerId()).isEqualTo("owner-2");
+    assertThat(stored.documentId()).isEqualTo("12345678000190");
+    assertThat(stored.incubating()).containsExactly(AutraIncubatingFeature.REVERSAL_EVENT_FILTER);
+    configure(original);
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().incubating()).isEmpty();
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().ownerId()).isEqualTo("owner-1");
+  }
+
+  @Test
   void configuration_and_removal_recheck_banking_state_when_the_plan_is_stored() {
     configure(
         bankingConfiguration(
@@ -757,6 +785,7 @@ class AutraProviderControlTest {
             AutraMerchant.DOCUMENT_ID_PROPERTY,
             AutraBankingIdentity.ACCOUNT_UUID,
             AutraBankingIdentity.TENANT_ID,
+            AutraMerchant.OWNER_ID_PROPERTY,
             AutraOauthFailure.SETTING,
             AutraOauthFieldCasing.SETTING,
             AutraRequestShape.PRE_AUTHORIZATION_SETTING,
@@ -765,7 +794,8 @@ class AutraProviderControlTest {
             AutraMerchantNotFound.SETTING,
             AutraSaleDecline.SETTING,
             AutraAcquirerReport.SETTING,
-            AutraWebhookSecret.SETTING);
+            AutraWebhookSecret.SETTING,
+            AutraIncubatingFeature.SETTING);
     assertThat(fields.secretKeys())
         .containsExactlyInAnyOrder(
             AutraMerchant.CLIENT_SECRET_PROPERTY, AutraWebhookSecret.SETTING);

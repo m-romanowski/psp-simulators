@@ -41,6 +41,7 @@ class ProviderAccountFieldsIntegrationTest extends PostgresBackedTest {
               Map.entry("documentId", "25055662000190"),
               Map.entry("bankingAccountUuid", "550e8400-e29b-41d4-a716-446655440000"),
               Map.entry("tenantId", "016a5e60-651e-471f-9dcb-5a32ad0a53c4"),
+              Map.entry("ownerId", "autra-fields-owner"),
               Map.entry("autra.oauth-failure", "BAD_REQUEST_WITH_ERROR_STRING"),
               Map.entry("autra.oauth-field-casing", "CAMEL_CASE"),
               Map.entry("autra.pre-authorization-request-shape", "PUBLISHED_SCHEMA"),
@@ -49,7 +50,8 @@ class ProviderAccountFieldsIntegrationTest extends PostgresBackedTest {
               Map.entry("autra.merchant-not-found-status", "NOT_FOUND"),
               Map.entry("autra.sale-decline-status", "TWO_HUNDRED_WITH_ERRORS"),
               Map.entry("autra.acquirer-transaction-identifier", "NOT_REPORTED"),
-              Map.entry("webhookSecret", "autra-webhook-secret-of-thirty-two-plus")),
+              Map.entry("webhookSecret", "autra-webhook-secret-of-thirty-two-plus"),
+              Map.entry("incubating", "reversal-correlation")),
           "grow",
           Map.ofEntries(
               Map.entry("userId", "fields-user"),

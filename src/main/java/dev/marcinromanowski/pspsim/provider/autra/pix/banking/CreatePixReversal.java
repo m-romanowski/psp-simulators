@@ -18,7 +18,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import org.jspecify.annotations.Nullable;
 
 final class CreatePixReversal {
@@ -90,6 +90,9 @@ final class CreatePixReversal {
     if (closed.isPresent()) {
       return refused(closed.get());
     }
+    if (!PixEndToEnd.fits(context.now().truncatedTo(ChronoUnit.MICROS))) {
+      return refused(ReversalRefusal.END_TO_END_YEAR_OUT_OF_RANGE);
+    }
     Optional<ReversalRejection> rejection =
         ReversalAdmission.rejectionOf(
             request.amount().value(),
@@ -141,9 +144,11 @@ final class CreatePixReversal {
     Instant now = context.now().truncatedTo(ChronoUnit.MICROS);
     PixReversal created =
         inserted(
-            id ->
+            now,
+            (id, endToEnd) ->
                 drafted(
                     id,
+                    endToEnd,
                     request,
                     businessKey,
                     charge,
@@ -160,8 +165,8 @@ final class CreatePixReversal {
             != 1) {
       throw new IllegalStateException("A Pix Banking reversal debits an account with no balance.");
     }
-    PixReversalCompletedEvent.of(created, account.tenantId(), ids)
-        .ifPresent(event -> webhooks.completed(created, event, now));
+    PixReversalCompletedEvent.of(created, receipt, account, request.idempotencyKey(), ids)
+        .ifPresent(event -> webhooks.completed(created, account, event, now));
     return AutraOperationResult.succeeded(
         created.address().encoded(), AutraBody.of(200, created.acceptedJson()));
   }
@@ -220,9 +225,11 @@ final class CreatePixReversal {
         BankingAnswers.error(ReversalRejection.STATUS, ReversalRejection.CODE, rejection.reason());
     PixReversal created =
         inserted(
-            id ->
+            now,
+            (id, endToEnd) ->
                 drafted(
                     id,
+                    endToEnd,
                     request,
                     businessKey,
                     charge,
@@ -237,19 +244,21 @@ final class CreatePixReversal {
         RefusalSubject.theObject(created.address().encoded()), answer);
   }
 
-  private PixReversal inserted(Function<String, PixReversal> withId) {
+  private PixReversal inserted(Instant now, BiFunction<String, String, PixReversal> withIds) {
     for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
-      PixReversal reversal = withId.apply(AutraIdentifiers.uuidOf(ids));
+      String id = AutraIdentifiers.uuidOf(ids);
+      PixReversal reversal = withIds.apply(id, PixEndToEnd.at(now, ids));
       if (reversals.insert(reversal)) {
         return reversal;
       }
     }
     throw new IllegalStateException(
-        "No unused reversal id could be generated in " + ATTEMPTS + " attempts.");
+        "No unused reversal id and endToEnd could be generated in " + ATTEMPTS + " attempts.");
   }
 
   private static PixReversal drafted(
       String id,
+      String endToEnd,
       PixReversalRequest request,
       String businessKey,
       PixCharge charge,
@@ -267,6 +276,7 @@ final class CreatePixReversal {
         charge.txId(),
         receipt.endToEnd(),
         businessKey,
+        endToEnd,
         request.amount().value(),
         request.reason(),
         request.description(),

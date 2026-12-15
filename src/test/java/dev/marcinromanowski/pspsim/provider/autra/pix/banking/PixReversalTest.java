@@ -213,6 +213,7 @@ class PixReversalTest {
             "accountUuid=bank",
             "reversalId=rev",
             "businessKey=key-rev",
+            "endToEnd=E00000000202612041000REVREV",
             "originalCharge=" + CHARGE.encoded(),
             "originalBusinessKey=TXID",
             "originalEndToEnd=E2E",

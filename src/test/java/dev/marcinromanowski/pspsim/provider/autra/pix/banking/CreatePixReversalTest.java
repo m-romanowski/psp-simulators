@@ -40,6 +40,7 @@ import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDeliveryRequest;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -49,8 +50,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class CreatePixReversalTest {
@@ -61,7 +65,16 @@ class CreatePixReversalTest {
   private static final AutraCallContext CONTEXT =
       new AutraCallContext(RUN, "owner", NOW, ObjectOrigin.UI);
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account("bank", "tenant");
+      new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
+  private static final PixBankingAccounts.Account CORRELATING =
+      new PixBankingAccounts.Account(
+          "bank",
+          "tenant",
+          "12345678000190",
+          "owner-1",
+          Set.of(AutraIncubatingFeature.REVERSAL_CORRELATION));
+  private static final AutraJson.JsonObject PAYER =
+      AutraJson.object(Map.of("name", AutraJson.text("Payer Name")));
   private static final PixChargeAddress ORIGINAL = new PixChargeAddress("owner", "bank", "charge");
   private static final PixCharge PAID_CHARGE =
       new PixCharge(
@@ -77,7 +90,7 @@ class CreatePixReversalTest {
           "fp",
           "{}",
           ObjectOrigin.PROVIDER_API,
-          new PixReceipt("E2E", PAID, "event", "tenant", AutraJson.empty(), ObjectOrigin.UI),
+          new PixReceipt("E2E", PAID, "event", "tenant", PAYER, ObjectOrigin.UI),
           List.of());
   private static final String BY_KEY =
       "{\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"amount\":5.50,\"reason\":\"REFUND\",\"description\":\"d\",\"idempotencyKey\":\"key-1\"}";
@@ -122,6 +135,7 @@ class CreatePixReversalTest {
     when(ids.hex(32))
         .thenReturn("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100");
     when(ids.hex(20)).thenReturn("abcdef1234567890abcd");
+    when(ids.hex(11)).thenReturn("abcdef12345");
     when(reversals.insert(any())).thenReturn(true);
     decidedAs(new ScenarioDecision.NoScenario());
   }
@@ -154,7 +168,7 @@ class CreatePixReversalTest {
     create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
     create.handle(
         call(BY_KEY.replace("key-1", "key-2")),
-        new PixBankingAccounts.Account("bank", "t"),
+        new PixBankingAccounts.Account("bank", "t", null, null, Set.of()),
         CONTEXT);
     assertThat(decided).hasSize(2);
     var asked = decided.getFirst();
@@ -455,20 +469,33 @@ class CreatePixReversalTest {
                     "sub",
                     "tenant",
                     "https://merchant.example/callback",
-                    List.of("pix_reversal.completed"),
+                    List.of("*"),
                     true,
                     PAID,
                     PAID)));
     when(dispatcher.schedule(any())).thenReturn(List.of());
 
-    create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    create.handle(call(BY_KEY), CORRELATING, CONTEXT);
 
     var stored = ArgumentCaptor.forClass(PixReversal.class);
     verify(reversals).insert(stored.capture());
+    assertThat(stored.getValue().endToEnd()).isEqualTo("E00000000202612041000ABCDEF12345");
     var event = ArgumentCaptor.forClass(PixReversalCompletedEvent.class);
     verify(reversals).record(eq(RUN), eq(stored.getValue().address()), event.capture());
-    assertThat(event.getValue())
-        .isEqualTo(PixReversalCompletedEvent.of(stored.getValue(), "tenant", ids).orElseThrow());
+    assertThat(event.getValue().body())
+        .isEqualTo(
+            "{\"eventId\":\"01a2407f-2903-7abc-8def-1234567890ab\","
+                + "\"eventType\":\"pix_reversal.completed\","
+                + "\"occurredAt\":\"2026-12-04T10:00:05.123456Z\",\"tenantId\":\"tenant\","
+                + "\"status\":\"COMPLETED\",\"userDocument\":\"12345678000190\","
+                + "\"ownerId\":\"owner-1\",\"accountUuid\":\"bank\","
+                + "\"endToEnd\":\"E00000000202612041000ABCDEF12345\",\"amount\":5.50,"
+                + "\"counterpartyName\":\"Payer Name\",\"operationData\":{"
+                + "\"txId\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\","
+                + "\"paidAt\":\"2026-12-04T10:00:05.123456Z\","
+                + "\"creditor\":{\"name\":\"Payer Name\"},"
+                + "\"reversalId\":\"00112233-4455-6677-8899-aabbccddeeff\","
+                + "\"idempotencyKey\":\"key-1\"}}");
     assertThat(event.getValue().eventId()).isEqualTo("01a2407f-2903-7abc-8def-1234567890ab");
     assertThat(event.getValue().occurredAt()).isEqualTo(STORED);
     var sent = ArgumentCaptor.forClass(WebhookDeliveryRequest.class);
@@ -479,6 +506,21 @@ class CreatePixReversalTest {
     assertThat(sent.getValue().payload().body())
         .isEqualTo(event.getValue().body().getBytes(StandardCharsets.UTF_8));
     assertThat(sent.getValue().delay()).isNull();
+  }
+
+  @Test
+  void a_keyless_reversal_under_correlation_names_its_id_and_no_idempotency_key() {
+    String keyless = BY_KEY.replace(",\"idempotencyKey\":\"key-1\"", "");
+
+    create.handle(call(keyless), CORRELATING, CONTEXT);
+
+    var event = ArgumentCaptor.forClass(PixReversalCompletedEvent.class);
+    verify(reversals).record(eq(RUN), any(), event.capture());
+    assertThat(event.getValue().body())
+        .endsWith(
+            "\"creditor\":{\"name\":\"Payer Name\"},"
+                + "\"reversalId\":\"ffeeddcc-bbaa-9988-7766-554433221100\"}}")
+        .doesNotContain("idempotencyKey");
   }
 
   @Test
@@ -757,6 +799,85 @@ class CreatePixReversalTest {
     assertThat(history.recorded()).isEmpty();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"5.50", "20.01"})
+  void a_run_clock_past_the_years_an_end_to_end_names_is_refused_before_anything_is_stored(
+      String amount) {
+    Instant lastYear = Instant.parse("9999-12-31T23:00:00Z");
+    when(charges.underKey(RUN, "owner", "bank", PAID_CHARGE.txId()))
+        .thenReturn(
+            Optional.of(
+                new PixCharge(
+                    RUN,
+                    ORIGINAL,
+                    PAID_CHARGE.txId(),
+                    "pix-key",
+                    new BigDecimal("20.00"),
+                    60,
+                    lastYear,
+                    lastYear.plusSeconds(60),
+                    "qr",
+                    "fp",
+                    "{}",
+                    ObjectOrigin.PROVIDER_API,
+                    new PixReceipt("E2E", lastYear, "event", "tenant", PAYER, ObjectOrigin.UI),
+                    List.of())));
+
+    var refused =
+        create.handle(
+            call(BY_KEY.replace("5.50", amount)),
+            ACCOUNT,
+            new AutraCallContext(
+                RUN, "owner", Instant.parse("+10000-01-01T00:00:00Z"), ObjectOrigin.UI));
+
+    assertThat(refused.body().httpStatus()).isEqualTo(422);
+    assertThat(refused.body().text())
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"END_TO_END_YEAR_OUT_OF_RANGE\",\"msg\":\"A Pix endToEnd"
+                + " names a four-digit year, so a reversal is accepted only while the run clock"
+                + " reads 1970 through 9999.\"}]}");
+    assertThat(refused.providerObjectId()).isNull();
+    verify(reversals, never()).insert(any());
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    assertThat(history.recorded()).isEmpty();
+    assertThat(decided).isEmpty();
+  }
+
+  @Test
+  void the_last_microsecond_an_end_to_end_names_still_accepts_a_reversal() {
+    Instant lastYear = Instant.parse("9999-12-31T23:00:00Z");
+    when(charges.underKey(RUN, "owner", "bank", PAID_CHARGE.txId()))
+        .thenReturn(
+            Optional.of(
+                new PixCharge(
+                    RUN,
+                    ORIGINAL,
+                    PAID_CHARGE.txId(),
+                    "pix-key",
+                    new BigDecimal("20.00"),
+                    60,
+                    lastYear,
+                    lastYear.plusSeconds(60),
+                    "qr",
+                    "fp",
+                    "{}",
+                    ObjectOrigin.PROVIDER_API,
+                    new PixReceipt("E2E", lastYear, "event", "tenant", PAYER, ObjectOrigin.UI),
+                    List.of())));
+
+    var accepted =
+        create.handle(
+            call(BY_KEY),
+            ACCOUNT,
+            new AutraCallContext(
+                RUN, "owner", Instant.parse("9999-12-31T23:59:59.999999999Z"), ObjectOrigin.UI));
+
+    assertThat(accepted.body().httpStatus()).isEqualTo(200);
+    var captured = ArgumentCaptor.forClass(PixReversal.class);
+    verify(reversals).insert(captured.capture());
+    assertThat(captured.getValue().endToEnd()).isEqualTo("E00000000999912312359ABCDEF12345");
+  }
+
   @Test
   void a_closed_window_is_answered_before_the_remainder_and_the_balance_are_judged() {
     when(charges.underKey(RUN, "owner", "bank", PAID_CHARGE.txId()))
@@ -945,7 +1066,10 @@ class CreatePixReversalTest {
         .isEqualTo(
             "{\"errors\":[{\"code\":\"BAD_REQUEST\",\"msg\":\"A JSON object is required.\"}]}");
     var foreign =
-        create.handle(call(BY_KEY), new PixBankingAccounts.Account("other", "tenant"), CONTEXT);
+        create.handle(
+            call(BY_KEY),
+            new PixBankingAccounts.Account("other", "tenant", null, null, Set.of()),
+            CONTEXT);
     assertThat(foreign.body().httpStatus()).isEqualTo(404);
     assertThat(foreign.body().text()).contains("ACCOUNT_NOT_FOUND");
     verifyNoInteractions(charges, reversals, receipts);
@@ -962,13 +1086,18 @@ class CreatePixReversalTest {
 
   @Test
   void identifier_collisions_retry_and_exhaustion_is_explicit() {
+    when(ids.hex(11)).thenReturn("AAAAAAAAAAA", "BBBBBBBBBBB");
     when(reversals.insert(any())).thenReturn(false, true);
     assertThat(create.handle(call(BY_KEY), ACCOUNT, CONTEXT).body().httpStatus()).isEqualTo(200);
-    verify(reversals, times(2)).insert(any());
+    var attempts = ArgumentCaptor.forClass(PixReversal.class);
+    verify(reversals, times(2)).insert(attempts.capture());
+    assertThat(attempts.getAllValues())
+        .extracting(PixReversal::endToEnd)
+        .containsExactly("E00000000202612041000AAAAAAAAAAA", "E00000000202612041000BBBBBBBBBBB");
     when(reversals.insert(any())).thenReturn(false);
     assertThatThrownBy(() -> create.handle(call(BY_KEY), ACCOUNT, CONTEXT))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("5 attempts");
+        .hasMessage("No unused reversal id and endToEnd could be generated in 5 attempts.");
     verify(reversals, times(7)).insert(any());
     verify(receipts, times(1)).debit(any(), anyString(), anyString(), any());
   }

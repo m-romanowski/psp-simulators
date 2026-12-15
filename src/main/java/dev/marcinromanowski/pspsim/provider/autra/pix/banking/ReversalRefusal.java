@@ -16,7 +16,12 @@ enum ReversalRefusal {
   MED_WINDOW_EXPIRED(
       409,
       "A MED reversal is accepted for 80 days after the original Pix was paid.",
-      "The MED window of the original Pix has closed.");
+      "The MED window of the original Pix has closed."),
+  END_TO_END_YEAR_OUT_OF_RANGE(
+      422,
+      "A Pix endToEnd names a four-digit year, so a reversal is accepted only while the run clock"
+          + " reads 1970 through 9999.",
+      "The run clock reads a year no Pix endToEnd can name.");
 
   private final int status;
   private final String message;

@@ -28,6 +28,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -81,9 +82,11 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
 
   @Test
   void an_accepted_reversal_sends_one_signed_completed_event_carrying_its_stored_bytes() {
+    reset(RUN);
+    configure(RUN, Map.of("documentId", "12345678000190", "ownerId", "owner-7"));
     String txId = paid(RUN, "20.00");
     try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
-      subscribe(RUN, endpoint.url(), "[\"pix_reversal.completed\"]");
+      subscribe(RUN, endpoint.url(), "[\"*\"]");
 
       ResponseEntity<String> accepted =
           reverse(
@@ -104,6 +107,8 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
               });
       String eventId = AutraJsonReader.objectIn(stored).orElseThrow().text("eventId").orElseThrow();
       assertThat(UUID.fromString(eventId).version()).isEqualTo(7);
+      String endToEnd = storedEndToEnd(RUN, id);
+      assertThat(endToEnd).matches("E00000000202612041000[0-9A-F]{11}");
       assertThat(stored)
           .isEqualTo(
               "{\"eventId\":\""
@@ -111,16 +116,17 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
                   + "\",\"eventType\":\"pix_reversal.completed\","
                   + "\"occurredAt\":\"2026-12-04T10:00:00Z\",\"tenantId\":\""
                   + TENANT
-                  + "\",\"status\":\"COMPLETED\",\"accountUuid\":\""
+                  + "\",\"status\":\"COMPLETED\",\"userDocument\":\"12345678000190\","
+                  + "\"ownerId\":\"owner-7\",\"accountUuid\":\""
                   + BANK
-                  + "\",\"id\":\""
-                  + id
-                  + "\",\"businessKey\":\"r1\",\"originalBusinessKey\":\""
+                  + "\",\"endToEnd\":\""
+                  + endToEnd
+                  + "\",\"amount\":5.50,\"counterpartyName\":\"Simulator Payer\","
+                  + "\"operationData\":{\"txId\":\""
                   + txId
-                  + "\",\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
-                  + "\"dockReasonCode\":\"MD06\",\"description\":\"partial\","
-                  + "\"createdAt\":\"2026-12-04T10:00:00Z\","
-                  + "\"completedAt\":\"2026-12-04T10:00:00Z\"}");
+                  + "\",\"paidAt\":\"2026-12-04T10:00:00Z\",\"creditor\":{"
+                  + "\"name\":\"Simulator Payer\",\"document\":\"00000000000\","
+                  + "\"bank\":\"00000000\",\"branch\":\"0001\",\"account\":\"00000001\"}}}");
       assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN))
           .singleElement()
           .satisfies(
@@ -151,6 +157,108 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
       assertThat(repeated.getBody()).isEqualTo(get(RUN, REVERSALS + "/" + id).getBody());
       assertThat(endpoint.received()).hasSize(1);
       assertThat(count(RUN, EVENTS)).isEqualTo(1);
+    }
+  }
+
+  @Test
+  void the_incubated_features_name_the_reversal_and_its_key_and_admit_the_explicit_filter() {
+    configure(RUN, Map.of("incubating", "reversal-correlation, reversal-event-filter"));
+    String txId = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url(), "[\"pix_reversal.completed\"]");
+
+      String keyed =
+          object(reverse(RUN, byKey(txId, "2", ",\"idempotencyKey\":\"r9\"")))
+              .text("id")
+              .orElseThrow();
+      String keyless = object(reverse(RUN, byKey(txId, "3", ""))).text("id").orElseThrow();
+
+      assertThat(endpoint.received())
+          .extracting(sent -> sent.body().substring(sent.body().indexOf("\"00000001\"}")))
+          .containsExactly(
+              "\"00000001\"},\"reversalId\":\"" + keyed + "\",\"idempotencyKey\":\"r9\"}}",
+              "\"00000001\"},\"reversalId\":\"" + keyless + "\"}}");
+    }
+  }
+
+  @Test
+  void the_recorded_delivery_withholds_the_receiver_of_the_refund_wherever_it_is_read() {
+    String txId = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url(), "[\"*\"]");
+      reverse(RUN, byKey(txId, "2", ""));
+
+      assertThat(endpoint.received().getFirst().body())
+          .as("the receiver itself is sent the creditor in full")
+          .contains("\"name\":\"Simulator Payer\",\"document\":\"00000000000\"");
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN).getFirst().payload().sanitizedBody())
+          .containsEntry("counterpartyName", List.of("[redacted]"))
+          .containsEntry("operationData.creditor.name", List.of("[redacted]"))
+          .containsEntry("operationData.creditor.document", List.of("[redacted]"))
+          .containsEntry("operationData.creditor.bank", List.of("[redacted]"))
+          .containsEntry("operationData.creditor.branch", List.of("[redacted]"))
+          .containsEntry("operationData.creditor.account", List.of("[redacted]"))
+          .containsEntry("accountUuid", List.of(BANK))
+          .containsEntry("amount", List.of("2"));
+      String listed =
+          http.get()
+              .uri("/__simulator/autra/webhooks?testRunId=" + RUN.value())
+              .retrieve()
+              .body(String.class);
+      assertThat(listed)
+          .contains(
+              "\"counterpartyName\":[\"[redacted]\"]",
+              "\"operationData.creditor.name\":[\"[redacted]\"]",
+              "\"operationData.creditor.document\":[\"[redacted]\"]",
+              "\"operationData.creditor.bank\":[\"[redacted]\"]",
+              "\"operationData.creditor.branch\":[\"[redacted]\"]",
+              "\"operationData.creditor.account\":[\"[redacted]\"]")
+          .doesNotContain("Simulator Payer", "00000000000", "\"0001\"", "\"00000001\"");
+    }
+  }
+
+  @Test
+  void without_the_incubated_filter_a_subscription_naming_the_reversal_event_is_refused() {
+    ResponseEntity<String> refused =
+        request(
+            HttpMethod.PUT,
+            SUBSCRIPTION,
+            RUN,
+            "{\"url\":\"https://merchant.example/callback\","
+                + "\"eventTypes\":[\"pix_payment.received\",\"pix_reversal.completed\"]}");
+
+    assertThat(refused.getStatusCode().value()).isEqualTo(400);
+    assertThat(refused.getBody())
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"INVALID_EVENT_TYPE\",\"msg\":\"pix_reversal.completed"
+                + " cannot be subscribed to by name yet. Subscribe with * to receive it.\"}]}");
+    assertThat(count(RUN, "autra_banking_pix_subscription")).isZero();
+  }
+
+  @Test
+  void a_filter_subscribed_while_incubated_receives_nothing_once_the_feature_is_unlisted() {
+    configure(RUN, Map.of("incubating", "reversal-event-filter"));
+    String txId = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url(), "[\"pix_reversal.completed\"]");
+      String id = object(reverse(RUN, byKey(txId, "1", ""))).text("id").orElseThrow();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN))
+          .extracting(WebhookDelivery::providerObjectId)
+          .containsExactly(reversalAddress(id));
+
+      configure(RUN);
+      String unlisted = object(reverse(RUN, byKey(txId, "1", ""))).text("id").orElseThrow();
+
+      assertThat(count(RUN, EVENTS)).isEqualTo(2);
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN))
+          .as("nothing is queued for the reversal accepted once the feature is unlisted")
+          .extracting(WebhookDelivery::providerObjectId)
+          .containsExactly(reversalAddress(id))
+          .doesNotContain(reversalAddress(unlisted));
+      assertThat(endpoint.received()).hasSize(1);
+      assertRefused(
+          send(RUN, reversalAddress(id), "", ""),
+          "No enabled pix-payments subscription accepts pix_reversal.completed on this account.");
     }
   }
 
@@ -191,7 +299,7 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
       reverse(RUN, byKey(txId, "1", ""));
       subscribeDisabled(RUN, endpoint.url());
       reverse(RUN, byKey(txId, "1", ""));
-      subscribe(RUN, endpoint.url(), "[\"pix_reversal.completed\"]");
+      subscribe(RUN, endpoint.url(), "[\"*\"]");
 
       assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(3);
       assertThat(count(RUN, EVENTS)).isEqualTo(3);
@@ -383,6 +491,14 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
     assertThat(storedBody(OTHER)).contains("\"amount\":2,");
   }
 
+  private String storedEndToEnd(TestRunId run, String id) {
+    return jdbc.sql(
+            "select end_to_end from autra_banking_pix_reversal where test_run_id = ? and id = ?")
+        .params(run.value(), id)
+        .query(String.class)
+        .single();
+  }
+
   private void assertRefused(ResponseEntity<String> answer, String message) {
     assertThat(answer.getStatusCode().is4xxClientError()).as(answer.getBody()).isTrue();
     assertThat(answer.getBody()).contains(message);
@@ -551,6 +667,16 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
   }
 
   private void configure(TestRunId run) {
+    configure(run, Map.of());
+  }
+
+  private void configure(TestRunId run, Map<String, String> extra) {
+    Map<String, String> configuration = new LinkedHashMap<>();
+    configuration.put("clientId", "reversal-webhook-owner");
+    configuration.put("clientSecret", "synthetic-reversal-webhook-secret");
+    configuration.put("bankingAccountUuid", BANK);
+    configuration.put("tenantId", TENANT);
+    configuration.putAll(extra);
     http.put()
         .uri("/__simulator/autra/config")
         .contentType(MediaType.APPLICATION_JSON)
@@ -561,20 +687,7 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
                 "clock",
                 Map.of("fixedNow", NOW.toString()),
                 "accounts",
-                List.of(
-                    Map.of(
-                        "accountId",
-                        "owner",
-                        "configuration",
-                        Map.of(
-                            "clientId",
-                            "reversal-webhook-owner",
-                            "clientSecret",
-                            "synthetic-reversal-webhook-secret",
-                            "bankingAccountUuid",
-                            BANK,
-                            "tenantId",
-                            TENANT)))))
+                List.of(Map.of("accountId", "owner", "configuration", configuration))))
         .retrieve()
         .toBodilessEntity();
     bearers.put(run, token(run));

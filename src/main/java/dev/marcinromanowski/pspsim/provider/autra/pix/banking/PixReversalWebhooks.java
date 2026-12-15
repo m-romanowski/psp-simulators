@@ -26,13 +26,19 @@ final class PixReversalWebhooks {
   }
 
   List<ScheduledWebhook> completed(
-      PixReversal reversal, PixReversalCompletedEvent event, Instant now) {
+      PixReversal reversal,
+      PixBankingAccounts.Account account,
+      PixReversalCompletedEvent event,
+      Instant now) {
     reversals.record(reversal.run(), reversal.address(), event);
-    return scheduled(reversal, event, event.untilItOccursFrom(now));
+    return scheduled(reversal, account, event, event.untilItOccursFrom(now));
   }
 
   List<ScheduledWebhook> schedule(
-      WebhookScheduleRequest request, PixReversal reversal, Instant now) {
+      WebhookScheduleRequest request,
+      PixReversal reversal,
+      PixBankingAccounts.Account account,
+      Instant now) {
     String eventType = request.eventType();
     if (eventType != null
         && !eventType.isBlank()
@@ -52,7 +58,7 @@ final class PixReversalWebhooks {
         && !reuseEventId.strip().equals(event.eventId())) {
       throw new WebhookNotSchedulableException(ANOTHER_EVENT);
     }
-    List<ScheduledWebhook> scheduled = scheduled(reversal, event, request.delay());
+    List<ScheduledWebhook> scheduled = scheduled(reversal, account, event, request.delay());
     if (scheduled.isEmpty()) {
       throw new WebhookNotSchedulableException(NO_RECIPIENT);
     }
@@ -60,10 +66,14 @@ final class PixReversalWebhooks {
   }
 
   private List<ScheduledWebhook> scheduled(
-      PixReversal reversal, PixReversalCompletedEvent event, @Nullable Duration delay) {
+      PixReversal reversal,
+      PixBankingAccounts.Account account,
+      PixReversalCompletedEvent event,
+      @Nullable Duration delay) {
     return queue.queued(
         reversal.run(),
         reversal.address().owner(),
+        account,
         PixReversalCompletedEvent.TYPE,
         reversal.address().encoded(),
         event.eventId(),

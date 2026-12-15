@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,7 +52,13 @@ class PixBankingReversalOriginationTest {
           "fp",
           "{}",
           ObjectOrigin.PROVIDER_API,
-          new PixReceipt("E2E", PAID, "event", "tenant", AutraJson.empty(), ObjectOrigin.UI),
+          new PixReceipt(
+              "E2E",
+              PAID,
+              "event",
+              "tenant",
+              AutraJson.object(Map.of("name", AutraJson.text("Payer Name"))),
+              ObjectOrigin.UI),
           List.of());
   private final PixBankingAccounts accounts = mock(PixBankingAccounts.class);
   private final PixCharges charges = mock(PixCharges.class);
@@ -90,13 +97,15 @@ class PixBankingReversalOriginationTest {
   @BeforeEach
   void aPaidCharge() {
     when(accounts.lock(RUN, "owner"))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
+        .thenReturn(
+            Optional.of(new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of())));
     when(charges.paidWith(RUN, "owner", "bank", "E2E")).thenReturn(Optional.of(PAID_CHARGE));
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("20.00"));
     when(receipts.debit(any(), anyString(), anyString(), any())).thenReturn(1);
     when(ids.hex(32))
         .thenReturn("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100");
     when(ids.hex(20)).thenReturn("abcdef1234567890abcd");
+    when(ids.hex(11)).thenReturn("abcdef12345");
     when(reversals.insert(any())).thenReturn(true);
   }
 

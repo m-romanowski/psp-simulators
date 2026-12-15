@@ -8,12 +8,14 @@ import dev.marcinromanowski.pspsim.kernel.smoke.CheckTransport;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractCheck;
 import dev.marcinromanowski.pspsim.kernel.smoke.ContractExpectation;
 import dev.marcinromanowski.pspsim.kernel.smoke.DeclaredCheck;
+import dev.marcinromanowski.pspsim.kernel.smoke.MalformedVendorSampleException;
 import dev.marcinromanowski.pspsim.kernel.smoke.Observed;
 import dev.marcinromanowski.pspsim.kernel.smoke.VendorSample;
 import dev.marcinromanowski.pspsim.kernel.smoke.VendorSamples;
 import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -71,6 +73,10 @@ final class AutraPixBankingChecks {
 
   private static final List<String> THE_EVENT_FIELDS_OBSERVED =
       List.of("eventType", "status", "amount", "operationData.txId", "operationData.entryMode");
+
+  private static final List<String> THE_REFUND_FIELDS_OBSERVED = List.of("eventType", "status");
+
+  private static final String THE_REFUND_EVENT = "pix_reversal.completed";
 
   private static final String WEBHOOKS = "/__simulator/autra/webhooks";
 
@@ -160,13 +166,18 @@ final class AutraPixBankingChecks {
 
   private ContractCheck completedRefund() {
     VendorSample published = autra.sample("pix-reversal-completed");
+    String amount =
+        aRefundThePaymentCovers(published.provenance().sample(), published.json("/amount").value());
+    List<ContractExpectation> expected = new ArrayList<>();
+    expected.add(new ContractExpectation("reversal.status", published.json("/status")));
+    for (String field : THE_REFUND_FIELDS_OBSERVED) {
+      expected.add(new ContractExpectation(WEBHOOK + field, published.json("/" + field)));
+    }
     return DeclaredCheck.applying(
         AutraCompatibilityChecks.AUTRA,
         THE_REFUND_COMPLETES,
         published.provenance(),
-        List.of(
-            new ContractExpectation("reversal.status", published.rule("status")),
-            new ContractExpectation(WEBHOOK + "eventType", published.rule("eventType"))),
+        expected,
         transport ->
             leavingNothingBehind(
                 transport,
@@ -175,15 +186,20 @@ final class AutraPixBankingChecks {
                   String endToEnd = paid.endToEnd();
                   Map<String, String> read = new LinkedHashMap<>();
                   if (endToEnd != null) {
-                    refunded(transport, paid.bearer(), endToEnd, read);
+                    refunded(transport, paid.bearer(), endToEnd, amount, read);
                   }
                   return read;
                 }));
   }
 
   private void refunded(
-      CheckTransport transport, String bearer, String endToEnd, Map<String, String> read) {
-    String reversal = json.at(transport.send(bearing(aRefundOf(endToEnd), bearer)).body(), "/id");
+      CheckTransport transport,
+      String bearer,
+      String endToEnd,
+      String amount,
+      Map<String, String> read) {
+    String reversal =
+        json.at(transport.send(bearing(aRefundOf(endToEnd, amount), bearer)).body(), "/id");
     if (reversal != null) {
       CheckResponse settled =
           transport.send(
@@ -191,10 +207,16 @@ final class AutraPixBankingChecks {
                   CheckRequest.get(AutraPixBanking.REVERSAL_PATH.replace("{id}", reversal)),
                   bearer));
       Observed.put(read, "reversal.status", json.at(settled.body(), "/status"));
-      Observed.put(
-          read,
-          WEBHOOK + "eventType",
-          theEventTypeDeliveredFor(transport.send(CheckRequest.get(WEBHOOKS)).body(), reversal));
+      String deliveries = transport.send(CheckRequest.get(WEBHOOKS)).body();
+      Integer delivered = theDeliveryOfTheRefund(deliveries, amount);
+      if (delivered != null) {
+        for (String field : THE_REFUND_FIELDS_OBSERVED) {
+          Observed.put(
+              read,
+              WEBHOOK + field,
+              json.at(deliveries, "/" + delivered + "/payload/" + field + "/0"));
+        }
+      }
     }
   }
 
@@ -235,7 +257,7 @@ final class AutraPixBankingChecks {
             "/__simulator/autra/clock/advance",
             "{\"advanceBy\":\"" + PAST_THE_REFUND_WINDOW + "\"}"));
     CheckResponse refused =
-        transport.send(bearing(aRefundOf(endToEnd), aBearerToken(transport, merchant)));
+        transport.send(bearing(aRefundOf(endToEnd, THE_AMOUNT), aBearerToken(transport, merchant)));
     read.put("httpStatus", String.valueOf(refused.status()));
     Observed.put(
         read,
@@ -387,7 +409,7 @@ final class AutraPixBankingChecks {
             + "\"}");
   }
 
-  private static CheckRequest aRefundOf(String endToEnd) {
+  private static CheckRequest aRefundOf(String endToEnd, String amount) {
     return CheckRequest.json(
         "POST",
         AutraPixBanking.REVERSALS_PATH,
@@ -396,7 +418,7 @@ final class AutraPixBankingChecks {
             + "\",\"originalEndToEnd\":\""
             + endToEnd
             + "\",\"amount\":"
-            + THE_AMOUNT
+            + amount
             + ",\"reason\":\"REFUND\",\"idempotencyKey\":\""
             + THE_REFUND
             + "\"}");
@@ -406,10 +428,31 @@ final class AutraPixBankingChecks {
     return json.at(deliveries, "/0/payload/" + field + "/0");
   }
 
-  private @Nullable String theEventTypeDeliveredFor(String deliveries, String reversal) {
+  static String aRefundThePaymentCovers(String sample, String amount) {
+    BigDecimal refunded;
+    try {
+      refunded = new BigDecimal(amount);
+    } catch (NumberFormatException notAnAmount) {
+      refunded = BigDecimal.ZERO;
+    }
+    if (refunded.signum() <= 0 || refunded.compareTo(new BigDecimal(THE_AMOUNT)) > 0) {
+      throw new MalformedVendorSampleException(
+          sample
+              + " refunds "
+              + amount
+              + ", which the payment of "
+              + THE_AMOUNT
+              + " the refund check makes cannot cover");
+    }
+    return amount;
+  }
+
+  private @Nullable Integer theDeliveryOfTheRefund(String deliveries, String amount) {
     for (int at = 0; json.at(deliveries, "/" + at + "/payload/eventType/0") != null; at++) {
-      if (reversal.equals(json.at(deliveries, "/" + at + "/payload/id/0"))) {
-        return json.at(deliveries, "/" + at + "/payload/eventType/0");
+      if (THE_REFUND_EVENT.equals(json.at(deliveries, "/" + at + "/payload/eventType/0"))
+          && THE_ACCOUNT.equals(json.at(deliveries, "/" + at + "/payload/accountUuid/0"))
+          && amount.equals(json.at(deliveries, "/" + at + "/payload/amount/0"))) {
+        return at;
       }
     }
     return null;

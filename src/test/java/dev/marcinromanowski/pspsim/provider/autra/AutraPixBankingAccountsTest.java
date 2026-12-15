@@ -9,6 +9,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.ConfiguredAccount;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class AutraPixBankingAccountsTest {
@@ -39,8 +40,38 @@ class AutraPixBankingAccountsTest {
     assertThat(accounts.lock(RUN, ACCOUNT))
         .contains(
             new dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixBankingAccounts.Account(
-                AutraBankingIdentity.AN_ACCOUNT_UUID, AutraBankingIdentity.A_TENANT_ID));
+                AutraBankingIdentity.AN_ACCOUNT_UUID,
+                AutraBankingIdentity.A_TENANT_ID,
+                null,
+                null,
+                Set.of()));
     verify(merchants).lock(RUN, List.of(ACCOUNT));
+  }
+
+  @Test
+  void the_banking_port_reads_the_document_the_owner_and_the_incubated_features_of_the_account() {
+    Map<String, String> declared = new java.util.LinkedHashMap<>();
+    declared.put("clientId", "synthetic-client");
+    declared.put("clientSecret", "synthetic-secret");
+    declared.put("documentId", "12345678000190");
+    declared.put("bankingAccountUuid", AutraBankingIdentity.AN_ACCOUNT_UUID);
+    declared.put("tenantId", AutraBankingIdentity.A_TENANT_ID);
+    declared.put("ownerId", "owner-1");
+    declared.put("incubating", "reversal-correlation");
+    AutraMerchant merchant =
+        AutraMerchant.of("account.", RUN, new ConfiguredAccount(ACCOUNT, declared));
+    when(merchants.lock(RUN, List.of(ACCOUNT))).thenReturn(List.of(merchant));
+
+    assertThat(accounts.lock(RUN, ACCOUNT))
+        .contains(
+            new dev.marcinromanowski.pspsim.provider.autra.pix.banking.PixBankingAccounts.Account(
+                AutraBankingIdentity.AN_ACCOUNT_UUID,
+                AutraBankingIdentity.A_TENANT_ID,
+                "12345678000190",
+                "owner-1",
+                Set.of(
+                    dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature
+                        .REVERSAL_CORRELATION)));
   }
 
   @Test

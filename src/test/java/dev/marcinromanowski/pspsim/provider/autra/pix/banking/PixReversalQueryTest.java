@@ -15,6 +15,7 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -98,7 +99,7 @@ class PixReversalQueryTest {
     PixReversals reversals = mock(PixReversals.class);
     when(reversals.ofAccount(RUN, "owner", "bank")).thenReturn(List.of(EARLY, LATE));
     var context = new AutraCallContext(RUN, "owner", NOW, ObjectOrigin.PROVIDER_API);
-    var account = new PixBankingAccounts.Account("bank", "tenant");
+    var account = new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
     var all =
         ReadPixReversals.listed(call(Map.of("accountUuid", "bank")), account, reversals, context);
     assertThat(all.body().httpStatus()).isEqualTo(200);

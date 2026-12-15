@@ -78,9 +78,9 @@ final class JdbcPixReversals implements PixReversals {
                 """
         insert into autra_banking_pix_reversal
           (test_run_id, account_id, banking_account_uuid, id, control_id, original_control_id,
-           business_key, amount, reason, description, created_at, lands_at, lands_as, last_error,
-           released_at, origin)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           business_key, end_to_end, amount, reason, description, created_at, lands_at, lands_as,
+           last_error, released_at, origin)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on conflict do nothing
         """)
             .param(reversal.run().value())
@@ -90,6 +90,7 @@ final class JdbcPixReversals implements PixReversals {
             .param(reversal.address().encoded())
             .param(reversal.original().encoded())
             .param(reversal.businessKey())
+            .param(reversal.endToEnd())
             .param(reversal.amount())
             .param(reversal.reason().name())
             .param(reversal.description())
@@ -187,6 +188,7 @@ final class JdbcPixReversals implements PixReversals {
         rs.getString("original_tx_id"),
         rs.getString("original_end_to_end"),
         rs.getString("business_key"),
+        rs.getString("end_to_end"),
         rs.getBigDecimal("amount"),
         PixReversalReason.valueOf(rs.getString("reason")),
         rs.getString("description"),

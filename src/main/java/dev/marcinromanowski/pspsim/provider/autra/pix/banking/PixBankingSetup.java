@@ -38,7 +38,7 @@ final class PixBankingSetup {
             + account.accountUuid()
             + ", each done once, through Autra's Banking API or as a setup step this simulator"
             + " performs.",
-        List.of(keyStep(account, keys), subscriptionStep(subscription, secret)));
+        List.of(keyStep(account, keys), subscriptionStep(account, subscription, secret)));
   }
 
   static List<AValueAFieldOffers> theActiveKeys(List<PixKey> keys) {
@@ -82,7 +82,9 @@ final class PixBankingSetup {
   }
 
   private static SetupStep subscriptionStep(
-      @Nullable PixSubscription subscription, PixBankingSecrets.Active secret) {
+      PixBankingAccounts.Account account,
+      @Nullable PixSubscription subscription,
+      PixBankingSecrets.Active secret) {
     if (subscription == null) {
       return new SetupStep(
           WEBHOOK,
@@ -104,7 +106,7 @@ final class PixBankingSetup {
                 new SetupFact("createdAt", subscription.createdAt().toString()),
                 new SetupFact("updatedAt", subscription.updatedAt().toString()),
                 new SetupFact("signing secret", theSigningSecret(secret))));
-    if (subscription.delivers(PixReceivedEvent.TYPE)) {
+    if (subscription.delivers(PixReceivedEvent.TYPE, account)) {
       return new SetupStep(
           WEBHOOK,
           SUBSCRIPTION_STEP,

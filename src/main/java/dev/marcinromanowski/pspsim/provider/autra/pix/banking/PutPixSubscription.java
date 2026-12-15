@@ -28,6 +28,8 @@ final class PutPixSubscription {
           "pix_payment.error",
           "pix_payment.received",
           "pix_reversal.completed");
+  static final String NOT_YET_A_FILTER =
+      "pix_reversal.completed cannot be subscribed to by name yet. Subscribe with * to receive it.";
   private final PixSubscriptions subscriptions;
   private final PixBankingSecrets secrets;
   private final IdGenerator ids;
@@ -45,7 +47,7 @@ final class PutPixSubscription {
       return BankingAnswers.badRequest("A subscription requires a JSON object.");
     }
     AutraJson.JsonObject body = parsed.get();
-    AutraOperationResult refusal = refusalOf(body);
+    AutraOperationResult refusal = refusalOf(body, account);
     if (refusal != null) {
       return refusal;
     }
@@ -59,7 +61,7 @@ final class PutPixSubscription {
 
   Optional<String> keepingTheActiveSecret(
       AutraJson.JsonObject body, PixBankingAccounts.Account account, AutraCallContext context) {
-    AutraOperationResult refusal = refusalOf(body);
+    AutraOperationResult refusal = refusalOf(body, account);
     if (refusal != null) {
       return Optional.of(BankingAnswers.inItsOwnWords(refusal));
     }
@@ -86,7 +88,8 @@ final class PutPixSubscription {
         now);
   }
 
-  private static @Nullable AutraOperationResult refusalOf(AutraJson.JsonObject body) {
+  private static @Nullable AutraOperationResult refusalOf(
+      AutraJson.JsonObject body, PixBankingAccounts.Account account) {
     if (!FIELDS.containsAll(body.members().keySet())) {
       return BankingAnswers.badRequest("Unsupported subscription field.");
     }
@@ -113,6 +116,9 @@ final class PutPixSubscription {
                             && EVENTS.contains(text.value())))) {
       return BankingAnswers.refusedSetup(
           "INVALID_EVENT_TYPE", "Unsupported pix-payments event type.");
+    }
+    if (!eventTypes(body).stream().allMatch(account::admitsAFilterNaming)) {
+      return BankingAnswers.refusedSetup("INVALID_EVENT_TYPE", NOT_YET_A_FILTER);
     }
     if (body.has("enabled") && !(body.member("enabled") instanceof AutraJson.JsonFlag)) {
       return BankingAnswers.badRequest("enabled must be a boolean.");

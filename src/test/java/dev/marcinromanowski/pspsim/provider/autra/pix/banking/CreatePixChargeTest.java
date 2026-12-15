@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,7 +51,7 @@ class CreatePixChargeTest {
   private static final AutraCallContext CONTEXT =
       new AutraCallContext(RUN, "owner", NOW, ObjectOrigin.PROVIDER_API);
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account("bank", "tenant");
+      new PixBankingAccounts.Account("bank", "tenant", null, null, Set.of());
   private final PixCharges charges = mock(PixCharges.class);
   private final PixKeys keys = mock(PixKeys.class);
   private final IdGenerator ids = mock(IdGenerator.class);
@@ -233,7 +234,10 @@ class CreatePixChargeTest {
     assertThat(create.handle(call("[]"), ACCOUNT, CONTEXT).body().httpStatus()).isEqualTo(400);
     assertThat(
             create
-                .handle(call(REQUEST), new PixBankingAccounts.Account("other", "tenant"), CONTEXT)
+                .handle(
+                    call(REQUEST),
+                    new PixBankingAccounts.Account("other", "tenant", null, null, Set.of()),
+                    CONTEXT)
                 .body()
                 .text())
         .contains("ACCOUNT_NOT_FOUND");
