@@ -234,6 +234,45 @@ class PutPixSubscriptionTest {
     verifyNoInteractions(subscriptions, secrets, ids);
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[\"pix_reversal.received\"]",
+        "[\"*\",\"pix_reversal.received\"]",
+        "[\"pix_reversal.received\",\"pix_reversal.completed\"]"
+      })
+  void naming_the_return_credited_event_is_refused_until_the_incubated_filter_is_listed(
+      String filter) {
+    AutraOperationResult result = put("{\"url\":\"" + URL + "\",\"eventTypes\":" + filter + "}");
+
+    assertThat(result.body().httpStatus()).isEqualTo(400);
+    assertThat(result.body().fields())
+        .containsEntry("errors.code", List.of("INVALID_EVENT_TYPE"))
+        .containsEntry(
+            "errors.msg",
+            List.of(
+                "pix_reversal.received cannot be subscribed to by name yet. Subscribe with * to"
+                    + " receive it."));
+    verifyNoInteractions(subscriptions, secrets, ids);
+  }
+
+  @Test
+  void with_the_incubated_filter_listed_the_return_credited_event_is_subscribed_by_name() {
+    filtering();
+    when(ids.hex(32)).thenReturn("00112233445566778899aabbccddeeff");
+    when(secrets.reuseOrReplace(RUN, ACCOUNT, null)).thenReturn(SECRET);
+
+    AutraOperationResult result =
+        put(
+            "{\"url\":\""
+                + URL
+                + "\",\"eventTypes\":[\"pix_reversal.received\",\"pix_reversal.completed\"]}");
+
+    assertThat(result.body().httpStatus()).isEqualTo(200);
+    assertThat(result.body().fields())
+        .containsEntry("eventTypes", List.of("pix_reversal.received", "pix_reversal.completed"));
+  }
+
   @Test
   void with_the_incubated_filter_listed_the_reversal_event_is_subscribed_by_name() {
     filtering();

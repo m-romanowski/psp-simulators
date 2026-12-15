@@ -13,6 +13,11 @@ public interface PixBankingAccounts {
       @Nullable String userDocument,
       @Nullable String ownerId,
       Set<AutraIncubatingFeature> incubating) {
+    static final String A_RETURN_CREDITED = "pix_reversal.received";
+
+    private static final Set<String> REVERSAL_EVENTS =
+        Set.of(PixReversalCompletedEvent.TYPE, A_RETURN_CREDITED);
+
     public Account {
       incubating = Set.copyOf(incubating);
     }
@@ -22,7 +27,7 @@ public interface PixBankingAccounts {
     }
 
     boolean admitsAFilterNaming(String eventType) {
-      return !PixReversalCompletedEvent.TYPE.equals(eventType)
+      return !REVERSAL_EVENTS.contains(eventType)
           || incubates(AutraIncubatingFeature.REVERSAL_EVENT_FILTER);
     }
   }

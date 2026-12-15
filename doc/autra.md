@@ -108,8 +108,9 @@ simulator incubates. A confirmed feature becomes the default. The features are:
 
 - `reversal-correlation`: `operationData` of `pix_reversal.completed` also carries `reversalId` and `idempotencyKey`. Autra announced
   both fields.
-- `reversal-event-filter`: a `pix-payments` subscription may name `pix_reversal.completed` in `eventTypes`. Autra announced it for its
-  next deployment.
+- `reversal-event-filter`: a `pix-payments` subscription may name `pix_reversal.completed` and `pix_reversal.received` in `eventTypes`.
+  Autra announced the explicit `pix_reversal.completed` filter for its next deployment. Admitting `pix_reversal.received` under the same
+  feature is a simulator decision.
 
 An account requires acquiring configuration, Banking configuration, or both. A Banking-only account can obtain a bearer. Its acquiring API calls,
 control/UI originations and reads return `404 MERCHANT_NOT_FOUND`. This fixed status is a simulator decision. `autra.merchant-not-found-status`
@@ -551,13 +552,18 @@ The [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-do
 Autra requires HTTPS. The simulator also accepts HTTP for any host, so a receiver on a tester's machine can be reached.
 
 Supported filters are `*`, `pix_payment.completed`, `pix_payment.failed`, `pix_payment.rejected`, `pix_payment.error`,
-`pix_payment.received` and `pix_reversal.completed`. The last two follow the inbound flow supplied for this simulator, the PUT schema lists only
-outbound payment events. Incoming Banking payment and reversal delivery use the subscription described below.
+`pix_payment.received`, `pix_reversal.completed` and `pix_reversal.received`. `pix_payment.received` follows the inbound flow supplied for this
+simulator, and the reversal events follow Autra's answer, while the PUT schema lists only outbound payment events. Incoming Banking payment and
+reversal delivery use the subscription described below.
+
+Autra answered: "The only reversal events are pix_reversal.completed (your outgoing reversal settled) and pix_reversal.received (a return
+credited to the account)." This simulator never sends `pix_reversal.received`, because it does not model a return credited to the account. A
+subscription may still name it.
 
 Autra answered that `eventTypes: ["pix_reversal.completed"]` can be subscribed from its next deployment, and that until then a client
-subscribes with `["*"]`. Unless the account incubates `reversal-event-filter`, an `eventTypes` naming `pix_reversal.completed` is
-refused `400 INVALID_EVENT_TYPE` with `msg` `pix_reversal.completed cannot be subscribed to by name yet. Subscribe with * to receive it.`,
-and a reversal event reaches only a subscription holding `*`. Simulator decision. Autra did not say what production does with the
+subscribes with `["*"]`. Unless the account incubates `reversal-event-filter`, an `eventTypes` naming `pix_reversal.completed` or
+`pix_reversal.received` is refused `400 INVALID_EVENT_TYPE` with `msg` `<type> cannot be subscribed to by name yet. Subscribe with * to
+receive it.`, naming the first such type, and a reversal event reaches only a subscription holding `*`. Simulator decision. Autra did not say what production does with the
 explicit filter today. The setup panel's `pix-webhook` step refuses it the same way.
 
 The `200` response contains `id`, `tenantId`, `domain`, `url`, `secret`, `eventTypes`, `enabled`, `auth`, `createdAt`, `updatedAt` and

@@ -27,9 +27,8 @@ final class PutPixSubscription {
           "pix_payment.rejected",
           "pix_payment.error",
           "pix_payment.received",
-          "pix_reversal.completed");
-  static final String NOT_YET_A_FILTER =
-      "pix_reversal.completed cannot be subscribed to by name yet. Subscribe with * to receive it.";
+          PixReversalCompletedEvent.TYPE,
+          PixBankingAccounts.Account.A_RETURN_CREDITED);
   private final PixSubscriptions subscriptions;
   private final PixBankingSecrets secrets;
   private final IdGenerator ids;
@@ -117,8 +116,10 @@ final class PutPixSubscription {
       return BankingAnswers.refusedSetup(
           "INVALID_EVENT_TYPE", "Unsupported pix-payments event type.");
     }
-    if (!eventTypes(body).stream().allMatch(account::admitsAFilterNaming)) {
-      return BankingAnswers.refusedSetup("INVALID_EVENT_TYPE", NOT_YET_A_FILTER);
+    Optional<String> notYetAFilter =
+        eventTypes(body).stream().filter(type -> !account.admitsAFilterNaming(type)).findFirst();
+    if (notYetAFilter.isPresent()) {
+      return BankingAnswers.refusedSetup("INVALID_EVENT_TYPE", notYetAFilter(notYetAFilter.get()));
     }
     if (body.has("enabled") && !(body.member("enabled") instanceof AutraJson.JsonFlag)) {
       return BankingAnswers.badRequest("enabled must be a boolean.");
@@ -134,6 +135,10 @@ final class PutPixSubscription {
           "UNSUPPORTED_AUTH", "This simulator supports only auth NONE.");
     }
     return null;
+  }
+
+  static String notYetAFilter(String eventType) {
+    return eventType + " cannot be subscribed to by name yet. Subscribe with * to receive it.";
   }
 
   private static boolean isAWebUrl(String value) {

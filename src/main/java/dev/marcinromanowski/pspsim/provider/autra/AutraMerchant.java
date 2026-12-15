@@ -217,8 +217,9 @@ record AutraMerchant(
                   "A comma-separated list of features Autra announced and has not confirmed live."
                       + " reversal-correlation adds reversalId and idempotencyKey to the"
                       + " operationData of pix_reversal.completed. reversal-event-filter lets a"
-                      + " pix-payments subscription name pix_reversal.completed. Leaving it empty"
-                      + " behaves as Autra describes its live service.",
+                      + " pix-payments subscription name pix_reversal.completed and"
+                      + " pix_reversal.received, which this simulator never sends. Leaving it"
+                      + " empty behaves as Autra describes its live service.",
                   false,
                   false,
                   List.of(),

@@ -236,6 +236,44 @@ class AutraBankingReversalWebhooksIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void the_return_credited_event_is_refused_by_name_without_the_filter_and_subscribed_with_it() {
+    String body =
+        "{\"url\":\"https://merchant.example/callback\","
+            + "\"eventTypes\":[\"pix_payment.received\",\"pix_reversal.received\"]}";
+    ResponseEntity<String> refused = request(HttpMethod.PUT, SUBSCRIPTION, RUN, body);
+
+    assertThat(refused.getStatusCode().value()).isEqualTo(400);
+    assertThat(refused.getBody())
+        .isEqualTo(
+            "{\"errors\":[{\"code\":\"INVALID_EVENT_TYPE\",\"msg\":\"pix_reversal.received"
+                + " cannot be subscribed to by name yet. Subscribe with * to receive it.\"}]}");
+    assertThat(count(RUN, "autra_banking_pix_subscription")).isZero();
+
+    configure(RUN, Map.of("incubating", "reversal-event-filter"));
+    ResponseEntity<String> subscribed = request(HttpMethod.PUT, SUBSCRIPTION, RUN, body);
+
+    assertThat(subscribed.getStatusCode().value()).as(subscribed.getBody()).isEqualTo(200);
+    assertThat(subscribed.getBody())
+        .contains("\"eventTypes\":[\"pix_payment.received\",\"pix_reversal.received\"]");
+    assertThat(count(RUN, "autra_banking_pix_subscription")).isEqualTo(1);
+  }
+
+  @Test
+  void a_subscription_naming_only_the_return_credited_event_receives_no_reversal_event() {
+    configure(RUN, Map.of("incubating", "reversal-event-filter"));
+    String txId = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url(), "[\"pix_reversal.received\"]");
+
+      object(reverse(RUN, byKey(txId, "2", "")));
+
+      assertThat(count(RUN, EVENTS)).isEqualTo(1);
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
+      assertThat(endpoint.received()).isEmpty();
+    }
+  }
+
+  @Test
   void a_filter_subscribed_while_incubated_receives_nothing_once_the_feature_is_unlisted() {
     configure(RUN, Map.of("incubating", "reversal-event-filter"));
     String txId = paid(RUN, "20");
