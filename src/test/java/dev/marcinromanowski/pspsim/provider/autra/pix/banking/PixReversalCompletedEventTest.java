@@ -125,6 +125,14 @@ class PixReversalCompletedEventTest {
   }
 
   @Test
+  void a_reversal_answered_completed_by_its_post_has_no_event_and_draws_no_identifier() {
+    PixReversal answered = ReversalFixtures.answeredCompleted("now", "1", NOW);
+
+    assertThat(PixReversalCompletedEvent.of(answered, ORIGINAL, OWNED, "key", ids)).isEmpty();
+    verifyNoInteractions(ids);
+  }
+
+  @Test
   void the_event_occurs_at_its_landing_and_a_delivery_waits_only_until_then() {
     PixReversalCompletedEvent event =
         new PixReversalCompletedEvent("event", NOW.plusSeconds(10), "{}");

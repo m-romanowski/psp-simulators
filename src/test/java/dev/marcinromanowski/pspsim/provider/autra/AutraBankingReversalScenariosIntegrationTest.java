@@ -263,6 +263,108 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void a_fixed_success_answers_the_post_completed_debits_once_and_sends_no_event() {
+    Paid paid = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url());
+      String rule = written(RUN, Map.<String, Object>of("type", "FIXED_SUCCESS"));
+
+      ResponseEntity<String> answer = reverse(RUN, byKey(paid.txId(), "5", "in-the-response"));
+
+      assertThat(answer.getStatusCode().value()).isEqualTo(200);
+      var completed = object(answer);
+      String id = completed.text("id").orElseThrow();
+      assertThat(completed.text("status")).contains("COMPLETED");
+      assertThat(completed.text("completedAt")).contains("2026-12-04T10:00:00Z");
+      assertThat(completed.text("createdAt")).contains("2026-12-04T10:00:00Z");
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody()).isEqualTo(answer.getBody());
+      assertThat(ids(list(RUN, "&status=COMPLETED"))).containsExactly(id);
+      assertBalance(RUN, "15");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("15");
+      var charge = provider.state(RUN, paid.address()).orElseThrow();
+      assertThat(charge.normalizedStatus()).isEqualTo(NormalizedStatus.PARTIALLY_REFUNDED);
+      assertThat(charge.ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE, OperationKind.REFUND);
+      var state = provider.state(RUN, reversalAddress(id)).orElseThrow();
+      assertThat(state.nativeStatus()).isEqualTo("COMPLETED");
+      assertThat(state.normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
+      assertRefused(
+          send(RUN, reversalAddress(id)),
+          "This Pix Banking reversal was answered COMPLETED by its POST, which is its"
+              + " confirmation, so no pix_reversal.completed follows it.");
+      assertThat(
+              jdbc.sql(
+                      "select answered_completed from autra_banking_pix_reversal where test_run_id"
+                          + " = ? and id = ?")
+                  .params(RUN.value(), id)
+                  .query(Boolean.class)
+                  .single())
+          .isTrue();
+
+      ResponseEntity<String> repeated = reverse(RUN, byKey(paid.txId(), "5", "in-the-response"));
+      assertThat(repeated.getStatusCode().value()).isEqualTo(200);
+      assertThat(repeated.getBody()).isEqualTo(answer.getBody());
+      assertBalance(RUN, "15");
+      assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isZero();
+      assertThat(endpoint.received()).isEmpty();
+      assertThat(audited(RUN, rule))
+          .filteredOn(record -> "OUTBOUND_RESPONSE".equals(record.get("direction")))
+          .hasSize(2)
+          .allSatisfy(
+              record -> {
+                assertThat(record).containsEntry("path", REVERSALS);
+                assertThat(record).containsEntry("status", 200);
+                assertThat(record).containsEntry("scenarioId", rule);
+              });
+
+      forget(RUN, rule);
+      var byDefault = object(reverse(RUN, byKey(paid.txId(), "5", "by-default")));
+      assertThat(byDefault.text("status")).contains("ACCEPTED");
+      assertThat(count(RUN, EVENTS)).isEqualTo(1);
+      assertBalance(RUN, "10");
+    }
+  }
+
+  @Test
+  void the_answered_completed_column_refuses_a_reversal_that_does_not_complete_at_acceptance() {
+    Paid paid = paid(RUN, "20");
+    String later = written(RUN, settling(null));
+    String completesLater =
+        object(reverse(RUN, byKey(paid.txId(), "5", "later"))).text("id").orElseThrow();
+    forget(RUN, later);
+    written(RUN, action("TERMINAL_FAILURE", "AM04", null));
+    String rejectedAtOnce =
+        object(reverse(RUN, byKey(paid.txId(), "5", "rejected"))).text("id").orElseThrow();
+
+    for (String refused : List.of(completesLater, rejectedAtOnce)) {
+      assertThatThrownBy(
+              () ->
+                  jdbc.sql(
+                          "update autra_banking_pix_reversal set answered_completed = true where"
+                              + " test_run_id = ? and id = ?")
+                      .params(RUN.value(), refused)
+                      .update())
+          .as(refused)
+          .isInstanceOf(DataIntegrityViolationException.class)
+          .hasMessageContaining("autra_banking_pix_reversal_answered_completed_at_acceptance");
+    }
+    assertThat(
+            jdbc.sql(
+                    "select lands_as || ' ' || (lands_at = created_at) from"
+                        + " autra_banking_pix_reversal where test_run_id = ? order by created_at,"
+                        + " id")
+                .param(RUN.value())
+                .query(String.class)
+                .list())
+        .containsExactlyInAnyOrder("COMPLETED false", "REJECTED true");
+  }
+
+  @Test
   void the_balance_check_admits_what_a_failure_returned_and_refuses_it_before_the_failure_lands() {
     Paid paid = paid(RUN, "20");
     String rule = written(RUN, settling("AM04"));
@@ -371,14 +473,14 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
     assertThat(count(RUN, "autra_banking_pix_reversal")).isZero();
     ResponseEntity<String> created = reverse(RUN, body);
     assertThat(object(created).text("businessKey")).contains("story");
+    assertThat(object(created).text("status"))
+        .as("the step that lets the call through is a fixed success, answered COMPLETED")
+        .contains("COMPLETED");
     assertBalance(RUN, "15");
+    assertThat(count(RUN, EVENTS)).isZero();
     assertThat(reverse(RUN, byKey(paid.txId(), "5", "another")).getStatusCode().value())
         .isEqualTo(503);
-    assertThat(reverse(RUN, body).getBody())
-        .isEqualTo(
-            String.valueOf(created.getBody())
-                .replace("\"ACCEPTED\"", "\"COMPLETED\"")
-                .replace("}", ",\"completedAt\":\"" + NOW + "\"}"));
+    assertThat(reverse(RUN, body).getBody()).isEqualTo(created.getBody());
     assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(1);
     assertBalance(RUN, "15");
   }

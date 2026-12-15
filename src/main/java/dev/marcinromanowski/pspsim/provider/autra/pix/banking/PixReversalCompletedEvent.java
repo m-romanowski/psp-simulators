@@ -22,7 +22,7 @@ record PixReversalCompletedEvent(String eventId, Instant occurredAt, String body
       PixBankingAccounts.Account account,
       @Nullable String idempotencyKey,
       IdGenerator ids) {
-    if (reversal.landsAs() != PixReversalStatus.COMPLETED) {
+    if (reversal.landsAs() != PixReversalStatus.COMPLETED || reversal.answeredCompleted()) {
       return Optional.empty();
     }
     String eventId = AutraIdentifiers.timeOrderedUuidAt(reversal.landsAt(), ids);

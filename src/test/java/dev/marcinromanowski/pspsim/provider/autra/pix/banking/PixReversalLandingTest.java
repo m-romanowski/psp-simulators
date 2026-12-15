@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -13,8 +14,34 @@ class PixReversalLandingTest {
   void by_default_a_reversal_lands_completed_at_its_acceptance() {
     var landing = PixReversalLanding.atAcceptance();
     assertThat(landing)
-        .isEqualTo(new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null));
+        .isEqualTo(new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, false));
     assertThat(landing.landsAt(ACCEPTED)).isEqualTo(ACCEPTED);
+  }
+
+  @Test
+  void a_reversal_completed_in_the_response_lands_completed_at_acceptance_and_is_answered_so() {
+    var landing = PixReversalLanding.completedInTheResponse();
+    assertThat(landing)
+        .isEqualTo(new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, true));
+    assertThat(landing.landsAt(ACCEPTED)).isEqualTo(ACCEPTED);
+  }
+
+  @Test
+  void only_a_completion_at_acceptance_can_be_answered_completed() {
+    assertThatThrownBy(
+            () ->
+                new PixReversalLanding(
+                    Duration.ofMillis(1), PixReversalStatus.COMPLETED, null, true))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "A Pix Banking reversal answered COMPLETED by its POST lands COMPLETED at acceptance.");
+    assertThatThrownBy(
+            () -> new PixReversalLanding(Duration.ZERO, PixReversalStatus.REJECTED, "AM04", true))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThat(
+            new PixReversalLanding(Duration.ofMillis(1), PixReversalStatus.FAILED, "AM04", false))
+        .extracting(PixReversalLanding::answeredCompleted)
+        .isEqualTo(false);
   }
 
   @Test
@@ -22,7 +49,8 @@ class PixReversalLandingTest {
     var landing = PixReversalLanding.rejectedWith("BACEN_UNAVAILABLE");
     assertThat(landing)
         .isEqualTo(
-            new PixReversalLanding(Duration.ZERO, PixReversalStatus.REJECTED, "BACEN_UNAVAILABLE"));
+            new PixReversalLanding(
+                Duration.ZERO, PixReversalStatus.REJECTED, "BACEN_UNAVAILABLE", false));
     assertThat(landing.landsAt(ACCEPTED)).isEqualTo(ACCEPTED);
   }
 
@@ -31,11 +59,13 @@ class PixReversalLandingTest {
     var completing = PixReversalLanding.settlingAfter(Duration.ofMillis(1500), null);
     assertThat(completing)
         .isEqualTo(
-            new PixReversalLanding(Duration.ofMillis(1500), PixReversalStatus.COMPLETED, null));
+            new PixReversalLanding(
+                Duration.ofMillis(1500), PixReversalStatus.COMPLETED, null, false));
     assertThat(completing.landsAt(ACCEPTED)).isEqualTo(ACCEPTED.plusMillis(1500));
     var failing = PixReversalLanding.settlingAfter(Duration.ofSeconds(2), "AM04");
     assertThat(failing)
-        .isEqualTo(new PixReversalLanding(Duration.ofSeconds(2), PixReversalStatus.FAILED, "AM04"));
+        .isEqualTo(
+            new PixReversalLanding(Duration.ofSeconds(2), PixReversalStatus.FAILED, "AM04", false));
     assertThat(failing.landsAt(ACCEPTED)).isEqualTo(ACCEPTED.plusSeconds(2));
   }
 }

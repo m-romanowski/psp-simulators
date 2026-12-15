@@ -31,6 +31,7 @@ record PixReversal(
     Instant landsAt,
     PixReversalStatus landsAs,
     @Nullable String lastError,
+    boolean answeredCompleted,
     boolean released,
     ObjectOrigin origin) {
   private static final ProviderObjectKind KIND =
@@ -63,8 +64,8 @@ record PixReversal(
     return !debitsTheStoredBalance() && holdsTheOriginalAt(now);
   }
 
-  AutraJson.JsonObject acceptedJson() {
-    return json(PixReversalStatus.ACCEPTED);
+  AutraJson.JsonObject answeredJson() {
+    return json(answeredCompleted ? PixReversalStatus.COMPLETED : PixReversalStatus.ACCEPTED);
   }
 
   AutraJson.JsonObject jsonAt(Instant now) {

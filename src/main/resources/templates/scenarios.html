@@ -86,6 +86,7 @@
                       <ul th:if="${!#lists.isEmpty(offered.whatItDoes)}">
                         <li th:each="rule : ${offered.whatItDoes}" th:text="${rule}"></li>
                       </ul>
+                      <p class="note" th:each="proviso : ${offered.provisos}" th:text="${proviso}"></p>
                       <span th:if="${offered.whyThisProviderCannotExpressIt}">
                         provider <span class="id" th:text="${provider}"></span> cannot express this
                         flow:

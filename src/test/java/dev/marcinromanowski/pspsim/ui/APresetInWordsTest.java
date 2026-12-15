@@ -290,6 +290,39 @@ class APresetInWordsTest {
   }
 
   @Test
+  void a_flow_carries_the_provisos_its_provider_adds_beside_the_rules_and_none_by_default() {
+    APresetInWords read =
+        APresetInWords.of(
+            ScenarioPreset.REFUND_FULL_SUCCESS,
+            new PresetExpansion.Rules(
+                List.of(rule("refundTransaction", null, new ScenarioAction.FixedSuccess())),
+                List.of("every later refund of the run succeeds")));
+
+    assertThat(read.provisos()).containsExactly("every later refund of the run succeeds");
+    assertThat(read.whatItDoes()).containsExactly("refundTransaction succeeds");
+    assertThat(
+            APresetInWords.of(
+                    ScenarioPreset.REFUND_FULL_SUCCESS,
+                    new PresetExpansion.Rules(
+                        List.of(
+                            rule("refundTransaction", null, new ScenarioAction.FixedSuccess()))))
+                .provisos())
+        .isEmpty();
+    assertThat(
+            APresetInWords.of(
+                    ScenarioPreset.WEBHOOK_OUT_OF_ORDER, new PresetExpansion.NotExpressible("none"))
+                .provisos())
+        .isEmpty();
+    assertThatThrownBy(
+            () ->
+                new PresetExpansion.Rules(
+                    List.of(rule("refundTransaction", null, new ScenarioAction.FixedSuccess())),
+                    List.of(" ")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("blank");
+  }
+
+  @Test
   void a_flow_of_one_rule_is_counted_in_the_singular_in_the_chooser() {
     APresetInWords read =
         APresetInWords.of(

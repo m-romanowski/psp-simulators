@@ -1638,6 +1638,17 @@ class AutraProviderControlTest {
                                     .fault())
                             .httpStatus())
                     .isEqualTo(502));
+    assertThat(expanded.provisos())
+        .containsExactly(
+            "Its story is kept per test run and shared by every Autra operation its rules match,"
+                + " so once any of them takes the 5xx, every later POST /v1/banking/pix/reversals"
+                + " of the run that its rules match and that creates a reversal is a fixed success,"
+                + " answered COMPLETED with no pix_reversal.completed webhook. A repeat of a key a"
+                + " reversal already holds answers that reversal as it stands.");
+    assertThat(expanded.rules())
+        .filteredOn(rule -> "POST /v1/banking/pix/reversals".equals(rule.match().operation()))
+        .extracting(rule -> rule.action().getClass().getSimpleName())
+        .containsExactly("TransportFaultInsteadOfOperation", "FixedSuccess");
   }
 
   @Test

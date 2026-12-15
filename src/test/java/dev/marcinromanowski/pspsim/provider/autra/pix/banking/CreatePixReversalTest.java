@@ -433,6 +433,7 @@ class CreatePixReversalTest {
     assertThat(stored.landsAt()).isEqualTo(STORED);
     assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.COMPLETED);
     assertThat(stored.lastError()).isNull();
+    assertThat(stored.answeredCompleted()).isFalse();
     assertThat(stored.released()).as("an accepted reversal is stored unreleased").isFalse();
     assertThat(stored.origin()).isEqualTo(ObjectOrigin.UI);
     assertThat(result.body().httpStatus()).isEqualTo(200);
@@ -458,6 +459,48 @@ class CreatePixReversalTest {
         .extracting(KeyedRequest::verdict)
         .containsExactly(ExchangeVerdict.FIRST_REQUEST);
     assertThat(exchange.requests()).extracting(KeyedRequest::stateChanged).containsExactly(true);
+  }
+
+  @Test
+  void a_fixed_success_answers_the_reversal_completed_debits_it_and_records_no_event() {
+    when(subscriptions.find(RUN, "owner"))
+        .thenReturn(
+            Optional.of(
+                new PixSubscription(
+                    "sub",
+                    "tenant",
+                    "https://merchant.example/callback",
+                    List.of("*"),
+                    true,
+                    PAID,
+                    PAID)));
+    decidedAs(new ScenarioDecision.Proceed("in-the-response"));
+
+    var result = create.handle(call(BY_KEY), CORRELATING, CONTEXT);
+
+    PixReversal stored = stored();
+    assertThat(stored.landsAt()).isEqualTo(STORED);
+    assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.COMPLETED);
+    assertThat(stored.lastError()).isNull();
+    assertThat(stored.answeredCompleted()).isTrue();
+    assertThat(stored.released()).isFalse();
+    assertThat(result.scenarioId()).isEqualTo("in-the-response");
+    assertThat(result.outcome()).isEqualTo(ProviderOutcome.SUCCESS);
+    assertThat(result.body().httpStatus()).isEqualTo(200);
+    assertThat(result.body().text())
+        .isEqualTo(
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\",\"description\":\"d\","
+                + "\"createdAt\":\"2026-12-04T10:00:05.123456Z\","
+                + "\"completedAt\":\"2026-12-04T10:00:05.123456Z\"}");
+    verify(receipts).debit(RUN, "owner", "bank", new BigDecimal("5.50"));
+    verify(reversals, never()).record(any(), any(), any());
+    verifyNoInteractions(subscriptions, dispatcher);
+    assertThat(onlyExchange().requests())
+        .extracting(KeyedRequest::verdict, KeyedRequest::stateChanged)
+        .containsExactly(tuple(ExchangeVerdict.FIRST_REQUEST, true));
   }
 
   @Test

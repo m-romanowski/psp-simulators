@@ -265,7 +265,7 @@ payment or read the charge to recover its state. Webhook delivery scenarios supp
 
 | Method | Path                             | Response                                                                              |
 |--------|----------------------------------|---------------------------------------------------------------------------------------|
-| POST   | `/v1/banking/pix/reversals`      | `200`, the accepted reversal, `422 REVERSAL_REJECTED` with a stored `FAILED` reversal, or `200` with the reversal its key holds |
+| POST   | `/v1/banking/pix/reversals`      | `200`, the accepted or completed reversal, `422 REVERSAL_REJECTED` with a stored `FAILED` reversal, or `200` with the reversal its key holds |
 | GET    | `/v1/banking/pix/reversals/{id}` | `200`, the current reversal                                                           |
 | GET    | `/v1/banking/pix/reversals`      | `200`, `{"items":[...]}`                                                              |
 
@@ -346,8 +346,10 @@ Response, `BankingPixReversal` in this field order: `id`, `accountUuid`, `origin
 
 Settlement:
 
-- An accepted POST answers `200` with `ACCEPTED`. The reference lists `200` with `SENDING` or `ACCEPTED`. `SENDING` never occurs, because the simulator has no
-  upstream call. Simulator decision.
+- An accepted POST answers `200` with `ACCEPTED`, or with `COMPLETED` under a fixed-success rule. The reference lists `200` with `SENDING` or
+  `ACCEPTED`. `SENDING` never occurs, because the simulator has no upstream call. Simulator decision.
+- Autra answered: "If the POST itself returns COMPLETED, no webhook follows; that response is the confirmation." A reversal stores whether its
+  POST answered `COMPLETED`. Only a reversal landing `COMPLETED` at acceptance can, and the database refuses any other. Simulator decision.
 - Each reversal stores the moment it lands and the status it lands as. By default it lands as `COMPLETED` at acceptance, so every later read answers
   `COMPLETED` with `completedAt` equal to `createdAt`. Status is derived from the run clock on each read, `ACCEPTED` before the landing moment and the
   landing status from then on. Reads write nothing. A repeated POST answers the current state like a read. Simulator decisions.
@@ -376,7 +378,21 @@ Scenarios:
   at submission included, and its trail row names the rule that decided it. A failure or settling action changes nothing stored on a repeat.
   Simulator decisions. A keyless reversal gets a fresh `businessKey` on each call, so a FLOW-keyed story never advances for a client that
   sends no key.
-- Fixed success, or no rule, lands `COMPLETED` at acceptance.
+- No rule lands `COMPLETED` at acceptance, answers `ACCEPTED` and sends `pix_reversal.completed` to a matching subscription.
+- Fixed success lands `COMPLETED` at acceptance and answers `200` with `COMPLETED` and `completedAt` equal to `createdAt`. It debits the
+  stored balance, adds the charge's `REFUND` and moves its kernel status like any completed reversal, and stores and sends no event. Simulator
+  decision, because Autra answers a POST either way and a fixed success is the one that confirms in the response. A tester posts it to
+  `POST /__simulator/autra/scenarios`:
+
+  ```json
+  {"testRunId":"run-1","priority":10,"match":{"operation":"POST /v1/banking/pix/reversals"},"action":{"type":"FIXED_SUCCESS"}}
+  ```
+
+  A fixed-success rule naming no operation also applies to the reversal POST, so every reversal it matches is created `COMPLETED` with no
+  `pix_reversal.completed`. A story whose last step is a fixed success therefore completes the reversal in the response. The
+  `psp-5xx-then-success` story is kept per test run and shared by every Autra operation its rules match, so once any of them takes the
+  5xx, every later reversal POST of the run that its rules match and that creates a reversal answers `COMPLETED` with no webhook. A repeat
+  of a key a reversal already holds answers that reversal as it stands. The preset says so beside its rules.
 - `PROCESSING_THEN_TERMINAL` accepts as usual, answers `ACCEPTED`, and lands after `settlesAfterMs`. Without `providerCode` it lands `COMPLETED`
   and debits the stored balance at acceptance, holding nothing. With one it lands `FAILED` with `lastError` equal to the code and holds its amount
   from the balance until it lands. This is the only Autra operation that admits this action, every other operation refuses it.
@@ -385,8 +401,8 @@ Scenarios:
   its landing moment, the run clock reading no earlier than its acceptance, releases it.
 - `providerCode` must match `[A-Z][A-Z0-9_]{0,63}` and must not be an acquiring decline code. Autra documents `lastError` as free text and
   publishes no list of values. Simulator decision.
-- A reversal failure needs a rule naming `match.operation` `POST /v1/banking/pix/reversals`. A rule naming no operation is judged by the
-  acquiring decline codes, which the reversal never answers, so such a rule leaves a reversal as it would be without it.
+- A reversal failure needs a rule naming `match.operation` `POST /v1/banking/pix/reversals`. A failure rule naming no operation is judged by
+  the acquiring decline codes, which the reversal never answers, so such a rule leaves a reversal as it would be without it.
 - Transport faults behave as on the charge POST. An answer before the operation creates no reversal, debit, event or keyed exchange, though the POST may
   still release landed failures. A fault after the operation keeps the reversal, its debit and its event, and keyed history retains the
   fault. A retry under the same key then answers `200` with the reversal's current state.
@@ -394,7 +410,8 @@ Scenarios:
 Webhook:
 
 - A reversal landing as `COMPLETED` stores one `pix_reversal.completed` event in the transaction that accepts it, with the reversal and the debit,
-  also when it lands later. A `FAILED` or `REJECTED` reversal stores and sends no event in this simulator. Simulator decision.
+  also when it lands later, unless its POST answered `COMPLETED`. Autra answered: "No webhook is sent for FAILED or REJECTED." A `FAILED` or
+  `REJECTED` reversal, and one its POST answered `COMPLETED`, send no event. They also store none. Simulator decision.
 - The Pix Banking guide supplied by Autra names this event and delivers it on the pix-payments webhook. The
   [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) page does not list it and says intermediate states, `ACCEPTED`
   included, send no webhook, consistent with an event sent only on completion.
@@ -416,8 +433,6 @@ Webhook:
   absence of `idempotencyKey` for a keyless reversal are simulator decisions. The feature is read when the event is built, at acceptance.
 - Autra advises correlating by `accountUuid` and `amount` until `reversalId` is live, and confirming with GET by id, which answers the
   authoritative status.
-- The stored bytes are kept for retry and redelivery and are never rebuilt, so an event stored in an earlier payload shape is redelivered
-  in that shape.
 - Acceptance queues the event for an enabled pix-payments subscription whose eventTypes contain `*`, or `pix_reversal.completed` while
   `reversal-event-filter` is incubated. The feature is read when the event is queued. Once it is unlisted, a subscription stored with
   `pix_reversal.completed` and without `*` receives no further reversal event, and explicit scheduling then finds no recipient in it. A
@@ -426,8 +441,8 @@ Webhook:
   a later subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of `pix_payment.received`. A repeated POST
   queues nothing.
 - Explicit scheduling on the reversal's control address queues the stored event again as a new job, with the original `eventId` and bytes, to the
-  current matching subscription. Another event type, another `reuseEventId`, no matching subscription, a request before the landing moment, or a
-  reversal landing `FAILED` or `REJECTED` is refused.
+  current matching subscription. Another event type, a reversal its POST answered `COMPLETED`, another `reuseEventId`, no matching
+  subscription, a request before the landing moment, or a reversal landing `FAILED` or `REJECTED` is refused.
 
 Reads:
 
@@ -472,7 +487,8 @@ Control and UI:
   key and a resubmission under it would only answer that reversal.
 - `whatItLeavesBehind` and the screen state the balance effect. A reversal rejected at submission is answered `422 REVERSAL_REJECTED`, is
   stored `FAILED` and holds nothing. An accepted reversal is debited at acceptance when it lands `COMPLETED`, held while `ACCEPTED` and
-  released when it lands `FAILED`, and leaves the balance unchanged when it lands `REJECTED`.
+  released when it lands `FAILED`, and leaves the balance unchanged when it lands `REJECTED`. A reversal answered `COMPLETED` is debited at
+  acceptance and sends no webhook.
 - The screen lists the reversals of the selected run, newest first, each with its control address, simulator account, Banking account UUID,
   id, `businessKey`, `endToEnd`, original `endToEnd` and `businessKey`, amount, `reason`, status at the run clock, `lastError` once `FAILED` or
   `REJECTED`, `createdAt` and a link to its object page. The balance it shows is the projected balance described under Settlement.

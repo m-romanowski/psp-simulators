@@ -41,6 +41,7 @@ final class ReversalFixtures {
         landed.landsAt(),
         landed.landsAs(),
         landed.lastError(),
+        landed.answeredCompleted(),
         true,
         landed.origin());
   }
@@ -69,6 +70,28 @@ final class ReversalFixtures {
         landsAt,
         landsAs,
         lastError,
+        false,
+        false,
+        ObjectOrigin.PROVIDER_API);
+  }
+
+  static PixReversal answeredCompleted(String id, String amount, Instant createdAt) {
+    return new PixReversal(
+        RUN,
+        new PixReversalAddress("owner", "bank", id),
+        CHARGE,
+        "TXID",
+        "E2E",
+        "key-" + id,
+        "E00000000202612041000REV" + id.toUpperCase(java.util.Locale.ROOT),
+        new BigDecimal(amount),
+        PixReversalReason.REFUND,
+        null,
+        createdAt,
+        createdAt,
+        PixReversalStatus.COMPLETED,
+        null,
+        true,
         false,
         ObjectOrigin.PROVIDER_API);
   }

@@ -18,7 +18,10 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public record APresetInWords(
-    String preset, List<String> whatItDoes, @Nullable String whyThisProviderCannotExpressIt) {
+    String preset,
+    List<String> whatItDoes,
+    List<String> provisos,
+    @Nullable String whyThisProviderCannotExpressIt) {
 
   public static final String THE_CHOOSER_READS = " · ";
 
@@ -30,6 +33,7 @@ public record APresetInWords(
 
   public APresetInWords {
     whatItDoes = List.copyOf(whatItDoes);
+    provisos = List.copyOf(provisos);
   }
 
   public String inTheChooser() {
@@ -58,9 +62,10 @@ public record APresetInWords(
   public static APresetInWords of(ScenarioPreset preset, PresetExpansion expansion) {
     return switch (expansion) {
       case PresetExpansion.Rules written ->
-          new APresetInWords(preset.publishedName(), theRulesOf(written.rules()), null);
+          new APresetInWords(
+              preset.publishedName(), theRulesOf(written.rules()), written.provisos(), null);
       case PresetExpansion.NotExpressible unexpressed ->
-          new APresetInWords(preset.publishedName(), List.of(), unexpressed.reason());
+          new APresetInWords(preset.publishedName(), List.of(), List.of(), unexpressed.reason());
     };
   }
 

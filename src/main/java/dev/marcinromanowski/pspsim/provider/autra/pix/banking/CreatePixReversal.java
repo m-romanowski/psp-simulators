@@ -157,6 +157,7 @@ final class CreatePixReversal {
                     landing.landsAt(now),
                     landing.landsAs(),
                     landing.lastError(),
+                    landing.answeredCompleted(),
                     false,
                     context));
     if (created.debitsTheStoredBalance()
@@ -168,7 +169,7 @@ final class CreatePixReversal {
     PixReversalCompletedEvent.of(created, receipt, account, request.idempotencyKey(), ids)
         .ifPresent(event -> webhooks.completed(created, account, event, now));
     return AutraOperationResult.succeeded(
-        created.address().encoded(), AutraBody.of(200, created.acceptedJson()));
+        created.address().encoded(), AutraBody.of(200, created.answeredJson()));
   }
 
   private AutraOperationResult repeated(
@@ -238,6 +239,7 @@ final class CreatePixReversal {
                     now,
                     PixReversalStatus.FAILED,
                     rejection.reason(),
+                    false,
                     true,
                     context));
     return AutraOperationResult.failed(
@@ -267,6 +269,7 @@ final class CreatePixReversal {
       Instant landsAt,
       PixReversalStatus landsAs,
       @Nullable String lastError,
+      boolean answeredCompleted,
       boolean released,
       AutraCallContext context) {
     return new PixReversal(
@@ -284,6 +287,7 @@ final class CreatePixReversal {
         landsAt,
         landsAs,
         lastError,
+        answeredCompleted,
         released,
         context.origin());
   }

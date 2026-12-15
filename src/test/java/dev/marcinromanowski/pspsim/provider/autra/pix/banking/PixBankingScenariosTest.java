@@ -301,12 +301,12 @@ class PixBankingScenariosTest {
     assertThat(disrupted.body()).isEqualTo(ANSWER.body());
     assertThat(landings)
         .containsExactly(
-            PixReversalLanding.atAcceptance(),
-            PixReversalLanding.atAcceptance(),
-            PixReversalLanding.rejectedWith("AM04"),
-            PixReversalLanding.settlingAfter(Duration.ofSeconds(3), null),
-            PixReversalLanding.settlingAfter(Duration.ofSeconds(4), "AM05"),
-            PixReversalLanding.atAcceptance());
+            new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, false),
+            new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, true),
+            new PixReversalLanding(Duration.ZERO, PixReversalStatus.REJECTED, "AM04", false),
+            new PixReversalLanding(Duration.ofSeconds(3), PixReversalStatus.COMPLETED, null, false),
+            new PixReversalLanding(Duration.ofSeconds(4), PixReversalStatus.FAILED, "AM05", false),
+            new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, false));
     when(engine.decide(any()))
         .thenReturn(
             new ScenarioDecision.Preempt(

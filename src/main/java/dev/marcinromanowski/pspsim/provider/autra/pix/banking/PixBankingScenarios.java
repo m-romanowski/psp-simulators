@@ -82,7 +82,9 @@ final class PixBankingScenarios {
     return switch (decision) {
       case ScenarioDecision.NoScenario _ -> action.apply(PixReversalLanding.atAcceptance());
       case ScenarioDecision.Proceed matched ->
-          action.apply(PixReversalLanding.atAcceptance()).proceededUnder(matched.scenarioId());
+          action
+              .apply(PixReversalLanding.completedInTheResponse())
+              .proceededUnder(matched.scenarioId());
       case ScenarioDecision.Disrupt disrupted ->
           action
               .apply(PixReversalLanding.atAcceptance())

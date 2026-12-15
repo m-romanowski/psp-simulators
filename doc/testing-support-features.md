@@ -46,7 +46,9 @@ own expansion of it (`APresetInWords`): one line per rule, never joined into a s
 for the calls they narrow on and the expansion says nothing about which call comes first. A line for a rule that is a
 step of a story names the story, what it is kept per (`FLOW` reads "the flow of one call", `TEST_RUN` "the whole test
 run") and the states the step is taken at and leaves. The chooser carries the preset's name and how many rules it
-writes. A preset the provider cannot express writes no rule and carries the provider's own reason.
+writes. A preset the provider cannot express writes no rule and carries the provider's own reason. A provider may add
+provisos beside the lines, in its own words, for what its rules do that the lines do not say, and the screen shows them
+under the lines (`PresetExpansion.Rules.provisos`).
 
 The words are computed from the expansion on every render, so no sentence about a preset is stored anywhere to drift
 from it, and `APresetInWords` refuses rather than renders when a rule carries something the words do not read: a

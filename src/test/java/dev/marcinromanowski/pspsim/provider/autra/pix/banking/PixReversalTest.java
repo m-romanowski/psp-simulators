@@ -43,14 +43,14 @@ class PixReversalTest {
 
   @Test
   void the_body_keeps_the_published_field_order_and_adds_completed_at_only_once_completed() {
-    assertThat(AutraJsonWriter.toText(LANDING_LATER.acceptedJson()))
+    assertThat(AutraJsonWriter.toText(LANDING_LATER.answeredJson()))
         .isEqualTo(
             "{\"id\":\"rev\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
                 + "\"businessKey\":\"key-rev\",\"amount\":5.50,\"currency\":\"BRL\","
                 + "\"reason\":\"MED_FRAUD\",\"dockReasonCode\":\"FR01\",\"status\":\"ACCEPTED\","
                 + "\"description\":\"fraud\",\"createdAt\":\"2026-12-04T10:00:00Z\"}");
     assertThat(AutraJsonWriter.toText(LANDING_LATER.jsonAt(NOW)))
-        .isEqualTo(AutraJsonWriter.toText(LANDING_LATER.acceptedJson()));
+        .isEqualTo(AutraJsonWriter.toText(LANDING_LATER.answeredJson()));
     assertThat(AutraJsonWriter.toText(LANDING_LATER.jsonAt(NOW.plusSeconds(10))))
         .isEqualTo(
             "{\"id\":\"rev\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
@@ -62,6 +62,38 @@ class PixReversalTest {
     assertThat(AutraJsonWriter.toText(plain.jsonAt(NOW)))
         .contains("\"amount\":10,")
         .doesNotContain("description");
+  }
+
+  @Test
+  void a_reversal_answered_completed_answers_its_post_completed_and_debits_like_any_completion() {
+    PixReversal answered = ReversalFixtures.answeredCompleted("now", "5.50", NOW);
+    assertThat(AutraJsonWriter.toText(answered.answeredJson()))
+        .isEqualTo(
+            "{\"id\":\"now\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-now\",\"amount\":5.50,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+                + "\"completedAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(AutraJsonWriter.toText(answered.jsonAt(NOW)))
+        .isEqualTo(AutraJsonWriter.toText(answered.answeredJson()));
+    assertThat(answered.debitsTheStoredBalance()).isTrue();
+    assertThat(answered.heldFromTheBalanceAt(NOW)).isFalse();
+    assertThat(answered.holdsTheOriginalAt(NOW)).isTrue();
+    assertThat(answered.stateAt(NOW).normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
+    assertThat(
+            AutraJsonWriter.toText(
+                reversal(
+                        "plain",
+                        "5.50",
+                        PixReversalReason.REFUND,
+                        null,
+                        NOW,
+                        NOW,
+                        PixReversalStatus.COMPLETED,
+                        null)
+                    .answeredJson()))
+        .contains("\"status\":\"ACCEPTED\"")
+        .doesNotContain("completedAt");
   }
 
   @Test
@@ -78,7 +110,7 @@ class PixReversalTest {
               landed,
               "AM04");
       assertThat(AutraJsonWriter.toText(failing.jsonAt(NOW.plusSeconds(10).minusNanos(1))))
-          .isEqualTo(AutraJsonWriter.toText(failing.acceptedJson()))
+          .isEqualTo(AutraJsonWriter.toText(failing.answeredJson()))
           .doesNotContain("lastError", "failedAt");
       assertThat(AutraJsonWriter.toText(failing.jsonAt(NOW.plusSeconds(10))))
           .isEqualTo(

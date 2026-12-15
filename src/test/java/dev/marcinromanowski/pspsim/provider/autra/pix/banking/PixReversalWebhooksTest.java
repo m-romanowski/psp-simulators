@@ -167,6 +167,24 @@ class PixReversalWebhooksTest {
   }
 
   @Test
+  void a_reversal_answered_completed_by_its_post_is_refused_before_its_event_is_read() {
+    when(reversals.event(RUN, REVERSAL.address())).thenReturn(Optional.of(EVENT));
+
+    assertThatThrownBy(
+            () ->
+                webhooks.schedule(
+                    request("pix_reversal.completed", null),
+                    ReversalFixtures.answeredCompleted("rev", "5", NOW),
+                    FILTERING,
+                    NOW))
+        .isInstanceOf(WebhookNotSchedulableException.class)
+        .hasMessage(
+            "This Pix Banking reversal was answered COMPLETED by its POST, which is its"
+                + " confirmation, so no pix_reversal.completed follows it.");
+    verifyNoInteractions(reversals, dispatcher);
+  }
+
+  @Test
   void a_reversal_without_an_event_is_refused() {
     assertThatThrownBy(() -> webhooks.schedule(request(null, null), REVERSAL, FILTERING, NOW))
         .isInstanceOf(WebhookNotSchedulableException.class)

@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
 final class PixReversalWebhooks {
   static final String ANOTHER_TYPE = "A Pix Banking reversal sends pix_reversal.completed.";
   static final String NO_EVENT = "This Pix Banking reversal has no completed event to deliver.";
+  static final String ANSWERED_COMPLETED =
+      "This Pix Banking reversal was answered COMPLETED by its POST, which is its confirmation, so no pix_reversal.completed follows it.";
   static final String NOT_LANDED =
       "This Pix Banking reversal has not completed yet, so its pix_reversal.completed cannot be delivered.";
   static final String ANOTHER_EVENT =
@@ -44,6 +46,9 @@ final class PixReversalWebhooks {
         && !eventType.isBlank()
         && !PixReversalCompletedEvent.TYPE.equals(eventType.strip())) {
       throw new WebhookNotSchedulableException(ANOTHER_TYPE);
+    }
+    if (reversal.answeredCompleted()) {
+      throw new WebhookNotSchedulableException(ANSWERED_COMPLETED);
     }
     PixReversalCompletedEvent event =
         reversals
