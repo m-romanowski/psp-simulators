@@ -237,7 +237,7 @@ final class TranzilaOrigination {
     }
     if (result.outcome() != ProviderOutcome.SUCCESS) {
       return new OriginationOutcome.RefusedByTheProvider(
-          TranzilaObjectActions.theWordsOf(result), result.scenarioId());
+          TranzilaObjectActions.theWordsOf(result), result.scenarioId(), result.providerObjectId());
     }
     return new OriginationOutcome.Originated(
         String.valueOf(result.providerObjectId()),

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeyLifetime;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
@@ -137,7 +138,23 @@ class PixBankingDeclarationsTest {
               assertThat(outcome.inItsOwnWords())
                   .contains("404", "ACCOUNT_NOT_FOUND", "Account not found.");
               assertThat(outcome.scenarioId()).isEqualTo("scenario");
+              assertThat(outcome.providerObjectId()).isNull();
             });
+    var naming =
+        BankingAnswers.refused(
+            422,
+            "REVERSAL_REJECTED",
+            "The account balance does not cover the reversal amount.",
+            RefusalSubject.theObject("pix-banking:reversal:a:b:c"));
+    assertThat(
+            PixBankingDeclarations.outcomeOf(naming, PixBankingDeclarations.REVERSAL_ORIGINATION))
+        .as("a rejection that stored a reversal names it to the surface that started it")
+        .isEqualTo(
+            new OriginationOutcome.RefusedByTheProvider(
+                "Autra Banking answered HTTP 422: {\"errors\":[{\"code\":\"REVERSAL_REJECTED\","
+                    + "\"msg\":\"The account balance does not cover the reversal amount.\"}]}",
+                null,
+                "pix-banking:reversal:a:b:c"));
   }
 
   @Test

@@ -284,7 +284,7 @@ final class StripeOrigination {
     }
     if (result.outcome() != ProviderOutcome.SUCCESS) {
       return new OriginationOutcome.RefusedByTheProvider(
-          StripeObjectActions.theWordsOf(result), result.scenarioId());
+          StripeObjectActions.theWordsOf(result), result.scenarioId(), result.providerObjectId());
     }
     return new OriginationOutcome.Originated(
         String.valueOf(result.providerObjectId()),
@@ -302,7 +302,8 @@ final class StripeOrigination {
     if (result.outcome() != ProviderOutcome.SUCCESS) {
       return new OriginationOutcome.RefusedByTheProvider(
           StripeObjectActions.theWordsOf(result) + THE_SETUP_EXISTS_BUT_IS_NOT_CONFIRMED,
-          result.scenarioId());
+          result.scenarioId(),
+          result.providerObjectId());
     }
     return new OriginationOutcome.Originated(
         created.providerObjectId(),

@@ -31,6 +31,19 @@ class OriginationOutcomeTest {
   }
 
   @Test
+  void a_refusal_names_the_object_its_refusal_names_only_by_an_id_a_tester_can_open() {
+    assertThatThrownBy(() -> new OriginationOutcome.RefusedByTheProvider("803", null, " "))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessage(
+            "a refusal that names an object carries the id that object answers to, the one the"
+                + " provider's own refusal names, and a blank one names nothing a tester could"
+                + " open");
+    assertThat(new OriginationOutcome.RefusedByTheProvider("803").providerObjectId()).isNull();
+    assertThat(new OriginationOutcome.RefusedByTheProvider("803", null, "obj").providerObjectId())
+        .isEqualTo("obj");
+  }
+
+  @Test
   void a_provider_that_starts_no_payment_must_say_what_its_contract_has_in_place_of_one() {
     assertThatThrownBy(() -> new OriginationOutcome.NotOffered("  "))
         .isInstanceOf(IllegalArgumentException.class)
@@ -49,7 +62,8 @@ class OriginationOutcomeTest {
 
   @Test
   void a_refusal_a_rule_decided_names_that_rule_and_one_the_provider_decided_names_none() {
-    assertThat(new OriginationOutcome.RefusedByTheProvider("803", "sc_2").theRuleThatDecidedIt())
+    assertThat(
+            new OriginationOutcome.RefusedByTheProvider("803", "sc_2", null).theRuleThatDecidedIt())
         .isEqualTo("sc_2");
     assertThat(new OriginationOutcome.RefusedByTheProvider("803").theRuleThatDecidedIt()).isNull();
   }

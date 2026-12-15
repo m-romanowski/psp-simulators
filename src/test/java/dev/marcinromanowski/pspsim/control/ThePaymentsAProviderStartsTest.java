@@ -440,7 +440,8 @@ class ThePaymentsAProviderStartsTest {
             .answering(
                 new OriginationOutcome.RefusedByTheProvider(
                     "err.id 1013 transactionUniqueIdentifier is not a positive whole number",
-                    "scn_2"));
+                    "scn_2",
+                    null));
 
     Answer refused = start(module, THE_HOSTED_PAGE, "sum=10.00");
 
@@ -521,7 +522,7 @@ class ThePaymentsAProviderStartsTest {
   void a_refusal_is_written_to_the_trail_with_the_words_it_was_refused_in_and_no_object_id() {
     AProviderModuleAPaymentIsStartedOn module =
         aModuleDeclaring(THE_WAYS_IT_DECLARES)
-            .answering(new OriginationOutcome.RefusedByTheProvider("err.id 140", "scn_4"));
+            .answering(new OriginationOutcome.RefusedByTheProvider("err.id 140", "scn_4", null));
     RecordedActions trail = new RecordedActions();
 
     originations(module, trail)

@@ -262,6 +262,12 @@ class StripeOriginationTest {
         .contains(
             "Payment methods attached to other Customers cannot be used with this SetupIntent.")
         .contains("The SetupIntent itself was created and is on the Payments screen");
+    assertThat(((OriginationOutcome.RefusedByTheProvider) outcome).providerObjectId())
+        .as("the refused confirmation names the SetupIntent it was sent to")
+        .isEqualTo("seti_sim_0000000000000001");
+    assertThat(setupIntents.all())
+        .extracting(StripeSetupIntent::setupIntentId)
+        .containsExactly("seti_sim_0000000000000001");
     assertThat(paymentMethods.find(RUN, "pm_of_the_other").orElseThrow().customerId())
         .isEqualTo("cus_other");
   }
@@ -343,6 +349,12 @@ class StripeOriginationTest {
 
     assertThat(refused).isInstanceOf(OriginationOutcome.RefusedByTheProvider.class);
     assertThat(refused.theRuleThatDecidedIt()).isNotNull();
+    assertThat(((OriginationOutcome.RefusedByTheProvider) refused).providerObjectId())
+        .as("the declined intent is stored and the refusal names it, so the start row does too")
+        .isEqualTo("pi_sim_0000000000000001");
+    assertThat(intents.all())
+        .extracting(StripePaymentIntent::intentId)
+        .containsExactly("pi_sim_0000000000000001");
   }
 
   @Test

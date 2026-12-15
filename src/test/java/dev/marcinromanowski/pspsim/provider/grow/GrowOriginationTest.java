@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.grow;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.credentials.WebhookTarget;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.fixture.InMemoryPaymentMethodFixtures;
@@ -453,6 +454,22 @@ class GrowOriginationTest {
         .asString()
         .startsWith("803");
     assertThat(refused.theRuleThatDecidedIt()).isNotNull();
+    assertThat(((OriginationOutcome.RefusedByTheProvider) refused).providerObjectId())
+        .as("a decline before any process is stored names no object")
+        .isNull();
+  }
+
+  @Test
+  void a_refusal_naming_an_object_hands_that_id_to_the_start_row() {
+    OriginationOutcome refused =
+        GrowOrigination.outcomeOf(
+            GrowOperationResult.failed(
+                RefusalSubject.theObject("process-1"),
+                GrowJson.object("err", GrowJson.object("id", GrowJson.text("803")))),
+            OriginationRequest.of(RUN, MERCHANT, A_HOLD, Map.of(), ObjectOrigin.UI));
+
+    assertThat(refused)
+        .isEqualTo(new OriginationOutcome.RefusedByTheProvider("803", null, "process-1"));
   }
 
   @Test

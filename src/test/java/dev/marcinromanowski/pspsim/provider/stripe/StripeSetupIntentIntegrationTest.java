@@ -192,6 +192,44 @@ class StripeSetupIntentIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void a_setup_started_on_the_screen_and_refused_at_confirmation_names_it_on_its_trail_row() {
+    aCustomerThisAccountHolds();
+    seedFromTheScreen("elsewhere", ANOTHER_CUSTOMERS_CARD, ANOTHER_CUSTOMER);
+
+    HttpResponse<byte[]> refused =
+        post(
+            "/ui/objects/start",
+            Map.of(
+                "provider",
+                "stripe",
+                "testRunId",
+                RUN.value(),
+                "accountId",
+                MERCHANT,
+                "startedAs",
+                StripeOrigination.A_CARD_SET_UP_AND_CONFIRMED,
+                TheParameterATestersValueArrivesUnder.ON_A_FORM_CONTROL + "customer",
+                THE_CUSTOMER,
+                TheParameterATestersValueArrivesUnder.ON_A_FORM_CONTROL + "payment_method",
+                ANOTHER_CUSTOMERS_CARD));
+
+    assertThat(refused.statusCode()).isEqualTo(200);
+    String stored =
+        jdbc.sql("select setup_intent_id from stripe_setup_intent where test_run_id = ?")
+            .param(RUN.value())
+            .query(String.class)
+            .single();
+    assertThat(
+            jdbc.sql(
+                    "select origin || ' ' || http_status || ' ' || provider_object_id from simulator_audit_record where test_run_id = ? and path = '/ui/objects/start' order by seq")
+                .param(RUN.value())
+                .query(String.class)
+                .list())
+        .as("the start row names the SetupIntent its refused confirmation names")
+        .containsExactly("UI 422 " + stored);
+  }
+
+  @Test
   void a_setup_naming_a_detached_card_is_refused_over_the_wire_before_anything_is_written() {
     seedFromTheScreen("to-detach", THE_CARD, ANOTHER_CUSTOMER);
     post(PAYMENT_METHODS + "/" + THE_CARD + "/detach", Map.of());

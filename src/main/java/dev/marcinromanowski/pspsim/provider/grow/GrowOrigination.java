@@ -399,7 +399,7 @@ final class GrowOrigination {
     }
     if (result.outcome() != ProviderOutcome.SUCCESS) {
       return new OriginationOutcome.RefusedByTheProvider(
-          theErrorInItsOwnWords(result), result.scenarioId());
+          theErrorInItsOwnWords(result), result.scenarioId(), result.providerObjectId());
     }
     return new OriginationOutcome.Originated(
         String.valueOf(result.providerObjectId()),

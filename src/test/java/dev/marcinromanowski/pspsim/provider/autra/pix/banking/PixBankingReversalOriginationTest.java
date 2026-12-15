@@ -168,7 +168,9 @@ class PixBankingReversalOriginationTest {
         .isEqualTo(
             new OriginationOutcome.RefusedByTheProvider(
                 "Autra Banking answered HTTP 422: {\"errors\":[{\"code\":\"REVERSAL_REJECTED\","
-                    + "\"msg\":\"The reversals of the original Pix would exceed its amount.\"}]}"));
+                    + "\"msg\":\"The reversals of the original Pix would exceed its amount.\"}]}",
+                null,
+                "pix-banking:reversal:b3duZXI:YmFuaw:ZmZlZWRkY2MtYmJhYS05OTg4LTc3NjYtNTU0NDMzMjIxMTAw"));
     var stored = ArgumentCaptor.forClass(PixReversal.class);
     verify(reversals).insert(stored.capture());
     assertThat(stored.getValue().origin()).isEqualTo(ObjectOrigin.UI);

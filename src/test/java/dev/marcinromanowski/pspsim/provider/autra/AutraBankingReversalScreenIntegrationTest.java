@@ -186,6 +186,91 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void
+      a_rejected_start_names_the_failed_reversal_its_refusal_names_on_its_trail_row_from_either_surface() {
+    Paid paid = paid(RUN, "owner", BANK, "20");
+
+    ResponseEntity<String> fromTheControlRoute =
+        originate(
+            RUN,
+            "owner",
+            "originalEndToEnd=" + paid.endToEnd(),
+            "amount=20.01",
+            "reason=REFUND",
+            "idempotencyKey=control-over");
+    String fromTheScreen =
+        theRefusalOn(
+            follow(
+                post(
+                    "/ui/objects/start",
+                    theReversalForm(
+                        "owner", paid.endToEnd(), "20.01", "REFUND", "", "screen-over"))));
+
+    assertThat(fromTheControlRoute.getStatusCode().value()).isEqualTo(422);
+    assertThat(fromTheControlRoute.getBody())
+        .as("the control route answers the refusal in Autra's words and nothing else")
+        .isEqualTo(
+            "{\"message\":\"Autra Banking answered HTTP 422: {\\\"errors\\\":[{\\\"code\\\":"
+                + "\\\"REVERSAL_REJECTED\\\",\\\"msg\\\":\\\"The reversals of the original Pix"
+                + " would exceed its amount.\\\"}]}\"}");
+    assertThat(fromTheScreen)
+        .contains("Autra Banking answered HTTP 422")
+        .contains("REVERSAL_REJECTED");
+    assertThat(
+            jdbc.sql(
+                    "select path || ' ' || origin || ' ' || provider_object_id from simulator_audit_record where test_run_id = ? and http_status = 422 and path in ('/__simulator/autra/originations', '/ui/objects/start') order by seq")
+                .param(RUN.value())
+                .query(String.class)
+                .list())
+        .as("each rejected start names the FAILED reversal its refusal names")
+        .containsExactly(
+            "/__simulator/autra/originations CONTROL_API "
+                + reversalAddress("owner", BANK, idUnder("control-over")),
+            "/ui/objects/start UI " + reversalAddress("owner", BANK, idUnder("screen-over")));
+  }
+
+  @Test
+  void a_start_refused_as_a_conflict_names_the_reversal_its_key_holds_on_its_trail_row() {
+    Paid paid = paid(RUN, "owner", BANK, "20");
+    ResponseEntity<String> held =
+        originate(
+            RUN,
+            "owner",
+            "originalEndToEnd=" + paid.endToEnd(),
+            "amount=4",
+            "reason=WITHDRAW_ERROR",
+            "idempotencyKey=control-held");
+    assertThat(held.getStatusCode().value()).as(held.getBody()).isEqualTo(201);
+
+    ResponseEntity<String> conflicting =
+        originate(
+            RUN,
+            "owner",
+            "originalEndToEnd=" + paid.endToEnd(),
+            "amount=5",
+            "reason=WITHDRAW_ERROR",
+            "idempotencyKey=control-held");
+
+    assertThat(conflicting.getStatusCode().value()).isEqualTo(422);
+    assertThat(conflicting.getBody())
+        .isEqualTo(
+            "{\"message\":\"Autra Banking answered HTTP 409: {\\\"errors\\\":[{\\\"code\\\":"
+                + "\\\"IDEMPOTENCY_CONFLICT\\\",\\\"msg\\\":\\\"This key was used with a"
+                + " different reversal request.\\\"}]}\"}");
+    assertThat(
+            jdbc.sql(
+                    "select path || ' ' || origin || ' ' || provider_object_id from simulator_audit_record where test_run_id = ? and http_status = 422 and path = '/__simulator/autra/originations' order by seq")
+                .param(RUN.value())
+                .query(String.class)
+                .list())
+        .as("a conflict stores nothing and names the reversal the key already holds")
+        .containsExactly(
+            "/__simulator/autra/originations CONTROL_API "
+                + reversalAddress("owner", BANK, idUnder("control-held")));
+    assertThat(balanceOf(RUN, "owner")).isEqualByComparingTo("16");
+  }
+
+  @Test
   void the_list_follows_the_run_clock_through_a_held_reversal_and_shows_its_last_error() {
     Paid paid = paid(RUN, "owner", BANK, "20");
     String rule = written(RUN, "owner", settlingAs("AM04", 30_000L));

@@ -248,6 +248,6 @@ final class PixBankingDeclarations {
           String.valueOf(result.providerObjectId()), way.whatItLeavesBehind(), result.scenarioId());
     }
     return new OriginationOutcome.RefusedByTheProvider(
-        BankingAnswers.inItsOwnWords(result), result.scenarioId());
+        BankingAnswers.inItsOwnWords(result), result.scenarioId(), result.providerObjectId());
   }
 }

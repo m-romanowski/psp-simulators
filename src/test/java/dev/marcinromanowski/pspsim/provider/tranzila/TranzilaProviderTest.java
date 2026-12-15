@@ -401,6 +401,18 @@ class TranzilaProviderTest {
   }
 
   @Test
+  void a_declined_start_names_the_transaction_it_stored_as_the_api_answer_does() {
+    wired.writes(TranzilaOperations.DEBIT, new ScenarioAction.TerminalFailure("004"));
+
+    OriginationOutcome refused = originate(TranzilaOrigination.A_DEBIT, null);
+
+    assertThat(((OriginationOutcome.RefusedByTheProvider) refused).providerObjectId())
+        .isEqualTo("10000001");
+    assertThat(provider.state(TranzilaWiring.RUN, "10000001").orElseThrow().normalizedStatus())
+        .isEqualTo(NormalizedStatus.FAILED);
+  }
+
+  @Test
   void a_declined_original_is_related_to_no_authorization_number() {
     wired.writes(TranzilaOperations.VERIFY, new ScenarioAction.TerminalFailure("004"));
     long j2 = TranzilaWire.transactionIdIn(wired.answered(TranzilaWire.aJ2()));
@@ -626,6 +638,7 @@ class TranzilaProviderTest {
             new OriginationOutcome.RefusedByTheProvider(
                 "provider tranzila answered HTTP 400 with error_code=20004 and message=JSON Schema"
                     + " mismatch: items.unit_price is required",
+                null,
                 null));
     assertThat(
             provider.originate(

@@ -100,6 +100,36 @@ class TheTrailRowAStartedPaymentLeavesTest {
   }
 
   @Test
+  void a_refusal_naming_an_object_names_it_as_its_subject_and_among_its_facts() {
+    OriginationOutcome rejected =
+        new OriginationOutcome.RefusedByTheProvider("422 rejected", "scn_3", "770002");
+
+    AuditedAction row =
+        TheTrailRowAStartedPaymentLeaves.of(
+            APROVIDER,
+            THE_ROUTE_A_SUITE_STARTS_ONE_ON,
+            asked(Map.of(), ObjectOrigin.CONTROL_API),
+            rejected,
+            THE_STATUS_A_SUITE_IS_ANSWERED_WITH);
+
+    assertThat(row.httpStatus()).isEqualTo(422);
+    assertThat(row.providerObjectId()).isEqualTo("770002");
+    assertThat(row.refusal()).isEqualTo(RefusalSubject.theObject("770002"));
+    assertThat(row.scenarioId()).isEqualTo("scn_3");
+    assertThat(row.facts())
+        .containsExactly(
+            Map.entry(TheTrailRowAStartedPaymentLeaves.STARTED_AS, List.of(A_HOLD)),
+            Map.entry(TheTrailRowAStartedPaymentLeaves.ACCOUNT_ID, List.of(ACCOUNT)),
+            Map.entry(TheTrailRowAStartedPaymentLeaves.PROVIDER_OBJECT_ID, List.of("770002")),
+            Map.entry(TheTrailRowAStartedPaymentLeaves.REFUSED_BECAUSE, List.of("422 rejected")));
+    assertThat(
+            TheTrailRowAStartedPaymentLeaves.theVerdictOf(
+                rejected, THE_STATUS_A_SCREEN_IS_ANSWERED_WITH))
+        .as("the screen reports the same refusal of the same object")
+        .isEqualTo(ActionVerdict.refused(RefusalSubject.theObject("770002")));
+  }
+
+  @Test
   void a_payment_a_rule_of_this_run_answered_instead_names_that_rule_in_the_column_it_belongs_in() {
     AuditedAction row = rowOf(new OriginationOutcome.AnsweredByAScenarioInstead("scn_2"));
 

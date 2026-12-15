@@ -27,7 +27,8 @@ public sealed interface OriginationOutcome {
     }
   }
 
-  record RefusedByTheProvider(String inItsOwnWords, @Nullable String scenarioId)
+  record RefusedByTheProvider(
+      String inItsOwnWords, @Nullable String scenarioId, @Nullable String providerObjectId)
       implements OriginationOutcome {
 
     public RefusedByTheProvider {
@@ -36,10 +37,16 @@ public sealed interface OriginationOutcome {
             "a provider that refused to start a payment answers with the refusal its own contract"
                 + " publishes, and an empty refusal tells a tester only that something failed");
       }
+      if (providerObjectId != null && providerObjectId.isBlank()) {
+        throw new IllegalArgumentException(
+            "a refusal that names an object carries the id that object answers to, the one the"
+                + " provider's own refusal names, and a blank one names nothing a tester could"
+                + " open");
+      }
     }
 
     public RefusedByTheProvider(String inItsOwnWords) {
-      this(inItsOwnWords, null);
+      this(inItsOwnWords, null, null);
     }
   }
 

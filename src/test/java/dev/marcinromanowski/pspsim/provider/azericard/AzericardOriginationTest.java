@@ -202,6 +202,12 @@ class AzericardOriginationTest {
         .asString()
         .contains("RC=116");
     assertThat(refused.theRuleThatDecidedIt()).isNotNull();
+    assertThat(((OriginationOutcome.RefusedByTheProvider) refused).providerObjectId())
+        .as("the declined transaction is stored and the refusal names its intRef")
+        .isEqualTo("0000000000000001");
+    assertThat(payments.all())
+        .extracting(AzericardPayment::intRef)
+        .containsExactly("0000000000000001");
   }
 
   @Test
