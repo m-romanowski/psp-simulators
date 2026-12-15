@@ -1365,6 +1365,50 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void a_faulted_settling_reversal_may_not_name_a_code_because_it_lands_completed() {
+    var fault = new TransportFault.ServerError(503);
+    var declining =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + AutraPixBanking.REVERSALS_PATH),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), "AM04", fault),
+            null);
+    var completing =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + AutraPixBanking.REVERSALS_PATH),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), null, fault),
+            null);
+    var unfaulted =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + AutraPixBanking.REVERSALS_PATH),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), "AM04", null),
+            null);
+
+    assertThat(provider.vocabulary().refusals(declining))
+        .singleElement()
+        .satisfies(
+            refusal -> {
+              assertThat(refusal.property()).isEqualTo("action.providerCode");
+              assertThat(refusal.reason())
+                  .isEqualTo(
+                      "a reversal whose POST answer is faulted is debited at acceptance, reads"
+                          + " FAILED with lastError \"The outcome of this reversal is not"
+                          + " confirmed yet.\" until it lands and then lands COMPLETED, so it"
+                          + " takes no providerCode. Simulator decision.");
+            });
+    assertThat(provider.vocabulary().refusals(completing)).isEmpty();
+    assertThat(provider.vocabulary().refusals(unfaulted)).isEmpty();
+  }
+
+  @Test
   void only_the_reversal_post_answers_with_a_processing_state() {
     assertThat(provider.vocabulary().theOperationsThatReportAProcessingState())
         .containsExactly("POST " + AutraPixBanking.REVERSALS_PATH);

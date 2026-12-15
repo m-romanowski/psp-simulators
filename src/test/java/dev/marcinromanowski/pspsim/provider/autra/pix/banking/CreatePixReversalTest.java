@@ -42,6 +42,7 @@ import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraApiCall;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraCallContext;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJson;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -205,6 +206,7 @@ class CreatePixReversalTest {
     assertThat(stored.createdAt()).isEqualTo(STORED);
     assertThat(stored.landsAt()).isEqualTo(STORED.plusSeconds(30));
     assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.COMPLETED);
+    assertThat(stored.readsBeforeLanding()).isEqualTo(PixReversalStatus.ACCEPTED);
     assertThat(stored.lastError()).isNull();
     assertThat(result.scenarioId()).isEqualTo("pending");
     assertThat(result.body().httpStatus()).isEqualTo(200);
@@ -219,6 +221,68 @@ class CreatePixReversalTest {
     assertThat(onlyExchange().requests())
         .extracting(KeyedRequest::verdict)
         .containsExactly(ExchangeVerdict.FIRST_REQUEST);
+  }
+
+  @Test
+  void a_faulted_pending_decision_debits_now_reads_failed_until_it_lands_and_records_its_event() {
+    when(subscriptions.find(RUN, "owner"))
+        .thenReturn(
+            Optional.of(
+                new PixSubscription(
+                    "sub",
+                    "tenant",
+                    "https://merchant.example/callback",
+                    List.of("*"),
+                    true,
+                    PAID,
+                    PAID)));
+    when(dispatcher.schedule(any())).thenReturn(List.of());
+    var fault = new TransportFault.ServerError(503);
+    decidedAs(new ScenarioDecision.Pend("unconfirmed", Duration.ofSeconds(30), null, fault));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    PixReversal stored = stored();
+    assertThat(stored.landsAt()).isEqualTo(STORED.plusSeconds(30));
+    assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.COMPLETED);
+    assertThat(stored.readsBeforeLanding()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(stored.lastError()).isNull();
+    assertThat(stored.answeredCompleted()).isFalse();
+    assertThat(stored.released()).isFalse();
+    assertThat(result.scenarioId()).isEqualTo("unconfirmed");
+    assertThat(result.fault()).isEqualTo(fault);
+    assertThat(result.body().text())
+        .isEqualTo(
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"ACCEPTED\",\"description\":\"d\","
+                + "\"createdAt\":\"2026-12-04T10:00:05.123456Z\"}");
+    assertThat(AutraJsonWriter.toText(stored.jsonAt(STORED)))
+        .isEqualTo(
+            "{\"id\":\"00112233-4455-6677-8899-aabbccddeeff\",\"accountUuid\":\"bank\","
+                + "\"originalBusinessKey\":\"TXIDTXIDTXIDTXIDTXIDTXIDTX\",\"businessKey\":\"key-1\","
+                + "\"amount\":5.50,\"currency\":\"BRL\",\"reason\":\"REFUND\","
+                + "\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\",\"description\":\"d\","
+                + "\"lastError\":\"The outcome of this reversal is not confirmed yet.\","
+                + "\"createdAt\":\"2026-12-04T10:00:05.123456Z\","
+                + "\"failedAt\":\"2026-12-04T10:00:05.123456Z\"}");
+    verify(receipts).debit(RUN, "owner", "bank", new BigDecimal("5.50"));
+    var event = ArgumentCaptor.forClass(PixReversalCompletedEvent.class);
+    verify(reversals).record(eq(RUN), eq(stored.address()), event.capture());
+    assertThat(event.getValue().occurredAt()).isEqualTo(STORED.plusSeconds(30));
+    var sent = ArgumentCaptor.forClass(WebhookDeliveryRequest.class);
+    verify(dispatcher).schedule(sent.capture());
+    assertThat(sent.getValue().delay()).isEqualTo(Duration.ofSeconds(30));
+    assertThat(onlyExchange().requests())
+        .singleElement()
+        .satisfies(
+            attempt -> {
+              assertThat(attempt.transportFault().kind())
+                  .isEqualTo(TransportFaultKind.SERVER_ERROR);
+              assertThat(attempt.transportFault().placement())
+                  .isEqualTo(FaultPlacement.AFTER_THE_OPERATION);
+            });
   }
 
   @Test
@@ -961,6 +1025,7 @@ class CreatePixReversalTest {
         .as("a rejection lands at the moment it is created")
         .isEqualTo(STORED);
     assertThat(stored.landsAs()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(stored.readsBeforeLanding()).isEqualTo(PixReversalStatus.ACCEPTED);
     assertThat(stored.lastError())
         .isEqualTo("The reversals of the original Pix would exceed its amount.");
     assertThat(stored.released())

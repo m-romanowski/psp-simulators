@@ -146,6 +146,43 @@ class AutraBankingReversalScreenIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void a_reversal_started_from_the_screen_under_a_faulted_settling_rule_is_stored_unconfirmed() {
+    Paid paid = paid(RUN, "owner", BANK, "20");
+    Map<String, Object> unconfirmed = new LinkedHashMap<>();
+    unconfirmed.put("type", "PROCESSING_THEN_TERMINAL");
+    unconfirmed.put("settlesAfterMs", 30_000L);
+    unconfirmed.put("fault", "SERVER_ERROR");
+    unconfirmed.put("httpStatus", 503);
+    written(RUN, "owner", unconfirmed);
+
+    HttpResponse<String> started =
+        post(
+            "/ui/objects/start",
+            theReversalForm("owner", paid.endToEnd(), "7.50", "REFUND", "Pedido 7", "screen-1"));
+
+    assertThat(started.statusCode()).isEqualTo(302);
+    String screen = follow(started);
+    var read = apiReversalByKey(RUN, "owner", BANK, "screen-1");
+    String address = reversalAddress("owner", BANK, read.text("id").orElseThrow());
+    assertThat(screen)
+        .contains("The provider answered this start: autra answered with the id " + address);
+    assertThat(read.text("status")).contains("FAILED");
+    assertThat(read.text("lastError"))
+        .contains("The outcome of this reversal is not confirmed yet.");
+    assertThat(theRowOf(screen, address))
+        .contains(">FAILED<")
+        .contains("<dt>lastError</dt>")
+        .contains("The outcome of this reversal is not confirmed yet.");
+    assertThat(theBalanceShownFor(screen, "owner")).isEqualByComparingTo("12.50");
+
+    clock.pin(RUN, NOW.plusSeconds(30));
+    String landed = theScreenOf(RUN);
+
+    assertThat(theRowOf(landed, address)).contains(">COMPLETED<").doesNotContain("lastError");
+    assertThat(theBalanceShownFor(landed, "owner")).isEqualByComparingTo("12.50");
+  }
+
+  @Test
   void a_reversal_started_through_the_control_route_records_the_control_origin() {
     Paid paid = paid(RUN, "owner", BANK, "20");
 

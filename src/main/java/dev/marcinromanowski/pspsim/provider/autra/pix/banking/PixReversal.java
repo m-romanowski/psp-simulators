@@ -30,6 +30,7 @@ record PixReversal(
     Instant createdAt,
     Instant landsAt,
     PixReversalStatus landsAs,
+    PixReversalStatus readsBeforeLanding,
     @Nullable String lastError,
     boolean answeredCompleted,
     boolean released,
@@ -40,8 +41,14 @@ record PixReversal(
           "A full or partial return of a received Pix Banking payment, debited from the Banking"
               + " account balance.");
 
+  static final String NOT_CONFIRMED = "The outcome of this reversal is not confirmed yet.";
+
   PixReversalStatus statusAt(Instant now) {
-    return now.isBefore(landsAt) ? PixReversalStatus.ACCEPTED : landsAs;
+    return landedBy(now) ? landsAs : readsBeforeLanding;
+  }
+
+  private boolean landedBy(Instant now) {
+    return !now.isBefore(landsAt);
   }
 
   boolean completedBy(Instant now) {
@@ -57,7 +64,7 @@ record PixReversal(
   }
 
   boolean holdsTheOriginalAt(Instant now) {
-    return !released && statusAt(now).holdsTheOriginal();
+    return !released && (!landedBy(now) || landsAs.holdsTheOriginal());
   }
 
   boolean heldFromTheBalanceAt(Instant now) {
@@ -65,14 +72,24 @@ record PixReversal(
   }
 
   AutraJson.JsonObject answeredJson() {
-    return json(answeredCompleted ? PixReversalStatus.COMPLETED : PixReversalStatus.ACCEPTED);
+    return answeredCompleted
+        ? json(PixReversalStatus.COMPLETED, true)
+        : json(PixReversalStatus.ACCEPTED, false);
   }
 
   AutraJson.JsonObject jsonAt(Instant now) {
-    return json(statusAt(now));
+    return json(statusAt(now), landedBy(now));
   }
 
-  private AutraJson.JsonObject json(PixReversalStatus status) {
+  private @Nullable String lastErrorReadWhile(boolean landed) {
+    return landed ? lastError : NOT_CONFIRMED;
+  }
+
+  private Instant failedAtReadWhile(boolean landed) {
+    return landed ? landsAt : createdAt;
+  }
+
+  private AutraJson.JsonObject json(PixReversalStatus status, boolean landed) {
     Map<String, AutraJson> fields = new LinkedHashMap<>();
     fields.put("id", AutraJson.text(address.id()));
     fields.put("accountUuid", AutraJson.text(address.account()));
@@ -87,19 +104,19 @@ record PixReversal(
       fields.put("description", AutraJson.text(description));
     }
     if (status.failed()) {
-      fields.put("lastError", AutraJson.text(String.valueOf(lastError)));
+      fields.put("lastError", AutraJson.text(String.valueOf(lastErrorReadWhile(landed))));
     }
     fields.put("createdAt", AutraJson.text(createdAt.toString()));
     if (status == PixReversalStatus.COMPLETED) {
       fields.put("completedAt", AutraJson.text(landsAt.toString()));
     }
     if (status.failed()) {
-      fields.put("failedAt", AutraJson.text(landsAt.toString()));
+      fields.put("failedAt", AutraJson.text(failedAtReadWhile(landed).toString()));
     }
     return AutraJson.object(fields);
   }
 
-  private Map<String, String> relatedObjects(PixReversalStatus status) {
+  private Map<String, String> relatedObjects(PixReversalStatus status, boolean landed) {
     Map<String, String> related = new LinkedHashMap<>();
     related.put("accountId", address.owner());
     related.put("accountUuid", address.account());
@@ -112,13 +129,14 @@ record PixReversal(
     related.put("reason", reason.name());
     related.put("createdAt", createdAt.toString());
     if (status.failed()) {
-      related.put("lastError", String.valueOf(lastError));
+      related.put("lastError", String.valueOf(lastErrorReadWhile(landed)));
     }
     return related;
   }
 
   ProviderObjectState stateAt(Instant now) {
     PixReversalStatus status = statusAt(now);
+    boolean landed = landedBy(now);
     return new ProviderObjectState(
         ProviderObjectIdentity.of(address.encoded()),
         KIND,
@@ -130,8 +148,8 @@ record PixReversal(
         false,
         false,
         false,
-        relatedObjects(status),
+        relatedObjects(status, landed),
         origin,
-        status == PixReversalStatus.ACCEPTED ? createdAt : landsAt);
+        landed ? landsAt : createdAt);
   }
 }

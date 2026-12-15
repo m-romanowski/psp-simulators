@@ -219,6 +219,197 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void
+      a_faulted_settling_reversal_reads_failed_until_it_lands_and_then_completes_and_delivers_once() {
+    Paid paid = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url());
+      Map<String, Object> rule = new LinkedHashMap<>();
+      rule.put("testRunId", RUN.value());
+      rule.put("priority", 10);
+      rule.put("story", "unconfirmed-reversal");
+      rule.put("whenState", "Started");
+      rule.put("thenState", "retried");
+      rule.put("match", Map.of("operation", REVERSE));
+      rule.put(
+          "action",
+          Map.of(
+              "type",
+              "PROCESSING_THEN_TERMINAL",
+              "settlesAfterMs",
+              30_000,
+              "fault",
+              "SERVER_ERROR",
+              "httpStatus",
+              503));
+      ResponseEntity<String> stored = scenario(rule);
+      assertThat(stored.getStatusCode().value()).as(stored.getBody()).isEqualTo(201);
+      String body = byKey(paid.txId(), "15", "unconfirmed");
+
+      assertThat(reverse(RUN, body).getStatusCode().value()).isEqualTo(503);
+
+      String id = idUnder("unconfirmed");
+      ResponseEntity<String> interim = get(RUN, REVERSALS + "/" + id);
+      assertThat(interim.getBody())
+          .isEqualTo(
+              "{\"id\":\""
+                  + id
+                  + "\",\"accountUuid\":\""
+                  + BANK
+                  + "\",\"originalBusinessKey\":\""
+                  + paid.txId()
+                  + "\",\"businessKey\":\"unconfirmed\",\"amount\":15,\"currency\":\"BRL\","
+                  + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+                  + "\"lastError\":\"The outcome of this reversal is not confirmed yet.\","
+                  + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+                  + "\"failedAt\":\"2026-12-04T10:00:00Z\"}");
+      assertThat(ids(list(RUN, "&status=FAILED"))).containsExactly(id);
+      assertThat(ids(list(RUN, "&status=ACCEPTED"))).isEmpty();
+      var unconfirmed = provider.state(RUN, reversalAddress(id)).orElseThrow();
+      assertThat(unconfirmed.nativeStatus()).isEqualTo("FAILED");
+      assertThat(unconfirmed.relatedObjects())
+          .containsEntry("lastError", "The outcome of this reversal is not confirmed yet.");
+      assertBalance(RUN, "5");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("5");
+      assertThat(count(RUN, EVENTS)).isEqualTo(1);
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN))
+          .singleElement()
+          .satisfies(
+              delivery -> {
+                assertThat(delivery.state()).isEqualTo(DeliveryState.PENDING);
+                assertThat(delivery.nextAttemptAt()).isEqualTo(LANDED);
+              });
+      assertRefused(
+          send(RUN, reversalAddress(id)),
+          "This Pix Banking reversal has not completed yet, so its pix_reversal.completed cannot be"
+              + " delivered.");
+
+      ResponseEntity<String> retried = reverse(RUN, body);
+      assertThat(retried.getStatusCode().value()).isEqualTo(200);
+      assertThat(retried.getBody()).isEqualTo(interim.getBody());
+      assertThat(reverse(RUN, byKey(paid.txId(), "5.01", "over")).getBody())
+          .contains("The reversals of the original Pix would exceed its amount.");
+
+      pinned(RUN, LANDED);
+      assertThat(get(RUN, REVERSALS + "/" + id).getBody())
+          .isEqualTo(
+              "{\"id\":\""
+                  + id
+                  + "\",\"accountUuid\":\""
+                  + BANK
+                  + "\",\"originalBusinessKey\":\""
+                  + paid.txId()
+                  + "\",\"businessKey\":\"unconfirmed\",\"amount\":15,\"currency\":\"BRL\","
+                  + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\","
+                  + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+                  + "\"completedAt\":\"2026-12-04T10:00:30Z\"}");
+      assertThat(ids(list(RUN, "&status=COMPLETED"))).containsExactly(id);
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isEqualTo(1);
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isZero();
+      assertThat(endpoint.received())
+          .singleElement()
+          .satisfies(sent -> assertThat(sent.body()).isEqualTo(storedEvent(RUN)));
+      assertThat(AutraJsonReader.objectIn(storedEvent(RUN)).orElseThrow().text("occurredAt"))
+          .contains(LANDED.toString());
+      assertBalance(RUN, "5");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("5");
+      var charge = provider.state(RUN, paid.address()).orElseThrow();
+      assertThat(charge.normalizedStatus()).isEqualTo(NormalizedStatus.PARTIALLY_REFUNDED);
+      assertThat(charge.ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE, OperationKind.REFUND);
+      assertThat(
+              jdbc.sql(
+                      "select released_at is null from autra_banking_pix_reversal where"
+                          + " test_run_id = ? and id = ?")
+                  .params(RUN.value(), id)
+                  .query(Boolean.class)
+                  .single())
+          .isTrue();
+    }
+  }
+
+  @Test
+  void a_delayed_answer_to_a_faulted_settling_reversal_says_accepted_while_reads_say_failed() {
+    Paid paid = paid(RUN, "20");
+    written(
+        RUN,
+        Map.<String, Object>of(
+            "type",
+            "PROCESSING_THEN_TERMINAL",
+            "settlesAfterMs",
+            30_000,
+            "fault",
+            "DELAYED_RESPONSE",
+            "delayMs",
+            50));
+    String body = byKey(paid.txId(), "15", "delayed");
+
+    ResponseEntity<String> answered = reverse(RUN, body);
+
+    String id = idUnder("delayed");
+    assertThat(answered.getStatusCode().value()).isEqualTo(200);
+    assertThat(answered.getBody())
+        .isEqualTo(
+            "{\"id\":\""
+                + id
+                + "\",\"accountUuid\":\""
+                + BANK
+                + "\",\"originalBusinessKey\":\""
+                + paid.txId()
+                + "\",\"businessKey\":\"delayed\",\"amount\":15,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"ACCEPTED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\"}");
+    String failed =
+        "{\"id\":\""
+            + id
+            + "\",\"accountUuid\":\""
+            + BANK
+            + "\",\"originalBusinessKey\":\""
+            + paid.txId()
+            + "\",\"businessKey\":\"delayed\",\"amount\":15,\"currency\":\"BRL\","
+            + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+            + "\"lastError\":\"The outcome of this reversal is not confirmed yet.\","
+            + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+            + "\"failedAt\":\"2026-12-04T10:00:00Z\"}";
+    assertThat(get(RUN, REVERSALS + "/" + id).getBody()).isEqualTo(failed);
+    assertThat(ids(list(RUN, "&status=FAILED"))).containsExactly(id);
+    assertThat(provider.state(RUN, reversalAddress(id)).orElseThrow().nativeStatus())
+        .isEqualTo("FAILED");
+    ResponseEntity<String> replayed = reverse(RUN, body);
+    assertThat(replayed.getStatusCode().value()).isEqualTo(200);
+    assertThat(replayed.getBody())
+        .as("a replay is a repeated POST that answers the record as it stands")
+        .isEqualTo(failed);
+    assertBalance(RUN, "5");
+  }
+
+  @Test
+  void a_faulted_settling_reversal_naming_a_code_is_refused_in_autra_s_words() {
+    Map<String, Object> rule = new LinkedHashMap<>();
+    rule.put("testRunId", RUN.value());
+    rule.put("match", Map.of("operation", REVERSE));
+    rule.put(
+        "action",
+        Map.of(
+            "type",
+            "PROCESSING_THEN_TERMINAL",
+            "settlesAfterMs",
+            30_000,
+            "providerCode",
+            "AM04",
+            "fault",
+            "DROPPED_CONNECTION"));
+
+    ResponseEntity<String> refused = scenario(rule);
+
+    assertThat(refused.getStatusCode().value()).isEqualTo(422);
+    assertThat(refused.getBody())
+        .contains("action.providerCode")
+        .contains("takes no providerCode. Simulator decision.");
+  }
+
+  @Test
   void a_terminal_failure_accepts_the_reversal_reads_it_rejected_and_leaves_the_balance_whole() {
     Paid paid = paid(RUN, "20");
     try (LocalMerchantServer endpoint = new LocalMerchantServer()) {

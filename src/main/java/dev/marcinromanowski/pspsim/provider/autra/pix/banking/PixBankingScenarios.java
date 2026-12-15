@@ -96,12 +96,20 @@ final class PixBankingScenarios {
           action
               .apply(PixReversalLanding.rejectedWith(failed.providerCode()))
               .proceededUnder(failed.scenarioId());
-      case ScenarioDecision.Pend pending ->
-          settled(
-              action.apply(
-                  PixReversalLanding.settlingAfter(pending.settlesAfter(), pending.providerCode())),
-              pending);
+      case ScenarioDecision.Pend pending -> settled(action.apply(landingOf(pending)), pending);
     };
+  }
+
+  private static PixReversalLanding landingOf(ScenarioDecision.Pend pending) {
+    if (pending.fault() == null) {
+      return PixReversalLanding.settlingAfter(pending.settlesAfter(), pending.providerCode());
+    }
+    if (pending.providerCode() != null) {
+      throw new IllegalStateException(
+          "A faulted settling Pix Banking reversal carries no providerCode, because "
+              + PixBankingDeclarations.AN_UNCONFIRMED_REVERSAL_COMPLETES);
+    }
+    return PixReversalLanding.unconfirmedUntil(pending.settlesAfter());
   }
 
   private static AutraOperationResult settled(

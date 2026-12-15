@@ -301,12 +301,38 @@ class PixBankingScenariosTest {
     assertThat(disrupted.body()).isEqualTo(ANSWER.body());
     assertThat(landings)
         .containsExactly(
-            new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, false),
-            new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, true),
-            new PixReversalLanding(Duration.ZERO, PixReversalStatus.REJECTED, "AM04", false),
-            new PixReversalLanding(Duration.ofSeconds(3), PixReversalStatus.COMPLETED, null, false),
-            new PixReversalLanding(Duration.ofSeconds(4), PixReversalStatus.FAILED, "AM05", false),
-            new PixReversalLanding(Duration.ZERO, PixReversalStatus.COMPLETED, null, false));
+            new PixReversalLanding(
+                Duration.ZERO,
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.ACCEPTED,
+                null,
+                false),
+            new PixReversalLanding(
+                Duration.ZERO, PixReversalStatus.COMPLETED, PixReversalStatus.ACCEPTED, null, true),
+            new PixReversalLanding(
+                Duration.ZERO,
+                PixReversalStatus.REJECTED,
+                PixReversalStatus.ACCEPTED,
+                "AM04",
+                false),
+            new PixReversalLanding(
+                Duration.ofSeconds(3),
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.ACCEPTED,
+                null,
+                false),
+            new PixReversalLanding(
+                Duration.ofSeconds(4),
+                PixReversalStatus.FAILED,
+                PixReversalStatus.ACCEPTED,
+                "AM05",
+                false),
+            new PixReversalLanding(
+                Duration.ZERO,
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.ACCEPTED,
+                null,
+                false));
     when(engine.decide(any()))
         .thenReturn(
             new ScenarioDecision.Preempt(
@@ -317,5 +343,67 @@ class PixBankingScenariosTest {
     assertThat(preempted.scenarioId()).isEqualTo("preempt");
     assertThat(preempted.insteadOfTheOperation().httpStatus()).isEqualTo(502);
     assertThat(landings).hasSize(6);
+  }
+
+  @Test
+  void a_faulted_settling_reversal_lands_completed_reads_failed_until_then_and_answers_the_fault() {
+    List<PixReversalLanding> landings = new ArrayList<>();
+    var fault = new TransportFault.ServerError(503);
+    when(engine.decide(any()))
+        .thenReturn(new ScenarioDecision.Pend("unconfirmed", Duration.ofSeconds(30), null, fault));
+
+    var answered =
+        scenarios.reverse(
+            CALL,
+            CONTEXT,
+            "bank",
+            "key",
+            BigDecimal.ONE,
+            landing -> {
+              landings.add(landing);
+              return ANSWER;
+            });
+
+    assertThat(answered.scenarioId()).isEqualTo("unconfirmed");
+    assertThat(answered.fault()).isEqualTo(fault);
+    assertThat(answered.body()).isEqualTo(ANSWER.body());
+    assertThat(landings)
+        .containsExactly(
+            new PixReversalLanding(
+                Duration.ofSeconds(30),
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.FAILED,
+                null,
+                false));
+  }
+
+  @Test
+  void a_faulted_settling_reversal_with_a_code_is_outside_the_declared_contract() {
+    when(engine.decide(any()))
+        .thenReturn(
+            new ScenarioDecision.Pend(
+                "declining", Duration.ofSeconds(30), "AM04", new TransportFault.ServerError(503)));
+    List<PixReversalLanding> landings = new ArrayList<>();
+
+    assertThatThrownBy(
+            () ->
+                scenarios.reverse(
+                    CALL,
+                    CONTEXT,
+                    "bank",
+                    "key",
+                    BigDecimal.ONE,
+                    landing -> {
+                      landings.add(landing);
+                      return ANSWER;
+                    }))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage(
+            "A faulted settling Pix Banking reversal carries no providerCode, because a reversal"
+                + " whose POST answer is faulted is debited at acceptance, reads FAILED with"
+                + " lastError \"The outcome of this reversal is not confirmed yet.\" until it"
+                + " lands and then lands COMPLETED, so it takes no providerCode. Simulator"
+                + " decision.");
+    assertThat(landings).isEmpty();
   }
 }
