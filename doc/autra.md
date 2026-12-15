@@ -292,6 +292,9 @@ Request:
   answer is `400 ORIGINAL_REQUIRED`, and an unmatched deciding reference, or an unpaid charge, gives `404 ORIGINAL_NOT_FOUND`.
 - `originalReceivedId` is not modelled, because no surface of this simulator publishes such an id. When it decides, the answer is
   `404 ORIGINAL_NOT_FOUND`, and responses omit it. Simulator decision.
+- Autra answered: "Each request's amount must not exceed the original. When originalReceivedId is used, a larger amount returns 400
+  AMOUNT_EXCEEDS_ORIGINAL." A deciding `originalReceivedId` answers `404 ORIGINAL_NOT_FOUND` here, so `400 AMOUNT_EXCEEDS_ORIGINAL` never
+  occurs. Simulator decision.
 - `description` is an optional string. Other fields, non-string references, a NUL character in `description` or a reference, and an unreadable
   JSON object return `400 BAD_REQUEST`. PostgreSQL text cannot hold NUL.
 
@@ -299,7 +302,7 @@ Rules, checked under the account lock in one transaction, in this order:
 
 - Window, counted from the receipt's `paidAt`, `REFUND` after 90 days with `409 REFUND_WINDOW_EXPIRED`, `MED_OPERATIONAL` and `MED_FRAUD` after
   80 days with `409 MED_WINDOW_EXPIRED`. `WITHDRAW_ERROR` has no window. Autra confirmed the start, the lengths and the codes. A closed window
-  stores nothing.
+  stores nothing. Simulator decision.
 - The days are 24-hour days of the run clock, and the window closes when `now >= paidAt + N days`. Simulator decision.
 - A run clock outside 1970 through 9999, the years an `endToEnd` names, answers `422 END_TO_END_YEAR_OUT_OF_RANGE` and stores nothing.
   Simulator decision.
@@ -315,7 +318,9 @@ Rules, checked under the account lock in one transaction, in this order:
   submission or during processing. This simulator always rejects it at submission. Simulator decision.
 - The sum and the balance are judged at the run clock. A reversal that has landed `FAILED` or `REJECTED` no longer counts toward the sum and its
   amount is available again.
-- `409 ORIGINAL_BUSINESS_KEY_MISSING` is not answered, because every receipt has a `txId`.
+- Autra answered: "If the original payment cannot be matched for a reversal, the POST returns 409 ORIGINAL_BUSINESS_KEY_MISSING; in that
+  case, contact us with the charge id." Every receipt here has a `txId`, so `409 ORIGINAL_BUSINESS_KEY_MISSING` is never answered.
+  Simulator decision.
 
 Idempotency:
 
@@ -340,7 +345,8 @@ Idempotency:
 - Without a key, `businessKey` is a generated UUID v4 that no reversal of the tenant holds, drawn under the account lock before the
   scenario decision. The creation is recorded as the first keyed exchange under that value, so a later request sending it as the key
   answers that reversal like any keyed request.
-- Refusals by validation, the Banking account, the original lookup and the window hold no key and record no keyed exchange. Autra answered:
+- Refusals by validation, the Banking account, the original lookup, the window and `422 END_TO_END_YEAR_OUT_OF_RANGE` hold no key and record
+  no keyed exchange. Autra answered:
   "The reversal is recorded before it is processed, so a missing record means it was not executed." A reversal rejected at submission holds
   its `businessKey` like an accepted one, and its `422` is the first keyed exchange under it. The reversal key is a current-state
   idempotency key, so a repeat is recorded as `OBJECT_ANSWERED_AS_IT_STANDS` and never as a replay of the original response.
@@ -497,10 +503,13 @@ Reads:
   repeating its key.
 - GET by id accepts an optional `accountUuid` query. An unknown or malformed id, another account's reversal, or a different or blank `accountUuid`
   return `404 REVERSAL_NOT_FOUND`.
-- The listing requires `accountUuid`, otherwise `400 BAD_REQUEST`. A different account returns `404 ACCOUNT_NOT_FOUND`. Optional filters are
-  `status` (`SENDING`, `ACCEPTED`, `COMPLETED`, `FAILED`, `REJECTED`), `reason`, `from` inclusive and `to` exclusive on `createdAt`, as ISO-8601
-  date-times with an offset. An invalid or blank filter returns `400 BAD_REQUEST`. Items are ordered by `createdAt`, then `id`. There is no
-  pagination. The order and the `from`/`to` bounds are simulator decisions.
+- Autra answered: "The list endpoint has no businessKey filter. It filters by accountUuid, status, reason and from/to (RFC3339, on creation
+  time), and each item includes businessKey. It has no pagination, so use a narrow time window. There is no visibility delay." The listing
+  therefore filters by `status` (`SENDING`, `ACCEPTED`, `COMPLETED`, `FAILED`, `REJECTED`), `reason`, and `from` and `to` on `createdAt` as
+  RFC3339 date-times with an offset, has no pagination, carries `businessKey` on every item, and lists a reversal as soon as it is stored.
+- The listing requires `accountUuid`, otherwise `400 BAD_REQUEST`. A different account returns `404 ACCOUNT_NOT_FOUND`.
+- `from` is inclusive and `to` exclusive, items are ordered by `createdAt`, then `id`, and an invalid or blank filter returns
+  `400 BAD_REQUEST`. Simulator decision.
 
 Control and state:
 
@@ -514,8 +523,9 @@ Control and state:
   `originalEndToEnd`, `reason`, `createdAt`, and `lastError` once it is `FAILED` or `REJECTED` by the run clock. `endToEnd` is not in the
   `BankingPixReversal` response, because Autra's reference does not list it there.
 - The paid charge's ledger adds one `REFUND` per `COMPLETED` reversal at its landing moment, naming the reversal. The charge's kernel status becomes
-  `PARTIALLY_REFUNDED` while completed reversals sum below its amount and `REFUNDED` when they reach it. The Autra GET charge still answers
-  `COMPLETED`. Simulator decision.
+  `PARTIALLY_REFUNDED` while completed reversals sum below its amount and `REFUNDED` when they reach it. Simulator decision. The Autra GET
+  charge still answers `COMPLETED` and shows no refunded amount, as Autra answered: "GET /v1/banking/pix/charges/{id} keeps its status
+  (COMPLETED) and shows no refunded amount. Track refunds through the reversals endpoints."
 
 Control and UI:
 
