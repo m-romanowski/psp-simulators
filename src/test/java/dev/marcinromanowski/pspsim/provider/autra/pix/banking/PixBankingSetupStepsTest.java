@@ -20,12 +20,14 @@ import dev.marcinromanowski.pspsim.kernel.spi.SetupStepRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.RecordedUnitsOfWork;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SequencedMap;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -78,7 +80,10 @@ class PixBankingSetupStepsTest {
 
   private void banking() {
     when(accounts.lock(RUN, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(BANK, TENANT)));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, TENANT, "12345678000190", "owner-0001", Set.of())));
   }
 
   private static SetupStepRequest step(String step, Map<String, String> fields) {
@@ -153,7 +158,7 @@ class PixBankingSetupStepsTest {
             GENERATED,
             TENANT,
             URL,
-            List.of("pix_payment.received", "pix_reversal.completed"),
+            List.of("pix_payment.received", "pix_payment.failed"),
             true,
             STORED,
             STORED);
@@ -170,7 +175,7 @@ class PixBankingSetupStepsTest {
         banking.performSetupStep(
             step(
                 "pix-webhook",
-                fields("url", URL, "eventTypes", " pix_payment.received , pix_reversal.completed")),
+                fields("url", URL, "eventTypes", " pix_payment.received , pix_payment.failed")),
             NOW);
 
     verify(subscriptions).save(RUN, ACCOUNT, saved);
@@ -184,6 +189,39 @@ class PixBankingSetupStepsTest {
         .contains(
             new AccountSetup.SetupFact("url", URL),
             new AccountSetup.SetupFact("signing secret", "active, the configured webhookSecret"));
+  }
+
+  @Test
+  void the_webhook_step_refuses_the_reversal_event_by_name_as_the_put_does_until_it_is_incubated() {
+    banking();
+
+    assertThat(
+            banking.performSetupStep(
+                step("pix-webhook", fields("url", URL, "eventTypes", "pix_reversal.completed")),
+                NOW))
+        .isEqualTo(
+            new SetupStepOutcome.RefusedByTheProvider(
+                "Autra Banking answered HTTP 400: {\"errors\":[{\"code\":\"INVALID_EVENT_TYPE\","
+                    + "\"msg\":\"pix_reversal.completed cannot be subscribed to by name yet."
+                    + " Subscribe with * to receive it.\"}]}"));
+    verify(subscriptions, never()).save(any(), anyString(), any());
+    verify(secrets, never()).keepTheActive(any(), anyString());
+
+    when(accounts.lock(RUN, ACCOUNT))
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK,
+                    TENANT,
+                    "12345678000190",
+                    "owner-0001",
+                    Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER))));
+    when(secrets.keepTheActive(RUN, ACCOUNT)).thenReturn(true);
+    assertThat(
+            banking.performSetupStep(
+                step("pix-webhook", fields("url", URL, "eventTypes", "pix_reversal.completed")),
+                NOW))
+        .isEqualTo(new SetupStepOutcome.Performed());
   }
 
   @Test

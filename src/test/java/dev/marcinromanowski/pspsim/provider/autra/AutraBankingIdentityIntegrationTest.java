@@ -86,56 +86,27 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void banking_only_bearers_refuse_all_acquiring_routes_before_any_operation_is_run() {
-    assertThat(
-            configure(RUN, List.of(account(ACCOUNT, banking("banking-client", BANK, TENANT))))
-                .getStatusCode()
-                .value())
-        .isEqualTo(200);
-    String bearer = token(RUN, "banking-client");
-    String id = "550e8400-e29b-41d4-a716-446655440000";
-    for (String path :
-        List.of(
-            "/v1/acquiring/payments/initialize",
-            "/v1/acquiring/pix/initialize",
-            "/v1/acquiring/pix/checkout",
-            "/v1/acquiring/card-sessions",
-            "/v1/acquiring/payments",
-            "/v1/acquiring/payments/pre-authorization",
-            "/v1/acquiring/payments/" + id + "/capture",
-            "/v1/acquiring/payments/" + id + "/void")) {
-      assertNoAcquiringMerchant(request(HttpMethod.POST, path, RUN, bearer));
-    }
-    for (String path : List.of("/v1/acquiring/payments", "/v1/acquiring/payments/" + id)) {
-      assertNoAcquiringMerchant(request(HttpMethod.GET, path, RUN, bearer));
-    }
-    assertThat(
-            request(HttpMethod.POST, "/v1/acquiring/payments/initialize", RUN, "unissued")
-                .getStatusCode()
-                .value())
-        .isEqualTo(401);
-    for (String table :
-        List.of(
-            "autra_acquiring_session",
-            "autra_card_session",
-            "autra_payment",
-            "autra_pix_payment",
-            "autra_keyed_exchange")) {
-      assertThat(
-              jdbc.sql("select count(*) from " + table + " where test_run_id = ?")
-                  .param(RUN.value())
-                  .query(Integer.class)
-                  .single())
-          .as(table)
-          .isZero();
-    }
-    assertThat(
-            jdbc.sql(
-                    "select count(*) from simulator_audit_record where test_run_id = ? and account_id = ? and direction = 'OUTBOUND_RESPONSE' and http_status = 404")
-                .params(RUN.value(), ACCOUNT)
-                .query(Integer.class)
-                .single())
-        .isEqualTo(10);
+  void a_banking_account_without_its_document_or_its_owner_is_refused_and_stores_nothing() {
+    Map<String, String> noDocument = new LinkedHashMap<>(banking("banking-client", BANK, TENANT));
+    noDocument.remove("documentId");
+    Map<String, String> noOwner = new LinkedHashMap<>(banking("banking-client", BANK, TENANT));
+    noOwner.remove("ownerId");
+
+    ResponseEntity<String> withoutDocument = configure(RUN, List.of(account(ACCOUNT, noDocument)));
+    ResponseEntity<String> withoutOwner = configure(RUN, List.of(account(ACCOUNT, noOwner)));
+
+    assertThat(withoutDocument.getStatusCode().value()).isEqualTo(422);
+    assertThat(withoutDocument.getBody())
+        .contains(
+            "accounts[0].configuration.documentId is required by provider autra, because it names"
+                + " the acquiring merchant and is the userDocument Autra sends in every Pix"
+                + " Banking reversal event");
+    assertThat(withoutOwner.getStatusCode().value()).isEqualTo(422);
+    assertThat(withoutOwner.getBody())
+        .contains(
+            "accounts[0].configuration.ownerId is required together with bankingAccountUuid and"
+                + " tenantId, because Autra sends it in every Pix Banking reversal event");
+    assertThat(merchants.find(RUN, ACCOUNT)).isEmpty();
   }
 
   @ParameterizedTest
@@ -145,10 +116,12 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
     assertThat(configure(RUN, List.of(account(ACCOUNT, original))).getStatusCode().value())
         .isEqualTo(200);
     Map<String, String> conflicting =
-        banking(
-            "second-client",
-            colliding.equals("bankingAccountUuid") ? BANK : ANOTHER_BANK,
-            colliding.equals("tenantId") ? TENANT : ANOTHER_TENANT);
+        new LinkedHashMap<>(
+            banking(
+                "second-client",
+                colliding.equals("bankingAccountUuid") ? BANK : ANOTHER_BANK,
+                colliding.equals("tenantId") ? TENANT : ANOTHER_TENANT));
+    conflicting.put("documentId", "98765432000110");
 
     ResponseEntity<String> refused = configure(RUN, List.of(account("second", conflicting)));
 
@@ -228,7 +201,7 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void acquiring_can_be_added_and_removed_without_losing_the_banking_identity() {
+  void the_acquiring_document_can_change_without_losing_the_banking_identity() {
     Map<String, String> banking = banking("banking-client", BANK, TENANT);
     assertThat(configure(RUN, List.of(account(ACCOUNT, banking))).getStatusCode().value())
         .isEqualTo(200);
@@ -250,7 +223,7 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
 
     assertThat(configure(RUN, List.of(account(ACCOUNT, banking))).getStatusCode().value())
         .isEqualTo(200);
-    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().documentId()).isNull();
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().documentId()).isEqualTo("75206307872768");
     assertThat(merchants.ofTheRunHolding(RUN, "12345678000190")).isEmpty();
     assertThat(merchants.ofTheTenant(RUN, TENANT).orElseThrow().accountId()).isEqualTo(ACCOUNT);
   }
@@ -282,7 +255,7 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
-  void the_store_refuses_an_account_without_either_identity() {
+  void the_store_refuses_an_account_without_a_document() {
     assertThat(
             configure(
                     RUN,
@@ -320,13 +293,6 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
         request(HttpMethod.GET, "/v1/banking-other/not-served", RUN, "unissued");
     assertThat(neighbour.getStatusCode().value()).isEqualTo(404);
     assertThat(String.valueOf(neighbour.getBody())).doesNotContain("This Banking address");
-  }
-
-  private static void assertNoAcquiringMerchant(ResponseEntity<String> response) {
-    assertThat(response.getStatusCode().value()).isEqualTo(404);
-    assertThat(response.getBody())
-        .contains("\"code\":\"MERCHANT_NOT_FOUND\"")
-        .doesNotContain("transactionalToken", "\"documentId\":\"null\"");
   }
 
   @Test
@@ -423,6 +389,17 @@ class AutraBankingIdentityIntegrationTest extends PostgresBackedTest {
 
   private static Map<String, String> banking(String client, String bank, String tenant) {
     return Map.of(
-        "clientId", client, "clientSecret", SECRET, "bankingAccountUuid", bank, "tenantId", tenant);
+        "clientId",
+        client,
+        "clientSecret",
+        SECRET,
+        "bankingAccountUuid",
+        bank,
+        "tenantId",
+        tenant,
+        "documentId",
+        AutraBankingOwners.documentOf(bank),
+        "ownerId",
+        "owner-0001");
   }
 }

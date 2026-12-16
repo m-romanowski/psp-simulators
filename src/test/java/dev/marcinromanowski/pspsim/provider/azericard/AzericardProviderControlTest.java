@@ -1677,7 +1677,7 @@ class AzericardProviderControlTest {
                     0,
                     ScenarioMatch.anyRequest()
                         .naming(AzericardOperations.VOCABULARY.operationNames().get(0)),
-                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null),
+                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null),
                     null)))
         .singleElement()
         .satisfies(
@@ -1690,7 +1690,8 @@ class AzericardProviderControlTest {
 
   @Test
   void refuses_to_answer_a_call_with_a_pending_outcome_this_provider_publishes_no_state_for() {
-    ScenarioDecision.Pend pending = new ScenarioDecision.Pend("scn_1", Duration.ofSeconds(5), null);
+    ScenarioDecision.Pend pending =
+        new ScenarioDecision.Pend("scn_1", Duration.ofSeconds(5), null, null);
 
     Assertions.assertThatThrownBy(
             () ->

@@ -26,6 +26,13 @@ final class AutraPresets {
 
   static final String CAPTURE_DECLINE_CODE = AutraErrors.AUTHORIZER_REJECTED;
 
+  static final String A_SHARED_STORY_COMPLETES_REVERSALS =
+      "Its story is kept per test run and shared by every Autra operation its rules match, so"
+          + " once any of them takes the 5xx, every later POST /v1/banking/pix/reversals of the"
+          + " run that its rules match and that creates a reversal is a fixed success, answered"
+          + " COMPLETED with no pix_reversal.completed webhook. A repeat of a key a reversal"
+          + " already holds answers that reversal as it stands.";
+
   static final Duration HELD_BACK_BY = ScenarioPreset.DELIVERY_HELD_BACK_BY;
 
   private static final String NO_TIMEOUT_TO_REPEAT =
@@ -129,7 +136,8 @@ final class AutraPresets {
               ANSWERED_WITHOUT_THE_OPERATION,
               null));
     }
-    return new PresetExpansion.Rules(List.copyOf(expanded));
+    return new PresetExpansion.Rules(
+        List.copyOf(expanded), List.of(A_SHARED_STORY_COMPLETES_REVERSALS));
   }
 
   private static NewScenarioRule shaping(

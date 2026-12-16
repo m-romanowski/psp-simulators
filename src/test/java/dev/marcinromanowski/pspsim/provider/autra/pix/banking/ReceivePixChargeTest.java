@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -30,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -152,6 +154,41 @@ class ReceivePixChargeTest {
   }
 
   @Test
+  void a_run_clock_past_the_years_an_end_to_end_names_records_no_payment() {
+    Instant tenThousand = Instant.parse("+10000-01-01T00:00:00Z");
+    PixCharge payable =
+        new PixCharge(
+            RUN,
+            ADDRESS,
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            "key",
+            new BigDecimal("20.00"),
+            60,
+            tenThousand.minusSeconds(1),
+            tenThousand.plusSeconds(60),
+            "https://simulator.example/pay",
+            "fingerprint",
+            "original",
+            ObjectOrigin.PROVIDER_API,
+            null,
+            List.of());
+
+    assertThat(receive.complete(request(PayerOutcome.PAID, null), payable, account(), tenThousand))
+        .isEqualTo(
+            new HostedCompletionOutcome.RefusedByTheProvider(
+                "A Pix endToEnd names a four-digit year, so a payment is recorded only while the"
+                    + " run clock reads 1970 through 9999."));
+    assertThat(
+            receive.complete(
+                request(PayerOutcome.PAID, null),
+                payable,
+                account(),
+                Instant.parse("9999-12-31T23:59:59.999999999Z")))
+        .isInstanceOf(HostedCompletionOutcome.Completed.class);
+    verify(receipts, times(1)).record(any(), any(), any());
+  }
+
+  @Test
   void completed_payment_stays_completed_after_expiry_and_repeats_without_side_effects() {
     PixReceipt receipt = PixReceipt.received("tenant", NOW, ids, ObjectOrigin.UI);
     PixCharge paid = CHARGE.received(receipt);
@@ -222,23 +259,25 @@ class ReceivePixChargeTest {
 
   @Test
   void redelivery_requires_a_receipt_matching_id_and_current_subscription() {
-    assertThatThrownBy(() -> receive.schedule(schedule(null, null), CHARGE))
+    assertThatThrownBy(() -> receive.schedule(schedule(null, null), CHARGE, account()))
         .isInstanceOf(WebhookNotSchedulableException.class);
     var event =
         PixReceivedEvent.of(CHARGE, PixReceipt.received("tenant", NOW, ids, ObjectOrigin.UI));
     when(receipts.event(RUN, ADDRESS)).thenReturn(Optional.of(event));
-    assertThatThrownBy(() -> receive.schedule(schedule("acquiring.payout", null), CHARGE))
+    assertThatThrownBy(
+            () -> receive.schedule(schedule("acquiring.payout", null), CHARGE, account()))
         .isInstanceOf(WebhookNotSchedulableException.class);
-    assertThatThrownBy(() -> receive.schedule(schedule(null, "other"), CHARGE))
+    assertThatThrownBy(() -> receive.schedule(schedule(null, "other"), CHARGE, account()))
         .isInstanceOf(WebhookNotSchedulableException.class);
-    assertThatThrownBy(() -> receive.schedule(schedule(null, null), CHARGE))
+    assertThatThrownBy(() -> receive.schedule(schedule(null, null), CHARGE, account()))
         .isInstanceOf(WebhookNotSchedulableException.class);
     when(subscriptions.find(RUN, "owner")).thenReturn(Optional.of(subscription(true, "*")));
     WebhookDelivery delivery = mock(WebhookDelivery.class);
     when(delivery.deliveryId()).thenReturn("new-job");
     when(delivery.eventId()).thenReturn(event.eventId());
     when(dispatcher.schedule(any())).thenReturn(List.of(delivery));
-    assertThat(receive.schedule(schedule("pix_payment.received", event.eventId()), CHARGE))
+    assertThat(
+            receive.schedule(schedule("pix_payment.received", event.eventId()), CHARGE, account()))
         .singleElement()
         .satisfies(job -> assertThat(job.webhookJobId()).isEqualTo("new-job"));
     var sent = ArgumentCaptor.forClass(WebhookDeliveryRequest.class);
@@ -261,7 +300,7 @@ class ReceivePixChargeTest {
     when(job.eventId()).thenReturn(event.eventId());
     when(dispatcher.schedule(any())).thenReturn(List.of(job));
     String reuse = type.isBlank() ? type : " " + event.eventId() + " ";
-    assertThat(receive.schedule(schedule(type, reuse), CHARGE))
+    assertThat(receive.schedule(schedule(type, reuse), CHARGE, account()))
         .singleElement()
         .satisfies(sent -> assertThat(sent.eventId()).isEqualTo(event.eventId()));
   }
@@ -300,7 +339,8 @@ class ReceivePixChargeTest {
   }
 
   private static PixBankingAccounts.Account account() {
-    return new PixBankingAccounts.Account("bank", "tenant");
+    return new PixBankingAccounts.Account(
+        "bank", "tenant", "12345678000190", "owner-0001", Set.of());
   }
 
   private static PixSubscription subscription(boolean enabled, String filter) {

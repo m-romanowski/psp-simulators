@@ -55,7 +55,7 @@ class PixBankingScenariosTest {
               .logOf(
                   new ProviderKeyMechanisms(
                       ProviderId.of("autra"),
-                      List.of(AutraPixBanking.idempotencyKey()),
+                      AutraPixBanking.keys(),
                       Map.of(
                           KeyRole.DUPLICATE_DETECTION_KEY,
                           "No duplicate detection on charge.",
@@ -226,7 +226,7 @@ class PixBankingScenariosTest {
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("AUTHORIZER_REJECTED");
     when(engine.decide(any()))
-        .thenReturn(new ScenarioDecision.Pend("pending", Duration.ofSeconds(1), null));
+        .thenReturn(new ScenarioDecision.Pend("pending", Duration.ofSeconds(1), null, null));
     assertThatThrownBy(
             () ->
                 scenarios.decide(
@@ -286,11 +286,11 @@ class PixBankingScenariosTest {
     assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
         .isEqualTo("rejecting");
     when(engine.decide(any()))
-        .thenReturn(new ScenarioDecision.Pend("settling", Duration.ofSeconds(3), null));
+        .thenReturn(new ScenarioDecision.Pend("settling", Duration.ofSeconds(3), null, null));
     assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
         .isEqualTo("settling");
     when(engine.decide(any()))
-        .thenReturn(new ScenarioDecision.Pend("failing", Duration.ofSeconds(4), "AM05"));
+        .thenReturn(new ScenarioDecision.Pend("failing", Duration.ofSeconds(4), "AM05", null));
     assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
         .isEqualTo("failing");
     var fault = new TransportFault.ServerError(502);
@@ -301,12 +301,38 @@ class PixBankingScenariosTest {
     assertThat(disrupted.body()).isEqualTo(ANSWER.body());
     assertThat(landings)
         .containsExactly(
-            PixReversalLanding.atAcceptance(),
-            PixReversalLanding.atAcceptance(),
-            PixReversalLanding.rejectedWith("AM04"),
-            PixReversalLanding.settlingAfter(Duration.ofSeconds(3), null),
-            PixReversalLanding.settlingAfter(Duration.ofSeconds(4), "AM05"),
-            PixReversalLanding.atAcceptance());
+            new PixReversalLanding(
+                Duration.ZERO,
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.ACCEPTED,
+                null,
+                false),
+            new PixReversalLanding(
+                Duration.ZERO, PixReversalStatus.COMPLETED, PixReversalStatus.ACCEPTED, null, true),
+            new PixReversalLanding(
+                Duration.ZERO,
+                PixReversalStatus.REJECTED,
+                PixReversalStatus.ACCEPTED,
+                "AM04",
+                false),
+            new PixReversalLanding(
+                Duration.ofSeconds(3),
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.ACCEPTED,
+                null,
+                false),
+            new PixReversalLanding(
+                Duration.ofSeconds(4),
+                PixReversalStatus.FAILED,
+                PixReversalStatus.ACCEPTED,
+                "AM05",
+                false),
+            new PixReversalLanding(
+                Duration.ZERO,
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.ACCEPTED,
+                null,
+                false));
     when(engine.decide(any()))
         .thenReturn(
             new ScenarioDecision.Preempt(
@@ -317,5 +343,69 @@ class PixBankingScenariosTest {
     assertThat(preempted.scenarioId()).isEqualTo("preempt");
     assertThat(preempted.insteadOfTheOperation().httpStatus()).isEqualTo(502);
     assertThat(landings).hasSize(6);
+  }
+
+  @Test
+  void a_faulted_settling_reversal_lands_completed_reads_failed_until_then_and_answers_the_fault() {
+    List<PixReversalLanding> landings = new ArrayList<>();
+    var fault = new TransportFault.ServerError(503);
+    when(engine.decide(any()))
+        .thenReturn(new ScenarioDecision.Pend("unconfirmed", Duration.ofSeconds(30), null, fault));
+
+    var answered =
+        scenarios.reverse(
+            CALL,
+            CONTEXT,
+            "bank",
+            "key",
+            BigDecimal.ONE,
+            landing -> {
+              landings.add(landing);
+              return ANSWER;
+            });
+
+    assertThat(answered.scenarioId()).isEqualTo("unconfirmed");
+    assertThat(answered.fault()).isEqualTo(fault);
+    assertThat(answered.body()).isEqualTo(ANSWER.body());
+    assertThat(landings)
+        .containsExactly(
+            new PixReversalLanding(
+                Duration.ofSeconds(30),
+                PixReversalStatus.COMPLETED,
+                PixReversalStatus.FAILED,
+                null,
+                false));
+  }
+
+  @Test
+  void a_faulted_settling_reversal_naming_a_code_reads_failed_lands_failed_and_answers_the_fault() {
+    List<PixReversalLanding> landings = new ArrayList<>();
+    var fault = new TransportFault.ServerError(503);
+    when(engine.decide(any()))
+        .thenReturn(new ScenarioDecision.Pend("declining", Duration.ofSeconds(30), "AM04", fault));
+
+    var answered =
+        scenarios.reverse(
+            CALL,
+            CONTEXT,
+            "bank",
+            "key",
+            BigDecimal.ONE,
+            landing -> {
+              landings.add(landing);
+              return ANSWER;
+            });
+
+    assertThat(answered.scenarioId()).isEqualTo("declining");
+    assertThat(answered.fault()).isEqualTo(fault);
+    assertThat(answered.body()).isEqualTo(ANSWER.body());
+    assertThat(landings)
+        .containsExactly(
+            new PixReversalLanding(
+                Duration.ofSeconds(30),
+                PixReversalStatus.FAILED,
+                PixReversalStatus.FAILED,
+                "AM04",
+                false));
   }
 }

@@ -131,7 +131,7 @@ final class ChargeStoredCard {
     String orderId = AutraOrders.theOrderIn(body);
     if (orderId != null) {
       Optional<String> approved =
-          payments.theApprovedPaymentUnder(testRunId, merchant.acquiringDocumentId(), orderId);
+          payments.theApprovedPaymentUnder(testRunId, merchant.documentId(), orderId);
       if (approved.isPresent()) {
         return refusedAsADuplicate(call, testRunId, merchant, now, orderId, approved.get());
       }
@@ -146,7 +146,7 @@ final class ChargeStoredCard {
       return AutraAnswers.refusedRequest(
           AutraErrors.MISSING_DOCUMENT_ID, THE_MERCHANT_DOCUMENT_IS_REQUIRED);
     }
-    if (!merchant.acquiringDocumentId().equals(documentId.get())) {
+    if (!merchant.documentId().equals(documentId.get())) {
       return AutraAnswers.noSuchMerchant(
           merchant.merchantNotFoundStatus(), PreAuthorize.NO_MERCHANT_ANSWERS_TO_THAT_DOCUMENT);
     }
@@ -423,7 +423,7 @@ final class ChargeStoredCard {
             testRunId,
             paymentId,
             merchant.accountId(),
-            merchant.acquiringDocumentId(),
+            merchant.documentId(),
             orderId,
             AutraTimeline.SALE,
             AutraJsonFields.textIn(body, AutraFields.TRANSACTION_TYPE).orElseThrow(),

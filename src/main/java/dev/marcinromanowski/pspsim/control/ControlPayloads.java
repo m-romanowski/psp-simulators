@@ -226,7 +226,8 @@ final class ControlPayloads {
       String carriedIn,
       String scopedBy,
       boolean canBeHeld,
-      String whileItIsHeld) {}
+      String whileItIsHeld,
+      List<String> operations) {}
 
   record AbsentMechanismView(String role, String roleMeans, String instead) {}
 
@@ -238,8 +239,8 @@ final class ControlPayloads {
       String roleMeans,
       String keyValue,
       Map<String, String> scope,
-      String operation,
-      String requestFingerprint,
+      @Nullable String operation,
+      @Nullable String requestFingerprint,
       Instant firstRequestAt,
       List<Instant> replayTimestamps,
       boolean stateChanged,

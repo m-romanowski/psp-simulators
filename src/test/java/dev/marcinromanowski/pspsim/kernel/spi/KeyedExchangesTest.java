@@ -39,14 +39,20 @@ class KeyedExchangesTest {
                   KeyRole.DUPLICATE_DETECTION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   "every submission of this business",
-                  TestKeyClaims.NEVER_HELD),
+                  TestKeyClaims.NEVER_HELD,
+                  List.of()),
               new DeclaredKey(
                   TRANSACTION_ID,
                   KeyRole.CORRELATION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   "the transaction it names",
-                  TestKeyClaims.NEVER_HELD)),
-          Map.of(KeyRole.TRUE_IDEMPOTENCY_KEY, "provider grow replays nothing"),
+                  TestKeyClaims.NEVER_HELD,
+                  List.of())),
+          Map.of(
+              KeyRole.TRUE_IDEMPOTENCY_KEY,
+              "provider grow replays nothing",
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              TestKeyClaims.NO_CURRENT_STATE_KEY),
           answered -> answered);
 
   @Test
@@ -280,12 +286,15 @@ class KeyedExchangesTest {
                   KeyRole.TRUE_IDEMPOTENCY_KEY,
                   KeyCarriage.HEADER,
                   "the account for twenty-four hours",
-                  TestKeyClaims.CLAIMED)),
+                  TestKeyClaims.CLAIMED,
+                  List.of())),
           Map.of(
               KeyRole.DUPLICATE_DETECTION_KEY,
               "no duplicate check",
               KeyRole.CORRELATION_KEY,
-              "no correlation key"),
+              "no correlation key",
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              TestKeyClaims.NO_CURRENT_STATE_KEY),
           answered -> answered);
 
   @Test
@@ -326,9 +335,9 @@ class KeyedExchangesTest {
 
   @Test
   void a_key_the_provider_declares_nowhere_is_reported_rather_than_read_as_never_claimed() {
-    assertThatThrownBy(() -> MECHANISMS.claimOf("a-key-nobody-declared"))
+    assertThatThrownBy(() -> MECHANISMS.declarationOf("a-key-nobody-declared", "createTransaction"))
         .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("whether a request can ever find this key held");
+        .hasMessageContaining("whether a request can ever find it held");
   }
 
   @Test
@@ -352,6 +361,97 @@ class KeyedExchangesTest {
             List.of(row(MERCHANT, UNIQUE, keyValue, arrival, 0, ExchangeVerdict.FIRST_REQUEST)))
         .exchanges()
         .get(0);
+  }
+
+  private static final String IMMEDIATE = "POST /charges/immediate";
+
+  private static final String REVERSAL = "POST /reversals";
+
+  private static final ProviderKeyMechanisms ONE_NAME_PER_OPERATION =
+      new ProviderKeyMechanisms(
+          GROW,
+          List.of(
+              new DeclaredKey(
+                  "idempotencyKey",
+                  KeyRole.TRUE_IDEMPOTENCY_KEY,
+                  KeyCarriage.REQUEST_FIELD,
+                  "the account and the charge",
+                  TestKeyClaims.CLAIMED,
+                  List.of(IMMEDIATE)),
+              new DeclaredKey(
+                  "idempotencyKey",
+                  KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+                  KeyCarriage.REQUEST_FIELD,
+                  "the tenant",
+                  TestKeyClaims.CLAIMED,
+                  List.of(REVERSAL))),
+          Map.of(
+              KeyRole.DUPLICATE_DETECTION_KEY,
+              "no duplicate check",
+              KeyRole.CORRELATION_KEY,
+              "no correlation key"),
+          answered -> answered);
+
+  @Test
+  void one_key_name_is_read_under_the_declaration_of_the_operation_its_requests_carry() {
+    KeyedScope charge = new KeyedScope(Map.of("operation", IMMEDIATE));
+    KeyedScope reversal = new KeyedScope(Map.of("operation", REVERSAL));
+
+    KeyedExchangePage page =
+        KeyedExchanges.pageOf(
+            ONE_NAME_PER_OPERATION,
+            RUN,
+            List.of(
+                scoped(charge, IMMEDIATE, 1L, 0, ExchangeVerdict.FIRST_REQUEST),
+                scoped(charge, IMMEDIATE, 2L, 1, ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY),
+                scoped(reversal, REVERSAL, 3L, 0, ExchangeVerdict.FIRST_REQUEST),
+                scoped(reversal, REVERSAL, 4L, 1, ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS)));
+
+    assertThat(page.exchanges())
+        .extracting(exchange -> exchange.operation() + " " + exchange.role())
+        .containsExactly(
+            "POST /reversals CURRENT_STATE_IDEMPOTENCY_KEY",
+            "POST /charges/immediate TRUE_IDEMPOTENCY_KEY");
+    assertThat(page.exchanges().get(0).firstRequest().sequence()).isEqualTo(0);
+    assertThat(page.exchanges().get(0).replayTimestamps()).isEmpty();
+    assertThat(page.exchanges().get(1).replayTimestamps())
+        .containsExactly(Instant.parse("2026-09-15T12:00:02Z"));
+  }
+
+  @Test
+  void a_reversal_key_cannot_read_back_a_replay_of_the_original_response() {
+    KeyedScope reversal = new KeyedScope(Map.of("operation", REVERSAL));
+    List<RecordedKeyedRequest> rows =
+        List.of(
+            scoped(reversal, REVERSAL, 1L, 0, ExchangeVerdict.FIRST_REQUEST),
+            scoped(reversal, REVERSAL, 2L, 1, ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY));
+
+    assertThatThrownBy(() -> KeyedExchanges.pageOf(ONE_NAME_PER_OPERATION, RUN, rows))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("key idempotencyKey is a current-state idempotency key")
+        .hasMessageContaining("can never be recorded as TRUE_IDEMPOTENT_REPLAY");
+  }
+
+  private static RecordedKeyedRequest scoped(
+      KeyedScope scope, String operation, long arrival, int sequence, ExchangeVerdict verdict) {
+    return new RecordedKeyedRequest(
+        MERCHANT,
+        "idempotencyKey",
+        "k-1",
+        scope,
+        arrival,
+        sequence,
+        verdict,
+        "fingerprint",
+        operation,
+        200,
+        "application/json",
+        "{}",
+        "object",
+        verdict == ExchangeVerdict.FIRST_REQUEST,
+        null,
+        NOON.plus(Duration.ofSeconds(arrival)),
+        true);
   }
 
   private static RecordedKeyedRequest row(

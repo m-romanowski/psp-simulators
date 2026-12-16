@@ -37,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -77,7 +78,10 @@ class AutraPixBankingTest {
   @BeforeEach
   void configureOwnership() {
     when(accounts.lock(RUN, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(BANK, BANK)));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, BANK, "12345678000190", "owner-0001", Set.of())));
   }
 
   @Test
@@ -203,7 +207,10 @@ class AutraPixBankingTest {
   void reset_clears_the_selected_runs_keys_and_all_reset_clears_the_remaining_runtime() {
     TestRunId other = TestRunId.of("banking-keys-another-unit");
     when(accounts.lock(other, ACCOUNT))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account(BANK, BANK)));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    BANK, BANK, "12345678000190", "owner-0001", Set.of())));
     when(ids.hex(32)).thenReturn(HEX);
     AutraPixBanking withStorage =
         new AutraPixBanking(
@@ -382,13 +389,48 @@ class AutraPixBankingTest {
   }
 
   @Test
-  void the_reversal_header_is_declared_a_true_idempotency_key_carried_in_a_header() {
-    DeclaredKey header = AutraPixBanking.idempotencyHeader();
+  void the_charge_key_replays_its_answer_on_the_charge_operation_alone() {
+    DeclaredKey charge = AutraPixBanking.chargeIdempotencyKey();
 
+    assertThat(charge.name()).isEqualTo("idempotencyKey");
+    assertThat(charge.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(charge.carriedIn()).isEqualTo(KeyCarriage.REQUEST_FIELD);
+    assertThat(charge.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(charge.operations()).containsExactly("POST /v1/banking/pix/charges/immediate");
+  }
+
+  @Test
+  void the_reversal_field_and_header_answer_the_reversal_as_it_stands_on_the_reversal_alone() {
+    DeclaredKey field = AutraPixBanking.reversalIdempotencyKey();
+    DeclaredKey header = AutraPixBanking.reversalIdempotencyHeader();
+
+    assertThat(field.name()).isEqualTo("idempotencyKey");
+    assertThat(field.role()).isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
+    assertThat(field.carriedIn()).isEqualTo(KeyCarriage.REQUEST_FIELD);
+    assertThat(field.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(field.operations()).containsExactly("POST /v1/banking/pix/reversals");
     assertThat(header.name()).isEqualTo("Idempotency-Key");
-    assertThat(header.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(header.role()).isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(header.carriedIn()).isEqualTo(KeyCarriage.HEADER);
     assertThat(header.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
-    assertThat(header.scopedBy()).startsWith("POST reversal only");
+    assertThat(header.operations()).containsExactly("POST /v1/banking/pix/reversals");
+    assertThat(AutraPixBanking.keys())
+        .extracting(
+            key -> key.name() + " " + key.role() + " " + key.carriedIn() + " " + key.operations())
+        .containsExactly(
+            "idempotencyKey TRUE_IDEMPOTENCY_KEY REQUEST_FIELD"
+                + " [POST /v1/banking/pix/charges/immediate]",
+            "idempotencyKey CURRENT_STATE_IDEMPOTENCY_KEY REQUEST_FIELD"
+                + " [POST /v1/banking/pix/reversals]",
+            "Idempotency-Key CURRENT_STATE_IDEMPOTENCY_KEY HEADER [POST /v1/banking/pix/reversals]");
+  }
+
+  @Test
+  void the_reversal_address_names_the_account_the_banking_account_and_the_reversal() {
+    assertThat(
+            AutraPixBanking.reversalAddress(
+                "merchant-1", "550e8400-e29b-41d4-a716-446655440000", "rev-1"))
+        .isEqualTo(
+            "pix-banking:reversal:bWVyY2hhbnQtMQ:NTUwZTg0MDAtZTI5Yi00MWQ0LWE3MTYtNDQ2NjU1NDQwMDAw:cmV2LTE");
   }
 }

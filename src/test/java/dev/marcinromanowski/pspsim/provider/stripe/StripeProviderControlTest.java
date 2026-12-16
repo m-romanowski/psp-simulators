@@ -378,7 +378,7 @@ class StripeProviderControlTest {
                 assertThat(rule.action())
                     .isEqualTo(
                         new ScenarioAction.ProcessingThenTerminal(
-                            ScenarioPreset.THE_OUTCOME_SETTLES_AFTER, null)));
+                            ScenarioPreset.THE_OUTCOME_SETTLES_AFTER, null, null)));
   }
 
   @Test
@@ -395,7 +395,8 @@ class StripeProviderControlTest {
                     .isEqualTo(
                         new ScenarioAction.ProcessingThenTerminal(
                             ScenarioPreset.THE_OUTCOME_SETTLES_AFTER,
-                            StripePresets.ASYNCHRONOUS_PAYMENT_DECLINE.scenarioCode())));
+                            StripePresets.ASYNCHRONOUS_PAYMENT_DECLINE.scenarioCode(),
+                            null)));
   }
 
   @Test

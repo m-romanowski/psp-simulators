@@ -656,7 +656,8 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
             RUN,
             10,
             ScenarioMatch.anyRequest().naming("POST " + PATH),
-            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), "AUTHORIZER_REJECTED"),
+            new ScenarioAction.ProcessingThenTerminal(
+                Duration.ofSeconds(1), "AUTHORIZER_REJECTED", null),
             null);
     assertThat(provider.vocabulary().refusals(processing)).isNotEmpty();
     scenarios.add(
@@ -736,7 +737,11 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
                             "bankingAccountUuid",
                             BANK,
                             "tenantId",
-                            BANK)),
+                            BANK,
+                            "documentId",
+                            AutraBankingOwners.documentOf(BANK),
+                            "ownerId",
+                            "owner-0001")),
                     Map.of(
                         "accountId",
                         "other",
@@ -749,7 +754,11 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
                             "bankingAccountUuid",
                             OTHER_BANK,
                             "tenantId",
-                            OTHER_BANK)))))
+                            OTHER_BANK,
+                            "documentId",
+                            AutraBankingOwners.documentOf(OTHER_BANK),
+                            "ownerId",
+                            "owner-0001")))))
         .retrieve()
         .toBodilessEntity();
   }

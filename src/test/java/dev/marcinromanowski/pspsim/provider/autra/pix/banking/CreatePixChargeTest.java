@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -50,7 +51,7 @@ class CreatePixChargeTest {
   private static final AutraCallContext CONTEXT =
       new AutraCallContext(RUN, "owner", NOW, ObjectOrigin.PROVIDER_API);
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account("bank", "tenant");
+      new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
   private final PixCharges charges = mock(PixCharges.class);
   private final PixKeys keys = mock(PixKeys.class);
   private final IdGenerator ids = mock(IdGenerator.class);
@@ -58,7 +59,7 @@ class CreatePixChargeTest {
   private final ProviderKeyMechanisms mechanisms =
       new ProviderKeyMechanisms(
           ProviderId.of("autra"),
-          List.of(AutraPixBanking.idempotencyKey()),
+          AutraPixBanking.keys(),
           Map.of(
               KeyRole.DUPLICATE_DETECTION_KEY,
               "No duplicate check on charge.",
@@ -233,7 +234,11 @@ class CreatePixChargeTest {
     assertThat(create.handle(call("[]"), ACCOUNT, CONTEXT).body().httpStatus()).isEqualTo(400);
     assertThat(
             create
-                .handle(call(REQUEST), new PixBankingAccounts.Account("other", "tenant"), CONTEXT)
+                .handle(
+                    call(REQUEST),
+                    new PixBankingAccounts.Account(
+                        "other", "tenant", "12345678000190", "owner-0001", Set.of()),
+                    CONTEXT)
                 .body()
                 .text())
         .contains("ACCOUNT_NOT_FOUND");

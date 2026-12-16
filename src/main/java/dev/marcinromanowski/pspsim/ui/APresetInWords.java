@@ -18,7 +18,10 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public record APresetInWords(
-    String preset, List<String> whatItDoes, @Nullable String whyThisProviderCannotExpressIt) {
+    String preset,
+    List<String> whatItDoes,
+    List<String> provisos,
+    @Nullable String whyThisProviderCannotExpressIt) {
 
   public static final String THE_CHOOSER_READS = " · ";
 
@@ -30,6 +33,7 @@ public record APresetInWords(
 
   public APresetInWords {
     whatItDoes = List.copyOf(whatItDoes);
+    provisos = List.copyOf(provisos);
   }
 
   public String inTheChooser() {
@@ -58,9 +62,10 @@ public record APresetInWords(
   public static APresetInWords of(ScenarioPreset preset, PresetExpansion expansion) {
     return switch (expansion) {
       case PresetExpansion.Rules written ->
-          new APresetInWords(preset.publishedName(), theRulesOf(written.rules()), null);
+          new APresetInWords(
+              preset.publishedName(), theRulesOf(written.rules()), written.provisos(), null);
       case PresetExpansion.NotExpressible unexpressed ->
-          new APresetInWords(preset.publishedName(), List.of(), unexpressed.reason());
+          new APresetInWords(preset.publishedName(), List.of(), List.of(), unexpressed.reason());
     };
   }
 
@@ -161,7 +166,10 @@ public record APresetInWords(
       case ScenarioAction.TransportFaultInsteadOfOperation instead ->
           "is answered HTTP " + instead.answer().httpStatus() + " and does not happen at all";
       case ScenarioAction.ProcessingThenTerminal settling ->
-          "answers processing and comes to rest " + whatItComesToRestAs(settling);
+          "answers processing"
+              + whatTheFaultDoesToItsProcessingAnswer(settling.fault())
+              + " and comes to rest "
+              + whatItComesToRestAs(settling);
       case ScenarioAction.DeliveryDelayed held -> "is held back by " + howLong(held.held());
       case ScenarioAction.DeliveryDuplicated _ -> "is delivered twice";
       case ScenarioAction.DeliveryDropped _ -> "is never delivered";
@@ -175,6 +183,10 @@ public record APresetInWords(
       return after + " as a success";
     }
     return after + " as a failure with code " + code;
+  }
+
+  private static String whatTheFaultDoesToItsProcessingAnswer(@Nullable TransportFault fault) {
+    return fault == null ? "" : ", " + whatTheFaultDoesToItsAnswer(fault) + ",";
   }
 
   private static String whatTheFaultDoesToItsAnswer(TransportFault fault) {

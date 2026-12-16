@@ -176,7 +176,8 @@ final class CreatePixCharge {
             context.accountId(),
             KEY,
             request.idempotencyKey(),
-            new KeyedScope(Map.of("operation", OPERATION, "accountUuid", request.accountUuid())),
+            new KeyedScope(
+                Map.of(KeyedScope.OPERATION, OPERATION, "accountUuid", request.accountUuid())),
             OPERATION,
             outcome,
             request.fingerprinted(),

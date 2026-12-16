@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.scenario.StoryKeyLifetime;
 import dev.marcinromanowski.pspsim.kernel.spi.AFieldATesterFillsIn;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -31,7 +33,7 @@ class PixBankingDeclarationsTest {
   private static final List<String> ACQUIRING = List.of("AUTHORIZER_REJECTED", "CARD_DECLINED");
   private static final TestRunId RUN = TestRunId.of("declarations-unit");
   private static final PixBankingAccounts.Account ACCOUNT =
-      new PixBankingAccounts.Account("bank", "tenant");
+      new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
 
   @Test
   void the_facade_exports_banking_operations_and_their_own_failure_policy() {
@@ -137,7 +139,23 @@ class PixBankingDeclarationsTest {
               assertThat(outcome.inItsOwnWords())
                   .contains("404", "ACCOUNT_NOT_FOUND", "Account not found.");
               assertThat(outcome.scenarioId()).isEqualTo("scenario");
+              assertThat(outcome.providerObjectId()).isNull();
             });
+    var naming =
+        BankingAnswers.refused(
+            422,
+            "REVERSAL_REJECTED",
+            "The account balance does not cover the reversal amount.",
+            RefusalSubject.theObject("pix-banking:reversal:a:b:c"));
+    assertThat(
+            PixBankingDeclarations.outcomeOf(naming, PixBankingDeclarations.REVERSAL_ORIGINATION))
+        .as("a rejection that stored a reversal names it to the surface that started it")
+        .isEqualTo(
+            new OriginationOutcome.RefusedByTheProvider(
+                "Autra Banking answered HTTP 422: {\"errors\":[{\"code\":\"REVERSAL_REJECTED\","
+                    + "\"msg\":\"The account balance does not cover the reversal amount.\"}]}",
+                null,
+                "pix-banking:reversal:a:b:c"));
   }
 
   @Test
@@ -148,14 +166,25 @@ class PixBankingDeclarationsTest {
     assertThat(way.whatItLeavesBehind())
         .isEqualTo(
             "A Pix Banking reversal in BRL on the selected account, returning all or part of a"
-                + " payment that account received. Autra answers it ACCEPTED, and a later read"
-                + " shows where it lands: COMPLETED at acceptance unless a scenario of this test"
-                + " run holds it or refuses it. The balance loses the amount at acceptance when the"
-                + " reversal lands COMPLETED, holds the amount back while a reversal that lands"
-                + " FAILED is still ACCEPTED and releases it when it lands, and is unchanged by a"
-                + " reversal that lands REJECTED. Repeating the same key and validated data returns"
-                + " the original reversal. A different payload under that key is refused with"
-                + " IDEMPOTENCY_CONFLICT.");
+                + " payment that account received. When the balance or what remains of that"
+                + " payment cannot cover the amount, this simulator rejects the reversal at"
+                + " submission: Autra answers 422 REVERSAL_REJECTED and the reversal is stored"
+                + " FAILED, holding nothing and never debited. Autra may instead refuse a reversal"
+                + " above what remains during processing, which this simulator does not do."
+                + " Otherwise Autra"
+                + " answers it ACCEPTED, and a later read shows where it lands: COMPLETED at"
+                + " acceptance unless a scenario of this test run holds it or refuses it. A"
+                + " fixed-success scenario answers it COMPLETED instead, which is its confirmation,"
+                + " so no pix_reversal.completed follows. A settling scenario that faults its answer"
+                + " reads it FAILED, its outcome not confirmed yet, until it lands COMPLETED, or"
+                + " FAILED with the code the scenario names. The"
+                + " balance loses the amount at acceptance when an accepted reversal lands"
+                + " COMPLETED, holds the amount back until an accepted reversal that lands FAILED"
+                + " has landed and then releases it, and is unchanged by a reversal"
+                + " that lands REJECTED. Repeating a key a reversal holds, with a request that"
+                + " passes validation and names the same account, whatever the rest of it says,"
+                + " answers 200 with that reversal as it stands now and executes nothing again, so a"
+                + " rejected reversal reads FAILED.");
     assertThat(way.thePayerStep())
         .isEqualTo(
             new ThePayerStep.NoPageThisSimulatorServes(
@@ -170,6 +199,14 @@ class PixBankingDeclarationsTest {
             "description=false",
             "idempotencyKey=false");
     assertThat(way.field("amount").orElseThrow().example()).isEqualTo("5.00");
+    assertThat(way.fields())
+        .filteredOn(field -> !field.isHandedBackAfterARefusalNamingAStoredObject())
+        .extracting(AFieldATesterFillsIn::key)
+        .as(
+            "the reversal a rejection stores holds its key, so a form hands back every value but the key")
+        .containsExactly("idempotencyKey");
+    assertThat(AutraPixBanking.origination().fields())
+        .allMatch(AFieldATesterFillsIn::isHandedBackAfterARefusalNamingAStoredObject);
   }
 
   @Test

@@ -264,12 +264,15 @@ class KernelServicesTest {
                     KeyRole.TRUE_IDEMPOTENCY_KEY,
                     KeyCarriage.HEADER,
                     "the account this key was sent under",
-                    TestKeyClaims.NEVER_HELD)),
+                    TestKeyClaims.NEVER_HELD,
+                    List.of())),
             Map.of(
                 KeyRole.DUPLICATE_DETECTION_KEY,
                 "this double refuses no repeat",
                 KeyRole.CORRELATION_KEY,
-                "this double correlates nothing"),
+                "this double correlates nothing",
+                KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+                TestKeyClaims.NO_CURRENT_STATE_KEY),
             answered -> answered);
       }
 

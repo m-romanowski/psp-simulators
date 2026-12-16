@@ -16,6 +16,40 @@ class AFieldATesterFillsInTest {
           new AValueAFieldOffers("3", "save the card"));
 
   @Test
+  void
+      only_a_value_the_stored_object_holds_is_kept_from_a_form_a_refusal_naming_that_object_hands_back() {
+    AFieldATesterFillsIn key =
+        AFieldATesterFillsIn.aValueTheStoredObjectHolds(
+            "idempotencyKey", "idempotency key", false, WHAT_IT_IS_FOR);
+    assertThat(key)
+        .isEqualTo(
+            new AFieldATesterFillsIn(
+                "idempotencyKey",
+                "idempotency key",
+                false,
+                WHAT_IT_IS_FOR,
+                WhereAFieldsValuesComeFrom.WHATEVER_THE_TESTER_TYPES,
+                List.of(),
+                null,
+                WhenARefusalNamesAStoredObject.THE_STORED_OBJECT_HOLDS_THE_VALUE));
+    assertThat(key.isHandedBackAfterARefusalNamingAStoredObject()).isFalse();
+    for (AFieldATesterFillsIn handedBack :
+        List.of(
+            AFieldATesterFillsIn.typed("sum", "amount", true, WHAT_IT_IS_FOR, "10.00"),
+            AFieldATesterFillsIn.chosenFrom("kind", "which kind", true, WHAT_IT_IS_FOR, TWO_CODES),
+            AFieldATesterFillsIn.theCallbackTarget("notifyUrl", "where it goes", WHAT_IT_IS_FOR),
+            AFieldATesterFillsIn.theValuesThisTestRunHasAlreadyProduced(
+                "cardToken", "the saved card", true, WHAT_IT_IS_FOR))) {
+      assertThat(handedBack.whenARefusalNamesAStoredObject())
+          .as(handedBack.key())
+          .isEqualTo(WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK);
+      assertThat(handedBack.isHandedBackAfterARefusalNamingAStoredObject())
+          .as(handedBack.key())
+          .isTrue();
+    }
+  }
+
+  @Test
   void a_field_that_names_no_key_reaches_nothing_the_provider_reads_and_is_refused() {
     assertThatThrownBy(() -> AFieldATesterFillsIn.typed("  ", "amount", true, WHAT_IT_IS_FOR, null))
         .isInstanceOf(IllegalArgumentException.class)
@@ -73,7 +107,8 @@ class AFieldATesterFillsInTest {
                     WHAT_IT_IS_FOR,
                     WhereAFieldsValuesComeFrom.THE_CALLBACK_TARGETS_THIS_RUN_CONFIGURES,
                     TWO_CODES,
-                    null))
+                    null,
+                    WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("would not know which list to offer");
   }
@@ -89,7 +124,8 @@ class AFieldATesterFillsInTest {
                     WHAT_IT_IS_FOR,
                     WhereAFieldsValuesComeFrom.WHATEVER_THE_TESTER_TYPES,
                     TWO_CODES,
-                    null))
+                    null,
+                    WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("would not know which list to offer");
   }
@@ -105,7 +141,8 @@ class AFieldATesterFillsInTest {
                     WHAT_IT_IS_FOR,
                     WhereAFieldsValuesComeFrom.THE_VALUES_THE_PROVIDER_DECLARES,
                     TWO_CODES,
-                    "9"))
+                    "9",
+                    WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("suggests 9, which is not among the values it accepts");
   }
@@ -120,7 +157,8 @@ class AFieldATesterFillsInTest {
             WHAT_IT_IS_FOR,
             WhereAFieldsValuesComeFrom.THE_VALUES_THE_PROVIDER_DECLARES,
             TWO_CODES,
-            "3");
+            "3",
+            WhenARefusalNamesAStoredObject.THE_FORM_HANDS_THE_VALUE_BACK);
 
     assertThat(declared.example()).isEqualTo("3");
     assertThat(declared.choices()).hasSize(2);

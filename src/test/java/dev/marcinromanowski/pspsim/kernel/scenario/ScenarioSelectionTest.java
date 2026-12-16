@@ -535,6 +535,21 @@ class ScenarioSelectionTest {
   }
 
   @Test
+  void a_settling_rule_hands_the_provider_its_wait_its_code_and_the_fault_on_its_answer() {
+    TransportFault fault = new TransportFault.ServerError(503);
+    ScenarioRule faulted =
+        register(
+            RUN,
+            0,
+            ScenarioMatch.anyRequest(),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), "813", fault));
+
+    assertThat(engine.decide(request()))
+        .isEqualTo(
+            new ScenarioDecision.Pend(faulted.scenarioId(), Duration.ofSeconds(30), "813", fault));
+  }
+
+  @Test
   void a_fault_answered_instead_of_the_operation_hands_the_provider_a_finished_answer() {
     ScenarioRule rule =
         register(

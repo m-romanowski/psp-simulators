@@ -110,7 +110,7 @@ class TrailWithholdingConventionTest {
           "worldline hostedTokenizationUrl",
           "worldline partialRedirectUrl");
 
-  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 148;
+  private static final int THE_NAMES_EXCUSED_SOMEWHERE_AND_PUBLISHED_ELSEWHERE = 151;
 
   private static final String A_PROVIDER_PACKAGE_OF_ITS_OWN =
       "dev.marcinromanowski.pspsim.provider.sixth";
@@ -409,7 +409,7 @@ class TrailWithholdingConventionTest {
         .contains(
             "5 of the 6 provider module(s) mint a delivery: [autra, azericard, grow, stripe,"
                 + " tranzila]")
-        .contains("withholding 19 delivered field(s)");
+        .contains("withholding 24 delivered field(s)");
     assertThat(read.get(10))
         .contains(
             "[dev.marcinromanowski.pspsim.provider.autra.AutraWebhookSigning, dev.marcinromanowski.pspsim.provider.stripe.StripeWebhookRendering] mint one out of a body");
@@ -753,16 +753,16 @@ class TrailWithholdingConventionTest {
 
     assertThat(excused.asAnEntryOfItsOwnDeclaration())
         .as(
-            "the 39 response entries and the 19 delivered entries the declarations of this build"
+            "the 39 response entries and the 24 delivered entries the declarations of this build"
                 + " name, each excused in the initializer that stores it")
-        .isEqualTo(58);
-    assertThat(excused.asTheNameOfAnEnumConstant()).isEqualTo(276);
+        .isEqualTo(63);
+    assertThat(excused.asTheNameOfAnEnumConstant()).isEqualTo(279);
     assertThat(excused.asTheComponentNamesOfItsOwnRecord()).isEqualTo(795);
     assertThat(excused.occurrences())
         .as(
             "the denominator of this exclusion, against the %s occurrences read",
             build.constantsRead())
-        .isEqualTo(1129);
+        .isEqualTo(1137);
     assertThat(excused.theNamesOfItsOwnEnumConstantsAndRecordComponentsPublishedAnyway())
         .as(
             "what a class-wide exclusion dropped and this one reads: the names these classes name"
@@ -1849,7 +1849,7 @@ class TrailWithholdingConventionTest {
             "dev.marcinromanowski.pspsim.provider.tranzila.TranzilaFields");
     assertThat(TrailWithholdingConvention.howManyDeliveredFieldsAreWithheld(deliveries.modules()))
         .as("the second denominator: the fields these declarations name between them")
-        .isEqualTo(19);
+        .isEqualTo(24);
     assertThat(deliveries.theClassesThatKeepADeliveryRow())
         .containsExactly("dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher");
     assertThat(deliveries.theMethodsThatKeepADeliveryRow())
@@ -1901,7 +1901,12 @@ class TrailWithholdingConventionTest {
             "operationData.payer.document",
             "operationData.payer.bank",
             "operationData.payer.branch",
-            "operationData.payer.account");
+            "operationData.payer.account",
+            "operationData.creditor.name",
+            "operationData.creditor.document",
+            "operationData.creditor.bank",
+            "operationData.creditor.branch",
+            "operationData.creditor.account");
     assertThat(theDeliveryOf("tranzila").theFieldsItWithholds())
         .containsExactlyInAnyOrder(
             "TranzilaTK",

@@ -78,9 +78,9 @@ final class JdbcPixReversals implements PixReversals {
                 """
         insert into autra_banking_pix_reversal
           (test_run_id, account_id, banking_account_uuid, id, control_id, original_control_id,
-           business_key, amount, reason, description, created_at, lands_at, lands_as, last_error,
-           fingerprint, original_response, origin)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           business_key, end_to_end, amount, reason, description, created_at, lands_at, lands_as,
+           reads_before_landing, last_error, answered_completed, released_at, origin)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         on conflict do nothing
         """)
             .param(reversal.run().value())
@@ -90,15 +90,17 @@ final class JdbcPixReversals implements PixReversals {
             .param(reversal.address().encoded())
             .param(reversal.original().encoded())
             .param(reversal.businessKey())
+            .param(reversal.endToEnd())
             .param(reversal.amount())
             .param(reversal.reason().name())
             .param(reversal.description())
             .param(reversal.createdAt().atOffset(ZoneOffset.UTC))
             .param(reversal.landsAt().atOffset(ZoneOffset.UTC))
             .param(reversal.landsAs().name())
+            .param(reversal.readsBeforeLanding().name())
             .param(reversal.lastError())
-            .param(reversal.fingerprint())
-            .param(reversal.originalResponse())
+            .param(reversal.answeredCompleted())
+            .param(reversal.releasedAtCreation())
             .param(reversal.origin().name())
             .update()
         == 1;
@@ -188,16 +190,17 @@ final class JdbcPixReversals implements PixReversals {
         rs.getString("original_tx_id"),
         rs.getString("original_end_to_end"),
         rs.getString("business_key"),
+        rs.getString("end_to_end"),
         rs.getBigDecimal("amount"),
         PixReversalReason.valueOf(rs.getString("reason")),
         rs.getString("description"),
         rs.getObject("created_at", OffsetDateTime.class).toInstant(),
         rs.getObject("lands_at", OffsetDateTime.class).toInstant(),
         PixReversalStatus.valueOf(rs.getString("lands_as")),
+        PixReversalStatus.valueOf(rs.getString("reads_before_landing")),
         rs.getString("last_error"),
+        rs.getBoolean("answered_completed"),
         rs.getBoolean("released"),
-        rs.getString("fingerprint"),
-        rs.getString("original_response"),
         ObjectOrigin.valueOf(rs.getString("origin")));
   }
 }

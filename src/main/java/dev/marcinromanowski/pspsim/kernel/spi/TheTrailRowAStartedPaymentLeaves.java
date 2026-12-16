@@ -86,13 +86,18 @@ public final class TheTrailRowAStartedPaymentLeaves {
     return switch (outcome) {
       case OriginationOutcome.Originated _ ->
           ActionVerdict.applied(theStatusTheSurfaceAnsweredAStartedPaymentWith);
-      case OriginationOutcome.RefusedByTheProvider _ ->
-          ActionVerdict.refused(theSubjectOfARefusal());
+      case OriginationOutcome.RefusedByTheProvider refused ->
+          ActionVerdict.refused(theSubjectOf(refused));
       case OriginationOutcome.AnsweredByAScenarioInstead _ ->
           ActionVerdict.refused(theSubjectOfARefusal());
       case OriginationOutcome.NotOffered _ -> ActionVerdict.rejected(theSubjectOfARefusal());
       case OriginationOutcome.NoSuchAccount _ -> ActionVerdict.notFound(theSubjectOfARefusal());
     };
+  }
+
+  private static RefusalSubject theSubjectOf(OriginationOutcome.RefusedByTheProvider refused) {
+    String named = refused.providerObjectId();
+    return named == null ? theSubjectOfARefusal() : RefusalSubject.theObject(named);
   }
 
   private static RefusalSubject theSubjectOfARefusal() {
@@ -119,7 +124,9 @@ public final class TheTrailRowAStartedPaymentLeaves {
           case OriginationOutcome.Originated started ->
               facts.and(PROVIDER_OBJECT_ID, started.providerObjectId());
           case OriginationOutcome.RefusedByTheProvider refused ->
-              facts.and(REFUSED_BECAUSE, refused.inItsOwnWords());
+              facts
+                  .and(PROVIDER_OBJECT_ID, refused.providerObjectId())
+                  .and(REFUSED_BECAUSE, refused.inItsOwnWords());
           case OriginationOutcome.AnsweredByAScenarioInstead answered ->
               facts.and(
                   REFUSED_BECAUSE, A_RULE_OF_THIS_RUN_ANSWERED_IT_INSTEAD + answered.scenarioId());

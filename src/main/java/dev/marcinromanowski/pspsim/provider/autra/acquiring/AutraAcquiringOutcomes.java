@@ -18,7 +18,8 @@ public final class AutraAcquiringOutcomes {
       return new OriginationOutcome.AnsweredByAScenarioInstead(String.valueOf(result.scenarioId()));
     }
     if (result.outcome() != ProviderOutcome.SUCCESS) {
-      return new OriginationOutcome.RefusedByTheProvider(theWordsOf(result), result.scenarioId());
+      return new OriginationOutcome.RefusedByTheProvider(
+          theWordsOf(result), result.scenarioId(), result.providerObjectId());
     }
     return new OriginationOutcome.Originated(
         String.valueOf(result.providerObjectId()), whatExistsNow.get(), result.scenarioId());

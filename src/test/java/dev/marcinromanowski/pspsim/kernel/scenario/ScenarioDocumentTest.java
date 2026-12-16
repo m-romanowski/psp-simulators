@@ -40,8 +40,8 @@ class ScenarioDocumentTest {
         new ScenarioAction.TransportFaultAlways(
             new TransportFault.DelayedResponse(Duration.ofSeconds(2))),
         new ScenarioAction.TransportFaultInsteadOfOperation(new TransportFault.ServerError(503)),
-        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null),
-        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "813"),
+        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null),
+        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "813", null),
         new ScenarioAction.DeliveryDelayed(Duration.ofSeconds(5)),
         new ScenarioAction.DeliveryDuplicated(),
         new ScenarioAction.DeliveryDropped());

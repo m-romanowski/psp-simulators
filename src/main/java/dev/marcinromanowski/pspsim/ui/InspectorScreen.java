@@ -45,7 +45,17 @@ public final class InspectorScreen {
       String carriedIn,
       String scopedBy,
       boolean canBeHeld,
-      String whileItIsHeld) {}
+      String whileItIsHeld,
+      List<String> operations) {
+
+    public Mechanism {
+      operations = List.copyOf(operations);
+    }
+
+    public boolean coversEveryOperation() {
+      return operations.isEmpty();
+    }
+  }
 
   public record Absence(String role, String roleMeans, String instead) {}
 
@@ -100,8 +110,8 @@ public final class InspectorScreen {
       String roleMeans,
       String keyValue,
       Map<String, String> scope,
-      String operation,
-      String requestFingerprint,
+      @Nullable String operation,
+      @Nullable String requestFingerprint,
       Instant firstRequestAt,
       List<Instant> replayTimestamps,
       boolean stateChanged,
@@ -198,7 +208,8 @@ public final class InspectorScreen {
               key.carriedIn().describedAs(),
               key.scopedBy(),
               key.whileItIsHeld().canBeHeld(),
-              key.whileItIsHeld().describedAs()));
+              key.whileItIsHeld().describedAs(),
+              key.operations()));
     }
     List<Absence> absent = new ArrayList<>();
     for (KeyRole role : KeyRole.values()) {

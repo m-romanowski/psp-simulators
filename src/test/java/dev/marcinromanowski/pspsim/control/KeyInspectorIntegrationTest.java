@@ -131,10 +131,13 @@ class KeyInspectorIntegrationTest extends PostgresBackedTest {
   void a_provider_with_no_idempotency_key_says_so_where_the_key_row_would_be() {
     List<Map<String, Object>> absent = listOf(azericardInspector(), "withoutAMechanism");
 
-    assertThat(absent).hasSize(1);
-    assertThat(absent.get(0)).containsEntry("role", "true idempotency key");
+    assertThat(absent)
+        .extracting(row -> row.get("role"))
+        .containsExactly("true idempotency key", "current-state idempotency key");
     assertThat(String.valueOf(absent.get(0).get("instead")))
         .contains("publishes no idempotency header");
+    assertThat(String.valueOf(absent.get(1).get("instead")))
+        .contains("publishes no key whose repeat is answered with the payment");
   }
 
   @Test

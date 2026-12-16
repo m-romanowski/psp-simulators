@@ -20,10 +20,12 @@ import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDelivery;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDeliveryRequest;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -33,6 +35,15 @@ class PixReversalWebhooksTest {
   private static final PixReversal REVERSAL = reversal("rev", "5", NOW);
   private static final PixReversalCompletedEvent EVENT =
       new PixReversalCompletedEvent("event", NOW, "{\"eventId\":\"event\"}");
+  private static final PixBankingAccounts.Account FILTERING =
+      new PixBankingAccounts.Account(
+          "bank",
+          "tenant",
+          "12345678000190",
+          "owner-0001",
+          Set.of(AutraIncubatingFeature.REVERSAL_EVENT_FILTER));
+  private static final PixBankingAccounts.Account LIVE =
+      new PixBankingAccounts.Account("bank", "tenant", "12345678000190", "owner-0001", Set.of());
   private final PixReversals reversals = mock(PixReversals.class);
   private final PixSubscriptions subscriptions = mock(PixSubscriptions.class);
   private final WebhookDispatcher dispatcher = mock(WebhookDispatcher.class);
@@ -46,7 +57,7 @@ class PixReversalWebhooksTest {
     subscribed(true, filter);
     delivering("job");
 
-    assertThat(webhooks.completed(REVERSAL, EVENT, NOW))
+    assertThat(webhooks.completed(REVERSAL, FILTERING, EVENT, NOW))
         .containsExactly(new ScheduledWebhook("job", "event"));
 
     verify(reversals).record(RUN, REVERSAL.address(), EVENT);
@@ -66,12 +77,40 @@ class PixReversalWebhooksTest {
   }
 
   @Test
+  void without_the_incubated_filter_only_a_wildcard_subscription_receives_the_event() {
+    subscribed(true, "pix_reversal.completed");
+
+    assertThat(webhooks.completed(REVERSAL, LIVE, EVENT, NOW)).isEmpty();
+    verifyNoInteractions(dispatcher);
+
+    subscribed(true, "*");
+    delivering("job");
+    assertThat(webhooks.completed(REVERSAL, LIVE, EVENT, NOW))
+        .containsExactly(new ScheduledWebhook("job", "event"));
+  }
+
+  @Test
+  void redelivery_without_the_incubated_filter_finds_no_recipient_in_an_explicit_subscription() {
+    when(reversals.event(RUN, REVERSAL.address())).thenReturn(Optional.of(EVENT));
+    subscribed(true, "pix_reversal.completed");
+
+    assertThatThrownBy(() -> webhooks.schedule(request(null, null), REVERSAL, LIVE, NOW))
+        .isInstanceOf(WebhookNotSchedulableException.class)
+        .hasMessage(
+            "No enabled pix-payments subscription accepts pix_reversal.completed on this account.");
+    verifyNoInteractions(dispatcher);
+  }
+
+  @Test
   void a_reversal_landing_later_is_delivered_at_its_landing() {
     subscribed(true, "*");
     delivering("job");
 
     webhooks.completed(
-        REVERSAL, new PixReversalCompletedEvent("event", NOW.plusSeconds(5), EVENT.body()), NOW);
+        REVERSAL,
+        FILTERING,
+        new PixReversalCompletedEvent("event", NOW.plusSeconds(5), EVENT.body()),
+        NOW);
 
     var sent = ArgumentCaptor.forClass(WebhookDeliveryRequest.class);
     verify(dispatcher).schedule(sent.capture());
@@ -80,11 +119,11 @@ class PixReversalWebhooksTest {
 
   @Test
   void no_subscription_a_disabled_one_or_another_filter_still_stores_the_event_and_sends_nothing() {
-    assertThat(webhooks.completed(REVERSAL, EVENT, NOW)).isEmpty();
+    assertThat(webhooks.completed(REVERSAL, FILTERING, EVENT, NOW)).isEmpty();
     for (PixSubscription subscription :
         List.of(subscription(false, "*"), subscription(true, "pix_payment.received"))) {
       when(subscriptions.find(RUN, "owner")).thenReturn(Optional.of(subscription));
-      assertThat(webhooks.completed(REVERSAL, EVENT, NOW)).isEmpty();
+      assertThat(webhooks.completed(REVERSAL, FILTERING, EVENT, NOW)).isEmpty();
     }
     verify(reversals, times(3)).record(RUN, REVERSAL.address(), EVENT);
     verifyNoInteractions(dispatcher);
@@ -96,7 +135,8 @@ class PixReversalWebhooksTest {
     subscribed(true, "*");
     delivering("new-job");
 
-    assertThat(webhooks.schedule(request("pix_reversal.completed", "event"), REVERSAL, NOW))
+    assertThat(
+            webhooks.schedule(request("pix_reversal.completed", "event"), REVERSAL, FILTERING, NOW))
         .containsExactly(new ScheduledWebhook("new-job", "event"));
 
     var sent = ArgumentCaptor.forClass(WebhookDeliveryRequest.class);
@@ -116,22 +156,41 @@ class PixReversalWebhooksTest {
     delivering("job");
     String reuse = type.isBlank() ? type : " event ";
 
-    assertThat(webhooks.schedule(request(type, reuse), REVERSAL, NOW)).hasSize(1);
-    assertThat(webhooks.schedule(request(null, null), REVERSAL, NOW)).hasSize(1);
+    assertThat(webhooks.schedule(request(type, reuse), REVERSAL, FILTERING, NOW)).hasSize(1);
+    assertThat(webhooks.schedule(request(null, null), REVERSAL, FILTERING, NOW)).hasSize(1);
   }
 
   @Test
   void another_event_type_is_refused_before_the_event_is_read() {
     assertThatThrownBy(
-            () -> webhooks.schedule(request("pix_payment.received", null), REVERSAL, NOW))
+            () ->
+                webhooks.schedule(request("pix_payment.received", null), REVERSAL, FILTERING, NOW))
         .isInstanceOf(WebhookNotSchedulableException.class)
         .hasMessage("A Pix Banking reversal sends pix_reversal.completed.");
     verifyNoInteractions(reversals, dispatcher);
   }
 
   @Test
+  void a_reversal_answered_completed_by_its_post_is_refused_before_its_event_is_read() {
+    when(reversals.event(RUN, REVERSAL.address())).thenReturn(Optional.of(EVENT));
+
+    assertThatThrownBy(
+            () ->
+                webhooks.schedule(
+                    request("pix_reversal.completed", null),
+                    ReversalFixtures.answeredCompleted("rev", "5", NOW),
+                    FILTERING,
+                    NOW))
+        .isInstanceOf(WebhookNotSchedulableException.class)
+        .hasMessage(
+            "This Pix Banking reversal was answered COMPLETED by its POST, which is its"
+                + " confirmation, so no pix_reversal.completed follows it.");
+    verifyNoInteractions(reversals, dispatcher);
+  }
+
+  @Test
   void a_reversal_without_an_event_is_refused() {
-    assertThatThrownBy(() -> webhooks.schedule(request(null, null), REVERSAL, NOW))
+    assertThatThrownBy(() -> webhooks.schedule(request(null, null), REVERSAL, FILTERING, NOW))
         .isInstanceOf(WebhookNotSchedulableException.class)
         .hasMessage("This Pix Banking reversal has no completed event to deliver.");
     verifyNoInteractions(dispatcher);
@@ -143,13 +202,14 @@ class PixReversalWebhooksTest {
     subscribed(true, "*");
     delivering("job");
 
-    assertThatThrownBy(() -> webhooks.schedule(request(null, null), REVERSAL, NOW.minusNanos(1)))
+    assertThatThrownBy(
+            () -> webhooks.schedule(request(null, null), REVERSAL, FILTERING, NOW.minusNanos(1)))
         .isInstanceOf(WebhookNotSchedulableException.class)
         .hasMessage(
             "This Pix Banking reversal has not completed yet, so its pix_reversal.completed"
                 + " cannot be delivered.");
     verifyNoInteractions(dispatcher);
-    assertThat(webhooks.schedule(request(null, null), REVERSAL, NOW)).hasSize(1);
+    assertThat(webhooks.schedule(request(null, null), REVERSAL, FILTERING, NOW)).hasSize(1);
   }
 
   @Test
@@ -157,7 +217,7 @@ class PixReversalWebhooksTest {
     when(reversals.event(RUN, REVERSAL.address())).thenReturn(Optional.of(EVENT));
     subscribed(true, "*");
 
-    assertThatThrownBy(() -> webhooks.schedule(request(null, "other"), REVERSAL, NOW))
+    assertThatThrownBy(() -> webhooks.schedule(request(null, "other"), REVERSAL, FILTERING, NOW))
         .isInstanceOf(WebhookNotSchedulableException.class)
         .hasMessage("Redelivery must reuse the eventId of this completed reversal.");
     verifyNoInteractions(dispatcher);
@@ -168,7 +228,7 @@ class PixReversalWebhooksTest {
     when(reversals.event(RUN, REVERSAL.address())).thenReturn(Optional.of(EVENT));
     subscribed(true, "pix_payment.received");
 
-    assertThatThrownBy(() -> webhooks.schedule(request(null, null), REVERSAL, NOW))
+    assertThatThrownBy(() -> webhooks.schedule(request(null, null), REVERSAL, FILTERING, NOW))
         .isInstanceOf(WebhookNotSchedulableException.class)
         .hasMessage(
             "No enabled pix-payments subscription accepts pix_reversal.completed on this account.");

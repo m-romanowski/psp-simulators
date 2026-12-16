@@ -391,12 +391,23 @@ class AzericardKeyInspectorTest {
 
   @Test
   void provider_azericard_declares_every_key_it_has_as_one_no_request_can_ever_find_held() {
-    assertThat(AzericardKeyMechanisms.MECHANISMS.claimOf(AzericardKeyMechanisms.ORDER).canBeHeld())
-        .isFalse();
-    assertThat(AzericardKeyMechanisms.MECHANISMS.claimOf(AzericardKeyMechanisms.RRN).canBeHeld())
+    assertThat(
+            AzericardKeyMechanisms.MECHANISMS
+                .declarationOf(AzericardKeyMechanisms.ORDER, "TRTYPE=1")
+                .whileItIsHeld()
+                .canBeHeld())
         .isFalse();
     assertThat(
-            AzericardKeyMechanisms.MECHANISMS.claimOf(AzericardKeyMechanisms.INT_REF).canBeHeld())
+            AzericardKeyMechanisms.MECHANISMS
+                .declarationOf(AzericardKeyMechanisms.RRN, "TRTYPE=1")
+                .whileItIsHeld()
+                .canBeHeld())
+        .isFalse();
+    assertThat(
+            AzericardKeyMechanisms.MECHANISMS
+                .declarationOf(AzericardKeyMechanisms.INT_REF, "TRTYPE=1")
+                .whileItIsHeld()
+                .canBeHeld())
         .isFalse();
   }
 }

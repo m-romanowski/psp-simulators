@@ -394,6 +394,10 @@ class WorldlineIdempotenceTest {
     assertThat(WorldlineKeyMechanisms.MECHANISMS.has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isTrue();
     assertThat(WorldlineKeyMechanisms.MECHANISMS.has(KeyRole.CORRELATION_KEY)).isTrue();
     assertThat(WorldlineKeyMechanisms.MECHANISMS.has(KeyRole.DUPLICATE_DETECTION_KEY)).isFalse();
+    assertThat(WorldlineKeyMechanisms.MECHANISMS.has(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY))
+        .isFalse();
+    assertThat(WorldlineKeyMechanisms.MECHANISMS.rolesItHasNoMechanismFor())
+        .containsOnlyKeys(KeyRole.DUPLICATE_DETECTION_KEY, KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(WorldlineKeyMechanisms.MECHANISMS.theAbsenceOf(KeyRole.DUPLICATE_DETECTION_KEY))
         .isEqualTo(WorldlineKeyMechanisms.NO_DUPLICATE_DETECTION_KEY);
   }
@@ -402,12 +406,14 @@ class WorldlineIdempotenceTest {
   void the_key_this_provider_claims_before_the_operation_runs_says_what_meets_it() {
     assertThat(
             WorldlineKeyMechanisms.MECHANISMS
-                .claimOf(WorldlineKeyMechanisms.IDEMPOTENCE_KEY)
+                .declarationOf(WorldlineKeyMechanisms.IDEMPOTENCE_KEY, "CreatePayment")
+                .whileItIsHeld()
                 .canBeHeld())
         .isTrue();
     assertThat(
             WorldlineKeyMechanisms.MECHANISMS
-                .claimOf(WorldlineKeyMechanisms.PAYMENT_ID)
+                .declarationOf(WorldlineKeyMechanisms.PAYMENT_ID, "CreatePayment")
+                .whileItIsHeld()
                 .canBeHeld())
         .isFalse();
   }

@@ -1,0 +1,18 @@
+{
+  "eventId": "uuid",
+  "eventType": "pix_reversal.completed",
+  "occurredAt": "2026-12-14T12:00:00Z",
+  "tenantId": "uuid",
+  "status": "COMPLETED",
+  "userDocument": "account owner CPF/CNPJ",
+  "ownerId": "string",
+  "accountUuid": "uuid",
+  "endToEnd": "E2E id of the reversal",
+  "amount": 10.50,
+  "counterpartyName": "receiver name",
+  "operationData": {
+    "txId": "string",
+    "paidAt": "timestamp",
+    "creditor": { "name": "", "document": "", "bank": "ISPB", "branch": "", "account": "" }
+  }
+}

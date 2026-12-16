@@ -10,6 +10,7 @@ import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 final class AutraKeyMechanisms {
 
@@ -77,21 +78,24 @@ final class AutraKeyMechanisms {
   static final ProviderKeyMechanisms MECHANISMS =
       new ProviderKeyMechanisms(
           AutraIdentity.AUTRA,
-          List.of(
-              AutraPixBanking.idempotencyKey(),
-              AutraPixBanking.idempotencyHeader(),
-              new DeclaredKey(
-                  ORDER_ID,
-                  KeyRole.DUPLICATE_DETECTION_KEY,
-                  KeyCarriage.REQUEST_FIELD,
-                  SCOPED_BY_THE_MERCHANT_WITHIN_THE_TENANT,
-                  CLAIMED_BEFORE_THE_ACQUIRER_IS_CALLED),
-              new DeclaredKey(
-                  PAYMENT_ID,
-                  KeyRole.CORRELATION_KEY,
-                  KeyCarriage.PATH_SEGMENT,
-                  SCOPED_BY_THE_PAYMENT,
-                  THE_PAYMENT_IS_NEVER_CLAIMED)),
+          Stream.concat(
+                  AutraPixBanking.keys().stream(),
+                  Stream.of(
+                      new DeclaredKey(
+                          ORDER_ID,
+                          KeyRole.DUPLICATE_DETECTION_KEY,
+                          KeyCarriage.REQUEST_FIELD,
+                          SCOPED_BY_THE_MERCHANT_WITHIN_THE_TENANT,
+                          CLAIMED_BEFORE_THE_ACQUIRER_IS_CALLED,
+                          List.of()),
+                      new DeclaredKey(
+                          PAYMENT_ID,
+                          KeyRole.CORRELATION_KEY,
+                          KeyCarriage.PATH_SEGMENT,
+                          SCOPED_BY_THE_PAYMENT,
+                          THE_PAYMENT_IS_NEVER_CLAIMED,
+                          List.of())))
+              .toList(),
           Map.of(),
           answered -> Redaction.redact(answered, AutraFields.SENSITIVE_RESPONSE_FIELDS));
 

@@ -79,6 +79,15 @@ final class WorldlineKeyMechanisms {
           + " replay rather than a conflict. So nothing here refuses a repeat, and a client that"
           + " wants a repeat refused has no field on this contract to ask for it with";
 
+  static final String NO_CURRENT_STATE_KEY =
+      "this simulator declares no current-state idempotency key for provider worldline. It models"
+          + " the idempotence key on the published rule \"For completed requests: Our server will"
+          + " respond with the same outcome as the original request, even with different payloads."
+          + " Updates related to the operation, such as payment status, may still occur.\" as a"
+          + " true idempotency key: a completed repeat is answered with the stored answer of the"
+          + " first request. {paymentId} is modelled as a correlation key that addresses an"
+          + " existing payment";
+
   static final ProviderKeyMechanisms MECHANISMS =
       new ProviderKeyMechanisms(
           WorldlineApi.WORLDLINE,
@@ -88,14 +97,20 @@ final class WorldlineKeyMechanisms {
                   KeyRole.TRUE_IDEMPOTENCY_KEY,
                   KeyCarriage.HEADER,
                   SCOPED_BY_THE_KEY_THE_CALLER_CHOSE,
-                  CLAIMED_BEFORE_THE_OPERATION_RUNS),
+                  CLAIMED_BEFORE_THE_OPERATION_RUNS,
+                  List.of()),
               new DeclaredKey(
                   PAYMENT_ID,
                   KeyRole.CORRELATION_KEY,
                   KeyCarriage.PATH_SEGMENT,
                   SCOPED_BY_THE_PAYMENT,
-                  THE_PAYMENT_IS_NEVER_CLAIMED)),
-          Map.of(KeyRole.DUPLICATE_DETECTION_KEY, NO_DUPLICATE_DETECTION_KEY),
+                  THE_PAYMENT_IS_NEVER_CLAIMED,
+                  List.of())),
+          Map.of(
+              KeyRole.DUPLICATE_DETECTION_KEY,
+              NO_DUPLICATE_DETECTION_KEY,
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              NO_CURRENT_STATE_KEY),
           answered -> Redaction.redact(answered, WorldlineFields.SENSITIVE_RESPONSE_FIELDS));
 
   private WorldlineKeyMechanisms() {}

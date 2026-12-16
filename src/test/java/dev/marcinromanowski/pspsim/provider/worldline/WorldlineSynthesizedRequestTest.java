@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
 import dev.marcinromanowski.pspsim.kernel.fault.RenderedResponse;
 import dev.marcinromanowski.pspsim.kernel.fixture.FixtureCard;
@@ -186,6 +187,26 @@ class WorldlineSynthesizedRequestTest {
         .asString()
         .contains(WorldlineErrors.ACTION_NOT_ALLOWED_ON_TRANSACTION)
         .contains("400");
+  }
+
+  @Test
+  void an_origination_whose_refusal_names_the_declined_payment_hands_that_id_to_the_start_row() {
+    OriginationOutcome refused =
+        WorldlineOrigination.outcomeOf(
+            WorldlineOperationResult.failed(
+                RefusalSubject.theObject("pay-declined"),
+                WorldlineBody.of(WorldlineAnswers.PAYMENT_REJECTED, WorldlineJson.empty())),
+            OriginationRequest.of(
+                RUN,
+                WorldlineWire.ACCOUNT,
+                WorldlineOrigination.A_PAYMENT,
+                Map.of(),
+                ObjectOrigin.UI));
+
+    assertThat(refused)
+        .asInstanceOf(InstanceOfAssertFactories.type(OriginationOutcome.RefusedByTheProvider.class))
+        .extracting(OriginationOutcome.RefusedByTheProvider::providerObjectId)
+        .isEqualTo("pay-declined");
   }
 
   @Test

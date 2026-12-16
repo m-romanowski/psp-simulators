@@ -87,8 +87,9 @@ public final class TimelineScreen {
           + " Two testers driving one test run are one actor here.";
 
   public static final String NO_KEYED_REQUEST_NAMES_ITS_TRAIL_ROW =
-      "a request recorded under one of this provider's keys carries no audit id, so a replay or a"
-          + " conflict has no place on the timeline above. The Retries screen holds them.";
+      "a request recorded under one of this provider's keys carries no audit id, so a replay, a"
+          + " repeat answered with its object as it stands, or a conflict has no place on the"
+          + " timeline above. The Retries screen holds them.";
 
   public static final String NO_KEYED_REQUEST_IS_RECORDED_FOR_THIS_RUN =
       "no request under one of the keys this provider compares repeats against is recorded for this"
@@ -565,7 +566,7 @@ public final class TimelineScreen {
             "the delivery an attempt on the trail belongs to", NO_CALLBACK_ROW_NAMES_ITS_DELIVERY));
     named.add(
         new Absent(
-            "a replay or a conflict under a key",
+            "a replay, a repeat answered as its object stands, or a conflict under a key",
             exchanges.exchanges().isEmpty()
                 ? NO_KEYED_REQUEST_IS_RECORDED_FOR_THIS_RUN
                 : NO_KEYED_REQUEST_NAMES_ITS_TRAIL_ROW));

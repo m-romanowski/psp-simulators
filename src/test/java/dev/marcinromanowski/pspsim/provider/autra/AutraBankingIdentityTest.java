@@ -23,18 +23,16 @@ class AutraBankingIdentityTest {
   private static final String TENANT = "016a5e60-651e-471f-9dcb-5a32ad0a53c4";
 
   @Test
-  void banking_has_its_own_account_and_tenant_without_inventing_an_acquiring_document() {
+  void a_banking_account_discloses_its_identity_beside_its_document_and_owner() {
     AutraMerchant account = banking(Map.of());
 
     assertThat(account.banking()).isEqualTo(new AutraBankingIdentity(BANK, TENANT));
-    assertThat(account.documentId()).isNull();
+    assertThat(account.documentId()).isEqualTo("98765432000110");
     assertThat(account.disclosure().disclosed())
         .containsEntry("bankingAccountUuid", List.of(BANK))
         .containsEntry("tenantId", List.of(TENANT))
-        .containsEntry("documentId", List.of());
-    assertThatThrownBy(account::acquiringAccount)
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("must reject an account without documentId");
+        .containsEntry("documentId", List.of("98765432000110"))
+        .containsEntry("ownerId", List.of("owner-0001"));
   }
 
   @Test
@@ -59,8 +57,14 @@ class AutraBankingIdentityTest {
 
   @ParameterizedTest
   @ValueSource(strings = {"", "   "})
-  void an_optional_blank_document_does_not_create_an_acquiring_merchant(String blank) {
-    assertThat(banking(Map.of("documentId", blank)).documentId()).isNull();
+  void a_blank_document_is_refused_on_a_banking_account(String blank) {
+    assertThatThrownBy(() -> banking(Map.of("documentId", blank)))
+        .isInstanceOf(ProviderConfigurationRejectedException.class)
+        .hasMessage(
+            PREFIX
+                + "documentId is required by provider autra, because it names the acquiring"
+                + " merchant and is the userDocument Autra sends in every Pix Banking reversal"
+                + " event");
   }
 
   @Test
@@ -71,17 +75,30 @@ class AutraBankingIdentityTest {
   }
 
   @Test
-  void an_account_must_configure_at_least_one_of_the_two_areas() {
+  void an_account_without_a_document_is_refused() {
     assertThatThrownBy(() -> account(Map.of()))
         .isInstanceOf(ProviderConfigurationRejectedException.class)
-        .hasMessageContaining("documentId is required unless bankingAccountUuid and tenantId");
+        .hasMessage(
+            PREFIX
+                + "documentId is required by provider autra, because it names the acquiring"
+                + " merchant and is the userDocument Autra sends in every Pix Banking reversal"
+                + " event");
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"bankingAccountUuid", "tenantId"})
   void a_banking_identity_cannot_be_configured_one_half_at_a_time(String missing) {
     Map<String, String> declared =
-        new LinkedHashMap<>(Map.of("bankingAccountUuid", BANK, "tenantId", TENANT));
+        new LinkedHashMap<>(
+            Map.of(
+                "bankingAccountUuid",
+                BANK,
+                "tenantId",
+                TENANT,
+                "documentId",
+                AutraBankingOwners.documentOf(BANK),
+                "ownerId",
+                "owner-0001"));
     declared.remove(missing);
 
     assertThatThrownBy(() -> account(declared))
@@ -121,16 +138,25 @@ class AutraBankingIdentityTest {
   }
 
   @Test
-  void only_the_client_credentials_are_unconditionally_required_by_the_form() {
+  void the_client_credentials_and_the_document_are_unconditionally_required_by_the_form() {
     assertThat(AutraMerchant.ACCOUNT_FIELDS.fields())
         .filteredOn(field -> field.required())
         .extracting(field -> field.key())
-        .containsExactly("clientId", "clientSecret");
+        .containsExactly("clientId", "clientSecret", "documentId");
   }
 
   private static AutraMerchant banking(Map<String, String> overrides) {
     Map<String, String> values =
-        new LinkedHashMap<>(Map.of("bankingAccountUuid", BANK, "tenantId", TENANT));
+        new LinkedHashMap<>(
+            Map.of(
+                "bankingAccountUuid",
+                BANK,
+                "tenantId",
+                TENANT,
+                "documentId",
+                "98765432000110",
+                "ownerId",
+                "owner-0001"));
     values.putAll(overrides);
     return account(values);
   }

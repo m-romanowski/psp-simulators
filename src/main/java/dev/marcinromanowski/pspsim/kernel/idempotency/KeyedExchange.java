@@ -21,8 +21,9 @@ public record KeyedExchange(
   public static final String SCOPE_THEN_VALUE = " ";
 
   public static final String THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED =
-      "the request that ran the operation under this key, and stored the answer these requests"
-          + " were given, was not recorded, so its answer is shown only as they replayed it";
+      "the request that ran the operation under this key was not recorded, so the requests shown"
+          + " are the ones answered after it, and no answer, fingerprint or operation shown is its"
+          + " own";
 
   public static final String THE_REQUEST_IT_CONFLICTS_WITH_WAS_NOT_RECORDED =
       "this repeat did not send what the request that ran the operation under this key sent, and"
@@ -86,7 +87,7 @@ public record KeyedExchange(
       if (request.verdict().couldHaveChangedState()) {
         return null;
       }
-      if (request.verdict().answersFromWhatTheRequestThatRanStored()) {
+      if (request.verdict().isAnsweredAfterTheRequestThatRan()) {
         return THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED;
       }
     }
@@ -123,12 +124,12 @@ public record KeyedExchange(
     return firstRequest().at();
   }
 
-  public String fingerprint() {
-    return firstRequest().fingerprint();
+  public @Nullable String fingerprint() {
+    return whatThisLogDidNotRecord() == null ? firstRequest().fingerprint() : null;
   }
 
-  public String operation() {
-    return firstRequest().operation();
+  public @Nullable String operation() {
+    return whatThisLogDidNotRecord() == null ? firstRequest().operation() : null;
   }
 
   public List<KeyedRequest> repeats() {

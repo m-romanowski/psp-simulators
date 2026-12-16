@@ -50,17 +50,21 @@ class AutraDeliveryTest {
   }
 
   @Test
-  void a_banking_only_account_gets_a_bearer_but_cannot_open_an_acquiring_session() {
+  void a_banking_account_opens_an_acquiring_session_under_its_document() {
     merchants.merge(
         RUN,
         List.of(
             AutraDoubles.merchant(
                 RUN,
                 ACCOUNT,
-                "",
+                "98765432000110",
                 Map.of(
-                    "bankingAccountUuid", AutraBankingIdentity.AN_ACCOUNT_UUID,
-                    "tenantId", AutraBankingIdentity.A_TENANT_ID))));
+                    "bankingAccountUuid",
+                    AutraBankingIdentity.AN_ACCOUNT_UUID,
+                    "tenantId",
+                    AutraBankingIdentity.A_TENANT_ID,
+                    "ownerId",
+                    "owner-0001"))));
     AutraApi api = apiAt(NOW);
     String bearer = AutraFlow.bearer(api, ACCOUNT);
 
@@ -69,13 +73,10 @@ class AutraDeliveryTest {
             AutraWire.call(
                 AutraApiController.INITIALIZE,
                 AutraWire.bearer(bearer),
-                "{\"documentId\":\"123\"}"));
+                "{\"documentId\":\"98765432000110\"}"));
 
-    assertThat(answer.httpStatus()).isEqualTo(404);
-    assertThat(AutraWire.bodyOf(answer)).contains("MERCHANT_NOT_FOUND");
-    assertThat(sessions.all()).isEmpty();
-    assertThat(audit.all().getLast().accountId()).isEqualTo(ACCOUNT);
-    assertThat(audit.all().getLast().httpStatus()).isEqualTo(404);
+    assertThat(answer.httpStatus()).isEqualTo(200);
+    assertThat(sessions.all()).hasSize(1);
   }
 
   @Test

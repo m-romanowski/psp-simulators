@@ -493,6 +493,18 @@ class TimelineScreenTest {
   }
 
   @Test
+  void a_current_state_key_this_provider_lacks_is_named_on_the_screen_in_its_own_words() {
+    List<TimelineScreen.Absent> absent =
+        TimelineScreen.theProviderHasNoSuchThing(aVocabularyWithoutAnOrderId(), growLikeKeys());
+
+    assertThat(absent)
+        .filteredOn(named -> "current-state idempotency key".equals(named.what()))
+        .singleElement()
+        .extracting(TimelineScreen.Absent::why)
+        .isEqualTo("this double answers no repeat with the object as it stands now");
+  }
+
+  @Test
   void an_event_this_build_records_nowhere_is_named_on_the_screen_rather_than_left_as_a_gap() {
     List<TimelineScreen.Absent> absent =
         TimelineScreen.thisBuildRecordsNoSuchThing(KeyedExchangePage.empty());
@@ -504,7 +516,7 @@ class TimelineScreenTest {
             "a state transition of its own",
             "who took a manual action",
             "the delivery an attempt on the trail belongs to",
-            "a replay or a conflict under a key");
+            "a replay, a repeat answered as its object stands, or a conflict under a key");
   }
 
   @Test
@@ -514,7 +526,10 @@ class TimelineScreenTest {
             anExchangePageUnder("transactionUniqueIdentifier", "uid-7", CHARGE));
 
     assertThat(recorded)
-        .filteredOn(named -> "a replay or a conflict under a key".equals(named.what()))
+        .filteredOn(
+            named ->
+                "a replay, a repeat answered as its object stands, or a conflict under a key"
+                    .equals(named.what()))
         .singleElement()
         .extracting(TimelineScreen.Absent::why)
         .isEqualTo(TimelineScreen.NO_KEYED_REQUEST_NAMES_ITS_TRAIL_ROW);
@@ -526,7 +541,10 @@ class TimelineScreenTest {
         TimelineScreen.thisBuildRecordsNoSuchThing(KeyedExchangePage.empty());
 
     assertThat(none)
-        .filteredOn(named -> "a replay or a conflict under a key".equals(named.what()))
+        .filteredOn(
+            named ->
+                "a replay, a repeat answered as its object stands, or a conflict under a key"
+                    .equals(named.what()))
         .singleElement()
         .extracting(TimelineScreen.Absent::why)
         .isEqualTo(TimelineScreen.NO_KEYED_REQUEST_IS_RECORDED_FOR_THIS_RUN);
@@ -1066,16 +1084,20 @@ class TimelineScreenTest {
                 KeyRole.DUPLICATE_DETECTION_KEY,
                 KeyCarriage.REQUEST_FIELD,
                 "every submission",
-                TestKeyClaims.NEVER_HELD),
+                TestKeyClaims.NEVER_HELD,
+                List.of()),
             new DeclaredKey(
                 "transactionId",
                 KeyRole.CORRELATION_KEY,
                 KeyCarriage.REQUEST_FIELD,
                 "the transaction",
-                TestKeyClaims.NEVER_HELD)),
+                TestKeyClaims.NEVER_HELD,
+                List.of())),
         Map.of(
             KeyRole.TRUE_IDEMPOTENCY_KEY,
-            "provider grow publishes no idempotency header anywhere in this contract"),
+            "provider grow publishes no idempotency header anywhere in this contract",
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            TestKeyClaims.NO_CURRENT_STATE_KEY),
         answered -> answered);
   }
 

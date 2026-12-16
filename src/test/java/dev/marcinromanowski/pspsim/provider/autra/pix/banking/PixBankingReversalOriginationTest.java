@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,7 +52,13 @@ class PixBankingReversalOriginationTest {
           "fp",
           "{}",
           ObjectOrigin.PROVIDER_API,
-          new PixReceipt("E2E", PAID, "event", "tenant", AutraJson.empty(), ObjectOrigin.UI),
+          new PixReceipt(
+              "E2E",
+              PAID,
+              "event",
+              "tenant",
+              AutraJson.object(Map.of("name", AutraJson.text("Payer Name"))),
+              ObjectOrigin.UI),
           List.of());
   private final PixBankingAccounts accounts = mock(PixBankingAccounts.class);
   private final PixCharges charges = mock(PixCharges.class);
@@ -63,7 +70,7 @@ class PixBankingReversalOriginationTest {
           .logOf(
               new ProviderKeyMechanisms(
                   ProviderId.of("autra"),
-                  List.of(AutraPixBanking.idempotencyKey()),
+                  AutraPixBanking.keys(),
                   Map.of(
                       KeyRole.DUPLICATE_DETECTION_KEY,
                       "No duplicate check on reversal.",
@@ -90,13 +97,17 @@ class PixBankingReversalOriginationTest {
   @BeforeEach
   void aPaidCharge() {
     when(accounts.lock(RUN, "owner"))
-        .thenReturn(Optional.of(new PixBankingAccounts.Account("bank", "tenant")));
+        .thenReturn(
+            Optional.of(
+                new PixBankingAccounts.Account(
+                    "bank", "tenant", "12345678000190", "owner-0001", Set.of())));
     when(charges.paidWith(RUN, "owner", "bank", "E2E")).thenReturn(Optional.of(PAID_CHARGE));
     when(receipts.balance(RUN, "owner", "bank")).thenReturn(new BigDecimal("20.00"));
     when(receipts.debit(any(), anyString(), anyString(), any())).thenReturn(1);
     when(ids.hex(32))
         .thenReturn("00112233445566778899aabbccddeeff", "ffeeddccbbaa99887766554433221100");
     when(ids.hex(20)).thenReturn("abcdef1234567890abcd");
+    when(ids.hex(11)).thenReturn("abcdef12345");
     when(reversals.insert(any())).thenReturn(true);
   }
 
@@ -155,7 +166,8 @@ class PixBankingReversalOriginationTest {
   }
 
   @Test
-  void a_reversal_the_use_case_refuses_is_reported_in_autras_code_and_message() {
+  void
+      a_reversal_the_use_case_rejects_is_reported_in_autras_words_and_stored_failed_with_its_origin() {
     OriginationOutcome outcome =
         banking.originate(
             reversal(
@@ -164,15 +176,18 @@ class PixBankingReversalOriginationTest {
             NOW);
 
     assertThat(outcome)
-        .isInstanceOfSatisfying(
-            OriginationOutcome.RefusedByTheProvider.class,
-            refused ->
-                assertThat(refused.inItsOwnWords())
-                    .startsWith("Autra Banking answered HTTP 400: ")
-                    .contains(
-                        "INVALID_AMOUNT",
-                        "The reversals of the original Pix would exceed its amount."));
-    verify(reversals, never()).insert(any());
+        .isEqualTo(
+            new OriginationOutcome.RefusedByTheProvider(
+                "Autra Banking answered HTTP 422: {\"errors\":[{\"code\":\"REVERSAL_REJECTED\","
+                    + "\"msg\":\"The reversals of the original Pix would exceed its amount.\"}]}",
+                null,
+                "pix-banking:reversal:b3duZXI:YmFuaw:ZmZlZWRkY2MtYmJhYS05OTg4LTc3NjYtNTU0NDMzMjIxMTAw"));
+    var stored = ArgumentCaptor.forClass(PixReversal.class);
+    verify(reversals).insert(stored.capture());
+    assertThat(stored.getValue().origin()).isEqualTo(ObjectOrigin.UI);
+    assertThat(stored.getValue().landsAs()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(stored.getValue().lastError())
+        .isEqualTo("The reversals of the original Pix would exceed its amount.");
     verify(receipts, never()).debit(any(), anyString(), anyString(), any());
   }
 

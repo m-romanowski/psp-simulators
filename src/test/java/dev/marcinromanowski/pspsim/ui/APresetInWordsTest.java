@@ -95,14 +95,27 @@ class APresetInWordsTest {
 
   @Test
   void an_outcome_held_in_flight_says_when_it_comes_to_rest_and_as_what() {
-    assertThat(theRule(LOOKUP, null, new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, null)))
+    var succeeding = new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, null, null);
+    var failing = new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, "809", null);
+    assertThat(theRule(LOOKUP, null, succeeding))
         .isEqualTo(
             "getTransactionInfo answers processing and comes to rest 5 seconds later as a success");
-    assertThat(
-            theRule(LOOKUP, null, new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, "809")))
+    assertThat(theRule(LOOKUP, null, failing))
         .isEqualTo(
             "getTransactionInfo answers processing and comes to rest 5 seconds later as a failure"
                 + " with code 809");
+  }
+
+  @Test
+  void an_outcome_held_in_flight_behind_a_fault_says_what_the_fault_does_to_its_answer() {
+    var faulted =
+        new ScenarioAction.ProcessingThenTerminal(
+            FIVE_SECONDS, null, new TransportFault.ServerError(503));
+    String said = theRule(LOOKUP, null, faulted);
+    assertThat(said)
+        .isEqualTo(
+            "getTransactionInfo answers processing, its answer is replaced by HTTP 503, and comes"
+                + " to rest 5 seconds later as a success");
   }
 
   @Test
@@ -173,9 +186,14 @@ class APresetInWordsTest {
     List<String> read =
         APresetInWords.theRulesOf(
             List.of(
-                rule(CREATE, null, new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, null)),
                 rule(
-                    LOOKUP, null, new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, "809"))));
+                    CREATE,
+                    null,
+                    new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, null, null)),
+                rule(
+                    LOOKUP,
+                    null,
+                    new ScenarioAction.ProcessingThenTerminal(FIVE_SECONDS, "809", null))));
 
     assertThat(read).hasSize(2);
     assertThat(read)
@@ -287,6 +305,39 @@ class APresetInWordsTest {
         .containsExactly("createPaymentProcess succeeds", "settleSuspendedTransaction succeeds");
     assertThat(read.whyThisProviderCannotExpressIt()).isNull();
     assertThat(read.inTheChooser()).isEqualTo("preauth-success-capture-success · 2 rules");
+  }
+
+  @Test
+  void a_flow_carries_the_provisos_its_provider_adds_beside_the_rules_and_none_by_default() {
+    APresetInWords read =
+        APresetInWords.of(
+            ScenarioPreset.REFUND_FULL_SUCCESS,
+            new PresetExpansion.Rules(
+                List.of(rule("refundTransaction", null, new ScenarioAction.FixedSuccess())),
+                List.of("every later refund of the run succeeds")));
+
+    assertThat(read.provisos()).containsExactly("every later refund of the run succeeds");
+    assertThat(read.whatItDoes()).containsExactly("refundTransaction succeeds");
+    assertThat(
+            APresetInWords.of(
+                    ScenarioPreset.REFUND_FULL_SUCCESS,
+                    new PresetExpansion.Rules(
+                        List.of(
+                            rule("refundTransaction", null, new ScenarioAction.FixedSuccess()))))
+                .provisos())
+        .isEmpty();
+    assertThat(
+            APresetInWords.of(
+                    ScenarioPreset.WEBHOOK_OUT_OF_ORDER, new PresetExpansion.NotExpressible("none"))
+                .provisos())
+        .isEmpty();
+    assertThatThrownBy(
+            () ->
+                new PresetExpansion.Rules(
+                    List.of(rule("refundTransaction", null, new ScenarioAction.FixedSuccess())),
+                    List.of(" ")))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("blank");
   }
 
   @Test

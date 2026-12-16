@@ -185,6 +185,14 @@ class TranzilaThreeDSecurePartsTest {
             });
   }
 
+  @Test
+  void tranzila_accounts_for_lacking_a_true_and_a_current_state_idempotency_key() {
+    assertThat(TranzilaKeyMechanisms.MECHANISMS.rolesItHasNoMechanismFor())
+        .containsOnlyKeys(
+            dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole.TRUE_IDEMPOTENCY_KEY,
+            dev.marcinromanowski.pspsim.kernel.idempotency.KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
+  }
+
   static TranzilaChallenge aChallenge() {
     return new TranzilaChallenge(
         "3ds_" + "0".repeat(39) + "1",

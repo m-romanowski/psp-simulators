@@ -98,9 +98,16 @@ record StripeOperationResult(
           decline
               .apply(StripeDecline.of(declined.providerCode()).orElseThrow())
               .declinedBy(declined.scenarioId());
-      case ScenarioDecision.Pend pending ->
-          pend.apply(pending).proceededUnder(pending.scenarioId());
+      case ScenarioDecision.Pend pending -> settled(pend.apply(pending), pending);
     };
+  }
+
+  private static StripeOperationResult settled(
+      StripeOperationResult result, ScenarioDecision.Pend pending) {
+    TransportFault fault = pending.fault();
+    return fault == null
+        ? result.proceededUnder(pending.scenarioId())
+        : result.faultedBy(pending.scenarioId(), fault);
   }
 
   private static StripeOperationResult answeredInsteadOf(

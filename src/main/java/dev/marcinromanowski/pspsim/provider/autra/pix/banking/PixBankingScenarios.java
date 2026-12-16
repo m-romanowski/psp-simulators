@@ -1,6 +1,7 @@
 package dev.marcinromanowski.pspsim.provider.autra.pix.banking;
 
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.idempotency.FingerprintedRequest;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioDecision;
@@ -82,7 +83,9 @@ final class PixBankingScenarios {
     return switch (decision) {
       case ScenarioDecision.NoScenario _ -> action.apply(PixReversalLanding.atAcceptance());
       case ScenarioDecision.Proceed matched ->
-          action.apply(PixReversalLanding.atAcceptance()).proceededUnder(matched.scenarioId());
+          action
+              .apply(PixReversalLanding.completedInTheResponse())
+              .proceededUnder(matched.scenarioId());
       case ScenarioDecision.Disrupt disrupted ->
           action
               .apply(PixReversalLanding.atAcceptance())
@@ -93,12 +96,22 @@ final class PixBankingScenarios {
           action
               .apply(PixReversalLanding.rejectedWith(failed.providerCode()))
               .proceededUnder(failed.scenarioId());
-      case ScenarioDecision.Pend pending ->
-          action
-              .apply(
-                  PixReversalLanding.settlingAfter(pending.settlesAfter(), pending.providerCode()))
-              .proceededUnder(pending.scenarioId());
+      case ScenarioDecision.Pend pending -> settled(action.apply(landingOf(pending)), pending);
     };
+  }
+
+  private static PixReversalLanding landingOf(ScenarioDecision.Pend pending) {
+    return pending.fault() == null
+        ? PixReversalLanding.settlingAfter(pending.settlesAfter(), pending.providerCode())
+        : PixReversalLanding.unconfirmedUntil(pending.settlesAfter(), pending.providerCode());
+  }
+
+  private static AutraOperationResult settled(
+      AutraOperationResult result, ScenarioDecision.Pend pending) {
+    TransportFault fault = pending.fault();
+    return fault == null
+        ? result.proceededUnder(pending.scenarioId())
+        : result.faultedBy(pending.scenarioId(), fault);
   }
 
   private ScenarioDecision decision(

@@ -253,7 +253,7 @@ class StripeVocabularyTest {
                     E2E_RUN,
                     0,
                     ScenarioMatch.anyRequest().naming(call),
-                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null),
+                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null),
                     null)))
         .singleElement()
         .satisfies(
@@ -266,7 +266,8 @@ class StripeVocabularyTest {
 
   @Test
   void a_decision_no_endpoint_of_this_provider_can_answer_is_refused_rather_than_answered() {
-    ScenarioDecision.Pend pending = new ScenarioDecision.Pend("scn_1", Duration.ofSeconds(5), null);
+    ScenarioDecision.Pend pending =
+        new ScenarioDecision.Pend("scn_1", Duration.ofSeconds(5), null, null);
 
     Assertions.assertThatThrownBy(
             () ->

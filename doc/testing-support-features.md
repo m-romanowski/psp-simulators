@@ -46,7 +46,9 @@ own expansion of it (`APresetInWords`): one line per rule, never joined into a s
 for the calls they narrow on and the expansion says nothing about which call comes first. A line for a rule that is a
 step of a story names the story, what it is kept per (`FLOW` reads "the flow of one call", `TEST_RUN` "the whole test
 run") and the states the step is taken at and leaves. The chooser carries the preset's name and how many rules it
-writes. A preset the provider cannot express writes no rule and carries the provider's own reason.
+writes. A preset the provider cannot express writes no rule and carries the provider's own reason. A provider may add
+provisos beside the lines, in its own words, for what its rules do that the lines do not say, and the screen shows them
+under the lines (`PresetExpansion.Rules.provisos`).
 
 The words are computed from the expansion on every render, so no sentence about a preset is stored anywhere to drift
 from it, and `APresetInWords` refuses rather than renders when a rule carries something the words do not read: a
@@ -132,14 +134,27 @@ key's role, the first request, every replay and its answer, whether state change
 or after the operation. The screen has no write, so an established replay cannot be altered. A tester changes a future
 answer only by writing a scenario rule.
 
-| Provider | True idempotency key | Duplicate or correlation keys | Differing payload under one key |
-|---|---|---|---|
-| Stripe | `Idempotency-Key` | — | refused (`stripe.md`, "Idempotency") |
-| Worldline | `X-GCS-Idempotence-Key` (SDK) and `X-GCS-Idempotency-Key` (signed by non-SDK clients). Both are read | `order.references.merchantReference`, `payment.id` (a new one for each operation) | replayed, never a conflict (`worldline.md`, "Authentication and Transport") |
-| Grow | none | `transactionUniqueIdentifier`: any repeat is a duplicate error, never a replay, and it also retraces a lost stored-card charge. `transactionGroupIdentifier`: a duplicate only against a successful payment. `transactionId`/`transactionToken`. A refund has an id and no token | no published rule |
-| Autra | none | `orderId`: a sale `409`. A pre-authorization `409` is released when the attempt fails. PIX has no idempotency. `paymentId` is used for lookup. `rrn` is used for a reversal. `transactionalToken` is single-use | payload not compared (`autra.md`, "Idempotency") |
-| Azericard | none | `TERMINAL`+`ORDER` (last six digits, per terminal, per day), `RRN`, `INT_REF`. Status inquiry uses terminal, order and original type | no published rule |
-| Tranzila | none | `DCdisable` (create's `user_defined_fields`, a payment page or Hosted Fields parameter), per terminal, `txn_type` and `verify_mode`, 24 hours: a repeat of an approved original is answered as its duplicate and runs nothing, a 3-D Secure completion meeting one included. `reference_txn_id` names the original of a follow-on. `track_id` completes a challenge once | no published rule (`tranzila.md`, "Duplicates and DCdisable") |
+Each declared key has one role, shown beside its key, and each role a provider lacks is named in that provider's words:
+
+- A true idempotency key replays the original response. Its repeat is `TRUE_IDEMPOTENT_REPLAY`, or
+  `CONFLICTING_PAYLOAD` for a different payload.
+- A current-state idempotency key runs nothing again and answers the object the first request created, as it stands
+  now. Its repeat is `OBJECT_ANSWERED_AS_IT_STANDS`. It ran nothing and is not a replay. A provider that compares
+  payloads may still refuse a different one (`CONFLICTING_PAYLOAD`).
+- A duplicate-detection key refuses a repeat (`DUPLICATE_KEY_REFUSAL`) or lets it through (`REPEAT_ADMITTED`).
+- A correlation key addresses the object it names. Its repeat is `CORRELATED_RETRY`.
+
+A key declares the operations it covers, and a key covering none of them by name covers every operation. One key name
+may be declared again for other operations, and a recorded request is read under the declaration of its operation.
+
+| Provider | True idempotency key | Current-state idempotency key | Duplicate or correlation keys | Differing payload under one key |
+|---|---|---|---|---|
+| Stripe | `Idempotency-Key` | none | — | refused (`stripe.md`, "Idempotency") |
+| Worldline | `X-GCS-Idempotence-Key` (SDK) and `X-GCS-Idempotency-Key` (signed by non-SDK clients). Both are read | none | `order.references.merchantReference`, `payment.id` (a new one for each operation) | replayed, never a conflict (`worldline.md`, "Authentication and Transport") |
+| Grow | none | none | `transactionUniqueIdentifier`: any repeat is a duplicate error, never a replay, and it also retraces a lost stored-card charge. `transactionGroupIdentifier`: a duplicate only against a successful payment. `transactionId`/`transactionToken`. A refund has an id and no token | no published rule |
+| Autra | `idempotencyKey` on POST immediate charge | `idempotencyKey` and the `Idempotency-Key` header on POST reversal: a repeat answers the reversal as it stands now | `orderId`: a sale `409`. A pre-authorization `409` is released when the attempt fails. Pix Checkout has no key. `paymentId` is used for lookup. `rrn` is used for a reversal. `transactionalToken` is single-use | charge `409 IDEMPOTENCY_CONFLICT`. Reversal and `orderId`: payload not compared (`autra.md`, "Idempotency") |
+| Azericard | none | none | `TERMINAL`+`ORDER` (last six digits, per terminal, per day), `RRN`, `INT_REF`. Status inquiry uses terminal, order and original type | no published rule |
+| Tranzila | none | none | `DCdisable` (create's `user_defined_fields`, a payment page or Hosted Fields parameter), per terminal, `txn_type` and `verify_mode`, 24 hours: a repeat of an approved original is answered as its duplicate and runs nothing, a 3-D Secure completion meeting one included. `reference_txn_id` names the original of a follow-on. `track_id` completes a challenge once | no published rule (`tranzila.md`, "Duplicates and DCdisable") |
 
 A request's body is its answer's fields as its audit trail row keeps them, with the provider's withheld fields
 redacted, written as JSON. It is not the bytes the client read, and the content type shown is that JSON's. A request

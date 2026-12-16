@@ -104,6 +104,10 @@ class AutraBankingSetupStepsIntegrationTest extends PostgresBackedTest {
                                 BANK,
                                 "tenantId",
                                 TENANT,
+                                "documentId",
+                                AutraBankingOwners.documentOf(BANK),
+                                "ownerId",
+                                "owner-0001",
                                 "webhookSecret",
                                 CONFIGURED_SECRET)),
                         Map.of(
@@ -118,7 +122,11 @@ class AutraBankingSetupStepsIntegrationTest extends PostgresBackedTest {
                                 "bankingAccountUuid",
                                 UNSIGNED_BANK,
                                 "tenantId",
-                                UNSIGNED_TENANT)),
+                                UNSIGNED_TENANT,
+                                "documentId",
+                                AutraBankingOwners.documentOf(UNSIGNED_BANK),
+                                "ownerId",
+                                "owner-0001")),
                         Map.of(
                             "accountId",
                             ACQUIRER,

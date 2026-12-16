@@ -36,6 +36,7 @@ final class PixWebhookQueue {
   List<ScheduledWebhook> queued(
       TestRunId run,
       String owner,
+      PixBankingAccounts.Account account,
       String eventType,
       String address,
       String eventId,
@@ -43,7 +44,7 @@ final class PixWebhookQueue {
       @Nullable Duration delay) {
     return subscriptions
         .find(run, owner)
-        .filter(subscription -> subscription.delivers(eventType))
+        .filter(subscription -> subscription.delivers(eventType, account))
         .map(
             subscription ->
                 dispatcher

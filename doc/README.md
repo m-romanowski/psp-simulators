@@ -341,7 +341,7 @@ holding one finds no rule.
 | `TERMINAL_FAILURE`                     | a decline carrying `providerCode` in the provider's vocabulary                                            |
 | `TRANSPORT_FAULT`                      | the operation runs, then `fault` (`SERVER_ERROR`, `TRUNCATED_BODY`, `CORRUPTED_BODY`, `DROPPED_CONNECTION`, `DELAYED_RESPONSE`) replaces the answer. `SERVER_ERROR` needs `httpStatus`. `DELAYED_RESPONSE` needs `delayMs`, capped by `simulator.fault.longest-delay` |
 | `TRANSPORT_FAULT_INSTEAD_OF_OPERATION` | the fault answers and the operation does not run                                                          |
-| `PROCESSING_THEN_TERMINAL`             | the provider's processing state now, the terminal one after `settlesAfterMs` on the run's clock. `providerCode` makes it a decline. Needs `match.operation` of an operation that reports a processing state |
+| `PROCESSING_THEN_TERMINAL`             | the provider's processing state now, the terminal one after `settlesAfterMs` on the run's clock. `providerCode` makes it a decline. An optional `fault`, with its `httpStatus` or `delayMs`, damages the processing answer after the operation ran, as on `TRANSPORT_FAULT`. Needs `match.operation` of an operation that reports a processing state |
 | `DELIVERY_DELAYED`                     | hold a delivery `delayMs` before its first attempt                                                        |
 | `DELIVERY_DUPLICATED`                  | post a delivery twice under one event id                                                                  |
 | `DELIVERY_DROPPED`                     | record a delivery as dropped and never post it                                                            |

@@ -151,6 +151,21 @@ class ScenarioPresetPreviewIntegrationTest extends PostgresBackedTest {
         .anySatisfy(line -> assertThat(line).contains("kept per the whole test run"));
   }
 
+  @Test
+  void a_proviso_a_provider_adds_to_a_preset_is_shown_under_its_rules() {
+    String page = theScreenOf("autra");
+
+    assertThat(page)
+        .contains(
+            "<p class=\"note\">Its story is kept per test run and shared by every Autra operation"
+                + " its rules match, so once any of them takes the 5xx, every later POST"
+                + " /v1/banking/pix/reversals of the run that its rules match and that creates a"
+                + " reversal is a fixed success, answered COMPLETED with no pix_reversal.completed"
+                + " webhook. A repeat of a key a reversal already holds answers that reversal as it"
+                + " stands.</p>");
+    assertThat(theScreenOf(GROW)).doesNotContain("<p class=\"note\">Its story is kept");
+  }
+
   private String theScreenOf(String provider) {
     return http.get()
         .uri(SCREEN + "?provider=" + provider + "&testRunId=" + RUN.value())

@@ -119,6 +119,7 @@ import dev.marcinromanowski.pspsim.provider.autra.pix.banking.AutraPixBanking;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.AutraPixCheckout;
 import dev.marcinromanowski.pspsim.provider.autra.pix.checkout.PixCheckoutFixture;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraFields;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraWebhookSecret;
 import dev.marcinromanowski.pspsim.ui.APresetReadsBackInWords;
 import java.io.IOException;
@@ -262,10 +263,18 @@ class AutraProviderControlTest {
   private static Map<String, String> bankingConfiguration(
       String client, String bank, String tenant) {
     return Map.of(
-        "clientId", client,
-        "clientSecret", "synthetic-banking-secret",
-        "bankingAccountUuid", bank,
-        "tenantId", tenant);
+        "clientId",
+        client,
+        "clientSecret",
+        "synthetic-banking-secret",
+        "bankingAccountUuid",
+        bank,
+        "tenantId",
+        tenant,
+        "documentId",
+        AutraBankingOwners.documentFor(client),
+        "ownerId",
+        "owner-0001");
   }
 
   @Test
@@ -394,26 +403,6 @@ class AutraProviderControlTest {
   }
 
   @Test
-  void banking_configuration_creates_no_acquiring_story_witness_or_payment() {
-    var plan =
-        provider.parse(
-            configurationOf(
-                new ConfiguredAccount(
-                    ACCOUNT,
-                    bankingConfiguration(
-                        "banking-client",
-                        AutraBankingIdentity.AN_ACCOUNT_UUID,
-                        AutraBankingIdentity.A_TENANT_ID))));
-
-    assertThat(plan.longestStoryKeysItCouldSpell()).isEmpty();
-    plan.store();
-    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().documentId()).isNull();
-    assertThat(payments.all()).isEmpty();
-    assertThat(provider.theValuesThisTestRunHasAlreadyProducedFor(RUN, ACCOUNT, "paymentId"))
-        .isEmpty();
-  }
-
-  @Test
   void an_active_webhook_secret_prevents_initial_secret_changes_at_parse_and_store() {
     configure(configuration(Map.of("webhookSecret", "s".repeat(32))));
     ProviderConfiguration changed =
@@ -471,6 +460,33 @@ class AutraProviderControlTest {
     assertThatThrownBy(() -> provider.forget(RUN, ACCOUNT))
         .isInstanceOf(ProviderConfigurationRejectedException.class);
     assertThat(merchants.find(RUN, ACCOUNT)).isPresent();
+  }
+
+  @Test
+  void banking_state_leaves_the_owner_the_document_and_the_incubated_features_free_to_change() {
+    Map<String, String> original =
+        new LinkedHashMap<>(
+            bankingConfiguration(
+                "banking-client",
+                AutraBankingIdentity.AN_ACCOUNT_UUID,
+                AutraBankingIdentity.A_TENANT_ID));
+    original.put("ownerId", "owner-1");
+    configure(original);
+    when(pixBanking.hasRuntime(RUN, ACCOUNT)).thenReturn(true);
+    Map<String, String> changed = new LinkedHashMap<>(original);
+    changed.put("ownerId", "owner-2");
+    changed.put("documentId", "12345678000190");
+    changed.put("incubating", "reversal-event-filter");
+
+    configure(changed);
+
+    AutraMerchant stored = merchants.find(RUN, ACCOUNT).orElseThrow();
+    assertThat(stored.ownerId()).isEqualTo("owner-2");
+    assertThat(stored.documentId()).isEqualTo("12345678000190");
+    assertThat(stored.incubating()).containsExactly(AutraIncubatingFeature.REVERSAL_EVENT_FILTER);
+    configure(original);
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().incubating()).isEmpty();
+    assertThat(merchants.find(RUN, ACCOUNT).orElseThrow().ownerId()).isEqualTo("owner-1");
   }
 
   @Test
@@ -568,40 +584,6 @@ class AutraProviderControlTest {
     assertThat(provider.originate(request)).isEqualTo(started);
     assertThat(provider.originationFields().wayNamed(request.startedAs()).orElseThrow().keys())
         .containsExactly("originalEndToEnd", "amount", "reason", "description", "idempotencyKey");
-  }
-
-  @Test
-  void banking_only_accounts_refuse_each_acquiring_origination_before_opening_a_session() {
-    configure(
-        bankingConfiguration(
-            "banking-client",
-            AutraBankingIdentity.AN_ACCOUNT_UUID,
-            AutraBankingIdentity.A_TENANT_ID));
-
-    for (String way :
-        provider.originationFields().names().stream()
-            .filter(name -> !AutraPixBanking.originates(name))
-            .toList()) {
-      assertThat(
-              provider.originate(
-                  OriginationRequest.of(RUN, ACCOUNT, way, Map.of(), ObjectOrigin.CONTROL_API)))
-          .isInstanceOfSatisfying(
-              OriginationOutcome.RefusedByTheProvider.class,
-              refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
-    }
-    assertThat(
-            provider.read(
-                ReadRequest.of(
-                    RUN,
-                    ACCOUNT,
-                    AutraReads.THE_PAYMENTS_OF_ONE_ESTABLISHMENT,
-                    Map.of(),
-                    ObjectOrigin.CONTROL_API)))
-        .isInstanceOfSatisfying(
-            ReadOutcome.RefusedByTheProvider.class,
-            refused -> assertThat(refused.inItsOwnWords()).contains("MERCHANT_NOT_FOUND"));
-    assertThat(sessions.all()).isEmpty();
-    assertThat(payments.all()).isEmpty();
   }
 
   @ParameterizedTest
@@ -757,6 +739,7 @@ class AutraProviderControlTest {
             AutraMerchant.DOCUMENT_ID_PROPERTY,
             AutraBankingIdentity.ACCOUNT_UUID,
             AutraBankingIdentity.TENANT_ID,
+            AutraMerchant.OWNER_ID_PROPERTY,
             AutraOauthFailure.SETTING,
             AutraOauthFieldCasing.SETTING,
             AutraRequestShape.PRE_AUTHORIZATION_SETTING,
@@ -765,7 +748,8 @@ class AutraProviderControlTest {
             AutraMerchantNotFound.SETTING,
             AutraSaleDecline.SETTING,
             AutraAcquirerReport.SETTING,
-            AutraWebhookSecret.SETTING);
+            AutraWebhookSecret.SETTING,
+            AutraIncubatingFeature.SETTING);
     assertThat(fields.secretKeys())
         .containsExactlyInAnyOrder(
             AutraMerchant.CLIENT_SECRET_PROPERTY, AutraWebhookSecret.SETTING);
@@ -927,7 +911,9 @@ class AutraProviderControlTest {
     assertThatRefuses(Map.of(AutraMerchant.CLIENT_SECRET_PROPERTY, ""))
         .hasMessageContaining(AutraMerchant.CLIENT_SECRET_IS_REQUIRED);
     assertThatRefuses(Map.of(AutraMerchant.DOCUMENT_ID_PROPERTY, ""))
-        .hasMessageContaining(AutraMerchant.DOCUMENT_ID_IS_THE_ACQUIRING_IDENTITY);
+        .hasMessageContaining(
+            "documentId is required by provider autra, because it names the acquiring merchant"
+                + " and is the userDocument Autra sends in every Pix Banking reversal event");
   }
 
   @Test
@@ -1172,44 +1158,78 @@ class AutraProviderControlTest {
 
   @Test
   void the_order_is_declared_a_duplicate_check_whose_key_a_running_request_can_hold() {
-    assertThat(provider.keyMechanisms().roleOf(AutraKeyMechanisms.ORDER_ID))
-        .isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
-    assertThat(provider.keyMechanisms().claimOf(AutraKeyMechanisms.ORDER_ID))
-        .isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
-    assertThat(provider.keyMechanisms().claimOf(AutraKeyMechanisms.ORDER_ID).describedAs())
-        .contains("antes da chamada ao adquirente");
+    DeclaredKey order =
+        provider
+            .keyMechanisms()
+            .declarationOf(AutraKeyMechanisms.ORDER_ID, AutraOperations.PRE_AUTHORIZATION);
+
+    assertThat(order.role()).isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
+    assertThat(order.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
+    assertThat(order.whileItIsHeld().describedAs()).contains("antes da chamada ao adquirente");
   }
 
   @Test
-  void a_reversal_takes_its_true_idempotency_key_from_a_header_recorded_under_the_body_field() {
-    DeclaredKey header = provider.keyMechanisms().key("Idempotency-Key").orElseThrow();
+  void a_reversal_takes_its_current_state_key_from_a_header_recorded_under_the_body_field() {
+    DeclaredKey header =
+        provider.keyMechanisms().declarationOf("Idempotency-Key", "POST /v1/banking/pix/reversals");
 
-    assertThat(header.role()).isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
+    assertThat(header.role()).isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(header.carriedIn()).isEqualTo(KeyCarriage.HEADER);
     assertThat(header.whileItIsHeld()).isInstanceOf(KeyClaim.ClaimedBeforeTheOperationRuns.class);
-    assertThat(header.scopedBy())
-        .startsWith("POST reversal only")
-        .contains("recorded under the idempotencyKey field");
-    assertThat(provider.keyMechanisms().key("idempotencyKey").orElseThrow().carriedIn())
+    assertThat(header.operations()).containsExactly("POST /v1/banking/pix/reversals");
+    assertThat(
+            provider
+                .keyMechanisms()
+                .key("Idempotency-Key", "POST /v1/banking/pix/charges/immediate"))
+        .isEmpty();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/reversals")
+                .carriedIn())
         .isEqualTo(KeyCarriage.REQUEST_FIELD);
   }
 
   @Test
   void the_payment_path_segment_is_declared_a_correlation_key_no_request_can_find_held() {
-    assertThat(provider.keyMechanisms().roleOf(AutraKeyMechanisms.PAYMENT_ID))
-        .isEqualTo(KeyRole.CORRELATION_KEY);
-    assertThat(provider.keyMechanisms().claimOf(AutraKeyMechanisms.PAYMENT_ID).canBeHeld())
-        .isFalse();
+    DeclaredKey payment =
+        provider.keyMechanisms().declarationOf(AutraKeyMechanisms.PAYMENT_ID, AutraOperations.VOID);
+
+    assertThat(payment.role()).isEqualTo(KeyRole.CORRELATION_KEY);
+    assertThat(payment.whileItIsHeld().canBeHeld()).isFalse();
   }
 
   @Test
-  void banking_declares_true_idempotency_while_acquiring_retains_its_own_key_roles() {
+  void banking_scopes_its_one_key_name_by_operation_while_acquiring_retains_its_own_key_roles() {
     assertThat(provider.keyMechanisms().has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isTrue();
-    assertThat(provider.keyMechanisms().roleOf("idempotencyKey"))
+    assertThat(provider.keyMechanisms().has(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY)).isTrue();
+    assertThat(provider.keyMechanisms().rolesItHasNoMechanismFor()).isEmpty();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/charges/immediate")
+                .role())
         .isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
-    assertThat(provider.keyMechanisms().roleOf(AutraFields.ORDER_ID))
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/reversals")
+                .role())
+        .isEqualTo(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
+    assertThat(provider.keyMechanisms().key("idempotencyKey", AutraOperations.SALE)).isEmpty();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf(AutraFields.ORDER_ID, AutraOperations.SALE)
+                .role())
         .isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
-    assertThat(provider.keyMechanisms().claimOf("idempotencyKey").canBeHeld()).isTrue();
+    assertThat(
+            provider
+                .keyMechanisms()
+                .declarationOf("idempotencyKey", "POST /v1/banking/pix/charges/immediate")
+                .whileItIsHeld()
+                .canBeHeld())
+        .isTrue();
   }
 
   @Test
@@ -1301,6 +1321,39 @@ class AutraProviderControlTest {
   }
 
   @Test
+  void a_faulted_settling_reversal_may_name_a_code_it_lands_failed_with() {
+    var fault = new TransportFault.ServerError(503);
+    var declining =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + AutraPixBanking.REVERSALS_PATH),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), "AM04", fault),
+            null);
+    var completing =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + AutraPixBanking.REVERSALS_PATH),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), null, fault),
+            null);
+    var unfaulted =
+        new NewScenarioRule(
+            AutraIdentity.AUTRA,
+            RUN,
+            10,
+            ScenarioMatch.anyRequest().naming("POST " + AutraPixBanking.REVERSALS_PATH),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(30), "AM04", null),
+            null);
+
+    assertThat(provider.vocabulary().refusals(declining)).isEmpty();
+    assertThat(provider.vocabulary().refusals(completing)).isEmpty();
+    assertThat(provider.vocabulary().refusals(unfaulted)).isEmpty();
+  }
+
+  @Test
   void only_the_reversal_post_answers_with_a_processing_state() {
     assertThat(provider.vocabulary().theOperationsThatReportAProcessingState())
         .containsExactly("POST " + AutraPixBanking.REVERSALS_PATH);
@@ -1311,7 +1364,7 @@ class AutraProviderControlTest {
               RUN,
               10,
               ScenarioMatch.anyRequest().naming(operation),
-              new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), null),
+              new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(1), null, null),
               null);
       if (operation.equals("POST " + AutraPixBanking.REVERSALS_PATH)) {
         assertThat(provider.vocabulary().refusals(settling)).isEmpty();
@@ -1574,6 +1627,17 @@ class AutraProviderControlTest {
                                     .fault())
                             .httpStatus())
                     .isEqualTo(502));
+    assertThat(expanded.provisos())
+        .containsExactly(
+            "Its story is kept per test run and shared by every Autra operation its rules match,"
+                + " so once any of them takes the 5xx, every later POST /v1/banking/pix/reversals"
+                + " of the run that its rules match and that creates a reversal is a fixed success,"
+                + " answered COMPLETED with no pix_reversal.completed webhook. A repeat of a key a"
+                + " reversal already holds answers that reversal as it stands.");
+    assertThat(expanded.rules())
+        .filteredOn(rule -> "POST /v1/banking/pix/reversals".equals(rule.match().operation()))
+        .extracting(rule -> rule.action().getClass().getSimpleName())
+        .containsExactly("TransportFaultInsteadOfOperation", "FixedSuccess");
   }
 
   @Test

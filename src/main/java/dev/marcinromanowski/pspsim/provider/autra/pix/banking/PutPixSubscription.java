@@ -27,7 +27,8 @@ final class PutPixSubscription {
           "pix_payment.rejected",
           "pix_payment.error",
           "pix_payment.received",
-          "pix_reversal.completed");
+          PixReversalCompletedEvent.TYPE,
+          PixBankingAccounts.Account.A_RETURN_CREDITED);
   private final PixSubscriptions subscriptions;
   private final PixBankingSecrets secrets;
   private final IdGenerator ids;
@@ -45,7 +46,7 @@ final class PutPixSubscription {
       return BankingAnswers.badRequest("A subscription requires a JSON object.");
     }
     AutraJson.JsonObject body = parsed.get();
-    AutraOperationResult refusal = refusalOf(body);
+    AutraOperationResult refusal = refusalOf(body, account);
     if (refusal != null) {
       return refusal;
     }
@@ -59,7 +60,7 @@ final class PutPixSubscription {
 
   Optional<String> keepingTheActiveSecret(
       AutraJson.JsonObject body, PixBankingAccounts.Account account, AutraCallContext context) {
-    AutraOperationResult refusal = refusalOf(body);
+    AutraOperationResult refusal = refusalOf(body, account);
     if (refusal != null) {
       return Optional.of(BankingAnswers.inItsOwnWords(refusal));
     }
@@ -86,7 +87,8 @@ final class PutPixSubscription {
         now);
   }
 
-  private static @Nullable AutraOperationResult refusalOf(AutraJson.JsonObject body) {
+  private static @Nullable AutraOperationResult refusalOf(
+      AutraJson.JsonObject body, PixBankingAccounts.Account account) {
     if (!FIELDS.containsAll(body.members().keySet())) {
       return BankingAnswers.badRequest("Unsupported subscription field.");
     }
@@ -114,6 +116,11 @@ final class PutPixSubscription {
       return BankingAnswers.refusedSetup(
           "INVALID_EVENT_TYPE", "Unsupported pix-payments event type.");
     }
+    Optional<String> notYetAFilter =
+        eventTypes(body).stream().filter(type -> !account.admitsAFilterNaming(type)).findFirst();
+    if (notYetAFilter.isPresent()) {
+      return BankingAnswers.refusedSetup("INVALID_EVENT_TYPE", notYetAFilter(notYetAFilter.get()));
+    }
     if (body.has("enabled") && !(body.member("enabled") instanceof AutraJson.JsonFlag)) {
       return BankingAnswers.badRequest("enabled must be a boolean.");
     }
@@ -128,6 +135,10 @@ final class PutPixSubscription {
           "UNSUPPORTED_AUTH", "This simulator supports only auth NONE.");
     }
     return null;
+  }
+
+  static String notYetAFilter(String eventType) {
+    return eventType + " cannot be subscribed to by name yet. Subscribe with * to receive it.";
   }
 
   private static boolean isAWebUrl(String value) {

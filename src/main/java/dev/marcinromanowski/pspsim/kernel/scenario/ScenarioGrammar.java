@@ -12,6 +12,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 public final class ScenarioGrammar {
@@ -240,7 +241,7 @@ public final class ScenarioGrammar {
     return new ScenarioAction.TerminalFailure(providerCode);
   }
 
-  private static ScenarioAction.ProcessingThenTerminal processingActionOf(DeclaredAction action) {
+  private ScenarioAction.ProcessingThenTerminal processingActionOf(DeclaredAction action) {
     Long settlesAfterMs = action.settlesAfterMs();
     if (settlesAfterMs == null) {
       throw new IllegalArgumentException(
@@ -250,7 +251,9 @@ public final class ScenarioGrammar {
               + " that never comes to rest");
     }
     return new ScenarioAction.ProcessingThenTerminal(
-        Duration.ofMillis(settlesAfterMs), action.providerCode());
+        Duration.ofMillis(settlesAfterMs),
+        action.providerCode(),
+        action.fault() == null ? null : faultOf(action));
   }
 
   private static ScenarioAction.OnTheDelivery deliveryActionOf(DeclaredAction action) {
@@ -367,8 +370,10 @@ public final class ScenarioGrammar {
                   + TransportFaultKind.SERVER_ERROR
                   + " on a "
                   + TRANSPORT_FAULT
-                  + " or "
+                  + ", "
                   + TRANSPORT_FAULT_INSTEAD_OF_OPERATION
+                  + " or "
+                  + PROCESSING_THEN_TERMINAL
                   + " action"));
     }
     if (action.fault() != null && !performsAFault(action)) {
@@ -381,7 +386,9 @@ public final class ScenarioGrammar {
                   + TRANSPORT_FAULT
                   + " or "
                   + TRANSPORT_FAULT_INSTEAD_OF_OPERATION
-                  + " action does"));
+                  + " action does, and a "
+                  + PROCESSING_THEN_TERMINAL
+                  + " action whose processing answer is damaged after its operation ran"));
     }
     if (action.settlesAfterMs() != null && !PROCESSING_THEN_TERMINAL.equals(action.type())) {
       refused.add(
@@ -411,6 +418,8 @@ public final class ScenarioGrammar {
                   + TransportFaultKind.DELAYED_RESPONSE
                   + " on a "
                   + TRANSPORT_FAULT
+                  + " or "
+                  + PROCESSING_THEN_TERMINAL
                   + " action, or by holding a webhook delivery back, which is a "
                   + DELIVERY_DELAYED
                   + " action"));
@@ -435,11 +444,26 @@ public final class ScenarioGrammar {
     return switch (action) {
       case ScenarioAction.TransportFaultAlways always -> always.fault();
       case ScenarioAction.TransportFaultInsteadOfOperation instead -> instead.fault();
+      case ScenarioAction.ProcessingThenTerminal settling -> settling.fault();
       case ScenarioAction.FixedSuccess _,
           ScenarioAction.TerminalFailure _,
-          ScenarioAction.ProcessingThenTerminal _,
           ScenarioAction.OnTheDelivery _ ->
           null;
+    };
+  }
+
+  public static @Nullable TransportFault theFaultStoredAs(
+      @Nullable String kind, @Nullable Integer httpStatus, @Nullable Long delayMs) {
+    if (kind == null) {
+      return null;
+    }
+    return switch (TransportFaultKind.valueOf(kind)) {
+      case SERVER_ERROR -> new TransportFault.ServerError(Objects.requireNonNull(httpStatus));
+      case TRUNCATED_BODY -> new TransportFault.TruncatedBody();
+      case CORRUPTED_BODY -> new TransportFault.CorruptedBody();
+      case DROPPED_CONNECTION -> new TransportFault.DroppedConnection();
+      case DELAYED_RESPONSE ->
+          new TransportFault.DelayedResponse(Duration.ofMillis(Objects.requireNonNull(delayMs)));
     };
   }
 
@@ -524,6 +548,7 @@ public final class ScenarioGrammar {
 
   private static boolean performsAFault(DeclaredAction action) {
     return TRANSPORT_FAULT.equals(action.type())
-        || TRANSPORT_FAULT_INSTEAD_OF_OPERATION.equals(action.type());
+        || TRANSPORT_FAULT_INSTEAD_OF_OPERATION.equals(action.type())
+        || PROCESSING_THEN_TERMINAL.equals(action.type());
   }
 }

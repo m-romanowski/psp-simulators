@@ -45,6 +45,12 @@ final class StripeKeyMechanisms {
           + " reference travels in metadata or description, which provider stripe never compares"
           + " against anything, so two charges of the same order are two charges";
 
+  private static final String NO_CURRENT_STATE_KEY =
+      "provider stripe publishes no key whose repeat is answered with the PaymentIntent as it"
+          + " stands now: a repeat under Idempotency-Key is answered with the stored answer of the"
+          + " first request, whatever has happened to the intent since, and the intent id in the"
+          + " path addresses an intent rather than repeating the request that created it";
+
   static final ProviderKeyMechanisms MECHANISMS =
       new ProviderKeyMechanisms(
           StripeApi.STRIPE,
@@ -54,14 +60,20 @@ final class StripeKeyMechanisms {
                   KeyRole.TRUE_IDEMPOTENCY_KEY,
                   KeyCarriage.HEADER,
                   SCOPED_BY_ACCOUNT,
-                  CLAIMED_UNTIL_THE_ENDPOINT_ANSWERS),
+                  CLAIMED_UNTIL_THE_ENDPOINT_ANSWERS,
+                  List.of()),
               new DeclaredKey(
                   PAYMENT_INTENT_ID,
                   KeyRole.CORRELATION_KEY,
                   KeyCarriage.PATH_SEGMENT,
                   SCOPED_BY_THE_INTENT,
-                  THE_INTENT_IS_NEVER_CLAIMED)),
-          Map.of(KeyRole.DUPLICATE_DETECTION_KEY, NO_DUPLICATE_CHECK),
+                  THE_INTENT_IS_NEVER_CLAIMED,
+                  List.of())),
+          Map.of(
+              KeyRole.DUPLICATE_DETECTION_KEY,
+              NO_DUPLICATE_CHECK,
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              NO_CURRENT_STATE_KEY),
           answered ->
               StripeFields.withholdingTheCard(
                   StripeFields.withholding(answered, StripeFields.SENSITIVE_RESPONSE_FIELDS)));

@@ -290,9 +290,15 @@ class StripeKeyInspectorTest {
   void provider_stripe_declares_the_header_it_replays_under_and_says_it_refuses_no_repeat() {
     assertThat(provider().keyMechanisms()).isSameAs(StripeKeyMechanisms.MECHANISMS);
     assertThat(StripeKeyMechanisms.MECHANISMS.has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isTrue();
-    assertThat(StripeKeyMechanisms.MECHANISMS.roleOf(StripeFields.IDEMPOTENCY_KEY_HEADER))
+    assertThat(
+            StripeKeyMechanisms.MECHANISMS
+                .declarationOf(StripeFields.IDEMPOTENCY_KEY_HEADER, "POST /v1/payment_intents")
+                .role())
         .isEqualTo(KeyRole.TRUE_IDEMPOTENCY_KEY);
     assertThat(StripeKeyMechanisms.MECHANISMS.has(KeyRole.DUPLICATE_DETECTION_KEY)).isFalse();
+    assertThat(StripeKeyMechanisms.MECHANISMS.has(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY)).isFalse();
+    assertThat(StripeKeyMechanisms.MECHANISMS.rolesItHasNoMechanismFor())
+        .containsOnlyKeys(KeyRole.DUPLICATE_DETECTION_KEY, KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(StripeKeyMechanisms.MECHANISMS.theAbsenceOf(KeyRole.DUPLICATE_DETECTION_KEY))
         .contains("refuses no request for repeating a merchant's own reference");
     assertThat(StripeKeyMechanisms.MECHANISMS.inTheRoleOf(KeyRole.CORRELATION_KEY))
@@ -304,14 +310,21 @@ class StripeKeyInspectorTest {
   void
       provider_stripe_declares_its_header_claimed_before_the_operation_and_its_intent_id_never_held() {
     assertThat(
-            StripeKeyMechanisms.MECHANISMS.claimOf(StripeFields.IDEMPOTENCY_KEY_HEADER).canBeHeld())
+            StripeKeyMechanisms.MECHANISMS
+                .declarationOf(StripeFields.IDEMPOTENCY_KEY_HEADER, "POST /v1/payment_intents")
+                .whileItIsHeld()
+                .canBeHeld())
         .isTrue();
     assertThat(
             StripeKeyMechanisms.MECHANISMS
-                .claimOf(StripeFields.IDEMPOTENCY_KEY_HEADER)
+                .declarationOf(StripeFields.IDEMPOTENCY_KEY_HEADER, "POST /v1/payment_intents")
+                .whileItIsHeld()
                 .describedAs())
         .contains("idempotency_key_in_use");
-    assertThat(StripeKeyMechanisms.MECHANISMS.claimOf(StripeKeyMechanisms.PAYMENT_INTENT_ID))
+    assertThat(
+            StripeKeyMechanisms.MECHANISMS
+                .declarationOf(StripeKeyMechanisms.PAYMENT_INTENT_ID, "POST /v1/payment_intents")
+                .whileItIsHeld())
         .isInstanceOf(KeyClaim.NeverHeldByARequest.class);
   }
 

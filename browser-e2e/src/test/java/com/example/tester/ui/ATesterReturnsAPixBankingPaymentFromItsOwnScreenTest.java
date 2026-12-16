@@ -89,10 +89,13 @@ class ATesterReturnsAPixBankingPaymentFromItsOwnScreenTest extends AJourneyInARe
     PlaywrightAssertions.assertThat(page().locator("div.refusal")).isVisible();
     PlaywrightAssertions.assertThat(page()).hasURL(theScreenRedirectedToWith("provider=" + AUTRA));
     assertThat(page().innerText("div.refusal"))
-        .as("a refused reversal names Autra's own code and message on the screen it came from")
-        .contains("INVALID_AMOUNT")
+        .as("a rejected reversal names Autra's own code and message on the screen it came from")
+        .contains("REVERSAL_REJECTED")
         .contains("The reversals of the original Pix would exceed its amount.");
+    PlaywrightAssertions.assertThat(theFactIn(theReversalRowOf("screen-refund-0"), "Status"))
+        .hasText("FAILED");
     PlaywrightAssertions.assertThat(exactly("Amount to return in BRL")).hasValue("99.00");
+    PlaywrightAssertions.assertThat(exactly("Reversal idempotency key")).hasValue("");
     PlaywrightAssertions.assertThat(exactly("Amount in BRL")).hasValue("");
 
     exactly("Amount to return in BRL").fill("7.50");

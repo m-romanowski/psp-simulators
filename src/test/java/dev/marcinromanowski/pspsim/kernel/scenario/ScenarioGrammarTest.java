@@ -344,11 +344,11 @@ class ScenarioGrammarTest {
     assertThat(new ScenarioAction.TerminalFailure("813").theProviderCodeItComesToRestWith())
         .isEqualTo("813");
     assertThat(
-            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "813")
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "813", null)
                 .theProviderCodeItComesToRestWith())
         .isEqualTo("813");
     assertThat(
-            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null)
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null)
                 .theProviderCodeItComesToRestWith())
         .isNull();
     assertThat(theActionsThatComeToRestWithNoCode())
@@ -369,13 +369,13 @@ class ScenarioGrammarTest {
   @Test
   void a_pending_payment_is_read_as_a_processing_state_with_the_success_it_is_owed() {
     assertThat(grammar.actionOf(settling(5000L, null)))
-        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null));
+        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null));
   }
 
   @Test
   void a_pending_payment_that_names_a_code_is_owed_the_decline_that_code_spells() {
     assertThat(grammar.actionOf(settling(5000L, "813")))
-        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "813"));
+        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "813", null));
   }
 
   @Test
@@ -397,7 +397,8 @@ class ScenarioGrammarTest {
   @ValueSource(longs = {1L, 3_600_000L})
   void the_shortest_and_the_longest_wait_a_rule_may_ask_for_are_both_admitted(long millis) {
     assertThat(grammar.actionOf(settling(millis, null)))
-        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofMillis(millis), null));
+        .isEqualTo(
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofMillis(millis), null, null));
   }
 
   @Test
@@ -408,7 +409,7 @@ class ScenarioGrammarTest {
     assertThat(grammar.actionOf(settling(ceiling, null)))
         .isEqualTo(
             new ScenarioAction.ProcessingThenTerminal(
-                ScenarioAction.ProcessingThenTerminal.LONGEST_WAIT, null));
+                ScenarioAction.ProcessingThenTerminal.LONGEST_WAIT, null, null));
     assertThatThrownBy(() -> grammar.actionOf(settling(ceiling + 1, null)))
         .hasMessageContaining("action.settlesAfterMs");
   }
@@ -445,6 +446,151 @@ class ScenarioGrammarTest {
   }
 
   @Test
+  void a_processing_state_may_carry_a_fault_that_damages_its_answer_after_the_operation() {
+    assertThat(
+            grammar.actionOf(
+                new DeclaredAction(
+                    "PROCESSING_THEN_TERMINAL",
+                    null,
+                    null,
+                    "SERVER_ERROR",
+                    503,
+                    null,
+                    null,
+                    30000L)))
+        .isEqualTo(
+            new ScenarioAction.ProcessingThenTerminal(
+                Duration.ofSeconds(30), null, new TransportFault.ServerError(503)));
+    assertThat(
+            grammar.actionOf(
+                new DeclaredAction(
+                    "PROCESSING_THEN_TERMINAL",
+                    null,
+                    "813",
+                    "DELAYED_RESPONSE",
+                    null,
+                    null,
+                    250L,
+                    30000L)))
+        .isEqualTo(
+            new ScenarioAction.ProcessingThenTerminal(
+                Duration.ofSeconds(30),
+                "813",
+                new TransportFault.DelayedResponse(Duration.ofMillis(250))));
+    assertThat(
+            ScenarioGrammar.faultOf(
+                (ScenarioAction)
+                    new ScenarioAction.ProcessingThenTerminal(
+                        Duration.ofSeconds(5), null, new TransportFault.DroppedConnection())))
+        .isEqualTo(new TransportFault.DroppedConnection());
+  }
+
+  @Test
+  void a_faulted_processing_state_needs_the_fields_its_fault_needs_and_the_delay_ceiling_holds() {
+    assertThatThrownBy(
+            () ->
+                grammar.actionOf(
+                    new DeclaredAction(
+                        "PROCESSING_THEN_TERMINAL",
+                        null,
+                        null,
+                        "SERVER_ERROR",
+                        null,
+                        null,
+                        null,
+                        30000L)))
+        .hasMessage("action.httpStatus is required by action.fault SERVER_ERROR");
+    assertThatThrownBy(
+            () ->
+                grammar.actionOf(
+                    new DeclaredAction(
+                        "PROCESSING_THEN_TERMINAL",
+                        null,
+                        null,
+                        "DELAYED_RESPONSE",
+                        null,
+                        null,
+                        30001L,
+                        30000L)))
+        .hasMessageContaining("action.delayMs");
+  }
+
+  @Test
+  void a_status_and_a_delay_are_not_refused_on_a_processing_state_whose_fault_performs_them() {
+    assertThat(
+            ScenarioGrammar.theActionFieldsThisSimulatorCannotPerform(
+                new DeclaredAction(
+                    "PROCESSING_THEN_TERMINAL",
+                    null,
+                    null,
+                    "SERVER_ERROR",
+                    502,
+                    null,
+                    null,
+                    5000L)))
+        .isEmpty();
+    assertThat(
+            ScenarioGrammar.theActionFieldsThisSimulatorCannotPerform(
+                new DeclaredAction(
+                    "PROCESSING_THEN_TERMINAL",
+                    null,
+                    null,
+                    "DELAYED_RESPONSE",
+                    null,
+                    null,
+                    250L,
+                    5000L)))
+        .isEmpty();
+    assertThat(
+            ScenarioGrammar.theActionFieldsThisSimulatorCannotPerform(
+                new DeclaredAction(
+                    "PROCESSING_THEN_TERMINAL", null, null, null, 502, null, 250L, 5000L)))
+        .extracting(ScenarioRefusal::property)
+        .containsExactly("action.httpStatus", "action.delayMs");
+  }
+
+  @Test
+  void the_refusals_of_a_status_a_fault_and_a_delay_name_the_processing_state_that_performs_them() {
+    assertThat(
+            ScenarioGrammar.theActionFieldsThisSimulatorCannotPerform(
+                new DeclaredAction(
+                    "FIXED_SUCCESS", null, null, "DELAYED_RESPONSE", 502, null, 250L, null)))
+        .extracting(ScenarioRefusal::reason)
+        .containsExactly(
+            "a status is performed only by a transport fault put in place of the rendered"
+                + " response, which is action.fault SERVER_ERROR on a TRANSPORT_FAULT,"
+                + " TRANSPORT_FAULT_INSTEAD_OF_OPERATION or PROCESSING_THEN_TERMINAL action",
+            "a transport fault damages the delivery of an already-rendered response or is"
+                + " answered in place of the operation that would have rendered one, which only a"
+                + " TRANSPORT_FAULT or TRANSPORT_FAULT_INSTEAD_OF_OPERATION action does, and a"
+                + " PROCESSING_THEN_TERMINAL action whose processing answer is damaged after its"
+                + " operation ran",
+            "a delay is performed either by holding an already-rendered response, which is"
+                + " action.fault DELAYED_RESPONSE on a TRANSPORT_FAULT or PROCESSING_THEN_TERMINAL"
+                + " action, or by holding a webhook delivery back, which is a DELIVERY_DELAYED"
+                + " action");
+  }
+
+  @Test
+  void a_stored_fault_is_read_back_as_the_fault_it_was_written_as() {
+    assertThat(ScenarioGrammar.theFaultStoredAs(null, null, null)).isNull();
+    assertThat(ScenarioGrammar.theFaultStoredAs("SERVER_ERROR", 503, null))
+        .isEqualTo(new TransportFault.ServerError(503));
+    assertThat(ScenarioGrammar.theFaultStoredAs("TRUNCATED_BODY", null, null))
+        .isEqualTo(new TransportFault.TruncatedBody());
+    assertThat(ScenarioGrammar.theFaultStoredAs("CORRUPTED_BODY", null, null))
+        .isEqualTo(new TransportFault.CorruptedBody());
+    assertThat(ScenarioGrammar.theFaultStoredAs("DROPPED_CONNECTION", null, null))
+        .isEqualTo(new TransportFault.DroppedConnection());
+    assertThat(ScenarioGrammar.theFaultStoredAs("DELAYED_RESPONSE", null, 1500L))
+        .isEqualTo(new TransportFault.DelayedResponse(Duration.ofMillis(1500)));
+    assertThatThrownBy(() -> ScenarioGrammar.theFaultStoredAs("SERVER_ERROR", null, null))
+        .isInstanceOf(NullPointerException.class);
+    assertThatThrownBy(() -> ScenarioGrammar.theFaultStoredAs("DELAYED_RESPONSE", null, null))
+        .isInstanceOf(NullPointerException.class);
+  }
+
+  @Test
   void a_processing_state_that_narrows_on_no_operation_could_never_be_performed() {
     NewScenarioRule everyCall =
         new NewScenarioRule(
@@ -452,7 +598,7 @@ class ScenarioGrammarTest {
             RUN,
             0,
             ScenarioMatch.anyRequest(),
-            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null),
             null);
 
     assertThat(ScenarioGrammar.theSubjectThisRuleCannotNarrowOn(everyCall))
@@ -472,7 +618,7 @@ class ScenarioGrammarTest {
             RUN,
             0,
             ScenarioMatch.anyRequest().naming("settleSuspendedTransaction"),
-            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null),
+            new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null),
             null);
 
     assertThat(ScenarioGrammar.theSubjectThisRuleCannotNarrowOn(oneCall)).isEmpty();
@@ -482,12 +628,12 @@ class ScenarioGrammarTest {
   void a_processing_state_is_named_by_the_type_it_is_stored_and_read_back_as() {
     assertThat(
             ScenarioGrammar.typeOf(
-                new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null)))
+                new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null)))
         .isEqualTo(ScenarioGrammar.PROCESSING_THEN_TERMINAL);
     assertThat(
             ScenarioGrammar.faultOf(
                 (ScenarioAction)
-                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null)))
+                    new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null)))
         .isNull();
   }
 

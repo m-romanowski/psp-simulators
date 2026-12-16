@@ -33,16 +33,17 @@ final class ReversalFixtures {
         landed.originalBusinessKey(),
         landed.originalEndToEnd(),
         landed.businessKey(),
+        landed.endToEnd(),
         landed.amount(),
         landed.reason(),
         landed.description(),
         landed.createdAt(),
         landed.landsAt(),
         landed.landsAs(),
+        landed.readsBeforeLanding(),
         landed.lastError(),
+        landed.answeredCompleted(),
         true,
-        landed.fingerprint(),
-        landed.originalResponse(),
         landed.origin());
   }
 
@@ -62,16 +63,84 @@ final class ReversalFixtures {
         "TXID",
         "E2E",
         "key-" + id,
+        "E00000000202612041000REV" + id.toUpperCase(java.util.Locale.ROOT),
         new BigDecimal(amount),
         reason,
         description,
         createdAt,
         landsAt,
         landsAs,
+        PixReversalStatus.ACCEPTED,
         lastError,
         false,
-        "fp",
-        "{\"stored\":true}",
+        false,
+        ObjectOrigin.PROVIDER_API);
+  }
+
+  static PixReversal unconfirmed(String id, String amount, Instant createdAt, Instant landsAt) {
+    return new PixReversal(
+        RUN,
+        new PixReversalAddress("owner", "bank", id),
+        CHARGE,
+        "TXID",
+        "E2E",
+        "key-" + id,
+        "E00000000202612041000REV" + id.toUpperCase(java.util.Locale.ROOT),
+        new BigDecimal(amount),
+        PixReversalReason.REFUND,
+        null,
+        createdAt,
+        landsAt,
+        PixReversalStatus.COMPLETED,
+        PixReversalStatus.FAILED,
+        null,
+        false,
+        false,
+        ObjectOrigin.PROVIDER_API);
+  }
+
+  static PixReversal unconfirmedFailure(
+      String id, String amount, Instant createdAt, Instant landsAt, String lastError) {
+    return new PixReversal(
+        RUN,
+        new PixReversalAddress("owner", "bank", id),
+        CHARGE,
+        "TXID",
+        "E2E",
+        "key-" + id,
+        "E00000000202612041000REV" + id.toUpperCase(java.util.Locale.ROOT),
+        new BigDecimal(amount),
+        PixReversalReason.REFUND,
+        null,
+        createdAt,
+        landsAt,
+        PixReversalStatus.FAILED,
+        PixReversalStatus.FAILED,
+        lastError,
+        false,
+        false,
+        ObjectOrigin.PROVIDER_API);
+  }
+
+  static PixReversal answeredCompleted(String id, String amount, Instant createdAt) {
+    return new PixReversal(
+        RUN,
+        new PixReversalAddress("owner", "bank", id),
+        CHARGE,
+        "TXID",
+        "E2E",
+        "key-" + id,
+        "E00000000202612041000REV" + id.toUpperCase(java.util.Locale.ROOT),
+        new BigDecimal(amount),
+        PixReversalReason.REFUND,
+        null,
+        createdAt,
+        createdAt,
+        PixReversalStatus.COMPLETED,
+        PixReversalStatus.ACCEPTED,
+        null,
+        true,
+        false,
         ObjectOrigin.PROVIDER_API);
   }
 }

@@ -15,8 +15,8 @@ final class AutraPairing {
           + " base64(clientId:clientSecret) — and then sends Authorization: Bearer <accessToken>"
           + " on acquiring and Banking routes. Acquiring uses documentId; Banking uses the"
           + " configured bankingAccountUuid and requires no acquiring transactionalToken."
-          + " Each configured credential models a separate tenant in its test run; a Banking-only"
-          + " account needs no documentId. clientSecret is secret and the identifiers are plain";
+          + " Each configured credential models a separate tenant in its test run, and every"
+          + " account names its documentId. clientSecret is secret and the identifiers are plain";
 
   static final ProviderPairing PAIRING =
       new ProviderPairing(

@@ -148,9 +148,35 @@ class ScenarioRulePersistenceIntegrationTest extends PostgresBackedTest {
     ScenarioRule failing = rules.add(pending(Duration.ofMillis(1500), "803"));
 
     assertThat(rules.find(GROW, RUN, succeeding.scenarioId()).orElseThrow().action())
-        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null));
+        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null));
     assertThat(rules.find(GROW, RUN, failing.scenarioId()).orElseThrow().action())
-        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofMillis(1500), "803"));
+        .isEqualTo(new ScenarioAction.ProcessingThenTerminal(Duration.ofMillis(1500), "803", null));
+  }
+
+  @Test
+  void a_stored_processing_state_comes_back_with_the_fault_its_answer_is_damaged_by() {
+    for (TransportFault fault :
+        List.of(
+            new TransportFault.ServerError(503),
+            new TransportFault.TruncatedBody(),
+            new TransportFault.CorruptedBody(),
+            new TransportFault.DroppedConnection(),
+            new TransportFault.DelayedResponse(Duration.ofMillis(750)))) {
+      ScenarioRule faulted =
+          rules.add(
+              new NewScenarioRule(
+                  GROW,
+                  RUN,
+                  0,
+                  ScenarioMatch.anyRequest().naming("settleSuspendedTransaction"),
+                  new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "803", fault),
+                  null));
+
+      assertThat(rules.find(GROW, RUN, faulted.scenarioId()).orElseThrow().action())
+          .as(fault.kind().name())
+          .isEqualTo(
+              new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), "803", fault));
+    }
   }
 
   private static NewScenarioRule pending(Duration settlesAfter, @Nullable String providerCode) {
@@ -159,7 +185,7 @@ class ScenarioRulePersistenceIntegrationTest extends PostgresBackedTest {
         RUN,
         0,
         ScenarioMatch.anyRequest().naming("settleSuspendedTransaction"),
-        new ScenarioAction.ProcessingThenTerminal(settlesAfter, providerCode),
+        new ScenarioAction.ProcessingThenTerminal(settlesAfter, providerCode, null),
         null);
   }
 

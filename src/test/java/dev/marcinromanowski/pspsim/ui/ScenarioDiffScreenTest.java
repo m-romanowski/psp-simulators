@@ -287,7 +287,7 @@ class ScenarioDiffScreenTest {
                 0,
                 1L,
                 ScenarioMatch.anyRequest().naming(LOOKUP),
-                new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null),
+                new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), null, null),
                 null));
 
     assertThat(held.delayMs()).isEqualTo("5000");

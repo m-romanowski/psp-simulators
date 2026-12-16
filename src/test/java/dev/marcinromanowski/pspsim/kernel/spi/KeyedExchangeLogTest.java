@@ -50,20 +50,23 @@ class KeyedExchangeLogTest {
                   KeyRole.DUPLICATE_DETECTION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   "every order",
-                  TestKeyClaims.CLAIMED),
+                  TestKeyClaims.CLAIMED,
+                  List.of()),
               new DeclaredKey(
                   CORRELATED,
                   KeyRole.CORRELATION_KEY,
                   KeyCarriage.PATH_SEGMENT,
                   "the payment",
-                  TestKeyClaims.NEVER_HELD),
+                  TestKeyClaims.NEVER_HELD,
+                  List.of()),
               new DeclaredKey(
                   IDEMPOTENT,
                   KeyRole.TRUE_IDEMPOTENCY_KEY,
                   KeyCarriage.HEADER,
                   "the account",
-                  TestKeyClaims.CLAIMED)),
-          Map.of(),
+                  TestKeyClaims.CLAIMED,
+                  List.of())),
+          Map.of(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY, TestKeyClaims.NO_CURRENT_STATE_KEY),
           answered -> Redaction.redact(answered, Set.of("secret")));
 
   private final List<KeyedExchangeRow> written = new ArrayList<>();
@@ -232,6 +235,95 @@ class KeyedExchangeLogTest {
     assertThatThrownBy(() -> recorded("undeclared", KeyedOutcome.RAN_THE_OPERATION))
         .isInstanceOf(IllegalStateException.class);
     assertThat(written).isEmpty();
+  }
+
+  private final KeyedExchangeLog perOperation =
+      new KeyedExchangeLog(
+          new ProviderKeyMechanisms(
+              PROVIDER,
+              List.of(
+                  new DeclaredKey(
+                      "idempotencyKey",
+                      KeyRole.TRUE_IDEMPOTENCY_KEY,
+                      KeyCarriage.REQUEST_FIELD,
+                      "the charge",
+                      TestKeyClaims.CLAIMED,
+                      List.of("POST /charges")),
+                  new DeclaredKey(
+                      "idempotencyKey",
+                      KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+                      KeyCarriage.REQUEST_FIELD,
+                      "the tenant",
+                      TestKeyClaims.CLAIMED,
+                      List.of("POST /reversals"))),
+              Map.of(
+                  KeyRole.DUPLICATE_DETECTION_KEY,
+                  "no duplicate check",
+                  KeyRole.CORRELATION_KEY,
+                  "no correlation key"),
+              answered -> answered),
+          testRunId -> KEY,
+          row -> {
+            written.add(row);
+            return 1;
+          },
+          new SequencedRows(),
+          JsonMapper.builder().build());
+
+  @Test
+  void a_key_declared_per_operation_is_recorded_in_a_scope_naming_that_operation() {
+    perOperation.record(
+        underTheIdempotencyKey(Map.of("operation", "POST /reversals", "accountUuid", "a")));
+
+    assertThat(written)
+        .singleElement()
+        .satisfies(
+            row -> {
+              assertThat(row.operation()).isEqualTo("POST /reversals");
+              assertThat(row.afterTheRequestThatClaimedTheKey())
+                  .isEqualTo(ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS);
+            });
+  }
+
+  @Test
+  void a_key_declared_per_operation_is_refused_in_a_scope_another_operation_could_share() {
+    for (Map<String, String> scope :
+        List.of(
+            Map.of("accountUuid", "a"), Map.of("operation", "POST /charges", "accountUuid", "a"))) {
+      assertThatThrownBy(() -> perOperation.record(underTheIdempotencyKey(scope)))
+          .isInstanceOf(IllegalArgumentException.class)
+          .hasMessageContaining(
+              "provider grow recorded a request under key idempotencyKey for POST /reversals in a"
+                  + " scope whose operation is not that operation");
+    }
+    assertThat(written).isEmpty();
+  }
+
+  @Test
+  void a_key_declared_for_every_operation_is_recorded_whatever_its_scope_names() {
+    recorded(IDEMPOTENT, KeyedOutcome.REPLAYED);
+
+    assertThat(written)
+        .singleElement()
+        .extracting(KeyedExchangeRow::scope)
+        .isEqualTo(KeyedScope.NONE);
+  }
+
+  private static KeyedObservation underTheIdempotencyKey(Map<String, String> scope) {
+    return new KeyedObservation(
+        RUN,
+        "merchant-1",
+        "idempotencyKey",
+        "k-1",
+        new KeyedScope(scope),
+        "POST /reversals",
+        KeyedOutcome.ANSWERED_THE_OBJECT_AS_IT_STANDS,
+        A_CHARGE,
+        new KeyedAnswer(200, Map.of()),
+        "reversal-1",
+        false,
+        null,
+        AT);
   }
 
   private KeyedExchangeRow recorded(String keyName, KeyedOutcome outcome) {

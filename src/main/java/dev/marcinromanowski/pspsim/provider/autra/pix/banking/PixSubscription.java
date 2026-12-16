@@ -18,8 +18,10 @@ record PixSubscription(
     eventTypes = List.copyOf(eventTypes);
   }
 
-  boolean delivers(String eventType) {
-    return enabled && (eventTypes.contains("*") || eventTypes.contains(eventType));
+  boolean delivers(String eventType, PixBankingAccounts.Account account) {
+    return enabled
+        && (eventTypes.contains("*")
+            || (eventTypes.contains(eventType) && account.admitsAFilterNaming(eventType)));
   }
 
   AutraJson json(String secret) {

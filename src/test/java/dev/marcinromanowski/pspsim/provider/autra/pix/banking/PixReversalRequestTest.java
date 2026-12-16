@@ -35,7 +35,7 @@ class PixReversalRequestTest {
   }
 
   @Test
-  void the_fingerprint_compares_validated_data_and_ignores_where_the_key_came_from() {
+  void the_keyed_history_fingerprint_reads_validated_data_and_ignores_where_the_key_came_from() {
     var plain = parse(VALID.replace("}", ",\"idempotencyKey\":\"k\"}")).fingerprinted();
     var spelled = call(VALID.replace("20.00", "2E+1"), Map.of("Idempotency-Key", List.of("k")));
     assertThat(PixReversalRequest.parsed(spelled).fingerprinted()).isEqualTo(plain);

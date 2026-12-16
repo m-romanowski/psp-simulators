@@ -5,6 +5,9 @@ import java.util.List;
 public enum ExchangeVerdict {
   FIRST_REQUEST("the first request this simulator answered under this key"),
   TRUE_IDEMPOTENT_REPLAY("the original response, replayed without running the operation again"),
+  OBJECT_ANSWERED_AS_IT_STANDS(
+      "the object the request that ran the operation created, answered as it stood when this"
+          + " repeat arrived, without running the operation again"),
   DUPLICATE_KEY_REFUSAL("refused as a duplicate, with no operation run and no response replayed"),
   REPEAT_ADMITTED("a repeat of a value already seen that this duplicate check let through"),
   CORRELATED_RETRY("another request addressing the object this key names"),
@@ -31,8 +34,10 @@ public enum ExchangeVerdict {
     return THAT_RAN_THE_OPERATION.contains(this);
   }
 
-  public boolean answersFromWhatTheRequestThatRanStored() {
-    return this == TRUE_IDEMPOTENT_REPLAY || this == CONFLICTING_PAYLOAD;
+  public boolean isAnsweredAfterTheRequestThatRan() {
+    return this == TRUE_IDEMPOTENT_REPLAY
+        || this == CONFLICTING_PAYLOAD
+        || this == OBJECT_ANSWERED_AS_IT_STANDS;
   }
 
   public boolean isOrderedAgainstTheRequestThatClaimedTheKey() {
@@ -48,6 +53,10 @@ public enum ExchangeVerdict {
           this == FIRST_REQUEST || this == TRUE_IDEMPOTENT_REPLAY || this == CONFLICTING_PAYLOAD;
       case DUPLICATE_DETECTION_KEY ->
           this == FIRST_REQUEST || this == DUPLICATE_KEY_REFUSAL || this == REPEAT_ADMITTED;
+      case CURRENT_STATE_IDEMPOTENCY_KEY ->
+          this == FIRST_REQUEST
+              || this == OBJECT_ANSWERED_AS_IT_STANDS
+              || this == CONFLICTING_PAYLOAD;
       case CORRELATION_KEY -> this == FIRST_REQUEST || this == CORRELATED_RETRY;
     };
   }

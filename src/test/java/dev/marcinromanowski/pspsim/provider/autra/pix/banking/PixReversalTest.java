@@ -10,6 +10,7 @@ import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedSessionFacts;
 import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraJsonWriter;
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -42,14 +43,14 @@ class PixReversalTest {
 
   @Test
   void the_body_keeps_the_published_field_order_and_adds_completed_at_only_once_completed() {
-    assertThat(AutraJsonWriter.toText(LANDING_LATER.acceptedJson()))
+    assertThat(AutraJsonWriter.toText(LANDING_LATER.answeredJson()))
         .isEqualTo(
             "{\"id\":\"rev\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
                 + "\"businessKey\":\"key-rev\",\"amount\":5.50,\"currency\":\"BRL\","
                 + "\"reason\":\"MED_FRAUD\",\"dockReasonCode\":\"FR01\",\"status\":\"ACCEPTED\","
                 + "\"description\":\"fraud\",\"createdAt\":\"2026-12-04T10:00:00Z\"}");
     assertThat(AutraJsonWriter.toText(LANDING_LATER.jsonAt(NOW)))
-        .isEqualTo(AutraJsonWriter.toText(LANDING_LATER.acceptedJson()));
+        .isEqualTo(AutraJsonWriter.toText(LANDING_LATER.answeredJson()));
     assertThat(AutraJsonWriter.toText(LANDING_LATER.jsonAt(NOW.plusSeconds(10))))
         .isEqualTo(
             "{\"id\":\"rev\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
@@ -61,6 +62,173 @@ class PixReversalTest {
     assertThat(AutraJsonWriter.toText(plain.jsonAt(NOW)))
         .contains("\"amount\":10,")
         .doesNotContain("description");
+  }
+
+  @Test
+  void a_reversal_answered_completed_answers_its_post_completed_and_debits_like_any_completion() {
+    PixReversal answered = ReversalFixtures.answeredCompleted("now", "5.50", NOW);
+    assertThat(AutraJsonWriter.toText(answered.answeredJson()))
+        .isEqualTo(
+            "{\"id\":\"now\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-now\",\"amount\":5.50,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+                + "\"completedAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(AutraJsonWriter.toText(answered.jsonAt(NOW)))
+        .isEqualTo(AutraJsonWriter.toText(answered.answeredJson()));
+    assertThat(answered.debitsTheStoredBalance()).isTrue();
+    assertThat(answered.heldFromTheBalanceAt(NOW)).isFalse();
+    assertThat(answered.holdsTheOriginalAt(NOW)).isTrue();
+    assertThat(answered.stateAt(NOW).normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
+    assertThat(
+            AutraJsonWriter.toText(
+                reversal(
+                        "plain",
+                        "5.50",
+                        PixReversalReason.REFUND,
+                        null,
+                        NOW,
+                        NOW,
+                        PixReversalStatus.COMPLETED,
+                        null)
+                    .answeredJson()))
+        .contains("\"status\":\"ACCEPTED\"")
+        .doesNotContain("completedAt");
+  }
+
+  @Test
+  void an_unconfirmed_reversal_reads_failed_at_its_acceptance_until_it_lands_completed() {
+    PixReversal unconfirmed = ReversalFixtures.unconfirmed("lost", "15", NOW, NOW.plusSeconds(30));
+    String interim =
+        "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+            + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+            + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+            + "\"lastError\":\"The outcome of this reversal is not confirmed yet.\","
+            + "\"createdAt\":\"2026-12-04T10:00:00Z\",\"failedAt\":\"2026-12-04T10:00:00Z\"}";
+
+    assertThat(AutraJsonWriter.toText(unconfirmed.answeredJson()))
+        .as("the POST answers what it always answers, never FAILED")
+        .isEqualTo(
+            "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"ACCEPTED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW))).isEqualTo(interim);
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW.plusSeconds(30).minusNanos(1))))
+        .isEqualTo(interim);
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW.plusSeconds(30))))
+        .isEqualTo(
+            "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"COMPLETED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\","
+                + "\"completedAt\":\"2026-12-04T10:00:30Z\"}");
+    assertThat(unconfirmed.statusAt(NOW.minusSeconds(1))).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(unconfirmed.statusAt(NOW.plusSeconds(30).minusNanos(1)))
+        .isEqualTo(PixReversalStatus.FAILED);
+    assertThat(unconfirmed.statusAt(NOW.plusSeconds(30))).isEqualTo(PixReversalStatus.COMPLETED);
+    assertThat(unconfirmed.completedBy(NOW)).isFalse();
+    assertThat(unconfirmed.completedBy(NOW.plusSeconds(30))).isTrue();
+  }
+
+  @Test
+  void an_unconfirmed_reversal_is_debited_at_acceptance_and_holds_the_original_throughout() {
+    PixReversal unconfirmed = ReversalFixtures.unconfirmed("lost", "15", NOW, NOW.plusSeconds(30));
+
+    assertThat(unconfirmed.debitsTheStoredBalance()).isTrue();
+    for (var at : List.of(NOW.minusSeconds(1), NOW, NOW.plusSeconds(30), NOW.plusSeconds(90))) {
+      assertThat(unconfirmed.holdsTheOriginalAt(at)).as(at.toString()).isTrue();
+      assertThat(unconfirmed.heldFromTheBalanceAt(at)).as(at.toString()).isFalse();
+    }
+    assertThat(ReversalFixtures.released(unconfirmed).holdsTheOriginalAt(NOW)).isFalse();
+  }
+
+  @Test
+  void an_unconfirmed_state_is_a_kernel_failure_updated_at_acceptance_until_it_lands() {
+    PixReversal unconfirmed = ReversalFixtures.unconfirmed("lost", "15", NOW, NOW.plusSeconds(30));
+
+    var interim = unconfirmed.stateAt(NOW.plusSeconds(10));
+    assertThat(interim.nativeStatus()).isEqualTo("FAILED");
+    assertThat(interim.normalizedStatus()).isEqualTo(NormalizedStatus.FAILED);
+    assertThat(interim.updatedAt()).isEqualTo(NOW);
+    assertThat(List.copyOf(interim.relatedObjects().entrySet()))
+        .extracting(entry -> entry.getKey() + "=" + entry.getValue())
+        .endsWith(
+            "createdAt=2026-12-04T10:00:00Z",
+            "lastError=The outcome of this reversal is not confirmed yet.");
+    var landed = unconfirmed.stateAt(NOW.plusSeconds(30));
+    assertThat(landed.nativeStatus()).isEqualTo("COMPLETED");
+    assertThat(landed.normalizedStatus()).isEqualTo(NormalizedStatus.SUCCEEDED);
+    assertThat(landed.updatedAt()).isEqualTo(NOW.plusSeconds(30));
+    assertThat(landed.relatedObjects()).doesNotContainKey("lastError");
+  }
+
+  @Test
+  void an_unconfirmed_failure_reads_failed_not_confirmed_until_it_lands_failed_with_its_code() {
+    PixReversal unconfirmed =
+        ReversalFixtures.unconfirmedFailure("lost", "15", NOW, NOW.plusSeconds(30), "AM04");
+    String interim =
+        "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+            + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+            + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+            + "\"lastError\":\"The outcome of this reversal is not confirmed yet.\","
+            + "\"createdAt\":\"2026-12-04T10:00:00Z\",\"failedAt\":\"2026-12-04T10:00:00Z\"}";
+
+    assertThat(AutraJsonWriter.toText(unconfirmed.answeredJson()))
+        .as("the POST answers what it always answers, never FAILED")
+        .isEqualTo(
+            "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"ACCEPTED\","
+                + "\"createdAt\":\"2026-12-04T10:00:00Z\"}");
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW))).isEqualTo(interim);
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW.plusSeconds(30).minusNanos(1))))
+        .isEqualTo(interim);
+    assertThat(AutraJsonWriter.toText(unconfirmed.jsonAt(NOW.plusSeconds(30))))
+        .isEqualTo(
+            "{\"id\":\"lost\",\"accountUuid\":\"bank\",\"originalBusinessKey\":\"TXID\","
+                + "\"businessKey\":\"key-lost\",\"amount\":15,\"currency\":\"BRL\","
+                + "\"reason\":\"REFUND\",\"dockReasonCode\":\"MD06\",\"status\":\"FAILED\","
+                + "\"lastError\":\"AM04\",\"createdAt\":\"2026-12-04T10:00:00Z\","
+                + "\"failedAt\":\"2026-12-04T10:00:30Z\"}");
+    assertThat(unconfirmed.statusAt(NOW.minusSeconds(1))).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(unconfirmed.statusAt(NOW.plusSeconds(30))).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(unconfirmed.completedBy(NOW.plusSeconds(30))).isFalse();
+  }
+
+  @Test
+  void an_unconfirmed_failure_holds_its_amount_from_the_balance_and_the_original_until_it_lands() {
+    PixReversal unconfirmed =
+        ReversalFixtures.unconfirmedFailure("lost", "15", NOW, NOW.plusSeconds(30), "AM04");
+
+    assertThat(unconfirmed.debitsTheStoredBalance()).isFalse();
+    for (var at : List.of(NOW.minusSeconds(1), NOW, NOW.plusSeconds(30).minusNanos(1))) {
+      assertThat(unconfirmed.holdsTheOriginalAt(at)).as(at.toString()).isTrue();
+      assertThat(unconfirmed.heldFromTheBalanceAt(at)).as(at.toString()).isTrue();
+    }
+    for (var at : List.of(NOW.plusSeconds(30), NOW.plusSeconds(90))) {
+      assertThat(unconfirmed.holdsTheOriginalAt(at)).as(at.toString()).isFalse();
+      assertThat(unconfirmed.heldFromTheBalanceAt(at)).as(at.toString()).isFalse();
+    }
+    assertThat(ReversalFixtures.released(unconfirmed).heldFromTheBalanceAt(NOW)).isFalse();
+  }
+
+  @Test
+  void an_unconfirmed_failure_state_is_a_kernel_failure_naming_its_code_once_it_lands() {
+    PixReversal unconfirmed =
+        ReversalFixtures.unconfirmedFailure("lost", "15", NOW, NOW.plusSeconds(30), "AM04");
+
+    var interim = unconfirmed.stateAt(NOW.plusSeconds(10));
+    assertThat(interim.nativeStatus()).isEqualTo("FAILED");
+    assertThat(interim.normalizedStatus()).isEqualTo(NormalizedStatus.FAILED);
+    assertThat(interim.updatedAt()).isEqualTo(NOW);
+    assertThat(interim.relatedObjects())
+        .containsEntry("lastError", "The outcome of this reversal is not confirmed yet.");
+    var landed = unconfirmed.stateAt(NOW.plusSeconds(30));
+    assertThat(landed.nativeStatus()).isEqualTo("FAILED");
+    assertThat(landed.normalizedStatus()).isEqualTo(NormalizedStatus.FAILED);
+    assertThat(landed.updatedAt()).isEqualTo(NOW.plusSeconds(30));
+    assertThat(landed.relatedObjects()).containsEntry("lastError", "AM04");
   }
 
   @Test
@@ -77,7 +245,7 @@ class PixReversalTest {
               landed,
               "AM04");
       assertThat(AutraJsonWriter.toText(failing.jsonAt(NOW.plusSeconds(10).minusNanos(1))))
-          .isEqualTo(AutraJsonWriter.toText(failing.acceptedJson()))
+          .isEqualTo(AutraJsonWriter.toText(failing.answeredJson()))
           .doesNotContain("lastError", "failedAt");
       assertThat(AutraJsonWriter.toText(failing.jsonAt(NOW.plusSeconds(10))))
           .isEqualTo(
@@ -89,6 +257,35 @@ class PixReversalTest {
                   + "\"createdAt\":\"2026-12-04T10:00:00Z\","
                   + "\"failedAt\":\"2026-12-04T10:00:10Z\"}");
     }
+  }
+
+  @Test
+  void a_reversal_created_released_is_stored_released_at_its_creation_and_any_other_unreleased() {
+    PixReversal rejected =
+        ReversalFixtures.released(
+            reversal(
+                "f",
+                "1",
+                PixReversalReason.REFUND,
+                null,
+                NOW,
+                NOW,
+                PixReversalStatus.FAILED,
+                "The account balance does not cover the reversal amount."));
+    assertThat(rejected.releasedAtCreation())
+        .isEqualTo(OffsetDateTime.parse("2026-12-04T10:00:00Z"));
+    assertThat(
+            reversal(
+                    "f",
+                    "1",
+                    PixReversalReason.REFUND,
+                    null,
+                    NOW,
+                    NOW.plusSeconds(10),
+                    PixReversalStatus.FAILED,
+                    "AM04")
+                .releasedAtCreation())
+        .isNull();
   }
 
   @Test
@@ -183,6 +380,7 @@ class PixReversalTest {
             "accountUuid=bank",
             "reversalId=rev",
             "businessKey=key-rev",
+            "endToEnd=E00000000202612041000REVREV",
             "originalCharge=" + CHARGE.encoded(),
             "originalBusinessKey=TXID",
             "originalEndToEnd=E2E",
@@ -219,14 +417,6 @@ class PixReversalTest {
     }
     assertThat(LANDING_LATER.stateAt(NOW.plusSeconds(10)).relatedObjects())
         .doesNotContainKey("lastError");
-  }
-
-  @Test
-  void the_original_response_is_the_only_value_a_copy_changes() {
-    PixReversal copy = LANDING_LATER.withOriginalResponse("{\"new\":true}");
-    assertThat(copy.originalResponse()).isEqualTo("{\"new\":true}");
-    assertThat(copy.withOriginalResponse(LANDING_LATER.originalResponse()))
-        .isEqualTo(LANDING_LATER);
   }
 
   @Test

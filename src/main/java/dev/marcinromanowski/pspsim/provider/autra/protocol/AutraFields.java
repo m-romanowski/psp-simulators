@@ -213,5 +213,10 @@ public final class AutraFields {
           "operationData.payer.document",
           "operationData.payer.bank",
           "operationData.payer.branch",
-          "operationData.payer.account");
+          "operationData.payer.account",
+          "operationData.creditor.name",
+          "operationData.creditor.document",
+          "operationData.creditor.bank",
+          "operationData.creditor.branch",
+          "operationData.creditor.account");
 }

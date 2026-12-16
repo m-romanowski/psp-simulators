@@ -22,6 +22,7 @@
                 <tr>
                   <th>key</th>
                   <th>role</th>
+                  <th>operations</th>
                   <th>held before the operation</th>
                   <th>compared against</th>
                 </tr>
@@ -30,6 +31,10 @@
                 <tr th:each="key : ${inspector.mechanisms}">
                   <td class="id" th:text="${key.name}"></td>
                   <td th:text="${key.role}"></td>
+                  <td>
+                    <span th:if="${key.coversEveryOperation()}">every operation</span>
+                    <span th:each="operation : ${key.operations}" class="id" th:text="${operation}"></span>
+                  </td>
                   <td>
                     <span class="tag fact" th:if="${key.canBeHeld}">claimed before the operation runs</span>
                     <span class="tag" th:unless="${key.canBeHeld}">never held</span>
@@ -98,12 +103,14 @@
           </div>
 
           <details>
-            <summary>Why the two kinds of key are never in one list</summary>
+            <summary>Why every key is shown beside its role</summary>
             <p class="note">
-              A key whose repeat returns the original response and a key whose repeat is refused are
-              opposite behaviours, and this screen never puts them in one list. The simulator owns
-              what each role means; the provider owns which of its own fields fills the role and what
-              it compares a repeat against. This screen shows exactly what
+              Depending on its key's role, a repeat is replayed, answered with its object as it stands,
+              refused, or sent to the object it names, so every key is shown beside its role. One key
+              name declared for different operations is shown once per declaration, each with its own
+              role and operations. The simulator owns what each role means. The provider owns which of
+              its own fields fills the role and what it compares a repeat against. This screen shows
+              exactly what
               <code
                 th:text="'GET /__simulator/' + ${inspector.provider} + '/idempotency'"
               ></code>
@@ -138,11 +145,13 @@
                 </tr>
                 <tr>
                   <th>operation</th>
-                  <td th:text="${row.operation}"></td>
+                  <td th:unless="${row.theRequestThatRanIsMissing()}" th:text="${row.operation}"></td>
+                  <td class="empty" th:if="${row.theRequestThatRanIsMissing()}" th:text="${row.notRecorded}"></td>
                 </tr>
                 <tr>
                   <th>request fingerprint</th>
-                  <td class="id" th:text="${row.requestFingerprint}"></td>
+                  <td class="id" th:unless="${row.theRequestThatRanIsMissing()}" th:text="${row.requestFingerprint}"></td>
+                  <td class="empty" th:if="${row.theRequestThatRanIsMissing()}" th:text="${row.notRecorded}"></td>
                 </tr>
                 <tr>
                   <th>first request</th>

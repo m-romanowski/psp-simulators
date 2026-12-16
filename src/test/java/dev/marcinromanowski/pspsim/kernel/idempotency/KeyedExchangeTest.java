@@ -211,6 +211,8 @@ class KeyedExchangeTest {
     assertThat(exchange.whatThisLogDidNotRecord())
         .isEqualTo(KeyedExchange.THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED);
     assertThat(exchange.firstRequest()).isEqualTo(replay);
+    assertThat(exchange.fingerprint()).isNull();
+    assertThat(exchange.operation()).isNull();
   }
 
   @Test
@@ -638,6 +640,81 @@ class KeyedExchangeTest {
   void a_correlated_retry_is_still_refused_under_a_true_idempotency_key() {
     assertThat(ExchangeVerdict.CORRELATED_RETRY.isAdmittedUnder(KeyRole.TRUE_IDEMPOTENCY_KEY))
         .isFalse();
+  }
+
+  @Test
+  void a_current_state_key_reads_back_its_repeat_as_answered_and_never_as_a_replay() {
+    KeyedRequest created = claimant(0, FIRST_FINGERPRINT, 0);
+    KeyedRequest answered =
+        repeat(1, ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, "a-different-body", 1);
+
+    KeyedExchange exchange = exchange(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY, created, answered);
+
+    assertThat(exchange.firstRequest()).isEqualTo(created);
+    assertThat(exchange.repeats()).containsExactly(answered);
+    assertThat(exchange.replayTimestamps()).isEmpty();
+    assertThat(exchange.whatThisLogDidNotRecord()).isNull();
+    assertThat(exchange.conflictReasonOf(answered)).isNull();
+  }
+
+  @Test
+  void a_current_state_key_cannot_read_back_a_replay_of_the_stored_answer() {
+    assertThatThrownBy(
+            () ->
+                exchange(
+                    KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+                    claimant(0, FIRST_FINGERPRINT, 0),
+                    repeat(1, ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY, FIRST_FINGERPRINT, 1)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("can never be recorded as TRUE_IDEMPOTENT_REPLAY");
+  }
+
+  @Test
+  void a_current_state_key_reads_back_a_refusal_of_a_different_payload() {
+    KeyedRequest created = claimant(0, FIRST_FINGERPRINT, 0);
+    KeyedRequest conflict = repeat(1, ExchangeVerdict.CONFLICTING_PAYLOAD, OTHER_FINGERPRINT, 1);
+
+    KeyedExchange exchange = exchange(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY, created, conflict);
+
+    assertThat(exchange.repeats()).containsExactly(conflict);
+    assertThat(exchange.conflictReasonOf(conflict)).contains("bbbb2222");
+  }
+
+  @Test
+  void a_current_state_exchange_whose_first_request_was_not_recorded_names_none_as_its_own() {
+    KeyedRequest answered =
+        repeat(0, ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, OTHER_FINGERPRINT, 0);
+
+    KeyedExchange exchange = exchange(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY, answered);
+
+    assertThat(exchange.whatThisLogDidNotRecord())
+        .isEqualTo(KeyedExchange.THE_REQUEST_THAT_RAN_WAS_NOT_RECORDED);
+    assertThat(exchange.fingerprint()).isNull();
+    assertThat(exchange.operation()).isNull();
+  }
+
+  @Test
+  void an_exchange_whose_first_request_was_recorded_gives_that_request_fingerprint_and_operation() {
+    KeyedExchange exchange =
+        exchange(
+            KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+            claimant(0, FIRST_FINGERPRINT, 0),
+            repeat(1, ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, OTHER_FINGERPRINT, 1));
+
+    assertThat(exchange.fingerprint()).isEqualTo("aaaa1111");
+    assertThat(exchange.operation()).isEqualTo("createTransactionWithToken");
+  }
+
+  @Test
+  void a_true_idempotency_key_cannot_read_back_a_repeat_answered_with_the_object_as_it_stands() {
+    assertThatThrownBy(
+            () ->
+                exchange(
+                    KeyRole.TRUE_IDEMPOTENCY_KEY,
+                    claimant(0, FIRST_FINGERPRINT, 0),
+                    repeat(1, ExchangeVerdict.OBJECT_ANSWERED_AS_IT_STANDS, FIRST_FINGERPRINT, 1)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("can never be recorded as OBJECT_ANSWERED_AS_IT_STANDS");
   }
 
   private static KeyedRequest heldAt(int sequence, String fingerprint, int minutesLater) {

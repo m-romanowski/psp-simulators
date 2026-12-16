@@ -9,6 +9,7 @@ import dev.marcinromanowski.pspsim.kernel.spi.OriginationOutcome;
 import dev.marcinromanowski.pspsim.kernel.spi.ProviderOriginationFields;
 import dev.marcinromanowski.pspsim.kernel.spi.TheTrailRowAStartedPaymentLeaves;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -193,6 +194,26 @@ public final class OriginationForm {
         .and(TheTrailRowAStartedPaymentLeaves.ACCOUNT_ID, accountId)
         .and(TheTrailRowAStartedPaymentLeaves.REFUSED_BECAUSE, refusal)
         .asRecorded();
+  }
+
+  public static Map<String, String> theValuesAFormHandsBack(
+      ProviderOriginationFields declared,
+      String startedAs,
+      Map<String, String> submitted,
+      OriginationOutcome outcome) {
+    if (!(outcome instanceof OriginationOutcome.RefusedByTheProvider refused)
+        || refused.providerObjectId() == null) {
+      return submitted;
+    }
+    Map<String, String> handedBack = new LinkedHashMap<>(submitted);
+    declared
+        .wayNamed(startedAs)
+        .ifPresent(
+            way ->
+                way.fields().stream()
+                    .filter(field -> !field.isHandedBackAfterARefusalNamingAStoredObject())
+                    .forEach(field -> handedBack.remove(field.key())));
+    return handedBack;
   }
 
   public static @Nullable String refusalOf(OriginationOutcome outcome) {

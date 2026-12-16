@@ -237,6 +237,9 @@ class GrowKeyInspectorTest {
   void provider_grow_says_it_has_no_idempotency_key_rather_than_showing_that_row_empty() {
     assertThat(provider.keyMechanisms()).isSameAs(GrowKeyMechanisms.MECHANISMS);
     assertThat(GrowKeyMechanisms.MECHANISMS.has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isFalse();
+    assertThat(GrowKeyMechanisms.MECHANISMS.has(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY)).isFalse();
+    assertThat(GrowKeyMechanisms.MECHANISMS.rolesItHasNoMechanismFor())
+        .containsOnlyKeys(KeyRole.TRUE_IDEMPOTENCY_KEY, KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(GrowKeyMechanisms.MECHANISMS.theAbsenceOf(KeyRole.TRUE_IDEMPOTENCY_KEY))
         .contains("publishes no idempotency header")
         .contains("duplicate checks whose repeat is refused");
@@ -249,12 +252,12 @@ class GrowKeyInspectorTest {
   void the_two_duplicate_checks_say_in_grows_own_words_how_their_scopes_differ() {
     String unique =
         GrowKeyMechanisms.MECHANISMS
-            .key(GrowKeyMechanisms.UNIQUE_IDENTIFIER)
+            .key(GrowKeyMechanisms.UNIQUE_IDENTIFIER, "createTransactionWithToken")
             .orElseThrow()
             .scopedBy();
     String group =
         GrowKeyMechanisms.MECHANISMS
-            .key(GrowKeyMechanisms.GROUP_IDENTIFIER)
+            .key(GrowKeyMechanisms.GROUP_IDENTIFIER, "createTransactionWithToken")
             .orElseThrow()
             .scopedBy();
 
@@ -370,11 +373,22 @@ class GrowKeyInspectorTest {
   @Test
   void provider_grow_declares_every_key_it_has_as_one_no_request_can_ever_find_held() {
     assertThat(
-            GrowKeyMechanisms.MECHANISMS.claimOf(GrowKeyMechanisms.UNIQUE_IDENTIFIER).canBeHeld())
+            GrowKeyMechanisms.MECHANISMS
+                .declarationOf(GrowKeyMechanisms.UNIQUE_IDENTIFIER, "createTransactionWithToken")
+                .whileItIsHeld()
+                .canBeHeld())
         .isFalse();
-    assertThat(GrowKeyMechanisms.MECHANISMS.claimOf(GrowKeyMechanisms.GROUP_IDENTIFIER).canBeHeld())
+    assertThat(
+            GrowKeyMechanisms.MECHANISMS
+                .declarationOf(GrowKeyMechanisms.GROUP_IDENTIFIER, "createTransactionWithToken")
+                .whileItIsHeld()
+                .canBeHeld())
         .isFalse();
-    assertThat(GrowKeyMechanisms.MECHANISMS.claimOf(GrowKeyMechanisms.TRANSACTION_ID).canBeHeld())
+    assertThat(
+            GrowKeyMechanisms.MECHANISMS
+                .declarationOf(GrowKeyMechanisms.TRANSACTION_ID, "createTransactionWithToken")
+                .whileItIsHeld()
+                .canBeHeld())
         .isFalse();
   }
 }

@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.autra;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.transaction.ClaimConstraints;
 import dev.marcinromanowski.pspsim.provider.autra.acquiring.AutraMerchantNotFound;
+import dev.marcinromanowski.pspsim.provider.autra.protocol.AutraIncubatingFeature;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
@@ -67,8 +68,9 @@ final class JdbcAutraMerchants implements AutraMerchants {
                   (test_run_id, account_id, client_id, client_secret, document_id, oauth_failure,
                    oauth_field_casing, pre_authorization_shape, void_shape,
                    authorizer_rejected_message, merchant_not_found_status, sale_decline_status,
-                   acquirer_transaction_identifier, webhook_secret, banking_account_uuid, tenant_id)
-              values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   acquirer_transaction_identifier, webhook_secret, banking_account_uuid, tenant_id,
+                   owner_id, incubating)
+              values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
               on conflict (test_run_id, account_id) do update set
                   client_id = excluded.client_id,
                   client_secret = excluded.client_secret,
@@ -83,7 +85,9 @@ final class JdbcAutraMerchants implements AutraMerchants {
                   acquirer_transaction_identifier = excluded.acquirer_transaction_identifier,
                   webhook_secret = excluded.webhook_secret,
                   banking_account_uuid = excluded.banking_account_uuid,
-                  tenant_id = excluded.tenant_id
+                  tenant_id = excluded.tenant_id,
+                  owner_id = excluded.owner_id,
+                  incubating = excluded.incubating
               """)
           .param(testRunId.value())
           .param(merchant.accountId())
@@ -101,6 +105,8 @@ final class JdbcAutraMerchants implements AutraMerchants {
           .param(merchant.webhookSecret())
           .param(banking == null ? null : banking.accountUuid())
           .param(banking == null ? null : banking.tenantId())
+          .param(merchant.ownerId())
+          .param(merchant.incubating().stream().map(Enum::name).sorted().toArray(String[]::new))
           .update();
     }
   }
@@ -169,7 +175,9 @@ final class JdbcAutraMerchants implements AutraMerchants {
         AutraSaleDecline.valueOf(rs.getString("sale_decline_status")),
         AutraAcquirerReport.valueOf(rs.getString("acquirer_transaction_identifier")),
         rs.getString("webhook_secret"),
-        bankingIdentityOf(rs));
+        bankingIdentityOf(rs),
+        rs.getString("owner_id"),
+        AutraIncubatingFeature.stored(List.of((String[]) rs.getArray("incubating").getArray())));
   }
 
   private static @Nullable AutraBankingIdentity bankingIdentityOf(ResultSet rs)

@@ -49,6 +49,18 @@ final class GrowKeyMechanisms {
           + " duplicate error and must look the transaction up rather than expect the original"
           + " response back";
 
+  private static final String NO_CURRENT_STATE_KEY =
+      "provider grow publishes no key whose repeat is answered with the transaction an earlier"
+          + " request created, as that transaction stands now. "
+          + UNIQUE_IDENTIFIER
+          + " refuses every repeat, "
+          + GROUP_IDENTIFIER
+          + " refuses a repeat only when a successful payment carries the value and admits one"
+          + " after a failed payment, and "
+          + TRANSACTION_ID
+          + " addresses a transaction a lookup reads rather than repeating the request that"
+          + " created it";
+
   static final ProviderKeyMechanisms MECHANISMS =
       new ProviderKeyMechanisms(
           GrowLightApi.GROW,
@@ -58,20 +70,27 @@ final class GrowKeyMechanisms {
                   KeyRole.DUPLICATE_DETECTION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   SCOPED_BY_EVERY_SUBMISSION,
-                  GROW_CLAIMS_NOTHING_IN_ADVANCE),
+                  GROW_CLAIMS_NOTHING_IN_ADVANCE,
+                  List.of()),
               new DeclaredKey(
                   GROUP_IDENTIFIER,
                   KeyRole.DUPLICATE_DETECTION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   SCOPED_BY_A_SUCCESSFUL_PAYMENT,
-                  GROW_CLAIMS_NOTHING_IN_ADVANCE),
+                  GROW_CLAIMS_NOTHING_IN_ADVANCE,
+                  List.of()),
               new DeclaredKey(
                   TRANSACTION_ID,
                   KeyRole.CORRELATION_KEY,
                   KeyCarriage.REQUEST_FIELD,
                   SCOPED_BY_THE_TRANSACTION,
-                  GROW_CLAIMS_NOTHING_IN_ADVANCE)),
-          Map.of(KeyRole.TRUE_IDEMPOTENCY_KEY, NO_IDEMPOTENCY_KEY),
+                  GROW_CLAIMS_NOTHING_IN_ADVANCE,
+                  List.of())),
+          Map.of(
+              KeyRole.TRUE_IDEMPOTENCY_KEY,
+              NO_IDEMPOTENCY_KEY,
+              KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY,
+              NO_CURRENT_STATE_KEY),
           answered -> Redaction.redact(answered, GrowFields.SENSITIVE_RESPONSE_FIELDS));
 
   private GrowKeyMechanisms() {}

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.marcinromanowski.pspsim.kernel.ProviderId;
+import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.money.Amount;
 import dev.marcinromanowski.pspsim.kernel.scenario.NewScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
@@ -738,6 +739,13 @@ class ProviderVocabularyTest {
   }
 
   @Test
+  void admits_a_faulted_pending_decline_on_an_operation_that_reaches_a_processing_state() {
+    assertThat(SOME_CALLS_REST_IN_FLIGHT.refusals(faultedUntil("openSession", "DECLINED")))
+        .isEmpty();
+    assertThat(SOME_CALLS_REST_IN_FLIGHT.refusals(faultedUntil("openSession", null))).isEmpty();
+  }
+
+  @Test
   void answers_no_operation_at_all_where_the_provider_reports_no_processing_state() {
     assertThat(vocabulary.theOperationsThatReportAProcessingState()).isEmpty();
   }
@@ -777,6 +785,17 @@ class ProviderVocabularyTest {
         .hasMessageContaining(ProcessingStates.NoneOfThem.class.getSimpleName());
   }
 
+  private static NewScenarioRule faultedUntil(String operation, @Nullable String comingToRestWith) {
+    return new NewScenarioRule(
+        PROVIDER,
+        RUN,
+        0,
+        ScenarioMatch.anyRequest().naming(operation),
+        new ScenarioAction.ProcessingThenTerminal(
+            Duration.ofSeconds(5), comingToRestWith, new TransportFault.ServerError(503)),
+        null);
+  }
+
   private static NewScenarioRule pending(String operation) {
     return pendingUntil(operation, null);
   }
@@ -787,7 +806,7 @@ class ProviderVocabularyTest {
         RUN,
         0,
         ScenarioMatch.anyRequest().naming(operation),
-        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), comingToRestWith),
+        new ScenarioAction.ProcessingThenTerminal(Duration.ofSeconds(5), comingToRestWith, null),
         null);
   }
 

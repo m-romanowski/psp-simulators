@@ -87,6 +87,10 @@ class AzericardKeyMechanismsTest {
   @Test
   void a_provider_with_no_idempotency_key_at_all_says_so_rather_than_showing_an_empty_row() {
     assertThat(AzericardKeyMechanisms.MECHANISMS.has(KeyRole.TRUE_IDEMPOTENCY_KEY)).isFalse();
+    assertThat(AzericardKeyMechanisms.MECHANISMS.has(KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY))
+        .isFalse();
+    assertThat(AzericardKeyMechanisms.MECHANISMS.rolesItHasNoMechanismFor())
+        .containsOnlyKeys(KeyRole.TRUE_IDEMPOTENCY_KEY, KeyRole.CURRENT_STATE_IDEMPOTENCY_KEY);
     assertThat(AzericardKeyMechanisms.MECHANISMS.theAbsenceOf(KeyRole.TRUE_IDEMPOTENCY_KEY))
         .contains("publishes no idempotency header")
         .contains("ORDER is a duplicate check whose repeat is refused")
@@ -96,7 +100,9 @@ class AzericardKeyMechanismsTest {
   @Test
   void the_order_a_merchant_chooses_is_declared_a_duplicate_check_and_never_a_replay() {
     DeclaredKey order =
-        AzericardKeyMechanisms.MECHANISMS.key(AzericardKeyMechanisms.ORDER).orElseThrow();
+        AzericardKeyMechanisms.MECHANISMS
+            .key(AzericardKeyMechanisms.ORDER, "TRTYPE=1")
+            .orElseThrow();
 
     assertThat(order.role()).isEqualTo(KeyRole.DUPLICATE_DETECTION_KEY);
     assertThat(order.role().whatARepeatDoes()).contains("refused and never replayed");
@@ -111,7 +117,10 @@ class AzericardKeyMechanismsTest {
     assertThat(AzericardKeyMechanisms.MECHANISMS.inTheRoleOf(KeyRole.CORRELATION_KEY))
         .extracting(DeclaredKey::name)
         .containsExactly(AzericardKeyMechanisms.RRN, AzericardKeyMechanisms.INT_REF);
-    assertThat(AzericardKeyMechanisms.MECHANISMS.roleOf(AzericardKeyMechanisms.RRN))
+    assertThat(
+            AzericardKeyMechanisms.MECHANISMS
+                .declarationOf(AzericardKeyMechanisms.RRN, "TRTYPE=1")
+                .role())
         .isEqualTo(KeyRole.CORRELATION_KEY);
   }
 
