@@ -9,16 +9,15 @@ JavaScript at `hf.tranzila.com`), vendor correspondence (Tranzila's written answ
 documentation, the weakest class), inference, simulator decision. No live probe: no sandbox host, test terminal,
 self-serve credential or general test-card list is published; only the 3-D Secure test cards are.
 
-| Question                                                                                     | File                                                       |
-|----------------------------------------------------------------------------------------------|------------------------------------------------------------|
-| Which fields does create read, how is the amount computed, what does each `txn_type` do, which codes come back? | [card-api.md](card-api.md)                     |
-| How does 3-D Secure over the API work, what does the challenge page do, which card takes which outcome? | [3-d-secure.md](3-d-secure.md)                     |
-| How does `DCdisable` stop a duplicate; how is a `thtk` minted and checked?                    | [duplicates-and-handshake.md](duplicates-and-handshake.md) |
-| How do the two lookups page, order and fill their fields?                                     | [lookups.md](lookups.md)                                   |
-| What does the DirectNG page accept, how do its wallets work, what do the return and notify carry? | [payment-page.md](payment-page.md)                     |
-| What does the Hosted Fields script, frame and charge do?                                     | [hosted-fields.md](hosted-fields.md)                       |
-| Which normalized status does a transaction take; what does each host answer on a failure?    | [status-and-errors.md](status-and-errors.md)               |
-| Where does Tranzila contradict itself, and which way does the simulator go?                  | [vendor-contradictions.md](vendor-contradictions.md)       |
+| Question                                                        | Where                                                          |
+|-----------------------------------------------------------------|----------------------------------------------------------------|
+| How is a call signed; what does a nonce allow?                  | [Authentication and Transport](#authentication-and-transport)  |
+| Which base URL does each host take; where does the payer post?  | [Hosts and Paths](#hosts-and-paths)                            |
+| What happens to a NUL character; what does the trail withhold?  | [NUL Characters](#nul-characters), [Withheld from the Trail](#withheld-from-the-trail) |
+| Which normalized status does a transaction take; what does each host answer on a failure? | [status-and-errors.md](status-and-errors.md) |
+| Where does Tranzila contradict itself, and which way does the simulator go? | [vendor-contradictions.md](vendor-contradictions.md) |
+
+Every route links its file in [Routes](#routes).
 
 ## Routes
 
@@ -39,14 +38,12 @@ step on the page's own screen pays it or leaves it.
 
 ## Account Settings
 
-Settings that choose between vendor contradictions or supply what the vendor leaves open:
-
 | Setting                                  | Values (default first)                                                         | Chooses between                                                                                   |
 |------------------------------------------|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
 | `tranzila.access-token`                  | `AS_THE_AUTHENTICATION_PAGES_PUBLISH_IT`, `AS_THE_QUICKSTART_SIGNS_IT`         | the two published HMAC constructions ([Authentication and Transport](#authentication-and-transport)) |
 | `tranzila.authentication`                | `THE_ACCESS_TOKEN_IS_VERIFIED`, `THE_ACCESS_TOKEN_IS_NOT_VERIFIED`             | simulator decision: permissive auth for local tests; the app key must still name the account      |
 | `tranzila.verification-approval-code`    | `777`, `000`                                                                   | the published code table (`777`) and vendor correspondence (`000`) for an approved J2, J5 or page `K` |
-| `tranzila.j5-validity`                   | `P7D`; an ISO-8601 duration above zero, at most 365 days                       | simulator decision: J5 hold validity is unpublished ("acquirer-defined", vendor correspondence)   |
+| `tranzila.j5-validity`                   | `P7D`; an ISO-8601 duration above zero, at most 365 days, a whole number of microseconds | simulator decision: J5 hold validity is unpublished ("acquirer-defined", vendor correspondence)   |
 
 ## Sources
 
@@ -87,7 +84,7 @@ Section names are Tranzila's. Where the two card API pages disagree, the visible
   publishes only that its address arrives in `challengeUrl`.
 - The pairing screen publishes one base URL per host: `TRANZILA_API_BASE_URL` (`/v1`), `TRANZILA_API_V2_BASE_URL`
   (`/v2`), `TRANZILA_DIRECTNG_BASE_URL` (`/tranzila/directng`), `TRANZILA_HF_BASE_URL` (`/tranzila/hf`),
-  `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). Route aliases ([Route aliases](../../core/README.md#route-aliases))
+  `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). [Route aliases](../../core/README.md#route-aliases)
   map the vendor's absolute URLs.
 - Payer routes of the simulator's page, not vendor addresses: `/tranzila/directng/{terminal}/payer/{pageId}` takes the
   payer's submission, and a `GET` there shows the waiting page again;
@@ -98,11 +95,12 @@ Section names are Tranzila's. Where the two card API pages disagree, the visible
   another terminal, is recorded the same way, `404` naming no object, under the run its `testRunId` query parameter
   names, or `UNKNOWN`, with no rule. A `GET` of the payer's route, the wallet sheet or the challenge page is not
   recorded, as on every other payer page, because it changes nothing.
-- At the root, Tranzila claims the namespaces `/v1/transaction`, `/v1/transactions` (lookups) and the one route
-  `/v2/handshake/create`; stripe and autra also answer under `/v1`, and worldline keeps the rest of `/v2`, including a
-  merchant named `handshake`. The namespace with more path segments answers the faults under it
-  ([Error Shape](status-and-errors.md#error-shape)): an unknown address under `/v2/handshake/create` or a wrong method
-  on it is answered by tranzila, and anywhere else under `/v2` by worldline.
+- At the root, Tranzila claims `/v1/transaction`, `/v1/transactions` (lookups) and the one route `/v2/handshake/create`. The
+  deeper of two overlapping namespaces answers the faults under it
+  ([provider routes](../../design-constraints/README.md#no-shared-error-rendering-and-no-shared-exception-handling-over-provider-routes),
+  `ProviderWireRoutes.theDeepestClaimOn`): tranzila answers an unknown address under `/v2/handshake/create` or a wrong
+  method on it ([Error Shape](status-and-errors.md#error-shape)); anything else under `/v2`, a worldline merchant named
+  `handshake` included, is worldline's.
 
 ## Authentication and Transport
 
@@ -129,6 +127,32 @@ Nonce reuse:
 
 `THE_ACCESS_TOKEN_IS_NOT_VERIFIED` leaves the token, request time and nonce unchecked; the app key must still name the
 account. Tranzila publishes no such mode.
+
+## NUL Characters
+
+Tranzila publishes no answer for an unusable value; the simulator chose these:
+
+- A terminal, handshake or `track_id` holding a NUL character is answered as one the route does not know.
+- A parameter the page or Hosted Fields validate (`sum`, `currency`, `tranmode`, `cred_type`, an address,
+  `notify_url`) answers its own refusal.
+- On create, any `DCdisable` entry holding a NUL is answered `22103`, and `items[].name`, `items[].type` or a
+  `user_defined_fields` name or value `20004` naming the field.
+- The page and Hosted Fields read the first `DCdisable`. One holding a NUL is answered "Invalid DCdisable" on the page and
+  `22103` on Hosted Fields.
+- A page parameter kept with the transaction is answered "Illegal Operation 912791" naming it, on a `tranmode` that
+  records one. A Hosted Fields form field kept with the transaction is answered `912791` under `user_form_data`.
+- Display and setting parameters, identity parameters, the Hosted Fields keys not kept (`pdesc`, `json_purchase_data`,
+  `force_*`) and a kept parameter of a `tranmode=K` page are accepted as sent.
+
+## Withheld from the Trail
+
+- The identity names `card_number`, `cvv`, `card_holder_id`, `myid`, `credit_card_number`, `card_holder_id_number` and
+  `identity_number` are withheld wherever one appears as a field of any trail row: a request, a page's return, a Hosted
+  Fields answer's `user_form_data`, or a notify. A notify's row also withholds `TranzilaTK`.
+- A `user_defined_fields` entry whose `name` is an identity name, in any case, has its `value` withheld from the
+  request row, from `original_request` in the response row and from the keyed exchange answer, and a duplicate check's
+  fingerprint does not read it; every other entry's value stays readable.
+- The lookups' `transactions.credit_card_token` and `transactions.credit_card_owner_id` are withheld.
 
 ## Out of Scope
 

@@ -1,8 +1,7 @@
 # Tranzila Transaction Lookups
 
 `POST /v1/transactions` on `api.tranzila.com` and `POST /tranzila/report/v1/transaction` (`report.tranzila.com`).
-Authentication: [README](README.md#authentication-and-transport). Error bodies:
-[Error Shape](status-and-errors.md#error-shape).
+Authentication: [README](README.md#authentication-and-transport).
 
 ## Routes and Rules
 
@@ -86,9 +85,8 @@ configuration, so a name takes a slot the first time a transaction carries it.
   - on Hosted Fields, its `DCdisable` and then every `user_form_data` key but `notify_url`, `pdesc`,
     `json_purchase_data`, `force_txn_on_3ds_fail` and `force_challenge`.
 - The published example lists the page's own `email` and `contact` as user-defined fields.
-- No slot keeps a name the trail withholds as an identity (`card_number`, `cvv`, `card_holder_id`, `myid`,
-  `credit_card_number`, `card_holder_id_number`, `identity_number`), compared without regard to case, from any of the
-  three.
+- No slot keeps an identity name ([Withheld from the Trail](README.md#withheld-from-the-trail)), compared without
+  regard to case, from any of the three.
 - A terminal of a run numbers each name once, when the first transaction carrying it is recorded, in the order that
   transaction sent its new names; two transactions recorded at once number their names one after the other, never
   interleaved. A terminal holds 25 slots; a name arriving after the 25th is not kept. A name a transaction carries
@@ -98,12 +96,3 @@ configuration, so a name takes a slot the first time a transaction carries it.
   `/v1/transactions` as its example, an integer on the report host as `UserDefinedFieldMeta`), `API_PARAMETER_NAME`
   and `CAPTION` the name, `DEFAULT_VALUE` and `DISPLAY_ORDER` `null`, `MANDATORY` `N`, `DATA_TYPE` `string`,
   `UPDATE_DATE` when the name was first recorded (`YYYY-MM-DD HH:MM:SS`, UTC).
-
-## Withheld Values
-
-- `transactions.credit_card_token` and `transactions.credit_card_owner_id` are withheld from the trail.
-- Each of the seven identity names above is withheld wherever it appears as a field of any trail row: a request, a
-  page's return, a Hosted Fields answer's `user_form_data`, or a notify.
-- A `user_defined_fields` entry whose `name` is one of them, in any case, has its `value` withheld from the request
-  row, from `original_request` in the response row and from the keyed exchange answer, and a duplicate check's
-  fingerprint does not read it; every other entry's value stays readable.

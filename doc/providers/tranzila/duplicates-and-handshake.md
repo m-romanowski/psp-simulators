@@ -1,8 +1,7 @@
 # Tranzila Duplicate Protection and Handshake V2
 
-The two mechanisms DirectNG's "Preventing Duplicate Transactions" names: `DCdisable`, read on create, the payment page,
-Hosted Fields and 3-D Secure completion; and the Handshake V2 `thtk`, which locks a page or Hosted Fields charge to its
-terminal and amount.
+`DCdisable` and the Handshake V2 `thtk`, the two mechanisms of DirectNG's "Preventing Duplicate Transactions". NUL
+characters in a `DCdisable`: [NUL Characters](README.md#nul-characters).
 
 ## Duplicates and DCdisable
 
@@ -29,22 +28,6 @@ return fields, or for a duplicate the text the page shows; the Hosted Fields' an
 A 3-D Secure completion that meets an approved original under its `DCdisable` is kept under that key as a refused
 duplicate, as a create is.
 
-### NUL Characters
-
-Tranzila publishes no answer for an unusable value; the simulator chose these:
-
-- A terminal, handshake or `track_id` holding a NUL character is answered as one the route does not know.
-- A parameter the page or Hosted Fields validate (`sum`, `currency`, `tranmode`, `cred_type`, an address,
-  `notify_url`) answers its own refusal.
-- On create, any `DCdisable` entry holding a NUL is answered `22103`, and `items[].name`, `items[].type` or a
-  `user_defined_fields` name or value `20004` naming the field.
-- The page and Hosted Fields read the first `DCdisable`. One holding a NUL is answered "Invalid DCdisable" on the page and
-  `22103` on Hosted Fields.
-- A page parameter kept with the transaction is answered "Illegal Operation 912791" naming it, on a `tranmode` that
-  records one. A Hosted Fields form field kept with the transaction is answered `912791` under `user_form_data`.
-- Display and setting parameters, identity parameters, the Hosted Fields keys not kept (`pdesc`, `json_purchase_data`,
-  `force_*`) and a kept parameter of a `tranmode=K` page are accepted as sent.
-
 ## Handshake V2
 
 `POST /v2/handshake/create`, four auth headers ([Authentication and Transport](README.md#authentication-and-transport)),
@@ -63,8 +46,9 @@ Tranzila publishes no answer for an unusable value; the simulator chose these:
 - `401`: a `terminal_name` other than the app key's terminal, a missing or wrong authentication header, or an app key no
   account holds (simulator decision: the published bodies carry no reason).
 - "Handshake data is retained for **20 minutes** to allow for direct retries. A successful charge resets the timer."
-  (published rule). Enforced on the run clock: an approved attempt on the page renews it for 20 minutes; a declined
-  one does not.
+  (published rule). Enforced on the run clock: an approved page payment or Hosted Fields charge, a 3-D Secure
+  continuation included, renews a live `thtk` for 20 minutes; a declined one does not, and an expired one stays
+  expired.
 - An amount that does not match: `"Illegal Operation 912791"`, "no transaction is executed" (published rule: checked
   "After form submission"). The page also checks the `thtk` when it is opened (simulator decision: the page's `sum`
   cannot change between opening and paying, so the mismatch is known at once): it must name a live handshake of the

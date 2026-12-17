@@ -1,8 +1,5 @@
 # Tranzila Vendor Contradictions
 
-Where Tranzila's publications disagree, and which way the simulator goes. Where the last column links a file, that file
-holds the full rule.
-
 | Topic                          | Publication A                                                                          | Publication B                                                                                      | Simulator                                  |
 |--------------------------------|----------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|--------------------------------------------|
 | which card API page            | Transactions API (visible, not in sitemap)                                             | Tranzila API (hidden, in sitemap)                                                                  | the Transactions API ([Sources](README.md#sources)) |

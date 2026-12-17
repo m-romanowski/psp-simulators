@@ -22,14 +22,14 @@ with 3DS statuses; not authorised, which ends the flow unless `force_txn_on_3ds_
 - `3ds_settings` is read as the schema types it: `browser` members of the published names and types (`java_enabled`
   `0`/`1`, `color_depth` of its enum, `screen_height`/`screen_width` not negative, `time_zone` an integer, the rest
   strings), `force_txn_on_3ds_fail` `Y`/`N`, `force_challenge` `0`/`1` as integers; anything else is refused `20004`,
-  also when `activate_3ds` is not `Y`.
+  also when `activate_3ds` is not `Y`. `activate_3ds` other than the string `Y` or `N` is refused `20004`.
 - `t3ds_data` (simulator decision, the published example's values): `version` `1.0`, `statusCode` `YA`,
   `statusMessage` `Authenticated successfully.`, `eci` `05`; `xid` and `cavv` are 20 bytes drawn for each answer,
   base64, never stored and withheld from the trail and the idempotency inspector, as `challengeUrl` is.
 - Simulator decision: the challenge answer's shape is unpublished (no `200` schema for create); the two names are the
   prose's `challengeUrl` and the complete body's `track_id`. `track_id` is `3ds_` and 40 lowercase hex digits.
 
-Redirect after the challenge ([Vendor Contradictions](vendor-contradictions.md)):
+Redirect after the challenge (simulator decision on [Vendor Contradictions](vendor-contradictions.md)):
 
 - A top-level `auth_3ds_redirect` `{url, params}`, as the complete example's `original_request` carries it, is admitted
   on create and supplies the URL (an absolute `http` or `https` address) and params.
@@ -92,8 +92,8 @@ Which card takes which outcome:
    by the published card it was minted for. That card is recorded when the token is minted on the API, the payment
    page or the Hosted Fields, never read from its mask, so a token of another card masked alike is not one.
 2. A row recorded before migration V91 is classified by its mask: a transaction or challenge whose mask is a published
-   card's first six and last four reads as that card, and a page or transaction carrying `published-9022`'s token as
-   `4907639999909022`. So a card that only looks like a published one, recorded before V91, reads as it.
+   card's first six and last four reads as that card, also when it only looks like one; and a page or transaction
+   carrying `published-9022`'s token as `4907639999909022`.
 3. Otherwise the run's scenario on the operation `3ds`: a failure code of the 3DS table (`900`–`928`, `930`) fails the
    authentication with that code; a success or no rule leaves it to `force_challenge`, `1` challenging and `0` passing
    frictionlessly.

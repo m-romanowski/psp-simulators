@@ -23,7 +23,7 @@ return, not its form. Every refusal of a parameter is a page of the simulator's 
 | `bit_pay`, `ppnewwin`, `recur_*`, display parameters | published                                                                          | ignored                                                     |
 
 `myid` is the payer's national ID, the page's counterpart of the API's `card_holder_id`: it travels to the shop in the
-return and the notify and is withheld from every row of the trail, inbound, outbound and the notify's. It is kept
+return and the notify and is withheld from every trail row ([Withheld from the Trail](README.md#withheld-from-the-trail)). It is kept
 with the page, with every other parameter to echo, so that a notify can be sent again, and is forgotten when the test
 run is reset.
 

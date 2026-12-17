@@ -62,13 +62,12 @@ The fields as the vendor script types them:
 
 `charge` keys (published rule, "Request Keys"): mandatory `terminal_name`, `thtk`, `amount` ("In currency");
 `tran_mode` `A` (default), `V`, `N`; `currency_code` `ILS` (default), `USD`, `EUR`; `tokenize`; `expiry_month`,
-`expiry_year` (`YYYY`) when the expiry field is not used; `force_txn_on_3ds_fail` (default `Y` here, `N` in the 3DS
-schema), `force_challenge`; `notify_url`, `pdesc`, `json_purchase_data`. Simulator decision: `payment_plan` other than
+`expiry_year` (`YYYY`) when the expiry field is not used; `force_txn_on_3ds_fail`, `force_challenge`; `notify_url`, `pdesc`, `json_purchase_data`. Simulator decision: `payment_plan` other than
 `1` asks for instalments, which are not served, and is refused with the table's `10007` INVALID PAYMENT PLAN.
 
 - The charge is the API's: `A` a `debit`, `V` a `verify` `5`, `N` a `verify` `2`, with the API's transaction rows,
   scenario rules, `DCdisable` (a charge key, echoed in `user_form_data`) and duplicate answer (the original
-  transaction). An approved charge renews the `thtk` for 20 minutes.
+  transaction).
 - The typed card (simulator decision): a number naming a payment-method fixture of the run, by last four and card
   type, is charged as that fixture's token; any other number passing Luhn is charged as a new card under a new token.
   Only the last four, the card type and, for a published 3-D Secure test card, which of them it is are kept, so
@@ -159,8 +158,7 @@ format is published:
   `ConfirmationCode`. A key the charge sent under one of the notify's own names is not echoed, as on the page.
 - Address: a `notify_url` must be a callback target configured for the terminal's account, else the charge is refused;
   without one, the account's one configured target stands in, and with none or several nothing is sent.
-- Every field the trail withholds from a notify (`TranzilaTK`, `card_number`, `cvv`, `card_holder_id`, `myid`,
-  `credit_card_number`, `card_holder_id_number`, `identity_number`) is withheld from its row.
+- Its row withholds what every notify's row does ([Withheld from the Trail](README.md#withheld-from-the-trail)).
 
 ## 3-D Secure
 
@@ -181,8 +179,8 @@ format is published:
 - The answered challenge page tells the frames of its own origin beside it the `track_id` and nothing else; the hidden
   frame takes it only from a frame of its own origin under the same page, for a challenge it is waiting on, and posts
   `track_id` and `supplier`; its answer closes the challenge frame and reaches the `charge` callback, hashed.
-- That continuation completes the challenge as complete does (one transaction, once), renews the `thtk` when approved
-  while it is still live (an expired `thtk` stays expired) and sends the notify; a `notify_url` that stopped being a
+- That continuation completes the challenge as complete does (one transaction, once), renews the `thtk` as a charge does
+  ([Handshake V2](duplicates-and-handshake.md#handshake-v2)) and sends the notify; a `notify_url` that stopped being a
   callback target of the account since the charge is recorded on the trail and among the deliveries as a notify not
   sent.
 - A continuation of no challenge waiting to be completed, or of one the payer has not answered, answers `errors`
@@ -193,9 +191,9 @@ format is published:
 
 - Client-side validation calls back `err` as `{error:"invalid_resource", error_description, messages:[{code, message,
   param}]}` (vendor script; the prose's `error.messages.forEach` agrees).
-- A server refusal answers `200` `{"errors":[{code, param, message}],"transaction_response":null,"response_hash":…}`
-  with codes `10000`–`10016` (published rule, "Error Messages"), `code` an integer and `message` the table's text;
-  nothing is charged.
+- A server refusal answers `errors[{code, param, message}]` with codes `10000`–`10016` (published rule, "Error
+  Messages"). Simulator decision, the envelope: `200` `{"errors":[…],"transaction_response":null,"response_hash":…}`,
+  `code` an integer, `message` the table's text; nothing is charged.
 - Every key refused is answered together; the terminal and the handshake are checked once every key is admitted.
 - `response_hash` is `null` when the charge names no terminal of the run, since no secret is named then.
 

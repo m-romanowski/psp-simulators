@@ -1,9 +1,6 @@
 # Tranzila Card API
 
-`POST /v1/transaction/credit_card/create`: every `txn_type`, the amount, the reference rules between an original and
-its follow-ons, and the codes the route answers. Authentication, hosts and settings:
-[README](README.md#authentication-and-transport). 3-D Secure on this route: [3-d-secure.md](3-d-secure.md).
-`DCdisable`: [duplicates-and-handshake.md](duplicates-and-handshake.md#duplicates-and-dcdisable).
+`POST /v1/transaction/credit_card/create`. Authentication: [README](README.md#authentication-and-transport).
 
 ## Create a Credit Card Transaction
 
@@ -74,12 +71,12 @@ Success (published schema, `200`; field names published, values illustrative):
   Simulator decision: `1` when sent, `0` when not, unless a scenario says otherwise.
 - `token`: "applies only to tokens service subscribers" (published schema). Simulator decision: always answered, as for
   a subscribed terminal, because a run's later `force`, `credit` and repeat charges need it. Format: `t`, 14 hex
-  digits and the card's last four, 19 characters (simulator decision). The Hosted Fields examples' tokens end in the
-  card's last four (`me4b50240d8c6222312` / `2312`, `s9aa520a6e14fac5178` / `5178`, `Ua19f41b365c87a9943` / `9943`,
-  `Mc7fcd54jdk41a62716` / `2716`, published example); the API's and the 3DS examples' tokens (`O5d55d2922ca4021382`,
-  `Q823424234234dfsgdf029`) do not.
+  digits and the card's last four, 19 characters (simulator decision). The four Hosted Fields example tokens end in the
+  card's last four (e.g. `me4b50240d8c6222312` / `2312`, published example); the API's and the 3DS examples' tokens do
+  not.
 - `card_type`: the API's values ("shva card type") are unpublished; the simulator answers the page's `cardtype` table
-  (`1` Mastercard … `6` Maestro) from the card prefix. `card_locality`: always `domestic` (simulator decision).
+  (`1` Mastercard … `6` Maestro) from the card prefix (simulator decision). `card_locality`: always `domestic`
+  (simulator decision).
 - `tranmode`: none on a `reversal`, because the lookups' `tranmode` table publishes none for it.
 - `original_request` is "The original JSON sent in the request"; the simulator masks `card_number` and answers `cvv` as
   `***`, as the 3DS complete example does.
@@ -105,7 +102,7 @@ There is no top-level amount; the request schema has no amount field (published 
 | `verify` + `2`       | "J2 verification. Checks the card without capturing funds."                                                 | approved at `tranzila.verification-approval-code`; nothing held                                                                 |
 | `verify` + `5`       | "J5 authorization. Reserves credit for the specified amount. The actual charge is later performed using `txn_type=force`." | approved at `tranzila.verification-approval-code`; a hold lives `tranzila.j5-validity` on the run clock               |
 | `force`              | J5 capture; example sends `reference_txn_id`, card, items, no `authorization_number`                        | `reference_txn_id` must name a live J5 of the same terminal; one `force` per J5; amount ≤ J5 amount else processor code `507`   |
-| `reversal`           | "Releases a reserved credit amount from a J5 authorization transaction (`verify_mode=5`)"                   | releases a live, unforced J5 in full; a partial reversal is unpublished and not served                                          |
+| `reversal`           | "Releases a reserved credit amount from a J5 authorization transaction (`verify_mode=5`)"                   | releases a live, unforced J5 in full, whatever its `items` say (a partial reversal is unpublished)                                       |
 | `credit`             | "Credits funds back to the cardholder"; `23002` "Already Credited this transaction id", "id 4 - sum is larger than the original debit transaction" | one approved `credit` per `debit` or `force`, at most its amount; partial allowed; a declined `credit` does not use it; not after a `cancel` |
 | `cancel`             | "Cancels a `debit` or `credit` transaction"; example carries no card, expiry or items                       | cancels a `debit`, `force` or `credit` in full, at any time (a cancel after settlement is unpublished); not after a `credit`; card fields not required |
 
