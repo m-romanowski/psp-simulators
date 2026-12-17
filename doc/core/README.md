@@ -12,7 +12,7 @@ disagree with the code, so no file here carries a JSON schema.
 |----------------------------------------------------------------------------------------------|--------------------------------------------------------|
 | every control route, its screen, status codes and the rules every route follows               | [below](#common-simulator-control-api)                 |
 | which test run a request lands in, route aliases, why a request landed there, what to point an app at | [test-runs.md](test-runs.md)                    |
-| accounts, the keys each provider reads, secret fields, retry plans, the pinned clock          | [configuration.md](configuration.md)                   |
+| accounts, account keys, secret fields, retry plans, the pinned clock                          | [configuration.md](configuration.md)                   |
 | seeding stored instruments, personas                                                          | [fixtures-and-personas.md](fixtures-and-personas.md)   |
 | scenario rules, stories, presets, comparing and copying rules                                 | [scenarios.md](scenarios.md)                           |
 | object ids, `relatedObjects`, the state read and balances, payer-page completion, follow-ups, the payment screens | [payment-objects.md](payment-objects.md) |
@@ -25,26 +25,22 @@ disagree with the code, so no file here carries a JSON schema.
 
 ## Provider Surfaces
 
-Routes served, routes not built, published statuses never reached, settings and vendor deviations are in each provider's
-contract.
-
-| Provider    | Contract                                                       |
-|-------------|----------------------------------------------------------------|
-| `stripe`    | [providers/stripe/README.md](../providers/stripe/README.md)       |
-| `grow`      | [providers/grow/README.md](../providers/grow/README.md)           |
-| `autra`     | [providers/autra/README.md](../providers/autra/README.md)         |
-| `azericard` | [providers/azericard/README.md](../providers/azericard/README.md) |
-| `worldline` | [providers/worldline/README.md](../providers/worldline/README.md) |
-| `tranzila`  | [providers/tranzila/README.md](../providers/tranzila/README.md)   |
+Each provider's contract is `doc/providers/<id>/README.md`: routes served and not built, published statuses never
+reached, account settings, fixture keys, idempotency keys, preset expansions and vendor deviations.
 
 ## Common Simulator Control API
 
 - Every control route lives under `/__simulator/{provider}`, apart from every provider route.
-- Every call takes an optional `testRunId`. Without one it acts on `default`.
-- No authentication: the simulator is reached only over a private network (`doc/ui/technical-ui-requirements.md`,
-  "Security Model"). No read ever returns a provider credential or a webhook secret.
+- Every call that acts on a run takes an optional `testRunId`. Without one it acts on `default`. `GET /personas` and
+  `GET /config/fields` take none.
+- No authentication: the simulator is reached only over a private network
+  ([security model](../ui/security-and-runtime.md#security-model)). No read ever returns a provider credential or a
+  webhook secret.
 - Every feature is scoped by `testRunId`, needs no database access, and records every state-changing action in the
-  audit. Exported JSON is stable enough to commit. Behaviour is deterministic.
+  audit.
+- Data is kept until an explicit reset, of one run or of all runs.
+- Every scenario can be reproduced from control-API JSON. Cleanup is deterministic. Callback timing is controlled
+  without long sleeps. Idempotent replay and lost-response scenarios can be tested.
 - An invalid signature, a malformed payload or a dropped callback is always explicit: an account setting
   (`webhookSignature`, `azericard.callback-signature`) or a scenario rule (`TRANSPORT_FAULT`, `DELIVERY_DROPPED`), never
   a side effect.
@@ -55,14 +51,14 @@ contract.
 ### Routes
 
 All paths are under `/__simulator/{provider}`. The screen is the one `verifyClickableCapabilities` binds to the route,
-and the build fails when a route has none. The screens carry the control API's coverage and no more. The rules a screen
-follows are in `doc/ui/technical-ui-requirements.md`, "Screen Rules".
+and the build fails when a route has none. What each screen shows: [screens](../ui/screens.md). Screens cover the
+control API and no more ([coverage and credentials](../ui/screen-rules.md#coverage-and-credentials)).
 
 | Route                                                 | What it does                                                                                               | Screen                                          |
 |-------------------------------------------------------|------------------------------------------------------------------------------------------------------------|-------------------------------------------------|
 | `PUT /config`                                         | merge accounts, callback targets, route aliases and settings, and replace the clock ([configuration](configuration.md#put-config)) | `/ui/configuration/account`, `/ui/configuration/clock`, `/ui/configuration/route-alias`, `/ui/configuration/settings` |
 | `GET /config/fields`                                  | every account field this provider declares, and for a field whose values are a closed set, each value with the sentence a form offers it under | `/ui/configuration/account` |
-| `DELETE /config/accounts/{accountId}`                 | remove one account with its callback targets and provider row. `404` if the run has none                   | `/ui/configuration/account/remove`              |
+| `DELETE /config/accounts/{accountId}`                 | remove one account with its callback targets and provider row. `404` if the run has none, `400` a blank id, `422` the provider refuses the removal | `/ui/configuration/account/remove`              |
 | `DELETE /config/route-aliases?from=`                  | release one route alias. The only way to free its URL ([route aliases](test-runs.md#route-aliases))         | `/ui/configuration/route-alias/release`         |
 | `POST /clock/advance`                                 | move a pinned clock forward by `advanceBy` ([clock](configuration.md#clock))                               | `/ui/configuration/clock/advance`               |
 | `POST /reset`                                         | clear state, audit and queued callbacks of one run, or of all runs with `"scope": "ALL"`                   | `/ui/dashboard/reset` (one run only)            |
@@ -96,8 +92,8 @@ follows are in `doc/ui/technical-ui-requirements.md`, "Screen Rules".
 | `POST /originations?accountId=&startedAs=&field=`        | start one payment. Each value is one `field` parameter spelling `key=value`. `201` carries the `providerObjectId` and the provider's own words for what exists now, and the rule that decided it when one did. The provider's own refusal is `422` in its own words, and a rule that answered instead of the provider is `422` naming it. The core refuses only a missing required field, a key no way declares, a callback target this run does not configure and an `accountId` no row can carry | `/ui/objects/start` |
 | `GET /reads?accountId=&readNamed=`                    | every read this provider publishes: the question each answers, what an empty answer would mean, and each field's key, label, sentence, whether it is required and the query parameter a value is sent in. With an account and a read named, each field also carries the values this test run has already produced for it. A provider that publishes none answers `200` saying what it has instead | `/ui/reads` |
 | `GET /reads/answer?accountId=&readNamed=&field=`      | perform one read. Each value is one `field` parameter spelling `key=value`. Answers the rows the provider answered, each fact under the name the provider gave it as one of a value, no value at all, the members under it or the elements under it, plus what it answered about the query. Nothing found is `200` with no row and what the provider says that means; the provider's own refusal is `422` in its own words | `/ui/reads/ask` |
-| `GET /run-bundle`, `POST /run-bundle/import`          | export and import a run's setup ([run bundle](bundles.md#run-bundle))                                      | `/ui/run-bundle`                                |
-| `GET /repro-bundle?key=`, `POST /repro-bundle/import` | package one payment for a bug report, and import its setup half ([repro bundle](bundles.md#repro-bundle))  | `/ui/repro-bundle`                              |
+| `GET /run-bundle`, `POST /run-bundle/import`          | export and import a run's setup ([run bundle](bundles.md#run-bundle))                                      | `/ui/run-bundle`, `POST /ui/run-bundle/import`  |
+| `GET /repro-bundle?key=`, `POST /repro-bundle/import` | package one payment for a bug report, and import its setup half ([repro bundle](bundles.md#repro-bundle))  | `/ui/repro-bundle`, `POST /ui/repro-bundle/import` |
 
 Screens with no control route: `/ui/timeline` ([payment timeline](audit-trail.md#payment-timeline)),
 `/ui/correlation` ([correlation inspector](test-runs.md#correlation-inspector)) and `/ui/smoke`
@@ -107,17 +103,18 @@ Screens with no control route: `/ui/timeline` ([payment timeline](audit-trail.md
 
 - A list read (`objects`, `webhooks`, `audit`, `GET` fixtures and scenarios) answers a bare JSON array.
 - `objects` and `audit` page by `after` (the last object id or trail row seen) and `limit` (default `100`, `1` to
-  `500`). `idempotency` defaults to `50`. A cursor the run no longer holds, or an empty `?after=`, is `404`.
+  `500`). A cursor the run no longer holds, or an empty `?after=`, is `404`.
+- `idempotency` pages by `after` and `limit` (default `50`, `1` to `500`). An empty `after` starts from the newest row,
+  and an `after` that is not a whole number above zero is `400` (`KeyedExchangeQuery.afterOf`). No cursor is `404`.
 - An unknown provider is `404`. A malformed `testRunId` is `400`.
 - Status codes: `200` read or update, `201` created, `400` malformed request, `404` unknown provider, run or object,
   `409` conflict, `422` valid JSON the provider cannot apply.
 - A body a reader of this API could not parse is `400` carrying `message`, the `properties` the reading stopped at
   where it named one, and nothing of what the body said. Where it named none the answer is `message` alone. It leaves
-  one row, under the run the query named where the route it was heading to reads its run there (of the routes carrying
-  a body only `POST .../scenarios/{scenarioId}/copy` does), and under `UNKNOWN` otherwise, because nothing read a run
-  out of the body.
+  one row: under the query's `testRunId` for `POST .../scenarios/{scenarioId}/copy`, the only body route that reads
+  its run from the query, and under `UNKNOWN` otherwise.
 - A `Content-Type` no route of this API reads is `415` in Spring Boot's own `{"timestamp","status","error","path"}` and
-  leaves no row: no reader of this API was chosen, so nothing of the body was read and this simulator decided nothing.
+  leaves no trail row.
   An address this API does not serve and a method one of its addresses does not answer are answered the same way
   ("Every shape this application publishes when nothing answered the request" in `doc/design-constraints/README.md`).
 - A refused configure, run-bundle or repro-bundle import, fixture seed or persona seed changes nothing: each writes in

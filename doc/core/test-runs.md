@@ -16,6 +16,9 @@ A provider request is assigned to a test run in this order:
 5. otherwise `default`.
 
 - A run exists only once a call naming it has succeeded. `default` always exists.
+- Fixtures, scenarios, objects, audit and webhook jobs are scoped to a run. Runs never affect each other.
+- Manual testing uses a named run, such as `manual-{tester}-{date}`. A CI test creates a unique run id and resets it
+  before it starts.
 - A header naming a run that does not exist is refused. It does not fall through to credentials.
 - A header-routed request is still authenticated against that run's accounts. Its clock and its audit rows are that
   run's even when it is refused.
@@ -27,12 +30,12 @@ Hosted payer pages:
 
 - A hosted payer page that found its session, page, challenge or charge is recorded under that object's run with
   `OBJECT_CORRELATION`, and is not resolved by the order above. The object decided its run
-  (`kernel/testrun/WhereAPayerPageIsRecorded.java`).
+  (`kernel/testrun/WhereAPayerPageIsRecorded.java`; Tranzila builds it in `TranzilaDirectNg` and
+  `TranzilaHostedFields`).
 - A hosted payer page request whose object no run holds is recorded by the route that refused it, with no rule, as
   an inbound and an outbound row at its path, with the same redaction as a found page. It is recorded under the run its
-  `testRunId` query parameter names, and under `UNKNOWN` when the query names none, or names one no row may hold. A
-  run named only in a form body is not read, as the filter answering a failure nothing answered does not read one. That
-  filter reads the `X-Simulator-Test-Run-Id` header, then the query (`kernel/routing/TheRunARequestNames.java`,
+  `testRunId` query parameter names, and under `UNKNOWN` when the query names none, or names one no row may hold. The
+  header, then the query, are read; a run named only in a form body is ignored (`kernel/routing/TheRunARequestNames.java`,
   `kernel/http/WhoeverWasAsked.java`). A route whose published parameters include `testRunId` reads it as
   that parameter, because the run is part of the object's address there. A verb that records nothing for a found page
   records nothing here either.
@@ -50,7 +53,8 @@ Hosted payer pages:
 - `from` is unique across the simulator. A second claim is `422` naming the run that holds it, or `409` naming
   `routeAliases[i].from` when it is claimed between the check and the write.
 - Refused: a `from` with no path, user info, query or fragment, or longer than 512 characters of host and path. A `to`
-  that is not a path, carries a query or fragment, or points into `/__simulator`, `/ui` or `/actuator`.
+  that is not a path, carries a query or fragment, points into `/__simulator`, `/ui` or `/actuator`, or is longer than
+  512 characters.
 - A `to` no route answers is accepted and answers `404` when called.
 - An alias resolves requests only for the provider it was configured under.
 - Aliases merge on `PUT /config` ([configuration](configuration.md#put-config)). Removing an account leaves the run's
@@ -59,8 +63,8 @@ Hosted payer pages:
 
 ## Correlation Inspector
 
-`/ui/correlation` explains why a request landed in a test run. It reads the audit trail. An ambiguous assignment lands
-in the reserved run `UNKNOWN`, and each ambiguous field links to the objects that carry it. That run is read on this
+`/ui/correlation` explains why a request landed in a test run. It reads the audit trail. Each ambiguous field links to
+the objects that carry it. That run is read on this
 screen and on `/ui/audit`, which holds its whole trail, requests and answers; each screen links the other.
 
 Not supported: only the selected `testRunId`, the resolution rule and the matched object ids are recorded. The matched
@@ -71,14 +75,16 @@ help repair one.
 ## Connect my app
 
 `/ui/pairing` shows, for one provider and one run: the public base URL, the provider's base URL, the `testRunId` and
-its header, the account ids, their callback URLs, the run's route aliases, and one config snippet per account.
+its header, the account ids, their callback URLs, the run's route aliases, and per account a table of its settings:
+the value of a plain field, where to set a secret from, and fields withheld or not configured
+(`templates/pairing.html`).
 `GET /__simulator/{provider}/address` returns the same address.
 
 - A provider's base URL is this simulator's host plus the provider's own path.
 - Each provider declares its own snippet settings and one sentence on how a request names its account.
-- A snippet prints only fields the provider declares plain. Secrets are named, never printed.
+- The table prints only fields the provider declares plain. Secrets are named, never printed.
 - The pairing payload, printed as text, is the screen's own URL, carrying provider and run.
 - It links to `/ui/audit` filtered to provider traffic.
 
-Not supported: a drawn QR code (the payload is printed as text), a copyable snippet block, editing an alias here (that
+Not supported: a drawn QR code, a copyable snippet block, editing an alias here (that
 is done in `/ui/configuration`), and a merchant id separate from the account id.

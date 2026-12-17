@@ -1,4 +1,4 @@
-# Audit Trail and Inspectors
+# Audit Trail, Timeline and Idempotency Inspector
 
 The sanitized trail of every exchange (`GET /__simulator/{provider}/audit`, `/ui/audit`), and the screens that read it:
 the payment timeline and the idempotency inspector. The correlation inspector is in
@@ -43,9 +43,8 @@ Control and screen actions:
 - A refused action writes a row too. A `GET`, an unknown provider, and a screen action naming no provider or run write
   none.
 - An import's row is filed under the run it writes into, whatever the outcome: `testRunId` in a body, the `into` box
-  on a screen, and the run the screen is on when that box is empty. A target that is a name no run may carry files the
-  row under `UNKNOWN`, the id this build already uses for a resolution that failed, so one read answers what became of
-  an import rather than two. Every row of one carries `into` and `dryRun`, and the secret fields it was given by name,
+  on a screen, and the run the screen is on when that box is empty. A target no run may be named files the row under
+  `UNKNOWN`. Every row of one carries `into` and `dryRun`, and the secret fields it was given by name,
   whether a box or the provider turned it away.
 - A reset's row is written after the clearing, so a reset run holds one row.
 
@@ -94,14 +93,9 @@ Each declared key has one role, shown beside its key, and each role a provider l
 A key declares the operations it covers, and a key covering none of them by name covers every operation. One key name
 may be declared again for other operations, and a recorded request is read under the declaration of its operation.
 
-| Provider | True idempotency key | Current-state idempotency key | Duplicate or correlation keys | Differing payload under one key |
-|---|---|---|---|---|
-| Stripe | `Idempotency-Key` | none | — | refused (`doc/providers/stripe/README.md`, "Idempotency") |
-| Worldline | `X-GCS-Idempotence-Key` (SDK) and `X-GCS-Idempotency-Key` (signed by non-SDK clients). Both are read | none | `order.references.merchantReference`, `payment.id` (a new one for each operation) | replayed, never a conflict (`doc/providers/worldline/README.md`, "Authentication and Transport") |
-| Grow | none | none | `transactionUniqueIdentifier`: any repeat is a duplicate error, never a replay, and it also retraces a lost stored-card charge. `transactionGroupIdentifier`: a duplicate only against a successful payment. `transactionId`/`transactionToken`. A refund has an id and no token | no published rule |
-| Autra | `idempotencyKey` on POST immediate charge | `idempotencyKey` and the `Idempotency-Key` header on POST reversal: a repeat answers the reversal as it stands now | `orderId`: a sale `409`. A pre-authorization `409` is released when the attempt fails. Pix Checkout has no key. `paymentId` is used for lookup. `rrn` is used for a reversal. `transactionalToken` is single-use | charge `409 IDEMPOTENCY_CONFLICT`. Reversal and `orderId`: payload not compared (`doc/providers/autra/README.md`, "Idempotency") |
-| Azericard | none | none | `TERMINAL`+`ORDER` (last six digits, per terminal, per day), `RRN`, `INT_REF`. Status inquiry uses terminal, order and original type | no published rule |
-| Tranzila | none | none | `DCdisable` (create's `user_defined_fields`, a payment page or Hosted Fields parameter), per terminal, `txn_type` and `verify_mode`, 24 hours: a repeat of an approved original is answered as its duplicate and runs nothing, a 3-D Secure completion meeting one included. `reference_txn_id` names the original of a follow-on. `track_id` completes a challenge once | no published rule (`doc/providers/tranzila/README.md`, "Duplicates and DCdisable") |
+Each provider's declared keys, their roles and what a differing payload under one key does are in its contract (for
+example stripe `Idempotency-Key`, a true idempotency key whose differing payload is refused:
+[idempotency](../providers/stripe/request-handling.md#idempotency)).
 
 What a request shows:
 
@@ -120,5 +114,3 @@ Not supported:
 
 - The request fingerprint of each replay appears on the control route, but not on the screen.
 - No surface reports "this provider publishes no rule" for a differing payload.
-- Grow's `processId`/`processToken` and Azericard's `TERMINAL` are not declared keys. Grow's retrace read writes no keyed
-  record.

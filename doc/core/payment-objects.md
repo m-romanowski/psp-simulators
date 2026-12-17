@@ -3,6 +3,24 @@
 How the control API addresses a provider object, what the state read returns, and the steps a tester takes on an
 object: completing its payer page, a provider-side follow-up, and the payment screens.
 
+## Durable State
+
+Durable state is kept for:
+
+- provider accounts and merchant configurations; test runs; customers and owners;
+- payment method fixtures and provider-native tokens; hosted card and tokenization sessions;
+- payment intents, processes and orders; authorizations and holds; captures and completions; cancellations, reversals
+  and refunds; provider-native status lookup records; scheduled state transitions;
+- webhook subscriptions, jobs and delivery attempts; the sanitized request and response audit.
+
+Every object carries its simulator id, provider, test run, account, provider-native id or token, normalized status,
+native status, amounts as exact lexical strings with their currency, the operation list its balances are derived from,
+the consuming application's correlation fields, created and updated timestamps, and its `origin`.
+
+No object and no rendered payload carries `retryWithAnotherSource` (whether a cardholder may retry with a different
+payment source, which differs from the same operation being retryable) (`ProviderObjectState`, `ControlPayloads`). What
+a decline says about retrying is read from the provider's own vocabulary, recorded in each provider's contract.
+
 ## Object identity and lists
 
 - An object answers to a set of ids: the one it was created under plus any it has since answered to. The state read
@@ -70,6 +88,9 @@ object: completing its payer page, a provider-side follow-up, and the payment sc
 - `outcome` is `PAID`, `DECLINED` or `ABANDONED`. `card` goes with `PAID` only, and only where the page collects one
   (an Autra Pix does not). It names a published test card or a fixture alias.
 - The route and the payer's page run the same code and produce the same object, state and callback.
+- `400`: a blank `providerObjectId`; an `outcome` the page's payer step does not offer, answered with what it offers
+  instead; a `card` with `DECLINED` or `ABANDONED`; no `card` on `PAID` where the page collects one; a `card` on a page
+  that collects none (`HostedCompletionRequest`).
 - Completing a page that already has an outcome is `422`. So is an unknown card. An unknown object is `404`.
 - A provider with no payer step refuses in its own words.
 
@@ -88,11 +109,9 @@ object: completing its payer page, a provider-side follow-up, and the payment sc
 
 ## Payment Screens
 
+What the payment screens show and do is in [screens](../ui/screens.md#payments). Facts the control API owns:
+
 - **Starting a payment**: `GET /ui/objects/new` asks which kind of payment, then only for the fields that provider
   reads. `POST /ui/objects/start` runs it. A run with no account is told so first. The same two steps are the
   `originations` routes, which read the same declaration and run the same core port.
-- **Acting on a payment**: capture, cancel and refund on the payment, and a callback from its callback panel. Force a
-  status, trigger a reconciliation response and mark as unknown are refused.
-- **Hosted sessions**: a panel of `/ui/objects` listing the objects a payer finishes, with the `hostedSession` facts.
-  Expiry is measured on the run's clock. A creation time is the simulator's own record.
-- The payments list carries no account column (`templates/objects.html`).
+- The main payments list carries no account column; the hosted sessions panel does (`templates/objects.html`).

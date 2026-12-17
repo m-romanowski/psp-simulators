@@ -13,28 +13,18 @@ routes.
   PAN or a CVC.
 - A fixture value holding a NUL, in any of those, a `providerIds` value or `defaultScenario`, is `400`. Removing a
   fixture by an id holding one finds no fixture.
-- `providerIds` keys each provider reads. A key it does not read is `422`:
-
-| Provider    | Reads                                                 |
-|-------------|-------------------------------------------------------|
-| `grow`      | nothing. A seeded `cardToken` would be refused `140`  |
-| `azericard` | `token` (required), exactly 28 characters, which becomes a stored card. A run holds one stored card per `token`, and a second is `422` |
-| `stripe`    | `paymentMethodId` (required) and `customerId`         |
-| `autra`     | `token` and `paymentMethodId`, either or both. Stores nothing provider-side. The payer step hands the pair back |
-| `worldline` | `token` (required)                                    |
-
-- `type` is `card`, `wallet` or `psp-token`, and a provider refuses the kinds it carries nothing for: `autra`,
-  `worldline` and `azericard` take `card` only, `stripe` takes `card` and `wallet` (as `paypal`) and refuses
-  `psp-token` (`doc/providers/stripe/README.md`, "PaymentMethods"), and `grow` reads no `providerIds` and refuses no kind.
-- `merchantId` must name an account the run configures for that provider on `stripe` and `azericard`, because each
-  resolves a stored card through the account that holds it. The core does not check it: which values a `providerIds`
-  key can be served with is the provider's own to decide.
+- `providerIds` holds the keys the provider reads (for example worldline `token`). A key it does not read is `422`.
+- `type` is `card`, `wallet` or `psp-token`. A provider refuses the kinds it carries nothing for.
+- A provider may require `merchantId` to name an account the run configures for it, because it resolves a stored card
+  through the account that holds it. The core does not check it: which values a `providerIds` key can be served with
+  is the provider's own to decide.
+- Which keys and kinds each provider reads, and what it does with them, are in its contract.
 - One fixture of a provider and run claims a `providerIds` value, and the `alias` the same way: a second naming it is
   `409` (`kernel/fixture/Seeding.java`, `Claimed`). The one exception is a key the provider declares as naming the owner
-  an instrument belongs to rather than the instrument itself, `stripe` `customerId`
+  an instrument belongs to rather than the instrument itself, for example stripe `customerId`
   (`ProviderPaymentMethodFields.keysThatNameAnOwner`); many fixtures of a run may name one value under it. A provider
-  claiming its own object besides refuses in its own words, which is why the `azericard` row above reads `422` and not
-  `409`.
+  claiming its own object besides refuses in its own words, with `422` rather than `409` (for example azericard, which
+  holds one stored card per `token`).
 - `defaultScenario` names a rule the run already holds. An unknown name is `422`. The rule fires through
   `match.paymentMethodId`.
 
@@ -46,8 +36,9 @@ and `POST .../personas` writes it. Screens: `GET /ui/personas` and `POST /ui/per
 
 - The core defines persona intents. A provider publishes at most one persona per intent, and says in its own words why
   it has none for the others.
-- A persona writes its presets' rules and one payment-method fixture, into one run, in one press. Its identity is its
-  fixture's alias. It has no state of its own: what it creates are ordinary rules and fixtures.
+- A persona writes its presets' rules and at least one payment-method fixture, into one run, in one press. Its identity
+  is its fixture's alias. It has no state of its own: what it creates are
+  ordinary rules and fixtures.
 - `200` catalogue and preview, `201` seeded, `400` no persona or account, `404` unknown name or provider, `409` the run
   already holds the instrument, `422` a preset the provider cannot express.
 - A seed writes its rules and every instrument in one transaction, so a refused one leaves none behind.
@@ -60,8 +51,8 @@ The intents (`PersonaIntent`), and the preset each persona for one writes:
 | `a-saved-card-that-is-declined`             | an instrument whose capture the provider declines                                 | `preauth-success-capture-decline` |
 | `a-saved-card-whose-capture-answer-is-lost` | an instrument whose capture the provider takes and never answers                  | `capture-accepted-response-lost`  |
 
-- Which personas a provider publishes, the ids each mints and the card facts each seeds are in that provider's own
-  file, under "Seeded Personas". `grow` publishes none for any intent, and that file says why.
+- Which personas a provider publishes, the ids each mints and the card facts each seeds are in that provider's
+  contract, under "Seeded Personas". A provider with none for an intent says why there.
 - `merchantId` names the account the persona's instruments belong to, because a provider answers for a stored
   instrument only through the key that account is addressed with
   (`PersonaAdmission.A_PERSONA_IS_SEEDED_INTO_AN_ACCOUNT`).

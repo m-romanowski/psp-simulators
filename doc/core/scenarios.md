@@ -8,7 +8,12 @@ that expand into them, and comparing two rules. Routes are in the [routes table]
 A rule has `priority`, `match` and `action`, and optionally `story`, `keyedOn`, `whenState` and `thenState`.
 
 `match` fields: `merchantId`, `orderId`, `providerObjectId`, `customerId`, `paymentMethodId`, `amount` (exact string),
-`currency`, `operation` (spelled as the provider spells it on the wire), `eventType` and `header`.
+`currency`, `operation` (spelled as the provider spells it on the wire), `eventType` and `header` (`DeclaredMatch`,
+`ScenarioGrammar.matchOf`). A payment method is matched by `match.paymentMethodId` alone: a card token and a masked
+fixture card alias are no match facts.
+
+A validation or configuration error, an invalid credential or signature, and a duplicate or idempotency conflict come
+only from a request that really is invalid, never from a rule.
 
 A `match` field other than `header`, a `story`, a `whenState` or a `thenState` holding a NUL is `400`. A scenario id
 holding one finds no rule.
@@ -51,7 +56,7 @@ holding one finds no rule.
 - A flow-keyed story may not span an operation whose object may replace its id (Worldline capture and cancel). Keyed on
   `TEST_RUN`, it may.
 - A configured value a provider spells into a key (an Azericard terminal) is checked at `PUT /config`, `422` naming the
-  property (`doc/providers/azericard/README.md`, "Identifier Spaces").
+  property ([identifier spaces](../providers/azericard/fields.md#identifier-spaces)).
 
 ## Scenario Presets
 
@@ -78,22 +83,13 @@ provider's own expansion of it (`APresetInWords`):
 - The chooser carries the preset's name and how many rules it writes.
 - A provider may add provisos beside the lines, in its own words, for what its rules do that the lines do not say, and
   the screen shows them under the lines (`PresetExpansion.Rules.provisos`).
-- The words are computed from the expansion on every render, so no sentence about a preset is stored to drift from it.
-  `APresetInWords` refuses rather than renders when a rule carries something the words do not read: a `match`
+- The words are computed from the expansion on every render. `APresetInWords` refuses rather than renders when a rule carries something the words do not read: a `match`
   narrowing other than the operation and the event type, a header narrowing, an action that shapes a call on a rule
-  naming no operation, or an action that shapes a delivery on a rule naming one. Each provider's own control test reads
-  every preset back through it, so a provider that adds such a narrowing fails the build instead of rendering a
-  sentence that leaves it out.
+  naming no operation, or an action that shapes a delivery on a rule naming one. Each provider's control test renders
+  every preset, so a narrowing the words cannot read fails the build.
 
-Provider expansions a tester trips over:
-
-- Grow `cancel-hold-success` expands to `settleSuspendedTransaction` for the full hold, then `refundTransaction` for
-  the same amount, because Grow has no card void (`doc/providers/grow/README.md`, "Voiding a Suspended Transaction").
-  Assert the normalized state, not `statusCode`. Its rules are not pinned to the held sum.
-- Grow `preauth-success-capture-decline` and `card-add-failed` are driven by a scenario, because the Grow sandbox has
-  no decline card. Assert the failure envelope and a numeric `err.id` (`doc/providers/grow/README.md`, "Declines").
-- Autra `cancel-hold-success`, `refund-full-success` and `refund-partial-then-full` all expand to one successful
-  `VOID`. `refund-partial-then-full` has no partial first leg, and it is not refused either.
+How a preset expands for one provider, where the expansion is not obvious from the name (for example a hold
+cancelled by a settle and a refund where the provider has no void), is in that provider's contract.
 
 ## Scenario Diff
 
@@ -104,5 +100,6 @@ new rule from one with the edits applied, given as an `edit` map and a `clear` l
 
 - The answer lists the properties that differ, those alike, and the dimensions a comparison cannot reach.
 - A header is compared by name only. Its value is withheld.
-- `404` names the missing side. `400` if no second rule is named. `422` for rules of two providers.
+- `404` names the missing side. `400` if `against` is absent; an empty `against=` is looked up and answers `404`.
+  `422` for rules of two providers.
 - Not compared: resting state, the delivery plan beyond one delivery, damaged wire bytes, and a story's current state.

@@ -39,8 +39,11 @@ Import (body `testRunId`, `dryRun`, `bundle`, `secrets`):
 `GET /__simulator/{provider}/repro-bundle?key=`, `POST .../repro-bundle/import`, screen `/ui/repro-bundle`.
 
 - One payment is packaged by the id the provider answered with. Lookup by any other key is not supported.
-- The replayable half, `setup`, carries the run-bundle setup above and is what import writes. The readable half,
-  `evidence` (state, ledger, trail, callbacks), never imports.
+- `setup` carries the run-bundle setup above and is what import writes. `evidence` never imports.
+- `contents` is the manifest of both halves (`kernel/repro/ReproductionManifest.java`). `replayable` lists what `setup`
+  carries (`accounts`, `webhookTargets`, `routeAliases`, `settings`, `clock`, `fixtures`, `scenarioRules`) and
+  `readable` what `evidence` carries (`stateSnapshot`, `ledger`, `trail`, `providerExchanges`, `callbacks`,
+  `callbackAttempts`), each entry with its count and why.
 - Import keeps provider ids unless `remapProviderIds` is sent. An id collision is `409`, and a bad remap is `422`. A
   bundle with no setup half is `400`.
 - The trail is capped at 4,000 rows (`evidence.trailTruncated`).
