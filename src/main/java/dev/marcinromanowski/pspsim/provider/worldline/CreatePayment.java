@@ -60,7 +60,9 @@ final class CreatePayment {
   static final String NO_SESSION_ANSWERS_TO_THAT_HOSTED_TOKENIZATION_ID =
       "hostedTokenizationId names no hosted tokenization session of this merchant. None of the"
           + " errors.id values provider worldline publishes for an unknown object is about a"
-          + " hosted tokenization session, so this answer refuses it as an INVALID_VALUE of"
+          + " hosted tokenization session. Only its SDK prose names one, \"an unknown id gives"
+          + " `HOSTED_TOKENIZATION_SESSION_NOT_FOUND`\", with no status, which is a published"
+          + " example at most, so this answer refuses it as an INVALID_VALUE of"
           + " hostedTokenizationId";
 
   static final String THE_TOKENIZATION_IS_NOT_FINISHED =

@@ -418,6 +418,19 @@ class WorldlinePaymentTest {
   }
 
   @Test
+  void the_refusal_of_an_unknown_hosted_tokenization_id_names_the_one_id_the_sdk_prose_gives() {
+    configure(Map.of());
+    WorldlineApiResponse refused =
+        create(
+            "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\"PLN\"}},"
+                + "\"hostedTokenizationId\":\"no-such-session\"}");
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("an unknown id gives `HOSTED_TOKENIZATION_SESSION_NOT_FOUND`")
+        .contains("published example at most")
+        .contains("\"id\":\"INVALID_VALUE\"");
+  }
+
+  @Test
   void a_token_a_payment_method_fixture_of_this_run_seeded_is_one_a_payment_may_charge() {
     configure(Map.of());
     fixtures.seed(
