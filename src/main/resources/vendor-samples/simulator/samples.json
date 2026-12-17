@@ -2,24 +2,24 @@
   "scenario-created": {
     "evidence": "simulator contract",
     "note": "this simulator's own control API, which no vendor publishes",
-    "source": "doc/core/README.md",
-    "reference": "README.md, Common Simulator Control API",
+    "source": "doc/core/scenarios.md",
+    "reference": "doc/core/scenarios.md, Scenario rules",
     "status": 201,
     "body": "scenario-created.json"
   },
   "fixture-created": {
     "evidence": "simulator contract",
     "note": "this simulator's own control API, which no vendor publishes",
-    "source": "doc/core/README.md",
-    "reference": "README.md, Common Simulator Control API",
+    "source": "doc/core/fixtures-and-personas.md",
+    "reference": "doc/core/fixtures-and-personas.md, Fixtures",
     "status": 201,
     "body": "fixture-created.json"
   },
   "audit-record": {
     "evidence": "simulator contract",
     "note": "this simulator's own control API, which no vendor publishes",
-    "source": "doc/core/README.md",
-    "reference": "README.md, Common Simulator Control API",
+    "source": "doc/core/audit-trail.md",
+    "reference": "doc/core/audit-trail.md, Audit trail",
     "body": "audit-record.json"
   }
 }
