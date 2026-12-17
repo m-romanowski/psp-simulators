@@ -24,7 +24,7 @@ published. The base URL is configurable.
 | [`POST /cgi-bin/cgi_link` `TRTYPE=21`](payments.md#sales-completion) | completes a hold, in full or in part                                                                                                                                                                                                                                    | partial completion closes the authorization unless `azericard.partial-completion` says otherwise, MAC always required                    |
 | [`POST /cgi-bin/cgi_link` `TRTYPE=22/24`](payments.md#reversal) | releases a hold in full, or partly with `22`, reverses completed money in full                                                                                                                                                                                          | resulting states: [Status and Decision Mapping](results-and-errors.md#status-and-decision-mapping)                                        |
 | [`POST /cgi-bin/cgi_link` `TRTYPE=90`](payments.md#transaction-status) | status inquiry, JSON under `application/json; charset=UTF-8`                                                                                                                                                                                                            | the success keys beyond the observed refusal are the simulator's own, `-5` and `-6` are invented codes                                   |
-| [`POST /token/cgi_link`](stored-cards.md) | card save (`TOKEN_ACTION=REGISTER`, `MERCH_TRAN_STATE=S`, payer page unless the §2.3 card fields are sent), stored-card payment (`TOKEN`) and MIT unscheduled payment/hold (`MERCH_TRAN_STATE=M`, `TRTYPE=1/0`); queues the `BACKREF` callback; with the §2.3 card fields or a `TOKEN` and no target of the terminal's account, it still authorizes and the callback is undeliverable | signed with the `TRTYPE=0/1` order, CIT (`C`) payment refused, MIT scheduled payment (`TRTYPE=185`) not served                           |
+| [`POST /token/cgi_link`](stored-cards.md) | card save (`TOKEN_ACTION=REGISTER`, `MERCH_TRAN_STATE=S`, payer page unless the §2.3 card fields are sent), stored-card payment (`TOKEN`) and MIT unscheduled payment/hold (`MERCH_TRAN_STATE=M`, `TRTYPE=1/0`). Queues the `BACKREF` callback. With the §2.3 card fields or a `TOKEN` and no target of the terminal's account, it still authorizes and the callback is undeliverable | signed with the `TRTYPE=0/1` order, CIT (`C`) payment refused, MIT scheduled payment (`TRTYPE=185`) not served                           |
 | [`POST /token/cgi_link` `TRTYPE=21/22/24`](payments.md#sales-completion) | completion and reversal of a hold, using the original terminal, ORDER, RRN and INT_REF, no TOKEN required                                                                                                                                                               | vendor correspondence names this endpoint, settlement rules are the same as on `/cgi-bin/cgi_link`, `TRTYPE=90` is refused on this route |
 | [`POST /azericard/payer`](payer-page.md) | the payer page's own submission: authorizes, queues the `BACKREF` callback, answers the result page                                                                                                                                                                    | the route, the page and the result page are the simulator's own                                                                          |
 | [`POST <BACKREF>`](callback.md) | form-encoded server-to-server callback signed over the published five fields                                                                                                                                                                                            | `azericard.callback-signature` can send it `CORRUPTED` or `ABSENT`, acknowledged by any `2xx`                                            |
@@ -37,16 +37,16 @@ published. The base URL is configurable.
 | an address not served, or a method an address does not answer | nothing published                                                                                                                                                                                                                                | `text/plain` of the simulator's own, never the HTML page: that page is HTTP 200 and names a request field |
 | a failure of the gateway nothing answered | nothing published: what the vendor publishes is HTTP `200` carrying either a signed refusal or an unsigned HTML page, and neither answers a fault of the platform behind it | `5xx` with no body and no `Content-Type` (`AzericardWireFaults`) |
 
-Both content types are fixed; no setting serves another format.
+Both content types are fixed. No setting serves another format.
 
 - "8.2 Response can be in HTML, XML and JSON format according to Merchant request" concerns status only, names HTML, and
   publishes no mechanism. `Accept: application/xml` on a `TRTYPE=90` probe changed nothing.
 - No form-url-encoded gateway response is published or observed. Form encoding is the request and callback encoding.
-- There is no `PSIGN` field; the string occurs only in the calculator page's title. The spelling hazards are `<intref>`
+- There is no `PSIGN` field. The string occurs only in the calculator page's title. The spelling hazards are `<intref>`
   in XML and `signature` in status JSON.
 - The missing-field page reads: "Sorry, due to technical fault your request cannot be processed / Error message: Error in
   merchant terminal field / Please try once again or visit us later" (live probe, `TRTYPE=90` without `TERMINAL`). Its
-  markup is unpublished and its wording is known for `TERMINAL` only; the simulator's markup and per-field phrasing are
+  markup is unpublished and its wording is known for `TERMINAL` only. The simulator's markup and per-field phrasing are
   its own.
 - A required field holding a NUL gets the missing-field page naming that field, `TERMINAL` included, and `EMAIL` or
   `BACKREF` holding a NUL gets it only on a payment-creating `TRTYPE` (simulator decision: the gateway publishes no
@@ -70,7 +70,7 @@ no read, screen or bundle carries it (`AzericardTerminal.ACCOUNT_FIELDS`).
 | `azericard.callback-signature`        | `VALID` default, `CORRUPTED`, `ABSENT`                                                    | [callback](callback.md#contract)                         |
 | `storedCardSourceTerminalIds`         | comma-separated terminal ids, empty by default                                            | [stored cards](stored-cards.md#rules)                    |
 | `azericard.settlement-mac`            | `LIVE_WIRE` default, `PUBLISHED_EXAMPLE`                                                  | [Signature Field Order](signing.md#signature-field-order) |
-| `webhook.retryPlan` (run `settings`)  | not declared: setting it is `422`; callbacks follow `simulator.webhook.retry-delays`      | [provider settings](../../core/configuration.md#provider-settings) |
+| `webhook.retryPlan` (run `settings`)  | not declared: setting it is `422`. Callbacks follow `simulator.webhook.retry-delays`      | [provider settings](../../core/configuration.md#provider-settings) |
 
 ## Compatibility Checks
 
@@ -89,18 +89,18 @@ or scenario creation, callback retries or idempotency.
 | Merchant integration answers (vendor correspondence) | Azericard's MIT and pre-authorization answers supplied by the integrator                                                                                                             |
 | Sandbox gateway probed                               | https://testmpi.3dsecure.az/cgi-bin/cgi_link                                                                                                                                         |
 
-Every source was fetched on 2026-09-10; the sandbox manual again on 2026-09-25. `https://developer.azericard.com/`,
-`https://azericard.com/` and the production gateway `https://mpi.3dsecure.az/` answer `403` behind a WAF; only the
+Every source was fetched on 2026-09-10, the sandbox manual again on 2026-09-25. `https://developer.azericard.com/`,
+`https://azericard.com/` and the production gateway `https://mpi.3dsecure.az/` answer `403` behind a WAF. Only the
 `/i/p-sign` leaf is reachable. The sandbox manual carries the whole contract.
 
 | Probes     | Terminal and key                                            | Shows                                                                                                                                                                                                      |
 |------------|-------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | 2026-09-10 | an unenrolled terminal                                      | how the gateway refuses a message it cannot authenticate                                                                                                                                                   |
-| 2026-09-25 | the published test terminals, signed with the published key | how it refuses a message it *has* authenticated ([live probes](test-data.md#live-probes)); the token-route MAC order ([unpublished orders](signing.md#unpublished-orders))                                 |
-| 2026-09-29 | not recorded                                                | the card-save flow walk ([payer page](payer-page.md#published-and-observed), [callback](callback.md#contract)); the token-route MAC order ([unpublished orders](signing.md#unpublished-orders))          |
+| 2026-09-25 | the published test terminals, signed with the published key | how it refuses a message it *has* authenticated ([live probes](test-data.md#live-probes)), the token-route MAC order ([unpublished orders](signing.md#unpublished-orders))                                 |
+| 2026-09-29 | not recorded                                                | the card-save flow walk ([payer page](payer-page.md#published-and-observed), [callback](callback.md#contract)), the token-route MAC order ([unpublished orders](signing.md#unpublished-orders))          |
 | 2026-10-12 | the gateway a real merchant reaches                         | the settlement MAC order ([signature field order](signing.md#signature-field-order))                                                                                                                       |
 
-An undated probe in Test Data is from 2026-09-25; any other undated probe is from 2026-09-10. **No 2026-09-10 or
+An undated probe in Test Data is from 2026-09-25, any other undated probe is from 2026-09-10. **No 2026-09-10 or
 2026-09-25 probe completed a payment**, so they show no successful authorization, settlement or `BACKREF` callback,
 with or without the published credentials.
 

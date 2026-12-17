@@ -6,7 +6,7 @@ Index: [README.md](README.md).
 
 `providerIds.token` is required: the value a request sends as `card_number` in place of the card number, letters and
 digits, 8 to 19 of them, at least one a letter. `customerId` and `paymentMethodId` are refused. Only `type` `card` with
-card facts is accepted, and `brand` must be one of the payment page's six card types (`TranzilaFixtureCards`; core
+card facts is accepted, and `brand` must be one of the payment page's six card types (`TranzilaFixtureCards`, core
 rules: [Fixtures](../../core/fixtures-and-personas.md#fixtures)).
 
 ## Seeded Personas
@@ -22,6 +22,6 @@ One persona per intent, each seeding one card fixture (`TranzilaPersonas`). Core
 
 Every persona's fixture: alias = persona name, owner `a-card-holder-tranzila-holds-a-token-for`, type `card`, `visa`,
 `last4` `4245`, expiry `07/2030`, funding `unpublished`, "because tranzila publishes none". Brand and last four are the
-published create example's; the expiry is the simulator's. `providerIds.token` is minted in the simulator's
+published create example's. The expiry is the simulator's. `providerIds.token` is minted in the simulator's
 [token format](card-api.md#create-a-credit-card-transaction) for last four `4245` (`TranzilaPersonas.HOW_A_TOKEN_IS_MINTED`,
 `TranzilaIdentifiers.aTokenFor`).

@@ -6,13 +6,13 @@ Signing, credential checks and idempotency for every Worldline route. Index: [RE
 
 - Published rule, "Environments and endpoints": test `https://payment.preprod.direct.worldline-solutions.com/`,
   production `https://payment.direct.worldline-solutions.com/`, each "(Generic European endpoint)". Base URL and
-  merchant id are configurable; `merchantId` rules: [Account Settings](README.md#account-settings).
+  merchant id are configurable. `merchantId` rules: [Account Settings](README.md#account-settings).
 
 ## Request Signing
 
 - Authorization header (published rule, "Build authorisation header"):
   `Authorization: GCS v1HMAC:<your-api-key>:<base64-encoded-signature>`.
-- JSON bodies. `Content-Type: application/json` with a body; **the empty string** without one: "For requests without a
+- JSON bodies. `Content-Type: application/json` with a body, **the empty string** without one: "For requests without a
   body, set Content-Type to an empty string . Do not omit or set to null ." The content type is line two of the signed
   string.
 - `Date` is RFC 1123 UTC and "Must be identical for both request header and the string-to-hash". `x-gcs-date` when
@@ -39,13 +39,13 @@ single space.", "Format each header key-value pair as {lowercased-key}:{normaliz
 key-value pairs alphabetically by key." Only `x-gcs-*` headers participate, and "If you include any x-gcs-* header in
 the signature subject, make sure to add it in the actual request."
 
-`X-GCS-Authentication-Token` is named on no Direct page; the simulator only redacts it from the audit trail.
+`X-GCS-Authentication-Token` is named on no Direct page. The simulator only redacts it from the audit trail.
 
 ## Credential Checks
 
 - Default: the signature is verified (`THE_SIGNATURE_IS_VERIFIED`).
 - `worldline.authentication` set to `THE_SIGNATURE_IS_NOT_VERIFIED` leaves the signature and the `Date` unchecked while
-  the `apiKey` must still name the account. Worldline publishes no such mode; it is this simulator's own. The two values
+  the `apiKey` must still name the account. Worldline publishes no such mode. It is this simulator's own. The two values
   and the reason for the second are `WorldlineAuthentication.WHY_THERE_ARE_TWO`.
 - Each refusal below is `403`, not `401` (`401` is not a published status), with `errors.id`
   `ACCESS_TO_MERCHANT_NOT_ALLOWED` (published example, "Error Notifications", for a credential or account mismatch) and
@@ -59,7 +59,7 @@ the signature subject, make sure to add it in the actual request."
 
 | Contradiction                         | Publication A                                                                                                                                              | Publication B                                                                                                                                                           | Simulator                                                     |
 |---------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| path version in the signed string     | `v2`: "The major versions of our APIs are indicated in the URLs (e.g., v2)"; property table: "including the API version and your merchantId i.e. "/v2/merchantId/hostedcheckouts""; every schema path | `v1`: the manual-authentication worked examples end `/v1/{merchantId}/payments\n` and `/v1/{merchantId}/payments/{paymentId}\n`; the schema itself is served from `/v1/` | `worldline.signed-path-version`; routes `v2` under both      |
+| path version in the signed string     | `v2`: "The major versions of our APIs are indicated in the URLs (e.g., v2)". Property table: "including the API version and your merchantId i.e. "/v2/merchantId/hostedcheckouts"". Every schema path | `v1`: the manual-authentication worked examples end `/v1/{merchantId}/payments\n` and `/v1/{merchantId}/payments/{paymentId}\n`. The schema itself is served from `/v1/` | `worldline.signed-path-version`, routes `v2` under both      |
 
 ## Idempotency
 
@@ -75,7 +75,7 @@ Published rule, "Implement Idempotent Requests" and "Possible outcomes of idempo
 - a repeat carries `X-GCS-Idempotence-Request-Timestamp`, "the timestamp of the initial request in milliseconds since
   January 1st, 1970 00:00:00 UTC",
 - supported on `CreatePayment`, `CancelPayment`, `RefundPayment`, `CapturePayment`, `CompletePayment`, `CreatePayout`,
-  `SubsequentPayment`; on any other call the key is ignored (Java SDK),
+  `SubsequentPayment`. On any other call the key is ignored (Java SDK),
 - `aPIError.retriable` (published schema): "the same request can safely be sent again with a new idempotence key", so a
   retriable failure is retried under a **new** key.
 
@@ -83,12 +83,12 @@ The header name is published two ways:
 
 | Contradiction                         | Publication A                                                                                                                                              | Publication B                                                                                                                                                           | Simulator                                                     |
 |---------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| idempotence-key header name           | `X-GCS-Idempotence-Key` ("Supported Methods": "Using universally unique identifiers (UUIDs) for generating the X-GCS-Idempotence-Key , minimising the risk of key collisions."; Java SDK: "The SDK will send an X-GCS-Idempotence-Key header") | `X-GCS-Idempotency-Key`, canonicalised `x-gcs-idempotency-key`, in the manual-authentication table and all six language samples                                        | both read                                                     |
+| idempotence-key header name           | `X-GCS-Idempotence-Key` ("Supported Methods": "Using universally unique identifiers (UUIDs) for generating the X-GCS-Idempotence-Key , minimising the risk of key collisions.", Java SDK: "The SDK will send an X-GCS-Idempotence-Key header") | `X-GCS-Idempotency-Key`, canonicalised `x-gcs-idempotency-key`, in the manual-authentication table and all six language samples                                        | both read                                                     |
 
 Simulator:
 
 - A key over 40 characters, a key outside ASCII, or both spellings with different values is `400` `INVALID_VALUE`
-  naming the header; no precedence is published.
+  naming the header. No precedence is published.
 - A key is held for the whole test run, per account, and does not expire. It is not scoped to the operation: a key
   reused on another operation is answered from the stored answer.
 - A request whose outcome is `UNKNOWN` releases its key, so a retry under the same key runs again.

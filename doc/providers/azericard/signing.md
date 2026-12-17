@@ -27,7 +27,7 @@ Index: [README.md](README.md).
   `AZERICARDpublic.pem`". The account settings that hold the keys are in [README.md](README.md#account-settings).
 - Completion and reversal "may be mutually authenticated with SSL client/server certificates and does not require MAC,
   if they are not mutually authenticated, MAC for these messages is mandatory" (published rule). **Simulator decision:**
-  the MAC is always required on `TRTYPE=21/22/24`; mutual TLS is not implemented.
+  the MAC is always required on `TRTYPE=21/22/24`. Mutual TLS is not implemented.
 
 ## Signature Field Order
 
@@ -37,7 +37,7 @@ Four orders are published. Each worked example below was reproduced byte for byt
 | Operation                                   | Fields, in order                                                                                                                                                                                                                                                                                                  | Sent but not in the MAC                                                   |
 |---------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
 | `TRTYPE=0`, `TRTYPE=1` ("2.2.1")            | `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`, `MERCH_URL`                                                                                                                                                                                                                                     | `ORDER`, `DESC`, `MERCH_NAME`, `EMAIL`, `COUNTRY`, `MERCH_GMT`, `BACKREF` |
-| `TRTYPE=21/22/24` ("2.2.2"–"2.2.4")         | published: `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `ORDER`, `RRN`, `INT_REF`; live probe, 2026-10-12, against the gateway a real merchant reaches: `AMOUNT`, `CURRENCY`, `ORDER`, `RRN`, `INT_REF`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`. `azericard.settlement-mac` names which of the two a terminal is verified against, `LIVE_WIRE` by default | published: `TIMESTAMP`, `NONCE`; live probe: none                         |
+| `TRTYPE=21/22/24` ("2.2.2"–"2.2.4")         | published: `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `ORDER`, `RRN`, `INT_REF`. Live probe, 2026-10-12, against the gateway a real merchant reaches: `AMOUNT`, `CURRENCY`, `ORDER`, `RRN`, `INT_REF`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`. `azericard.settlement-mac` names which of the two a terminal is verified against, `LIVE_WIRE` by default | published: `TIMESTAMP`, `NONCE`. Live probe: none                         |
 | `TRTYPE=90` ("8.3")                         | `ORDER`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`                                                                                                                                                                                                                                                               | `TRAN_TRTYPE`                                                             |
 | Callback ("Calculation of callback P_SIGN") | `AMOUNT`, `TERMINAL`, `APPROVAL`, `RRN`, `INT_REF`                                                                                                                                                                                                                                                                | —                                                                         |
 
@@ -51,19 +51,19 @@ Worked examples:
   manual's example cannot be checked against because it names no `TIMESTAMP` and no `NONCE`.
 - `TRTYPE=90`: `20211112075614`, `17202191`, `90`, `20211112075714`, `7cfb4c2512eeec72` →
   `14202111120756148172021912901420211112075714167cfb4c2512eeec72`. The manual captions this 62-character string "This
-  string is 190 bytes long"; the string is the contract.
+  string is 190 bytes long". The string is the contract.
 - Callback: `11.48`, `99999999`, `168975`, `306276834930`, `4A29E93C607E33DC` →
   `511.48899999999616897512306276834930164A29E93C607E33DC`.
 
 Traps:
 
-- The completion/reversal order is **not** the "Order description" request-field table of "2.1.1"; signing that table's
+- The completion/reversal order is **not** the "Order description" request-field table of "2.1.1". Signing that table's
   order produces a MAC the gateway rejects.
 - "2.2" also shows a source string `81720078010511.48142003010515302116IT Books. Qty: 2` (`TERMINAL`, `TRTYPE`, `AMOUNT`,
   `TIMESTAMP`, `DESC`) that matches no published order. It is not implemented.
 - "2.2" prefaces the orders with "The order of fields **in test terminal** (terminal id: The terminal will be presented
   during the test) is as follows", so strictly they describe the test terminal, while section 4 publishes test terminals
-  (unresolved). The simulator treats the orders as the contract; the order is not configurable.
+  (unresolved). The simulator treats the orders as the contract. The order is not configurable.
 
 ### Unpublished Orders
 
@@ -71,7 +71,7 @@ No MAC calculator is published for the token endpoint.
 
 | Operation                                                  | Simulator decision                                                                                              | Evidence                                                                                                                                  |
 |------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|
-| MIT stored-card payment, `/token/cgi_link`                 | the `TRTYPE=0/1` order; no token field signed                                                                   | live probe, 2026-09-25 and 2026-09-29: `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`, `MERCH_URL`                      |
-| card registration (`MERCH_TRAN_STATE=S`)                   | the same order; `TOKEN_ACTION`, `MERCH_TRAN_STATE`, `MERCH_RN_ID`, `MIT_AGREEMENT` unsigned                      | live probe, 2026-09-29, the same seven fields                                                                                             |
-| CIT payment, `TRTYPE=0` on the token route                 | same order, `TOKEN_ACTION`, `MERCH_TRAN_STATE`, `MERCH_RN_ID`, `MIT_AGREEMENT`, `TOKEN`, `EXT_NET_REF` unsigned | nothing published; "6" and "7" are additive to the e-commerce request, but `MERCH_RN_ID` is glossed "Must be considered when MAC is used" |
+| MIT stored-card payment, `/token/cgi_link`                 | the `TRTYPE=0/1` order, no token field signed                                                                   | live probe, 2026-09-25 and 2026-09-29: `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`, `MERCH_URL`                      |
+| card registration (`MERCH_TRAN_STATE=S`)                   | the same order. `TOKEN_ACTION`, `MERCH_TRAN_STATE`, `MERCH_RN_ID`, `MIT_AGREEMENT` unsigned                      | live probe, 2026-09-29, the same seven fields                                                                                             |
+| CIT payment, `TRTYPE=0` on the token route                 | same order, `TOKEN_ACTION`, `MERCH_TRAN_STATE`, `MERCH_RN_ID`, `MIT_AGREEMENT`, `TOKEN`, `EXT_NET_REF` unsigned | nothing published. "6" and "7" are additive to the e-commerce request, but `MERCH_RN_ID` is glossed "Must be considered when MAC is used" |
 | synchronous response `P_SIGN` (`cgi_link` and `TRTYPE=90`) | the five-field callback order                                                                                   | published for the callback only                                                                                                           |
