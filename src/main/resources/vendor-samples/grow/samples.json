@@ -5,7 +5,7 @@
     "reference": "doc/providers/grow/hosted-payment.md, Create Hosted Payment Process",
     "body": "create-payment-process-approved.json"
   },
-  "every-answer-is-http-200": {
+  "every-saved-answer-is-http-200": {
     "evidence": "published example",
     "note": "each saved Success and Error response of the collection carries 200 OK; no prose states the status",
     "source": "https://documenter.gw.postman.com/api/collections/7312873/UVeGrRaX",

@@ -76,7 +76,7 @@ class GrowCompatibilityChecksTest {
   void the_happy_path_reads_its_two_hundred_and_its_status_from_published_examples() {
     assertThat(evidenceBy(happyPath()))
         .containsExactly(
-            "httpStatus from grow/every-answer-is-http-200, published example",
+            "httpStatus from grow/every-saved-answer-is-http-200, published example",
             "status from grow/create-payment-process-approved, published example");
   }
 
