@@ -18,7 +18,9 @@
   object ([Response Envelope](#response-envelope)). The simulator also answers otherwise: an injected scenario fault,
   a held delay cut short (`503`/`504` `text/plain`,
   [A transport-fault 5xx is the gateway's](../../design-constraints/scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways)),
-  and a [request Grow never read](#requests-grow-never-read).
+  an `updateMyUrl` url no callback has been addressed to (`422` `text/plain`,
+  [Resend on Demand](callbacks.md#resend-on-demand-updatemyurl)), and a
+  [request Grow never read](#requests-grow-never-read).
 - Callbacks are unsigned: [Merchant Callback Contract](callbacks.md#merchant-callback-contract).
 - Currency: Grow publishes no currency parameter and no currency error on any in-scope endpoint. ILS is the currency
   Grow assumes, as the platform page says: "The companyCommission value must be sent in ILS". `271` and `734` are

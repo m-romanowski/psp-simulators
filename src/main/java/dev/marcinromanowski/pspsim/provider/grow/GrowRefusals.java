@@ -43,10 +43,19 @@ final class GrowRefusals {
           + " a charge it carried out, so this test run holds none for the declined request to"
           + " name";
 
+  static final String NO_CALLBACK_WAS_ADDRESSED_TO_THAT_URL =
+      "provider grow re-sends a callback this simulator already addressed to the url the request"
+          + " names, and no callback of this test run was addressed to that url, so the refusal"
+          + " has no object of this test run to name";
+
   private GrowRefusals() {}
 
   static RefusalSubject theFormWasRefused() {
     return RefusalSubject.noObjectWasNamed(THE_FORM_WAS_REFUSED_BEFORE_ANYTHING_WAS_ADDRESSED);
+  }
+
+  static RefusalSubject noCallbackWasAddressedToThatUrl() {
+    return RefusalSubject.noObjectWasNamed(NO_CALLBACK_WAS_ADDRESSED_TO_THAT_URL);
   }
 
   static RefusalSubject theCredentialsReachNoMerchant() {

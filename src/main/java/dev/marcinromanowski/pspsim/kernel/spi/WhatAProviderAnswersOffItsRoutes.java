@@ -111,9 +111,10 @@ public final class WhatAProviderAnswersOffItsRoutes {
         + " which of them it was aimed at. This simulator will not pick one: an answer in the"
         + " field names and codes of the wrong one of them is indistinguishable from the right"
         + " one's to every client that logs it, and that is worse than an answer in neither's. So"
-        + " this simulator answers for itself here, in text/plain, which is not a media type any"
-        + " provider of this build answers a client with and can therefore never be read as one"
-        + " of their envelopes. The addresses those providers do answer are the ones named above.";
+        + " this simulator answers for itself here, in text/plain, which is not the media type of"
+        + " any envelope a provider of this build answers a client in, so this answer can never"
+        + " be read as one of their envelopes. The addresses those providers do answer are the"
+        + " ones named above.";
   }
 
   private static WireAnswer answeredBy(
@@ -150,11 +151,11 @@ public final class WhatAProviderAnswersOffItsRoutes {
         + provider.id().value()
         + " publishes no answer for "
         + whatWentWrong
-        + ", so this simulator has none to give and says so here in text/plain, which is not a"
-        + " media type this provider answers a client with and can therefore never be read as"
-        + " one of its envelopes. An envelope in the vendor's own field names and codes, invented"
-        + " here because the vendor publishes none, is indistinguishable from the vendor's to"
-        + " every client that logs one. What this contract does publish instead: "
+        + ", so this simulator has none to give and says so here in text/plain, which is not the"
+        + " media type of any envelope this provider answers a client in, so this answer can"
+        + " never be read as one of its envelopes. An envelope in the vendor's own field names"
+        + " and codes, invented here because the vendor publishes none, is indistinguishable from"
+        + " the vendor's to every client that logs one. What this contract does publish instead: "
         + missing.whatThisContractPublishesInstead();
   }
 }

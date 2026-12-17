@@ -16,10 +16,6 @@ final class TranzilaErrors {
 
   static final String METHOD_NOT_ALLOWED = "405";
 
-  static final String THREE_D_SECURE_IS_NOT_SERVED =
-      "activate_3ds Y asks for 3-D Secure, which this simulator does not perform on this route;"
-          + " nothing was charged";
-
   static final String ALREADY_CREDITED_TEXT = "Already Credited this transaction id";
 
   static final String SUM_IS_LARGER_TEXT =
