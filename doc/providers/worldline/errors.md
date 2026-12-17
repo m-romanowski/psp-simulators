@@ -61,7 +61,7 @@ With the published `errors.id` ("Fix errors.id") or code:
 | Scenario                                  | Published                                                                                                   |
 |-------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 | invalid API key or secret                 | `403`, `ACCESS_TO_MERCHANT_NOT_ALLOWED`                                                                     |
-| unknown token                             | `UNKNOWN_TOKEN_ID`; no status and no `errorCode` published. Simulator: `UNKNOWN_TOKEN_ID` naming `cardPaymentMethodSpecificInput.token`, with `400`, `errorCode` `50001111` and `code` `1008`, simulator decision ([Create Payment](payments.md#create-payment-with-stored-token)) |
+| unknown token                             | `UNKNOWN_TOKEN_ID`; no status and no `errorCode` published. Simulator: `400` `UNKNOWN_TOKEN_ID` naming `cardPaymentMethodSpecificInput.token`, no `errorCode` and no `code`, simulator decision ([Create Payment](payments.md#create-payment-with-stored-token)) |
 | unknown payment id                        | `404`, `UNKNOWN_PAYMENT_ID`; siblings `UNKNOWN_REFUND_ID`, `UNKNOWN_PAYOUT_ID`, `UNKNOWN_CAPTURE_ID`        |
 | invalid currency or amount                | `INVALID_VALUE`; bad amount example `errorCode` "50001111", `code` "1008", `propertyName` "order.amountOfMoney" |
 | issuer decline                            | `402`, `paymentErrorResponse`; codes `30921001`, `40001134` (3-D Secure failed), `40001137` (3-D Secure missing), `50001054` (brand/PAN mismatch) |

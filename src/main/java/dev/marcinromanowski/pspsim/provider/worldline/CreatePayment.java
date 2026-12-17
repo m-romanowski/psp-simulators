@@ -486,9 +486,9 @@ final class CreatePayment {
             WorldlineErrors.envelope(
                 answers.anErrorId(),
                 WorldlineErrors.item(
-                    WorldlineErrors.INVALID_VALUE_ERROR_CODE,
+                    null,
                     WorldlineErrors.DIRECT_PLATFORM_ERROR,
-                    WorldlineErrors.INVALID_VALUE_DEPRECATED_CODE,
+                    null,
                     WorldlineAnswers.BAD_REQUEST,
                     WorldlineErrors.UNKNOWN_TOKEN_ID,
                     NO_TOKEN_ANSWERS_TO_THAT_VALUE,

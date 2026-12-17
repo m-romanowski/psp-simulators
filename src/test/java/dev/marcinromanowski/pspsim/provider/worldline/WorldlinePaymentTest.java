@@ -497,8 +497,8 @@ class WorldlinePaymentTest {
     assertThat(WorldlineWire.bodyOf(refused))
         .contains("\"id\":\"UNKNOWN_TOKEN_ID\"")
         .doesNotContain("INVALID_VALUE")
-        .contains("\"errorCode\":\"50001111\"")
-        .contains("\"code\":\"1008\"")
+        .doesNotContain("\"errorCode\"")
+        .doesNotContain("\"code\"")
         .contains("\"httpStatusCode\":400")
         .contains("\"category\":\"DIRECT_PLATFORM_ERROR\"")
         .contains("\"propertyName\":\"cardPaymentMethodSpecificInput.token\"");
