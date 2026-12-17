@@ -64,14 +64,19 @@ Autra's documentation. An unknown payment on capture is `404 PAYMENT_NOT_FOUND`.
 
 ## 5xx
 
-A `5xx` is published under `/v1/acquiring` and `/v1/banking` only (published rule). Of the 189 reference pages
-`llms.txt` enumerates, 39 declare one: 40 declarations, no `504`, no `5XX` wildcard. Every body is `application/json`
-`$ref` `components.schemas.Error`. Two independent sweeps of all 189 pages agree on every count here, the 0 included.
+A `5xx` is published under `/v1/acquiring` and `/v1/banking` only, per operation (published schema): 42 declarations
+across the reference pages `llms.txt` enumerates, no `504`, no `5XX` wildcard. Every body is `application/json` `$ref`
+`components.schemas.Error`. Two independent sweeps agree on every count here.
 
 | Namespace       | Declarations | `500` | `502` | `503` | With body | Bodyless                                          |
 |-----------------|--------------|-------|-------|-------|-----------|---------------------------------------------------|
 | `/v1/acquiring` | 23           | 19    | 3     | 1     | 18        | 5: the three `3ds` routes at `500`, capture and void at `502` |
-| `/v1/banking`   | 17           | 7     | 4     | 6     | 2         | 15                                                |
+| `/v1/banking`   | 19           | 7     | 5     | 7     | 3         | 16, among them all seven `500`s                   |
+
+Under `/v1/banking` the three with a body are `502` on `bill-payments/validate` and on `pix-payments`, and `503` on
+`transactions`. No `/v1/banking` operation declares a `default` response. None of these declares a `5xx`: `GET` and
+`POST` pix-keys, `PUT webhooks/{domain}`, `POST pix/charges/immediate`, `GET pix/charges/{id}`, `POST pix/reversals` and
+`GET pix/reversals/{id}`.
 
 The simulator answers a failure nothing planned for under `/v1/acquiring` with `500`
 `{"errors":[{"code":"INTERNAL_ERROR","msg":"Falha interna."}]}`:

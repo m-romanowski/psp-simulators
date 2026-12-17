@@ -156,7 +156,7 @@ All failures use `invalid_request_error`, HTTP `400` unless specified.
 | Capture already closed/cancelled | `payment_intent_unexpected_state` | — | Unless idempotent replay | decision; inference (status) [codes] |
 | Expired capture window | `charge_expired_for_capture` | — | “The charge can't be captured because the authorization has expired.” | rule [pi-capture](https://docs.stripe.com/api/payment_intents/capture), [codes]; inference (status) |
 | Capture above capturable | `amount_too_large` | `amount_to_capture` | Above authorized remainder | decision (code); inference (status) [codes] |
-| Amount longer than 18 digits: PI create `amount`, capture `amount_to_capture`, refund `amount` | `amount_too_large` | Sent parameter | “The amount to capture is above the amount this PaymentIntent can capture.” on every route. Stripe's description of the code: “The specified amount is greater than the maximum amount allowed. Use a lower amount and try again.” **Open defect** (the capture sentence on PI create and refund, `StripeErrors.amountTooLarge`) | decision (the 18-digit bound: the JSON reader's); rule (description) [codes] |
+| Amount longer than 18 digits: PI create `amount`, capture `amount_to_capture`, refund `amount` | `amount_too_large` | Sent parameter | “The amount to capture is above the amount this PaymentIntent can capture.” on PI create, capture and refund alike, so it names a capture on create and refund too (`StripeErrors.amountTooLarge`). Stripe publishes no `message` for this code, only its description, the same for every endpoint: “The specified amount is greater than the maximum amount allowed. Use a lower amount and try again.” | simulator decision (sentence); decision (the 18-digit bound: the JSON reader's); rule (description) [codes] |
 | Non-positive/non-integer PI create `amount`, or capture `amount_to_capture` (including a resolved zero) | `invalid_charge_amount` | Sent parameter | Same sentence as the refund row | rule [codes]; decision (application) |
 | 51st non-final capture | — | `final_capture` | Non-final capture limit exceeded | rule (limit) [multicapture](https://docs.stripe.com/payments/multicapture); decision (shape) |
 | Refund both targets | — | `charge` | Specify one target | decision |
@@ -169,8 +169,11 @@ All failures use `invalid_request_error`, HTTP `400` unless specified.
 | Unknown cancellation/refund reason | — | Reason field | No published code; accepted enums in [PI](payment-lifecycle.md#paymentintents)/[Refund](payment-lifecycle.md#refunds) | decision |
 
 Published `charge_already_captured`, `amount_too_small`, `amount_too_large` use `invalid_request_error`/400 by
-**inference** from [errors]/[codes]; no maximum amount is published for the last. Disputed refunds publish
-`refund_disputed_payment` (**rule**, [refund-create]), but disputes are [outside this model](README.md#what-still-cannot-be-trusted-here).
+**inference** from [errors]/[codes]. The last one's description names “the maximum amount allowed”, and no page that
+gives a maximum names the code. Those pages disagree (**rule**): PI create's `amount` “supports up to eight digits”
+[pi-create], while [currencies](https://docs.stripe.com/currencies) gives “12 digits for most card payments”. Disputed
+refunds publish `refund_disputed_payment` (**rule**, [refund-create]), but disputes are
+[outside this model](README.md#what-still-cannot-be-trusted-here).
 
 ## Issuer Errors
 
@@ -183,7 +186,7 @@ All emitted rows are `402`, `card_error`; `doc_url` follows the [common rule](#r
 | Expired | `expired_card` | — | — | “Your card has expired.” | rule (code/status/type) [codes]; decision (text) |
 | Incorrect CVC | `incorrect_cvc` | — | `cvc` | “Your card's security code is incorrect.” | example (param) [declines]; rule (code/status/type) [incorrect-cvc](https://docs.stripe.com/error-codes#incorrect-cvc); decision (text) |
 | Processing failure | `processing_error` | — | — | “An error occurred while processing your card. Try again in a little bit.” | rule [codes]; decision (text) |
-| Explicit authentication-required scenario | `authentication_required` | `authentication_not_handled` | — | “The payment requires authentication to proceed. If your customer is off session, notify your customer to return to your application and complete the payment.” Stripe's example for this pairing [without-auth]: “This payment required an authentication action to complete, but `error_on_requires_action` was set. …”. **Open defect** (`StripeDecline.AUTHENTICATION_REQUIRED`). Full PI error has `requires_payment_method`, matching last error | example [without-auth]; rule (code; simulator text: the description's first two of three sentences) [authentication-required](https://docs.stripe.com/error-codes#authentication-required); rule (status) [save-reuse] |
+| Explicit authentication-required scenario | `authentication_required` | `authentication_not_handled` | — | “The payment requires authentication to proceed. If your customer is off session, notify your customer to return to your application and complete the payment.” (`StripeDecline.AUTHENTICATION_REQUIRED`). No rule gives a `message`; Stripe's one example for this pairing [without-auth] is for the `error_on_requires_action` flow, with another sentence: “This payment required an authentication action to complete, but `error_on_requires_action` was set. …”. Full PI error has `requires_payment_method`, matching last error | simulator decision (text: the description's first two of three sentences [authentication-required](https://docs.stripe.com/error-codes#authentication-required)); example (`error_on_requires_action` flow only) [without-auth]; rule (code) [authentication-required](https://docs.stripe.com/error-codes#authentication-required); rule (status) [save-reuse] |
 
 | Distinction | Contract | Evidence |
 |---|---|---|

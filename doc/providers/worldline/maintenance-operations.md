@@ -66,7 +66,8 @@ Response `201` (published schema, `captureResponse`):
 - Only from `PENDING_CAPTURE`: "This API allows multiple, partial captures of the authorized funds."
 - "The amount can be lower than the amount that was authorized, but not higher."
 - Omitted `amount`: "the full amount will be captured and the request will be final. If the full amount is captured, the
-  request will also be final."
+  request will also be final." (published schema); "If left empty, our platform will capture the full original amount."
+  (published rule, "Capture payments"). Neither says what an omitted amount captures after a partial capture.
 - `isFinal` defaults to `false` ("The transaction will remain open for subsequent (partial) capture requests"); `true`
   means "The transaction will be closed for any further capture requests."
 - Partial capture needs `PRE_AUTHORIZATION`; otherwise the simulator answers `ACTION_NOT_ALLOWED_ON_TRANSACTION`.
@@ -77,9 +78,9 @@ Response `201` (published schema, `captureResponse`):
 Simulator:
 
 - An `amount` over the capturable remainder is `400` `INVALID_VALUE` naming `amount`.
-- An omitted `amount` is the authorized total, checked against the remainder. After a partial capture it is therefore
-  `400` `INVALID_VALUE` naming `amount`, where Worldline publishes that the full amount is captured: **open defect**
-  (`CapturePayment.theAnswerItWouldGive`).
+- An omitted `amount` is the full original amount (published rule, read literally: "our platform will capture the full
+  original amount"), checked against the remainder like a sent one. After a partial capture less than that remains, so
+  the answer is `400` `INVALID_VALUE` naming `amount` and nothing is captured (`CapturePayment.theAnswerItWouldGive`).
 - A capture of a payment not awaiting capture is `400` `ACTION_NOT_ALLOWED_ON_TRANSACTION`, not the cancel route's `409`.
 - See [Scenario Refusals](#scenario-refusals) for a refused capture.
 
@@ -116,7 +117,9 @@ Published:
   amount." `isFinal` defaults to `false`.
 - Outcomes: `CANCELLED` / `PENDING_MERCHANT` / `61` ("Author. deletion waiting") or `62` ("Author. deletion
   uncertain"), each resolving to `6` or `63`; `CANCELLED` / `UNSUCCESSFUL` / `6`; `CANCELLATION_REJECTED` /
-  `UNSUCCESSFUL` / `63`.
+  `UNSUCCESSFUL` / `63` (`CancelPayment` table). The `GetPayment` / `CreatePayment` table puts `61` and `62` under
+  `UNSUCCESSFUL`, and the statuses page's 'Property "status"' ties `CANCELLED` to `1` only
+  ([both](statuses.md#where-worldlines-publications-disagree)).
 - **Cancellation is not terminal**: code `63`, "The payment reverts to its previous state.", "The payment remains
   authorised.", "Your customer can try to cancel the payment again."
 - A just-captured payment is undone through the refund route's deletion branch, not cancel.

@@ -28,6 +28,9 @@ How native statuses map to the normalized vocabulary, and the status codes World
   simulator, which is why each falls to `UNKNOWN`.
 - No route writes a Worldline refund ([Maintenance State Rules](maintenance-operations.md#maintenance-state-rules)),
   so `CAPTURED` is always `SUCCEEDED`, and no Worldline payment carries `PARTIALLY_REFUNDED` or `REFUNDED`.
+- The codes in brackets are those of the `GetPayment` / `CreatePayment`, `CancelPayment` and `RefundPayment` /
+  `GetRefunds` tables. Other Worldline publications disagree:
+  [Where Worldline's Publications Disagree](#where-worldlines-publications-disagree).
 
 Monetary qualifiers, from the operation list:
 
@@ -53,8 +56,6 @@ it normalizes to `PROCESSING` and with `PENDING_CAPTURE_9` to `READY_FOR_CAPTURE
 | `PENDING_CAPTURE`         | `PENDING_MERCHANT`             | `5`, `56`                            |
 | `AUTHORIZATION_REQUESTED` | `PENDING_CONNECT_OR_3RD_PARTY` | `50`, `51`, `55`                     |
 | `CAPTURED`                | `COMPLETED`                    | `9`                                  |
-| `REFUND_REQUESTED` (on the payment) | `REVERSED`           | `81`, `82`                           |
-| `REFUNDED` (on the payment) | `REVERSED`                   | `7`, `8`, `85`                       |
 
 Per-resource tables:
 
@@ -63,12 +64,31 @@ Per-resource tables:
 - `CapturePayment` / `GetCapture`: `REJECTED_CAPTURE` / `93`; `CAPTURE_REQUESTED` / `4`, `91`, `92`, `99`; no category
   column and no successful status,
 - `CancelPayment`: `CANCELLED` / `PENDING_MERCHANT` / `61`, `62`; `CANCELLATION_REJECTED` / `UNSUCCESSFUL` / `63`;
-  `CANCELLED` / `UNSUCCESSFUL` / `6`.
+  `CANCELLED` / `UNSUCCESSFUL` / `6`,
+- `GetHostedCheckoutStatus`: `REDIRECTED` / `PENDING_PAYMENT` / `0`, `46`; `CAPTURE_REQUESTED` /
+  `PENDING_CONNECT_OR_3RD_PARTY` / `4`, `91`, `92`, `99`; `REFUND_REQUESTED` / `REVERSED` / `81`, `82`; `REFUNDED` /
+  `REVERSED` / `7`, `8`, `85`.
+
+The `GetPayment` / `CreatePayment` table has no `CAPTURE_REQUESTED`, `REFUND_REQUESTED` or `REFUNDED` row.
 
 `CANCELLATION_REJECTED` (`63`) is on the statuses page and in **no schema enum**; the mapping knows it.
 
 Code `85`, "Refund processed by merchant": "All refunded transactions for all payment methods going through our
 acquiring services will reach this status instead of status 8."
+
+## Where Worldline's Publications Disagree
+
+Published rule unless marked.
+
+| Subject                         | One publication                                                                 | The other                                                                                 |
+|---------------------------------|---------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| codes of `CANCELLED`            | statuses page, `GetPayment` / `CreatePayment`: `1`, `6`, `61`, `62`, `64`, `75`, `96` | statuses page, 'Property "status"': "Applicable only for transactions reaching statusOutput.statusCode=1." |
+| category of `CANCELLED` `61`, `62` | `GetPayment` / `CreatePayment`: `UNSUCCESSFUL`                              | `CancelPayment`: `PENDING_MERCHANT`                                                      |
+| category of `REDIRECTED`        | `GetPayment` / `CreatePayment`: `PENDING_CONNECT_OR_3RD_PARTY`, `46`            | `GetHostedCheckoutStatus`: `PENDING_PAYMENT`, `0`, `46`                                   |
+| category of `REFUND_REQUESTED`  | `RefundPayment` / `GetRefunds`: `PENDING_CONNECT_OR_3RD_PARTY`, `71`, `72`, `81`, `82` | `GetHostedCheckoutStatus`: `REVERSED`, `81`, `82`                                  |
+| category of `REFUNDED`          | `RefundPayment` / `GetRefunds`: `REFUNDED`                                      | `GetHostedCheckoutStatus`: `REVERSED`                                                     |
+| status of code `9`              | statuses page, `GetPayment` / `CreatePayment`: `CAPTURED` / `COMPLETED`         | "Authorisation and Direct Sale", row "Direct sale": `PENDING_CAPTURE` / `PENDING_MERCHANT` ([Capture Landing](#capture-landing)) |
+| code of `payment.created`       | webhooks page, "Messages" (published example): `CREATED` / `0`                 | webhooks page, "Status Changes": `5` ([Envelope and Events](webhooks.md#envelope-and-events)) |
 
 ## Capture Landing
 
@@ -79,7 +99,7 @@ A successful capture is published four ways, with three answers:
 | statuses page, `GetPayment` / `CreatePayment` table               | `CAPTURED`          | `COMPLETED`        | `9`                   | `CAPTURED_9` (default)   |
 | `GetHostedCheckoutStatus` sample                                  | `CAPTURED`          | `COMPLETED`        | `9`                   | `CAPTURED_9`             |
 | statuses page, `CapturePayment` / `GetCapture` table; prose for code `5`: "The subsequent status will be statusOutput.statusCode=91" | `CAPTURE_REQUESTED` | none published | `91` (of `4`, `91`, `92`, `99`) | `CAPTURE_REQUESTED_91` |
-| "Authorisation mode": "status="PENDING_CAPTURE" / statusOutput.statusCategory="PENDING_MERCHANT" / statusOutput.statusCode=9" | `PENDING_CAPTURE` | `PENDING_MERCHANT` | `9` | `PENDING_CAPTURE_9` |
+| "Authorisation and Direct Sale" page, "Authorisation mode", row "Direct sale": "status="PENDING_CAPTURE" / statusOutput.statusCategory="PENDING_MERCHANT" / statusOutput.statusCode=9" | `PENDING_CAPTURE` | `PENDING_MERCHANT` | `9` | `PENDING_CAPTURE_9` |
 
 `CAPTURE_REQUESTED_91` answers category `PENDING_MERCHANT`, a simulator decision.
 

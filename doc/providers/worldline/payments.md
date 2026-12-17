@@ -61,8 +61,10 @@ Minimum pre-authorization body:
   Tokenization session to create a payment with the tokenized payment method details." Simulator: one of the two is
   required, both is refused. An unknown `hostedTokenizationId`, or one no payer has finished, is `400` `INVALID_VALUE`
   naming `hostedTokenizationId` (simulator decision: no published `errors.id` fits a session).
-- Unknown `token`: Worldline publishes `errors.id` `UNKNOWN_TOKEN_ID` ("Fix errors.id"). Simulator: `400`
-  `INVALID_VALUE` naming `cardPaymentMethodSpecificInput.token`, **open defect** (`CreatePayment.theInstrumentOf`;
+- Unknown `token`: Worldline publishes `errors.id` `UNKNOWN_TOKEN_ID` (published rule, "Fix errors.id": "You have sent
+  a CreatePayment/CreateHostedCheckout request for a Card On File payment with an invalid/non-existent token"), and no
+  HTTP status, `code` or `errorCode` for it. Simulator: `400` `INVALID_VALUE`, `errorCode` `50001111`, naming
+  `cardPaymentMethodSpecificInput.token`, **open defect** (`CreatePayment.theInstrumentOf`;
   `WorldlineErrors.UNKNOWN_TOKEN_ID` is unused).
 - `amount` is minor units, `0` to `999999999999`; `amount` and `currencyCode` required; `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
@@ -105,7 +107,8 @@ Published schema, `createPaymentResponse`:
 
 - A pre-authorization succeeds at `PENDING_CAPTURE` / `PENDING_MERCHANT` / `5` (published rule, "Authorisation mode").
 - Simulator: a `SALE` answers `201` at `CAPTURED` / `COMPLETED` / `9`, and its operation list holds an authorization
-  and a capture.
+  and a capture. That is the statuses page's triple for `9`; the "Authorisation mode" row "Direct sale" publishes
+  `PENDING_CAPTURE` / `PENDING_MERCHANT` / `9` ([both](statuses.md#where-worldlines-publications-disagree)).
 - Every declared error of this operation is `paymentErrorResponse` (`errorId`, `errors[]`, `paymentResult`). A decline is
   `402` "Payment Rejected" ([errors.md](errors.md)).
 - Simulator: a declined payment is stored at `REJECTED` / `UNSUCCESSFUL` / `2` and returned as `paymentResult`. Its
