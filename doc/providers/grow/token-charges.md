@@ -25,7 +25,7 @@ Rules:
   carried out (decision).
 - Both are duplicate-detection keys on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector):
   `transactionUniqueIdentifier` covers any earlier submission, successful or failed, and `transactionGroupIdentifier`
-  only a successful payment. Neither is an order identifier, and Grow publishes none (`GrowOperations.NO_ORDER`). The
+  only a successful payment. Neither is an order identifier (`GrowOperations.NO_ORDER`). The
   correlation key is `transactionId`, looked up with its `transactionToken`; a refund has an id and no token. There is
   no true or current-state idempotency key, and no published rule for a differing payload under one key.
   `processId`/`processToken` are not declared keys, and the retrace read writes no keyed record
