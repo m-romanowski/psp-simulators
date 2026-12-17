@@ -1,6 +1,6 @@
 # Azericard Fields
 
-Request and response fields and the identifiers they carry. Index: [README.md](README.md).
+Index: [README.md](README.md).
 
 ## Shared Fields
 
@@ -51,7 +51,7 @@ customer identifier; `NAME` is the cardholder's name.
 
 ### Token and Recurring Fields
 
-"6 Card storage", "7 Recurring". Their use is in [stored-cards.md](stored-cards.md).
+"6 Card storage", "7 Recurring". Their use: [stored-cards.md](stored-cards.md).
 
 | Field              | Size | Published text                                                                                                                                                                                         |
 |--------------------|------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
@@ -63,7 +63,6 @@ customer identifier; `NAME` is the cardholder's name.
 | `EXT_NET_REF`      | 6-32 | "Value returned to the merchant during card storage"; "If the EXT_NET_REF value is not returned in the response to the card storage request, then there is no need to send the parameter during payment" |
 | `RECUR_FREQ`       | 2    | "Minimum time interval between authorizations (charges). Numeric format"                                                                                                                               |
 | `RECUR_EXP`        | 8    | `YYYYMMDD`; "The subscription may last up to 1 year from the card registration date"                                                                                                                   |
-| `TRAN_TRTYPE`      | 1-2  | "Original transaction type for state request (For example: TRTYPE 0, 1, 22, 24 and etc.)"                                                                                                              |
 
 ### Response-Only Fields
 
@@ -75,7 +74,7 @@ customer identifier; `NAME` is the cardholder's name.
 | Identifier | Published                                                                                                                                              | Simulator                                                                                                                                                                       |
 |------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `ORDER`    | numeric, 6-32; the **last 6 digits** must be unique "within a day for the terminal id". Examples `20220628084800`, `20210506070034`, `20230621052514` | uniqueness enforced on `(TERMINAL, day, last 6 digits)`; a collision is answered `ACTION=1`                                                                                     |
-| `TERMINAL` | 8, "assigned by bank". Examples `77777777`, `99999999`, `17202191`; one XML example has 7-character `1111111`                                         | neither width enforced; its own bound of 32 characters, refused by `PUT /config` naming `terminalId` (the stored column width; keeps the story key within `StoryKey.LONGEST_KEY`) |
+| `TERMINAL` | 8, "assigned by bank". Examples `77777777`, `99999999`, `17202191`; one XML example has 7-character `1111111`                                         | neither width enforced; its own bound of 32 characters, refused by `PUT /config` naming `terminalId` (the stored column width, `AzericardTerminal.LONGEST_TERMINAL_THE_STORE_HOLDS`) |
 | `RRN`      | 12, ISO-8583 field 37. Examples `112676199769`, `317276406077`, `306276834930`. The `TRTYPE=21/22/24` tables say `1`, a typo                          | 12 digits                                                                                                                                                                       |
 | `INT_REF`  | 1-32, "E-Commerce gateway internal reference number". Examples `0A7E21C778330DF2`, `5E3601D7C71745A9`, `4A29E93C607E33DC`                             |                                                                                                                                                                                 |
 | `APPROVAL` | 6, ISO-8583 field 38, "**Can be empty if not provided by card management system**". Examples `111111`, `168975`                                       | 6 digits on an approval, empty otherwise                                                                                                                                        |

@@ -1,8 +1,7 @@
 # Merchant Callback
 
-`POST <BACKREF>`: the gateway's server-to-server result. Queued by the [payer page](payer-page.md) and by
-[`/token/cgi_link`](stored-cards.md#rules); a §2.3 request on `/cgi-bin/cgi_link` queues none. Index:
-[README.md](README.md).
+Queued by the [payer page](payer-page.md) and by [`/token/cgi_link`](stored-cards.md#rules); a §2.3 request on
+`/cgi-bin/cgi_link` queues none, as nothing there says so. Index: [README.md](README.md).
 
 ## Contract
 
@@ -11,7 +10,7 @@
   probe (2026-09-29) in which the result reached the merchant's server.
 - Signed by the gateway over `AMOUNT`, `TERMINAL`, `APPROVAL`, `RRN`, `INT_REF`, verified with the Azericard/MPI public
   key after `hex2bin` (published rule, stated three times). Empty fields contribute `-` with no length
-  ([signing](signing.md#signature-field-order)).
+  ([signing](signing.md#authentication-signing-and-transport)).
 - Unpublished: acknowledgement rule, retry schedule, attempt cap, handling of non-2xx or timeout. **Simulator
   decision:** any `2xx` acknowledges; anything else, or no answer, is a refusal (`AzericardCallbackAcknowledgement.java`).
 - `CARD` is sent as twelve `*` and the card's last four digits when the payment's card was entered on the payer page or
@@ -22,8 +21,8 @@
 ## Delivery Target
 
 Stored-card requests carry no callback URL of their own; the target is `BACKREF` or simulator configuration
-(inference). For a callback an authorization answered at once on `/token/cgi_link` queues (the payer page refuses a
-missing target before the payer types a card, see [payer page](payer-page.md#which-requests-open-the-page)):
+(inference). These rules apply to a callback queued by an immediate `/token/cgi_link` answer. The payer page refuses a
+missing target before the card form ([payer page](payer-page.md#which-requests-open-the-page)).
 
 - With no target, the authorization is answered as usual and the callback delivery is `UNDELIVERABLE` with its reason.
 - A `BACKREF` that is not a target of the terminal's account is kept as the delivery's target, withheld at each attempt

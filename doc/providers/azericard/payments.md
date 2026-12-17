@@ -1,9 +1,6 @@
 # Azericard Payments
 
-Authorization, pre-authorization, completion, reversal and the status inquiry on `POST /cgi-bin/cgi_link`. Completion
-and reversal are also served on `/token/cgi_link` ([routes](README.md#routes-and-response-formats)). Field orders for
-`P_SIGN` are in [signing.md](signing.md#signature-field-order); outcome codes in
-[results-and-errors.md](results-and-errors.md). Index: [README.md](README.md).
+Index: [README.md](README.md).
 
 ## Authorization and Pre-Authorization
 
@@ -12,7 +9,7 @@ and reversal are also served on `/token/cgi_link` ([routes](README.md#routes-and
 - Request fields: `AMOUNT`, `CURRENCY`, `ORDER`, `DESC`, `MERCH_NAME`, `MERCH_URL`, `TERMINAL`, `EMAIL`, `TRTYPE`,
   `COUNTRY`, `MERCH_GMT`, `BACKREF`, `TIMESTAMP`, `NONCE`, `LANG`, `P_SIGN`, `NAME`, `M_INFO`. None is marked required.
 - `TRTYPE=0`: "Pre-Authorization"; "TRTYPE=0 should be sent in the first POST request for preauthorization, and
-  TRTYPE=21 should be sent to confirm the order".
+  TRTYPE=21 should be sent to confirm the order after successful return information" (published rule, "2").
 - `TRTYPE=1`: "Authorization" in the e-commerce and S2S sections, "Finance document" in the MAC and token sections.
 - With the [S2S card fields](fields.md#s2s-card-fields) the answer is immediate XML; without them the request opens the
   [payer page](payer-page.md).
@@ -69,7 +66,8 @@ What the simulator does:
 
 `POST /cgi-bin/cgi_link`, `TRTYPE=90` ("8.1"). Refused on `/token/cgi_link`.
 
-- Request fields: `TRAN_TRTYPE` (1-2), `ORDER` (6-20), `TERMINAL` (8), `TRTYPE=90`, `TIMESTAMP` (14), `NONCE` (1-64),
+- Request fields: `TRAN_TRTYPE` (1-2, "Original transaction type for state request (For example: TRTYPE 0, 1, 22, 24
+  and etc.)"), `ORDER` (6-20), `TERMINAL` (8), `TRTYPE=90`, `TIMESTAMP` (14), `NONCE` (1-64),
   `P_SIGN` (1-256).
 - Window: "Merchant can send transaction status request to E-commerce gateway **during 24h from transaction request
   time**."

@@ -1,6 +1,6 @@
 # Azericard Results and Errors
 
-The `ACTION`+`RC` pair, how it normalizes, and the faults served. Index: [README.md](README.md).
+Index: [README.md](README.md).
 
 ## ACTION and RC
 
@@ -36,21 +36,19 @@ A result is the **pair** `ACTION` plus `RC`, both always present (published rule
 |-------|--------------------|--------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
 | `00`  | published example  | approved                                                                                                                 | success                                                                                    |
 | `-19` | published example  | "Authentication failed" (3-D Secure), correlation fields empty                                                           | **never emitted**: no cardholder authentication is simulated                               |
-| `-17` | live probe         | "Access denied": bad `P_SIGN`, still signed                                                                              | bad signature, or `TIMESTAMP` outside the one-hour window                                  |
-| `-24` | live probe         | "Transaction context mismatch": signed `TRTYPE=90` for an unknown `ORDER`                                                | the same case (`AzericardOutcomes.RC_TRANSACTION_CONTEXT_MISMATCH`)                        |
+| `-17` | live probe         | "Access denied": bad `P_SIGN`; `HTTP 200`, the normal XML shape, still signed                                           | bad signature, or `TIMESTAMP` outside the one-hour window                                  |
+| `-24` | live probe         | "Transaction context mismatch": signed `TRTYPE=90` for an unknown `ORDER`; `HTTP 200`, status JSON, signed               | the same case (`AzericardOutcomes.RC_TRANSACTION_CONTEXT_MISMATCH`)                        |
 | `-2`  | simulator decision | completion or reversal addressing no transaction                                                                         | invented                                                                                   |
 | `-3`  | simulator decision | completion or reversal not admitted (amount, currency, state)                                                            | invented                                                                                   |
-| `-4`  | simulator decision | unknown or unusable `TOKEN` ([rules](stored-cards.md#rules))                                                             | invented                                                                                   |
+| `-4`  | simulator decision | unknown or unusable `TOKEN`, or an `EXT_NET_REF` that does not match the stored card ([rules](stored-cards.md#rules)) | invented |
 | `-5`  | simulator decision | status inquiry after the 24-hour window                                                                                  | invented                                                                                   |
 | `-6`  | simulator decision | status inquiry whose `ORDER` names more than one transaction                                                             | invented                                                                                   |
 | `-1`  | simulator decision | default `RC` beside `ACTION=1`                                                                                           | `azericard.duplicate-response-code`                                                        |
 | `ZZ`  | simulator decision | `ACTION=2` for a card the gateway does not accept ([test cards](test-data.md#test-cards)) and for a cancelled payer page | invented; two characters and no ISO-8583 meaning, so it reads as nobody's real issuer code |
 
-`05`, `51`, `54`, `57`, `61` are ISO conventions, not Azericard material. `RC=113` and `RC=202` belong to "11 Money
-transfer integration", a different product (JSON API on `https://testmt.azericard.com/`, fields `Merchant`, `SRN`,
-`Amount`, `Cur`, `ResponseCode`, `Signature`, MD5-signed), whose table reads "113 | The status is pending, the payment
-needs to be confirmed to complete transaction" and "202 | The transaction is in progress state"; they are three digits
-and cannot fit `02`. **The e-Commerce gateway publishes no pending or processing outcome.**
+`05`, `51`, `54`, `57`, `61` are ISO conventions, not Azericard material. `RC=113` ("The status is pending, the payment
+needs to be confirmed to complete transaction") and `RC=202` ("The transaction is in progress state") belong to "11
+Money transfer integration" (`testmt.azericard.com`), a different product; they are three digits and cannot fit `02`. **The e-Commerce gateway publishes no pending or processing outcome.**
 
 ## Status and Decision Mapping
 
@@ -58,11 +56,14 @@ Normalized state ([state vocabulary](../../core/README.md#common-normalized-stat
 
 | Condition                                                                        | State                                                                                                              |
 |----------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------|
-| awaiting the hosted form                                                         | `NOT_INITIALIZED`: the open payer page is an object of its own                                                     |
+| awaiting the hosted form, or a registration before its callback                  | `NOT_INITIALIZED`: the open payer page is an object of its own; no registration state is readable before the callback |
 | `TRTYPE=0`, `ACTION=0`                                                           | `READY_FOR_CAPTURE`                                                                                                |
 | `TRTYPE=1`, `ACTION=0`                                                           | `SUCCEEDED`                                                                                                        |
 | `TRTYPE=21` closing the authorization                                            | `SUCCEEDED`                                                                                                        |
 | `TRTYPE=21` below the hold with the remainder left capturable                    | `PARTIALLY_CAPTURED`                                                                                               |
+| `TRTYPE=22` partial release of an uncaptured hold                                | `READY_FOR_CAPTURE`                                                                                                |
+| full release of a hold that completed nothing                                    | `CANCELLED` (simulator decision)                                                                                   |
+| reversal of completed money                                                      | `REFUNDED` (simulator decision)                                                                                    |
 | card storage with `ACTION=0` and a `TOKEN`                                       | `SUCCEEDED`                                                                                                        |
 | `ACTION=2`                                                                       | `FAILED`; no `retryWithAnotherSource` for any code                                                                 |
 | `ACTION=3`, attributable failure (authentication, rejected message)              | `FAILED`                                                                                                           |
@@ -76,34 +77,22 @@ A payment this gateway stores is `FAILED` unless its `ACTION` is `0` (`Azericard
 States this contract cannot produce:
 
 - **`PROCESSING`**: no pending outcome is published for this gateway.
-- **`CANCELLED` versus `REFUNDED`** cannot be decided from `TRTYPE`; the vendor calls both a refund. **Simulator
-  decision:** a reversal of a hold that completed nothing normalizes to `CANCELLED`, a reversal of completed money to
-  `REFUNDED` (`AzericardPayment.normalizedStatus`).
+- **`CANCELLED` versus `REFUNDED`** cannot be decided from `TRTYPE`; the vendor calls both a refund. The split in the
+  table above is the simulator's (`AzericardPayment.normalizedStatus`).
 - **`PARTIALLY_REFUNDED`** needs partial reversal, which nothing published permits or forbids.
 - An expired registration or authorization has no state; no expiry is published.
-- "Registration created" and "hosted form presented" both fall under `NOT_INITIALIZED`; no registration state is
-  readable before its callback.
 
 ## Error and Fault Scenarios
 
-Observed shapes (live probe):
+Refusal codes and their observed shapes: [ACTION and RC](#action-and-rc); the missing-field page:
+[routes and response formats](README.md#routes-and-response-formats). A stale `TIMESTAMP` with a bad signature is
+answered as the signature failure; a stale timestamp alone was not observed (live probe).
 
-| Fault                                     | Answer                                                                           |
-|-------------------------------------------|----------------------------------------------------------------------------------|
-| bad `P_SIGN`                              | `HTTP 200`, normal shape, `ACTION=3`, `RC=-17`, `desc=Access denied`, **signed** |
-| missing required field                    | `HTTP 200`, `text/html` human page, no `ACTION`, `RC` or signature               |
-| stale `TIMESTAMP` with a bad signature    | answered as the signature failure; a stale timestamp alone was not observed      |
-| signed `TRTYPE=90` for an unknown `ORDER` | `HTTP 200`, status JSON, `-24`, "Transaction context mismatch", signed           |
+Scenarios the simulator serves beyond those codes:
 
-Scenarios the simulator serves:
-
-- invalid merchant signature (`-17`), missing required field (HTML page), `TIMESTAMP` outside the one-hour window
-  (`-17`, simulator decision),
-- `ORDER` trace collision (`ACTION=1`), unknown or unusable `TOKEN` (`-4`),
 - issuer decline `ACTION=2` with a scenario `RC`; gateway error `ACTION=3` with empty `APPROVAL`, `RRN`, `INT_REF`,
 - callback with an invalid or missing `P_SIGN` (`azericard.callback-signature`), and a callback of a declined payment
   with an empty `APPROVAL`,
-- status inquiry for an unknown `ORDER` (`-24`) and after the 24-hour window (`-5`),
 - `5xx`, dropped connection, delay, truncated or corrupted body (core transport faults),
 - XML served as `text/html`.
 
@@ -112,4 +101,4 @@ Scenarios the simulator does not serve:
 - `ACTION=6`, `7`, `8` repeat outcomes: `AzericardOutcomes` declares `0`, `1`, `2` and `3`, and no constant and no
   scenario emits another,
 - a callback with duplicate parameters, or with `AMOUNT`, `TERMINAL`, `ORDER`, `CURRENCY` or `TRTYPE` mismatched
-  against the request: every field of a callback is read off the stored payment (`AzericardCallback.of`).
+  against the request ([callback](callback.md#contract)).

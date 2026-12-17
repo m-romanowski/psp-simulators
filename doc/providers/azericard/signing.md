@@ -1,6 +1,6 @@
 # Azericard P_SIGN Signing
 
-How requests, responses and callbacks are signed. Index: [README.md](README.md).
+Index: [README.md](README.md).
 
 ## Authentication, Signing and Transport
 

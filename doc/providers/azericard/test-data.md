@@ -1,6 +1,6 @@
 # Test Data
 
-Published test cards, terminals and keys, and the seeded personas. Index: [README.md](README.md).
+Index: [README.md](README.md).
 
 ## Test Cards
 
@@ -46,7 +46,7 @@ digits (where a CVC is expected, see `CVC2_RC`) is declined `ACTION=2`, `RC=ZZ`.
 ## Seeded Personas
 
 One persona per intent, each seeding one stored card (`AzericardPersonas`). Core rules:
-[Seeded Personas](../../core/README.md#seeded-personas).
+[Seeded Personas](../../core/README.md#seeded-personas), [Fixtures](../../core/README.md#fixtures).
 
 | Persona                                                 | Intent                                      | Writes                            |
 |---------------------------------------------------------|---------------------------------------------|-----------------------------------|
