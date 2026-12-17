@@ -1,14 +1,13 @@
 # Grow Errors and Declines
 
-Every Grow error code this contract knows, which ones the simulator emits, and how a decline is expressed. The failure
-envelope is in [Response Envelope](transport-and-credentials.md#response-envelope); credential failures per endpoint
-are in [Invalid Credentials](transport-and-credentials.md#invalid-credentials). Evidence classes:
-[README](README.md#evidence-classes).
+Envelope: [Response Envelope](transport-and-credentials.md#response-envelope). Credential failures per endpoint:
+[Invalid Credentials](transport-and-credentials.md#invalid-credentials).
 
 ## Error Scenarios
 
 Source: https://developers.grow.business/reference/errors unless marked. "There might be more", so the table is not
-exhaustive, and a scenario may emit any numeric code (with an empty message when none is recorded).
+exhaustive. A scenario may emit any code of 2 to 4 digits with no leading zero, with an empty message when none is
+recorded (`GrowErrors.ERROR_ID_PATTERN`), or name a [decline](#declines) by its scenario code.
 
 | Code   | Wire text                                                                                           | Gloss                                                           | Emitted by the simulator                                        |
 |--------|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|-----------------------------------------------------------------|

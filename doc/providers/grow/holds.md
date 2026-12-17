@@ -1,8 +1,7 @@
 # Grow Holds (J4/J5)
 
-A `chargeType=2` process leaves a hold (J5, native `11`). This file covers settling it (J4), its capture window and
-automatic void, and voiding it. "Settle" and "void" are used as defined in
-[Terminology](README.md#terminology-settle-versus-void). Evidence classes: [README](README.md#evidence-classes).
+A `chargeType=2` process leaves a hold (J5, native `11`). "Settle" and "void" as in
+[Terminology](README.md#terminology-settle-versus-void).
 
 ## Settle Suspended Transaction
 
@@ -14,7 +13,7 @@ automatic void, and voiding it. "Settle" and "void" are used as defined in
 - The ceiling is disputed: `804` (the settled amount may not exceed the hold) against `814` (up to 30% above). The
   default follows `804`, which is also Grow's own failure example for this endpoint. `settlementCeiling` selects the
   other.
-- Success returns the [transaction record](token-charges.md#create-stored-card-transaction) with `statusCode` `"2"` and
+- Success returns the [transaction record](transport-and-credentials.md#transaction-record) with `statusCode` `"2"` and
   `status` `שולם`, and every scalar is a string (example, Postman and delayed-payment-response-2).
 - Grow publishes two failure examples for this endpoint: `804` (Postman) and `819`,
   `אין באפשרותך לבצע תשלום כעת  \נסה בשלב יותר מאוחר` (delayed-payment-response-2). `819` is in no table.
@@ -65,10 +64,10 @@ the simulator keeps `11`.
 
 ### Bounds on the Spans
 
-Neither span is a field of Grow's API: two independent enumerations of every field on Grow's reference pages (101 and
-116 distinct names) found no request or response field that sets or reports a hold lifetime. Both spans are
-configuration this simulator invented, so every bound on them is a simulator decision. Grow publishes no minimum for
-either span, though it does for instalments, `chargeDay` and refund counts.
+No request or response field on Grow's reference pages sets or reports a hold lifetime (two independent field
+enumerations). Both spans are configuration this simulator invented, so every bound on them is a simulator decision:
+Grow publishes no bound on a setting it does not have. Grow publishes no minimum for either span, though it does for
+instalments, `chargeDay` and refund counts.
 
 | Bound                          | Evidence | Reason                                                                               |
 |--------------------------------|----------|--------------------------------------------------------------------------------------|
@@ -78,8 +77,8 @@ either span, though it does for instalments, `chargeDay` and refund counts.
 
 - Every bound is enforced in `GrowHoldWindow` (in `of` for a value a caller states, and in the canonical constructor so
   that a row read back from the store cannot carry one either) and again by a check constraint on each column.
-- The two agree in both directions for every text the provider can write: all 75 canonical forms a provider-accepted
-  span prints as are admitted by the column, and the column admits nothing `Duration.parse` cannot read.
+- Column and `GrowHoldWindow` admit the same canonical texts in both directions; the column admits nothing
+  `Duration.parse` cannot read.
 - The column's predicate is narrower than `Duration.parse`, and the migration carrying it resets what the predicate does
   not admit (decision). `Duration.parse` also reads `+PT1H`, `pt1h`, `PT+1H` and `PT0,5S`, which are spans inside the
   floor; the predicate is case-sensitive, sign-free and knows no comma decimal, so a row holding one of those four is
@@ -91,8 +90,7 @@ either span, though it does for instalments, `chargeDay` and refund counts.
 
 No void endpoint exists for a card hold. Cancel exists for Bit only (`pageCode`, `processId`, `processToken`), under
 two published paths: `POST /api/light/andriod/1.0/cancelBitTransaction/` (portal) and
-`POST /api/light/server/1.0/cancelBitTransaction` (Postman). The simulator serves the Postman path only and always
-refuses it with `730`. Grow's instruction is "you can release J5 by performing a J4 transaction and an immediate
+`POST /api/light/server/1.0/cancelBitTransaction` (Postman), served as in [Routes](README.md#routes). Grow's instruction is "you can release J5 by performing a J4 transaction and an immediate
 refund".
 
 - The void path is to settle the full held amount and then [refund](refunds.md#refund-transaction) the same amount on

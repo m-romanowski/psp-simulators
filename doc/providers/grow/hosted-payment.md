@@ -1,9 +1,5 @@
 # Grow Hosted Payment Process
 
-`createPaymentProcess` and the payer page behind its `url`. `chargeType=3` saves a card (token only), `chargeType=2`
-places a hold (J4/J5) that [holds.md](holds.md) settles or voids. Evidence classes:
-[README](README.md#evidence-classes).
-
 ## Create Hosted Payment Process
 
 `POST /api/light/server/1.0/createPaymentProcess`, from create-payment-process-6 (token only) and
@@ -68,27 +64,23 @@ the zeroed row in [Get Payment Process Info](lookups.md#get-payment-process-info
 | Outcome   | Process `statusCode`   | Normalized                                                    | Callback                              | Redirect    |
 |-----------|------------------------|---------------------------------------------------------------|---------------------------------------|-------------|
 | paid      | `11` `עסקה מושהית`     | `chargeType=2`: `READY_FOR_CAPTURE`. `chargeType=3`: `SUCCEEDED` with a `cardToken` | success form           | `successUrl` |
-| declined  | `0` `לא שולם`          | `FAILED`                                                      | envelope failure (`701`), no status pair | `cancelUrl` (decision) |
+| declined  | `0` `לא שולם`          | `FAILED`                                                      | envelope failure ([`701`](callbacks.md#field-order-and-evidence)), no status pair | `cancelUrl` (decision) |
 | abandoned | `0` `לא שולם`          | `NOT_INITIALIZED`                                             | none                                  | `cancelUrl` |
 
 - What decides the shape is `chargeType` and not `cField2`. The `cField2` rule in
   [Flow Discrimination](callbacks.md#flow-discrimination) is what a merchant reads off an inbound callback.
 - The redirect carries only the `cField` values (rule, the-process). Where a decline redirects is unpublished.
+- A test must not treat the redirect as the source of truth. A payer who never reaches the thank-you page does not
+  affect the server-side outcome (rule, the-process).
 - A paid or declined completion resolves the callback target before it writes the outcome. If the run addresses no
   target for it, the page answers `422`, sends nothing and leaves the process open. That happens when `notifyUrl` is not
   among the run's callback targets, or when there is no `notifyUrl` and the merchant has no single target.
   `createPaymentProcess` itself accepts any `notifyUrl`.
-
-Link and recording:
-
 - The `l=` value is drawn once, stored beside the process and unique across test runs. It is not derived from
   `processId`.
 - A `POST` is recorded as an inbound and an outbound row at `/far`, with `l` redacted, under the process's run with
   `OBJECT_CORRELATION`. A `POST` for a link no process holds is recorded the same way, `404` naming no process, under the
   run its `testRunId` query parameter names, or `UNKNOWN`, with no rule. A `GET` is not recorded.
-
-Page and headers:
-
 - The page and its refusals are HTML5 documents with a `width=device-width` viewport, laid out for a phone's webview.
 - Every answer carrying a document (the page, its refusals and the page for a link this simulator does not hold)
   carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and
@@ -98,9 +90,6 @@ Page and headers:
   `successUrl` or `cancelUrl` off it, and browsers disagree on whether `form-action` is checked again across that hop.
 - The `303` a completion is answered with carries none of those four headers. A redirect has no document, so it would
   declare a policy governing nothing, and it is the answer of this route a shop's own client reads.
-
-Cards:
-
 - The payer picks a card by alias, never by number: `sandbox-4580`, `sandbox-0000` and `sandbox-1121` stand for
   `4580458045804580`, `4580000000000000` and `4580111111111121`. A payment-method fixture seeded into the run is offered
   under its own alias.

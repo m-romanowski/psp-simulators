@@ -1,15 +1,9 @@
 # Grow Refunds
 
-`refundTransaction`, which refunds a settled hold or a stored-card charge and creates a new transaction row. A void of a
-hold is a settle followed by a same-day full refund ([Voiding a Suspended Transaction](holds.md#voiding-a-suspended-transaction)).
-Evidence classes: [README](README.md#evidence-classes).
-
 ## Refund Transaction
 
 `POST /api/light/server/1.0/refundTransaction`. Fields (rule): `transactionId`, `transactionToken`, `refundSum`,
 `userId` (required on the page, absent from Postman), optional `pageCode`, and optional `stopDirectDebit=1` (ignored).
-Which credential code a failure carries depends on what was sent
-([Credentials per Endpoint](transport-and-credentials.md#credentials-per-endpoint)).
 
 Rules (refund-overview):
 
@@ -20,7 +14,7 @@ Rules (refund-overview):
   at all, and the only two published refund failure examples are `130` (Postman) and `210` (the response page).
 - The page says both "It enables issuing full or partial refunds after a transaction" and "Refunds are applicable when
   you need to return the entire amount charged." The simulator allows partial refunds.
-- The maximum is the refunded amount. An excess is `105` by default, with `190` or `218` by `refundExcessRejection`.
+- The maximum is the refundable remainder of the charged amount. An excess is `105` by default, with `190` or `218` by `refundExcessRejection`.
   `215` is an amount that is not usable at all.
 - "Refunds are not possible if there is no balance in the account": `115`, with `merchantBalance=EMPTY`.
 - Count: "A maximum of 2 refunds can be made through the API." / "For the third refund, please contact customer

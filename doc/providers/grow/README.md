@@ -1,9 +1,7 @@
 # Grow / Meshulam Simulator Contract
 
 The Grow Light API as this simulator serves it: hosted card registration (`chargeType=3`), pre-authorized hold
-(`chargeType=2`, J4/J5), stored-card charge, settlement, refund, the callback handshake and the lookups. Each file
-records what Grow publishes, what the simulator emits, the error codes with their Hebrew wire texts, and where the
-simulator deviates.
+(`chargeType=2`, J4/J5), stored-card charge, settlement, refund, the callback handshake and the lookups.
 
 | Question                                                                                         | File                                                       |
 |--------------------------------------------------------------------------------------------------|------------------------------------------------------------|
@@ -19,7 +17,8 @@ simulator deviates.
 
 ## Evidence Classes
 
-Per [Evidence Classes](../../core/README.md#evidence-classes):
+Every file of this area labels its statements with these classes, per
+[Evidence Classes](../../core/README.md#evidence-classes):
 
 - **rule**: prose or a table on a Grow page,
 - **example**: a saved example on a Grow page or in the official Postman collection,
@@ -39,7 +38,8 @@ Grow uses "release" for two opposite things: capture (`804`, `808`, `809`, `810`
 
 ## Routes
 
-All API routes are `POST /api/light/server/1.0/<name>` unless stated otherwise. Every answer is HTTP 200.
+API routes are `POST /api/light/server/1.0/<name>` unless stated otherwise. Grow answers each with HTTP 200
+([Authentication and Transport](transport-and-credentials.md#authentication-and-transport)).
 
 | Route                                                               | Credential             | What the simulator does                                                                     | Key deviations and choices                                                                                                    | File |
 |---------------------------------------------------------------------|------------------------|---------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|------|

@@ -1,17 +1,14 @@
 # Grow Lookups
 
-The two reconciliation reads keyed by Grow's own id and token pairs. Both take `pageCode` and no `userId`, and answer
-a bad credential exactly like an unknown object ([Invalid Credentials](transport-and-credentials.md#invalid-credentials)).
-The retrace by the caller's own identifier is in
-[token-charges.md](token-charges.md#retracing-a-token-payment-by-the-callers-own-identifier). Evidence classes:
-[README](README.md#evidence-classes).
+Retrace by the caller's own identifier:
+[token-charges.md](token-charges.md#retracing-a-token-payment-by-the-callers-own-identifier).
 
 ## Get Transaction Info
 
 `POST /api/light/server/1.0/getTransactionInfo`. Fields: `pageCode`, `transactionId`, `transactionToken`. There is no
 `userId`.
 
-- The body is the [transaction record](token-charges.md#create-stored-card-transaction) plus `processId`,
+- The body is the [transaction record](transport-and-credentials.md#transaction-record) plus `processId`,
   `processToken` and `customField`. In the examples, `statusCode`, `firstPaymentSum` and `paymentsNum` are integers,
   and `allPaymentsNum` is `"1"` in one example and `1` in the other.
 - The portal example adds `directDebitId`, `paymentLinkProcessId`, `paymentLinkProcessToken` and `recurringDebitId`,
@@ -22,8 +19,8 @@ The retrace by the caller's own identifier is in
   both.
 - No example exists for a stored-card charge, so that shape is unwitnessed. The simulator returns `processId` and
   `processToken` as `""`.
-- A refund row has no token, so it cannot be fetched here ([Refund Transaction](refunds.md#refund-transaction)). What a
-  refunded original reports is undocumented.
+- [Refund rows](refunds.md#refund-transaction) cannot be fetched here. What a refunded original reports is
+  undocumented.
 
 ## Get Payment Process Info
 

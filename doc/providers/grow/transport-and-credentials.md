@@ -1,8 +1,5 @@
 # Grow Transport and Credentials
 
-How a request reaches Grow, which credential each endpoint reads, and the envelope every answer comes in. Evidence
-classes: [README](README.md#evidence-classes).
-
 ## Authentication and Transport
 
 - Requests are server-to-server form data (rule). Every in-scope page says, verbatim: "All requests must be sent
@@ -16,8 +13,12 @@ classes: [README](README.md#evidence-classes).
 - Credentials are read from the parsed body only, never from the query string.
 - An empty form value counts as absent: `pageCode=` is answered `54` (probe). Callbacks are the opposite: an empty
   `err=` is present.
-- Success is body `status=1`. Every failure is HTTP 200 with `status` other than `1` and an `err` object
-  ([Response Envelope](#response-envelope)).
+- Every answer of `/api/light/server/1.0`, success and failure alike, is HTTP 200 (rule: every saved response of the
+  Postman collection is `200 OK`). Success is body `status=1`; a failure has `status` other than `1` and an `err`
+  object ([Response Envelope](#response-envelope)). The simulator also answers otherwise: an injected scenario fault,
+  a held delay cut short (`503`/`504` `text/plain`,
+  [A 5xx a transport fault answers is the gateway's](../../design-constraints/README.md#a-5xx-a-transport-fault-answers-is-the-gateways-and-it-says-so-in-bytes)),
+  and a [request Grow never read](#requests-grow-never-read).
 - Callbacks are unsigned: [Merchant Callback Contract](callbacks.md#merchant-callback-contract).
 - Currency: Grow publishes no currency parameter and no currency error on any in-scope endpoint. ILS is the currency
   Grow assumes, as the platform page says: "The companyCommission value must be sent in ILS". `271` and `734` are
@@ -84,7 +85,7 @@ The table is the probe and what the simulator emits. `54`, `180`, `701`, `716`, 
 rows, and only their assignment to a credential failure is the probe's. `104`, `743` and `880` are in no published
 table and rest on the probe alone. The endpoints marked decision were not probed.
 
-| Endpoint                      | Credential shape sent               | Code   | Wire text                                     | Gloss                                                   | Evidence                          |
+| Endpoint                      | What was sent                       | Code   | Wire text                                     | Gloss                                                   | Evidence                          |
 |-------------------------------|-------------------------------------|--------|-----------------------------------------------|---------------------------------------------------------|-----------------------------------|
 | `createPaymentProcess`        | unknown `userId`/`pageCode`         | `701`  | `פרמטר קוד זיהוי אינו תקין userId`            | identification-code parameter invalid                   | probe (short text, as on token-server-response) |
 | `settleSuspendedTransaction`  | unknown `userId`                    | `743`  | `אין עסק תואם ל userId שנשלח`                 | no business matching the `userId` sent                  | probe                             |
@@ -130,9 +131,6 @@ The JSON types vary between Grow's own examples, independently of the error clas
 | `54`, refund-overview-1 and the live wire | string `"0"` | integer `54` | example, probe |
 | `130`, `140`, `180`, `701`, `716`, `804` | integer `0`  | integer       | example        |
 
-- The simulator emits integer `status` and `err.id` on every API response: `GrowModule` hands every endpoint
-  `GrowScalarType.INTEGER`, and no setting selects the string form Grow's `54` examples show. A client that reads either
-  field as a string will not match this wire.
 - `settleSuspendedTransaction` renders `statusCode`, `transactionId` and the card codes as strings, while
   `createTransactionWithToken` renders them as integers (example).
 - Key order is observed and not part of any contract. On the wire, `54`, `180` and `724` put `err` first, and `104`,
@@ -140,11 +138,52 @@ The JSON types vary between Grow's own examples, independently of the error clas
 - The Postman `createPaymentProcess` success examples show a bare `data` object. The portal shows the full envelope,
   and the simulator emits the envelope.
 - Callbacks are form data, so they have no JSON types.
+- Simulator: integer `status` and `err.id` on every API response. `GrowModule` hands every endpoint
+  `GrowScalarType.INTEGER`, and no setting selects the string form Grow's `54` examples show. A client that reads either
+  field as a string will not match this wire.
+
+### Transaction Record
+
+The record every transaction endpoint returns, here as the `createTransactionWithToken` success (example, Postman and
+token-transactions-response). Per-endpoint differences are noted at each endpoint:
+
+```json
+{
+  "status": 1,
+  "err": "",
+  "data": {
+    "asmachta": "89475113",
+    "cardSuffix": "4580",
+    "cardType": "Foreign",
+    "cardTypeCode": 2,
+    "cardBrand": "Visa",
+    "cardBrandCode": 3,
+    "cardExp": "0424",
+    "firstPaymentSum": 0,
+    "periodicalPaymentSum": 0,
+    "status": "שולם",
+    "statusCode": 2,
+    "transactionTypeId": "1",
+    "paymentType": "2",
+    "sum": "1",
+    "paymentsNum": 0,
+    "allPaymentsNum": 1,
+    "paymentDate": "28/11/22",
+    "description": "test",
+    "fullName": "test test",
+    "payerPhone": "0505503144",
+    "payerEmail": "no@mail.com",
+    "transactionId": 236260,
+    "transactionToken": "531bac1f99456a7140"
+  }
+}
+```
+
+Unpublished: whether `paymentType` in the response echoes the request or reflects the account.
 
 ## Requests Grow Never Read
 
 Nothing is published for a request Grow never read: an address under `/api/light` that Grow does not serve, a method
 one of its addresses does not answer, and a failure inside the gateway have no code and no status in the error table.
-The one published status rule is that every answer on the API routes is HTTP 200, which means the operation ran. The
-simulator answers these in `text/plain` of its own and never in the Grow envelope
+The one published status rule, HTTP 200 for every answer on the API routes, means the operation ran. The simulator answers these in `text/plain` of its own and never in the Grow envelope
 ([No shared error rendering and no shared exception handling over provider routes](../../design-constraints/README.md#no-shared-error-rendering-and-no-shared-exception-handling-over-provider-routes)).

@@ -1,8 +1,5 @@
 # Grow Status Codes and Normalized Mapping
 
-The native `statusCode` values Grow publishes or shows, which ones the simulator writes (`GrowNativeStatus`), and the
-normalized state each condition maps to. Evidence classes: [README](README.md#evidence-classes).
-
 ## Native Status Codes
 
 Published enumeration (rule, parameter-mapping): `4` Canceled before transmission, `2` paid, `9` Transaction denied, `6`
@@ -18,8 +15,8 @@ Refund transaction, `0` Not paid. It has no `3` and no `11`.
 | `6`  | none             | yes            | never (conflicts with `3` for a refund)                                          | never                           |
 | `9`  | none             | yes            | never                                                                            | never                           |
 
-The simulator emits example values over enumeration values, and never a code that appears in neither. The four codes
-it writes are `0`, `2`, `3` and `11`; `4`, `6` and `9` are reached by no fixture and no scenario. There is no published
+The simulator (`GrowNativeStatus`) emits example values over enumeration values, and never a code that appears in
+neither. There is no published
 `statusCode` for a decline, an expired hold (only `803`), or a partly refunded transaction.
 
 ## Expected Normalized Mapping

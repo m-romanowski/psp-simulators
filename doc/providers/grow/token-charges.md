@@ -1,8 +1,5 @@
 # Grow Stored-Card Charges
 
-Charging a card a hosted process saved (`createTransactionWithToken`), retracing such a charge by the caller's own
-identifier, and how a tester obtains a `cardToken`. Evidence classes: [README](README.md#evidence-classes).
-
 ## Create Stored-Card Transaction
 
 `POST /api/light/server/1.0/createTransactionWithToken` (rule: create-transaction-with-token-4, and the Postman
@@ -30,53 +27,19 @@ Rules:
   simulator does not enforce the limit.
 - Unknown token: `140`, `לא ניתן לבצע תשלום עם טוקן, קוד מזהה טוקן אינו תקין` (example, not in the error table).
 - A decline or failure carries no `status`/`statusCode` pair, only the envelope ([Declines](errors.md#declines)).
-- Probe: the wire checks for the presence of `userId`, `cardToken`, `paymentType` and `paymentNum`, and does **not**
-  answer `54` for `description`, `pageField[fullName]` or `pageField[phone]`. The simulator enforces the published table
-  and answers `54` for those three as well (decision).
+- Probe, unknown `userId`: a missing `userId`, `cardToken`, `paymentType` or `paymentNum` answered `54`; a missing
+  `description`, `pageField[fullName]` or `pageField[phone]` did **not**. The caller matched no business, so whether
+  Grow checks those three after the credential is unknown. The simulator enforces the published table and answers `54`
+  for those three as well (decision).
 - A NUL in `description`, `pageField[fullName]`, `pageField[phone]`, `pageField[email]` or
   `transactionGroupIdentifier` is answered `54` naming that field, checked right after the required fields (decision,
   as on [Create Hosted Payment Process](hosted-payment.md#create-hosted-payment-process)).
 - Order in the simulator: `sum` (`707`), required fields (`54`), identifier (`104`, `1013`), credential (`880`), token
   (`140`), then the outcome.
 - The transaction a token charge creates carries no `processId`, so `relatedObjects` names the business and never the
-  process whose payer saved the card. That is Grow's own response shape, not an omission.
+  process whose payer saved the card. That is Grow's response shape.
 
-Success (example, Postman and token-transactions-response). This is the transaction record every endpoint returns, with
-per-endpoint differences noted at each endpoint:
-
-```json
-{
-  "status": 1,
-  "err": "",
-  "data": {
-    "asmachta": "89475113",
-    "cardSuffix": "4580",
-    "cardType": "Foreign",
-    "cardTypeCode": 2,
-    "cardBrand": "Visa",
-    "cardBrandCode": 3,
-    "cardExp": "0424",
-    "firstPaymentSum": 0,
-    "periodicalPaymentSum": 0,
-    "status": "שולם",
-    "statusCode": 2,
-    "transactionTypeId": "1",
-    "paymentType": "2",
-    "sum": "1",
-    "paymentsNum": 0,
-    "allPaymentsNum": 1,
-    "paymentDate": "28/11/22",
-    "description": "test",
-    "fullName": "test test",
-    "payerPhone": "0505503144",
-    "payerEmail": "no@mail.com",
-    "transactionId": 236260,
-    "transactionToken": "531bac1f99456a7140"
-  }
-}
-```
-
-Unpublished: whether `paymentType` in the response echoes the request or reflects the account.
+Success: the [Transaction Record](transport-and-credentials.md#transaction-record), as shown there.
 
 ### Starting a Token Charge from the Wizard
 
@@ -111,7 +74,7 @@ Grow publishes no response example. Everything below is a decision:
 - rejections reuse the codes of `createTransactionWithToken`: `54` for missing `userId`/`cardToken`, then `104`,
   `1013` and `880` from the probe, and the published example `140` for a token the business never saved.
 
-### On the Look a Payment Up Screen
+### On the "Look a payment up" Screen
 
 The **Look a payment up** screen draws the reads a provider declares and performs the one a tester picks
 (`GrowReads.DECLARED`, `kernel/spi/DeclaredRead`). Grow declares this route as one question, "Find out whether a charge
@@ -123,19 +86,16 @@ on a saved card went through", asked with the two identifiers a merchant sent it
 | `transactionUniqueIdentifier` | typed, because it is the merchant's own number, and an identifier nobody sent is what reaches the empty answer |
 | `userId`                      | the account's credential, declared under `DeclaredRead.fieldsItFillsInItself` with the sentence `GrowReads.THE_MERCHANT_IS_THE_ACCOUNTS_OWN`, because a field the simulator fills in is one the port refuses to also ask a tester for |
 
-- The answer is drawn as the members Grow answers on the row, under the names Grow answers them under. Every member of
-  the row is one value, so none is drawn as a member of its own.
+- The answer shows the row's members under Grow's names. There is no panel for the identifiers asked with.
 - The empty answer is drawn as Grow's own answer with the sentence that says what it means, not as a blank panel: this
   read declares an empty answer as one it gives, because an empty `data.transactions[]` is what a charge nobody
   retraced leaves.
-- Grow answers nothing of its own about the identifiers the question was asked with, so the screen prints no panel for
-  one.
 
 ## Seeded Personas
 
 Grow publishes **no persona for any intent**, and the catalogue says so per intent rather than offering one
-(`GrowPersonas.NO_INSTRUMENT_A_PERSONA_COULD_SEED`). A test run of this provider starts with nothing to pay with, which
-is Grow's contract and not an omission.
+(`GrowPersonas.NO_INSTRUMENT_A_PERSONA_COULD_SEED`). A test run of this provider starts with nothing to pay with
+(Grow's contract).
 
 | Fact                                                                                                                | Why                                                                              |
 |---------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
@@ -143,4 +103,4 @@ is Grow's contract and not an omission.
 | A Grow persona could still write this run's scenario rules and seed a card with no token                             | `createTransactionWithToken` would answer `err.id 140` for it, so the persona would hand a tester an instrument no Grow endpoint could charge |
 | Instead: press the preset on the Scenarios screen, then take a card through the hosted process                       | the only path Grow publishes to a `cardToken`                                    |
 | The `cardToken` that process mints is printed on the process object as `relatedObjects.cardToken`                    | the callback to the merchant's own endpoint is the only place it reaches the wire and the trail withholds it, so the Payments screen is where a tester reads the value `createTransactionWithToken` and `getTokenTransactionsByExternalIdentifiers` require (`GrowProcessObject.THE_TOKEN_A_SAVED_PROCESS_MINTED_IS_READ_FROM_ITS_OBJECT`) |
-| A tester who only clicks reaches both token routes without reading that value                                        | the wizard and the **Look a payment up** screen suggest the cards this run saved ([Starting a Token Charge from the Wizard](#starting-a-token-charge-from-the-wizard), [On the Look a Payment Up Screen](#on-the-look-a-payment-up-screen)) |
+| A tester who only clicks reaches both token routes without reading that value                                        | the wizard and the **Look a payment up** screen suggest the cards this run saved ([Starting a Token Charge from the Wizard](#starting-a-token-charge-from-the-wizard), [On the "Look a payment up" Screen](#on-the-look-a-payment-up-screen)) |

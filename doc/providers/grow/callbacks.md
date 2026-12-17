@@ -1,9 +1,6 @@
 # Grow Merchant Callbacks
 
-The server-to-server callback sent to `notifyUrl`, its acknowledgement through `approveTransaction`, the resend
-schedule, and `updateMyUrl`. What triggers a callback is in
-[The Hosted Page, and What Completing It Produces](hosted-payment.md#the-hosted-page-and-what-completing-it-produces).
-Evidence classes: [README](README.md#evidence-classes).
+What triggers a callback: [The Hosted Page, and What Completing It Produces](hosted-payment.md#the-hosted-page-and-what-completing-it-produces).
 
 ## Merchant Callback Contract
 
@@ -23,8 +20,6 @@ err=&status=1&data%5Bstatus%5D=%D7%A2%D7%A1%D7%A7%D7%94%20%D7%9E%D7%95%D7%A9%D7%
 - `cField1` is an opaque merchant token and is echoed exactly.
 - No callback event vocabulary exists: the body has no event name, event id or attempt number. Every Grow event name in
   this simulator is its own, and an attempt override has nothing to act on.
-- A test must not treat the redirect as the source of truth. A payer who never reaches the thank-you page does not
-  affect the server-side outcome (rule, the-process).
 
 ### Encoding
 
@@ -80,13 +75,13 @@ Rule, parameter-mapping. Unknown values pass through:
 - `statusCode` `11` is returned for both the hold and the token-only callback, so it cannot tell them apart.
 - `data[cardToken]` cannot tell them apart either, because this contract sends `saveCardToken=1` on both.
 - The discriminator is `data[customFields][cField2]` (decision): absent means a token was saved and no funds are held,
-  and present means a hold is ready for capture. A merchant that sends no `cField2` has no discriminator.
+  and present means a hold is ready for capture. A merchant that sends no `cField2` has no discriminator. A failure
+  callback marks the process failed.
 - `statusCode` `2` in a callback belongs to `chargeType=1`, which is out of scope. It is published for Bit on the SDK
   and regular-payment pages (`transactionTypeId` `6`), and for card (`1`) on payment-request-callback and
   recurring-payment-callback.
 
-Callback outcomes: success without `cField2` saves a token, success with `cField2` marks the hold ready for capture, and
-failure marks the process failed. Negative scenarios: wrong `cField1`, token mismatch, unknown process or transaction,
+Negative scenarios: wrong `cField1`, token mismatch, unknown process or transaction,
 duplicate callback, delayed callback, and a missing `approveTransaction`.
 
 ## Approve Transaction Callback
