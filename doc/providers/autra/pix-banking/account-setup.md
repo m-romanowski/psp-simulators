@@ -50,8 +50,8 @@ values and bounds: [Account Settings](../README.md#account-settings).
 `incubating` lists, comma-separated, features Autra announced and has not confirmed live. A listed feature behaves as
 announced; unlisted, the account behaves as Autra describes its live service. An unknown name is refused, and so is any
 feature without `bankingAccountUuid` and `tenantId`. A change applies from the next request. A confirmed feature becomes
-the default. The `autra_merchant_incubating` constraint admits exactly these names; adding or retiring one is a
-migration.
+the default. The `autra_merchant_incubating` constraint admits exactly these features, stored upper-case with `_`
+(`REVERSAL_CORRELATION`, `REVERSAL_EVENT_FILTER`); adding or retiring one is a migration.
 
 | Feature                 | Effect                                                                                                                       | Evidence                                                                                                                 |
 |-------------------------|------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|

@@ -10,7 +10,8 @@ Both product lines use this OAuth endpoint and credential.
 - Token: `POST /v1/oauth/token?grant_type=client_credentials`, `grant_type` a required **query** parameter ("Único valor
   aceito é `client_credentials`"), credential "`Authorization: Basic <base64(clientId:clientSecret)>`".
 - Every other call: `Authorization: Bearer <JWT>` (schema `bearerFormat: JWT`), `Content-Type: application/json`.
-- Bearer: no refresh token; simulator: one hour, fixed ([OAuth](#oauth) lifetime).
+- Bearer: no refresh token; renew near expiry with a new token call ("Quando o token estiver perto de vencer, faça uma
+  nova chamada a `/v1/oauth/token`"); simulator: one hour, fixed ([OAuth](#oauth) lifetime).
 - Tenant: a bearer names the account whose credential it was issued for (`AutraAccessToken.accountId`), and that account
   is the tenant. A call without a live bearer is `401` first, so every call a route judges has its tenant resolved.
 - `transactionalToken`: "gerado por `/initialize` e usado nas chamadas de pagamento. Válido por poucos minutos", one per

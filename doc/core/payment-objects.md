@@ -57,8 +57,8 @@ a decline says about retrying is read from the provider's own vocabulary, record
 - `operations[]` is the monetary record, in `sequence` order. Each entry has `kind` (`AUTHORIZATION`, `CAPTURE`,
   `RELEASE`, `REFUND`), `amount`, `closesAuthorization` (`null` where the kind cannot close one),
   `createdObjectId`, native and normalized status, and a timestamp.
-- `createdObjectId` names a second object the operation created (a Grow or Stripe refund, an Azericard `TOKEN`). It
-  never names the object itself.
+- `createdObjectId` names a second object the operation created (a Grow or Stripe refund, an Azericard `TOKEN`), and is
+  `null` otherwise (a capture). It never names the object itself.
 - `derivedBalances` (`capturedAmount`, `refundedAmount`, `capturableRemainder`, `refundableRemainder`) are recomputed
   from `operations[]`.
 - `capturableRemainder` is money held and not captured: zero once the authorization is closed. `capturesAccepted` says

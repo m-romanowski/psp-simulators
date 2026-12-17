@@ -185,7 +185,7 @@ Unpublished: whether `paymentType` in the response echoes the request or reflect
 
 Nothing is published for a request Grow never read: an address under `/api/light` that Grow does not serve, a method
 one of its addresses does not answer, and a failure inside the gateway have no code and no status in the error table.
-The one published status rule, HTTP 200 for every answer on the API routes, means the operation ran. The simulator
-never answers these in the Grow envelope. An unserved address and an unanswered method get this simulator's
+The one published status pattern, HTTP 200 on every saved answer of the API routes (example), means the operation ran.
+The simulator never answers these in the Grow envelope. An unserved address and an unanswered method get this simulator's
 `text/plain` diagnostic; a failure inside the gateway gets no body and no `Content-Type`
 (`GrowWireFaults.THE_ANSWER`; [what a provider answers](../../design-constraints/unanswered-requests.md#what-a-provider-answers)).

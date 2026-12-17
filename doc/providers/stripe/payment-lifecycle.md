@@ -54,6 +54,7 @@
 | Retrieve | Current state; [resource error](errors.md#resource-and-method-errors) for unknown id | rule [pi-retrieve](https://docs.stripe.com/api/payment_intents/retrieve.md) |
 | Object | `id`, `object`, `allowed_payment_method_types`, `amount`, `amount_capturable`, `amount_received`, `automatic_payment_methods`, `cancellation_reason`, `capture_method`, `client_secret`, `created`, `currency`, `customer`, `excluded_payment_method_types`, `last_payment_error`, `latest_charge`, `livemode`, `payment_method`, `payment_method_configuration_details`, `payment_method_types`, `receipt_email`, `status` | rule [pi-object]; decision (subset) |
 | `latest_charge` | Null until a confirmation attempt; [charge lifecycle](#charges) | rule [pi-object] |
+| Payment timeline | An intent names its account, `customer` and `payment_method`, and lists no order reference (`StripeProvider.relatedObjectsOf`); the [payment timeline](../../core/audit-trail.md#payment-timeline) finds it by those | decision |
 | Additional authentication | [Omissions](README.md#what-still-cannot-be-trusted-here), [explicit authentication-required decline](errors.md#issuer-errors) | rule [pi-confirm]; decision |
 
 | Capture/cancel | Contract | Evidence |

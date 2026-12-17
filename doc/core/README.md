@@ -146,7 +146,7 @@ Every vendor sample, and every statement in a provider file, names its class:
 - **simulator contract**: the control API's own samples, under `vendor-samples/simulator/`. Refused in any provider
   manifest.
 
-Provider files also mark an **inference** (read off the wording) and a **simulator decision** (a choice with no vendor
+Provider files and the shared areas also mark an **inference** (read off the wording) and a **simulator decision** (a choice with no vendor
 source), and may name classes no vendor sample can carry (`kernel/smoke/EvidenceClass` admits only the four above):
 
 - **published schema**: the provider's machine-readable contract, such as the OpenAPI document behind its reference

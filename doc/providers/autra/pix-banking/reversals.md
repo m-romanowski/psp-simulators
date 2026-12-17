@@ -16,7 +16,7 @@ Autra, and Autra's written answers ("Autra answered"). A reversal returns a rece
 
 | Field or rule        | Requirement                                                                                                                        | Refusal                                    | Evidence           |
 |----------------------|------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------|--------------------|
-| `accountUuid`        | required, the configured Banking account                                                                                           | `404 ACCOUNT_NOT_FOUND`                    |                    |
+| `accountUuid`        | required, the configured Banking account                                                                                           | `404 ACCOUNT_NOT_FOUND`                    | requirement: published schema; refusal: simulator decision |
 | `amount`             | the charge rule: positive JSON number, at most 10 integer digits and 2 decimal places                                              | `400 INVALID_AMOUNT`                       |                    |
 | `reason`             | one of the four rows below                                                                                                         | `400 INVALID_REASON`                       |                    |
 | original reference   | `originalBusinessKey` (the paid charge's `txId`), then `originalReceivedId`, then `originalEndToEnd`; the first present decides and the others are not compared; the original is a receipt of this account, run and simulator account | none: `400 ORIGINAL_REQUIRED`; unmatched, or an unpaid charge: `404 ORIGINAL_NOT_FOUND` |                    |
@@ -248,12 +248,14 @@ Autra answered: "The list endpoint has no businessKey filter. It filters by acco
 (RFC3339, on creation time), and each item includes businessKey. It has no pagination, so use a narrow time window. There
 is no visibility delay."
 
-- Listing, as the quote says: filters `status` (`SENDING`, `ACCEPTED`, `COMPLETED`, `FAILED`, `REJECTED`), `reason` and
-  `from`/`to` (RFC3339 date-times with an offset, on `createdAt`); no pagination; `businessKey` on every item; a reversal
-  is listed as soon as it is stored. `accountUuid` required (`400 BAD_REQUEST`), another account
-  `404 ACCOUNT_NOT_FOUND`.
-- Listing, simulator decisions: `from` inclusive and `to` exclusive; items ordered by `createdAt`, then `id`; an invalid
-  or blank filter is `400 BAD_REQUEST`.
+- Listing, as the quote says: filters `status`, `reason` and `from`/`to` (RFC3339 date-times with an offset, on
+  `createdAt`); no pagination; `businessKey` on every item; a reversal is listed as soon as it is stored.
+- Listing, as the listing reference publishes: `status` is one of `SENDING`, `ACCEPTED`, `COMPLETED`, `FAILED`,
+  `REJECTED` (published schema); without `accountUuid` it answers `400` when the possession check is on (published
+  rule, no code published).
+- Listing, simulator decisions: `accountUuid` always required, absent is `400 BAD_REQUEST`; another account is
+  `404 ACCOUNT_NOT_FOUND`; `from` inclusive and `to` exclusive; items ordered by `createdAt`, then `id`; an invalid or
+  blank filter is `400 BAD_REQUEST`.
 - GET by id takes an optional `accountUuid` query. An unknown or malformed id, another account's reversal, or a different
   or blank `accountUuid` is `404 REVERSAL_NOT_FOUND`.
 - A rejection at submission is read like any reversal: by id, in the listing, in state, on the screen, by a repeated

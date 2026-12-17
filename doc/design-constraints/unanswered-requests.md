@@ -64,12 +64,15 @@ in [ui, Route separation](../ui/README.md#route-separation).
 - The reason is on the trail instead, in a row written before the client can read it back
   ([the trail row](#the-trail-row-of-a-failure-nothing-answered)).
 - `WireAnswer` refuses bytes handed over without a media type, so the bodyless answer is the only unlabelled one.
-- Each provider's errors file records what its contract publishes for the three faults, for example
-  [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions).
+- Each provider's contract records what it publishes for the three faults, not always in its errors file: for example
+  [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions) and
+  [grow, Requests Grow Never Read](../providers/grow/transport-and-credentials.md#requests-grow-never-read).
 - **Open defect** (`provider/autra/AutraBankingWireFaults.java:theAnswerTo`). Vendor: the Pix Banking material publishes
-  no answer for an unserved address, an unanswered method or a platform failure, so the rules above give `/v1/banking`
-  the `text/plain` diagnostic and a bodyless `5xx`. Simulator: an envelope in autra's field names that the vendor never
-  published, `404 NOT_FOUND`, `405 METHOD_NOT_ALLOWED` and `500 INTERNAL_ERROR` `Falha interna.`
+  no answer for an unserved address or an unanswered method, so the rules above give `/v1/banking` the `text/plain`
+  diagnostic; it declares `5xx` on `/v1/banking`, 15 of its 17 declarations with no body
+  ([autra, 5xx](../providers/autra/acquiring/errors.md#5xx)), so a platform failure there is a bodyless `5xx`.
+  Simulator: an envelope in autra's field names that the vendor never published, `404 NOT_FOUND`,
+  `405 METHOD_NOT_ALLOWED` and `500 INTERNAL_ERROR` `Falha interna.`
   ([autra, Pix Banking Errors](../providers/autra/pix-banking/errors.md)).
 
 ## One mechanism per namespace

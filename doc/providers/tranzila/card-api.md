@@ -1,6 +1,6 @@
 # Tranzila Card API
 
-`POST /v1/transaction/credit_card/create`. Authentication: [README](transport.md#authentication-and-transport).
+`POST /v1/transaction/credit_card/create`. Authentication: [Authentication and Transport](transport.md#authentication-and-transport).
 
 ## Create a Credit Card Transaction
 
