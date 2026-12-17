@@ -52,11 +52,13 @@ in [ui, Route separation](../ui/README.md#route-separation).
   contract publishes instead (`kernel/spi/WhatAProviderAnswersOffItsRoutes.java:theGapItNames`). An envelope in the
   vendor's field names, invented because the vendor publishes none, is indistinguishable from the vendor's to every
   client that logs one, so it is not written (one open defect, below).
-- No provider operation of this build answers `text/plain`. The other `text/plain` answers are this simulator's own: a
+- No provider envelope of this build is `text/plain`. The other `text/plain` answers are this simulator's own: a
   held response cut short, which each provider's controller answers (for example `GrowLightApiController`), and a
-  transport-fault `SERVER_ERROR` (`kernel/fault/GatewayAnswer.java`); both are in
-  [A transport-fault 5xx is the gateway's](scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways). So the
-  diagnostic cannot be read as a provider's envelope.
+  transport-fault `SERVER_ERROR` (`kernel/fault/GatewayAnswer.java`), both in
+  [A transport-fault 5xx is the gateway's](scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways); and a
+  refusal a route decides on a call whose vendor publishes no answer (for example grow's
+  [Resend on Demand](../providers/grow/callbacks.md#resend-on-demand-updatemyurl)). So the diagnostic cannot be read
+  as a provider's envelope.
 - A platform failure its contract publishes nothing for: no body. A bodyless `5xx` emits nothing the vendor never
   sends, while a `text/plain` body would make a client dispatching on content type, or with a strict `Accept`, behave
   differently than against the real thing. Vendors publish that shape (published rule): some of autra's `/v1/acquiring`

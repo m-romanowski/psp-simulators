@@ -1,12 +1,16 @@
 package dev.marcinromanowski.pspsim.provider.grow;
 
-import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
+import dev.marcinromanowski.pspsim.kernel.audit.RefusedActionStatus;
+import dev.marcinromanowski.pspsim.kernel.fault.RenderedResponse;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDelivery;
 import dev.marcinromanowski.pspsim.kernel.webhook.WebhookDispatcher;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 final class UpdateMyUrl {
+
+  private static final String DIAGNOSTIC_CONTENT_TYPE = "text/plain; charset=utf-8";
 
   private static final String NOTHING_ADDRESSED_THERE =
       "this simulator has addressed no grow callback to that url in this test run, and it will not"
@@ -27,14 +31,24 @@ final class UpdateMyUrl {
           GrowEnvelope.failure(GrowErrors.missingRequiredField(GrowFields.URL), scalarType));
     }
 
-    WebhookDelivery resent =
-        theNewestCallbackAddressedTo(testRunId, form.required(GrowFields.URL))
-            .flatMap(
-                addressed -> dispatcher.retry(GrowLightApi.GROW, testRunId, addressed.deliveryId()))
-            .orElseThrow(() -> new WebhookNotSchedulableException(NOTHING_ADDRESSED_THERE));
+    return theNewestCallbackAddressedTo(testRunId, form.required(GrowFields.URL))
+        .flatMap(
+            addressed -> dispatcher.retry(GrowLightApi.GROW, testRunId, addressed.deliveryId()))
+        .map(
+            resent ->
+                GrowOperationResult.succeededAbout(
+                    resent.providerObjectId(), GrowEnvelope.success(GrowJson.text(""), scalarType)))
+        .orElseGet(UpdateMyUrl::refused);
+  }
 
-    return GrowOperationResult.succeededAbout(
-        resent.providerObjectId(), GrowEnvelope.success(GrowJson.text(""), scalarType));
+  private static GrowOperationResult refused() {
+    return GrowOperationResult.refusedInThisSimulatorsWords(
+        GrowRefusals.noCallbackWasAddressedToThatUrl(),
+        new RenderedResponse(
+                RefusedActionStatus.REFUSED.httpStatus(),
+                DIAGNOSTIC_CONTENT_TYPE,
+                NOTHING_ADDRESSED_THERE.getBytes(StandardCharsets.UTF_8))
+            .asDelivered());
   }
 
   private Optional<WebhookDelivery> theNewestCallbackAddressedTo(TestRunId testRunId, String url) {

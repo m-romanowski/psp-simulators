@@ -2,9 +2,9 @@ package dev.marcinromanowski.pspsim.provider.grow;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.audit.AuditRecord;
 import dev.marcinromanowski.pspsim.kernel.audit.ProviderOutcome;
@@ -15,7 +15,6 @@ import dev.marcinromanowski.pspsim.kernel.scenario.DeliveryShaping;
 import dev.marcinromanowski.pspsim.kernel.scenario.InMemoryScenarioRules;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.SimulatorProvider;
-import dev.marcinromanowski.pspsim.kernel.spi.WebhookNotSchedulableException;
 import dev.marcinromanowski.pspsim.kernel.spi.WebhookScheduleRequest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
@@ -30,6 +29,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -172,13 +172,38 @@ class GrowUpdateMyUrlTest {
   }
 
   @Test
-  void refuses_a_url_this_simulator_has_addressed_no_callback_to() {
+  void refuses_a_url_this_simulator_has_addressed_no_callback_to_with_a_diagnostic_of_its_own() {
     aDeliveredCallback();
 
-    assertThatThrownBy(() -> updateMyUrl("https://elsewhere.example/hook"))
-        .isInstanceOf(WebhookNotSchedulableException.class)
-        .hasMessageContaining("addressed no grow callback to that url");
+    GrowApiResponse response = updateMyUrl("https://elsewhere.example/hook");
+
+    assertThat(response.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(response.httpStatus()).isEqualTo(422);
+    assertThat(response.contentType()).isEqualTo("text/plain; charset=utf-8");
+    assertThat(response.headers())
+        .containsEntry("Content-Type", List.of("text/plain; charset=utf-8"));
+    assertThat(new String(response.body(), UTF_8))
+        .contains("addressed no grow callback to that url");
+    assertThat(response.declaredContentLength()).isEqualTo(response.body().length);
     assertThat(merchant.received()).hasSize(1);
+  }
+
+  @Test
+  void records_the_refusal_of_a_url_no_callback_was_addressed_to_under_a_subject_and_its_status() {
+    GrowApiResponse response = updateMyUrl("https://elsewhere.example/hook");
+
+    AuditRecord answered =
+        audit.all().stream()
+            .filter(r -> r.path().equals(UPDATE_MY_URL))
+            .filter(r -> r.direction() == AuditDirection.OUTBOUND_RESPONSE)
+            .findFirst()
+            .orElseThrow();
+    assertThat(answered.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(answered.httpStatus()).isEqualTo(422);
+    assertThat(answered.refusal()).isNotNull();
+    assertThat(Optional.ofNullable(answered.refusal()).flatMap(RefusalSubject::theObjectItNames))
+        .isEmpty();
+    assertThat(response.providerObjectId()).isNull();
   }
 
   @Test
