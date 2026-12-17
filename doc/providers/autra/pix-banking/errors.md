@@ -36,4 +36,3 @@ Envelope `{"errors":[{"code":"...","msg":"..."}]}` unless stated. "decision" is 
 `/v1/banking-other` is outside the namespace. Never answered: `400 AMOUNT_EXCEEDS_ORIGINAL` and
 `409 ORIGINAL_BUSINESS_KEY_MISSING` ([Request and Rules](reversals.md#request-and-rules)). The payer page answers `404`
 for a malformed `testRunId` ([Payer Webview](charges.md#payer-webview)).
-
