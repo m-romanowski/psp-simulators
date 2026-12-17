@@ -59,6 +59,8 @@ customer. Authentication/refusal details: [transport](#authentication-and-transp
 | `GET /v1/payment_methods/{id}` | yes | no | no | no | [PaymentMethods](payment-methods.md#paymentmethods) |
 | `POST /v1/payment_methods/{id}/detach` | yes | no | no | no | [PaymentMethods](payment-methods.md#paymentmethods) |
 
+Not served: SetupIntent cancel, Refund retrieve, Charge list, Refund list (`StripeApiController`).
+
 ## Authentication and Transport
 
 | Item | Contract | Evidence |

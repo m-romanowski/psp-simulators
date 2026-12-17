@@ -60,7 +60,8 @@ A route Grow does not serve is answered outside the Grow envelope: see
 
 ## Account Settings
 
-Set per account on the test-run configuration:
+Set per account on the test-run configuration. `userId` and `pageCode` are required, and no two accounts of one run may
+name the same value. Both are secret fields: no read, screen or bundle carries them (`GrowAccount.ACCOUNT_FIELDS`).
 
 | Setting                   | Values (default first)                                                           | Governs                                           | File |
 |---------------------------|----------------------------------------------------------------------------------|---------------------------------------------------|------|

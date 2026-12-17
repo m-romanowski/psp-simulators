@@ -23,6 +23,13 @@ Rules:
   this ID" (rule). A `transactionGroupIdentifier` already carried by a successful payment is rejected (rule). Grow
   publishes no code for either. The simulator answers both with `712`, `העסקה כבר בוצעה`, the transaction was already
   carried out (decision).
+- Both are duplicate-detection keys on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector):
+  `transactionUniqueIdentifier` covers any earlier submission, successful or failed, and `transactionGroupIdentifier`
+  only a successful payment. Neither is an order identifier, and Grow publishes none (`GrowOperations.NO_ORDER`). The
+  correlation key is `transactionId`, looked up with its `transactionToken`; a refund has an id and no token. There is
+  no true or current-state idempotency key, and no published rule for a differing payload under one key.
+  `processId`/`processToken` are not declared keys, and the retrace read writes no keyed record
+  (`GrowKeyMechanisms.MECHANISMS`).
 - "Tokens can be saved for up to 180 payments" (rule, token page). No code is published for the 181st charge, and the
   simulator does not enforce the limit.
 - Unknown token: `140`, `לא ניתן לבצע תשלום עם טוקן, קוד מזהה טוקן אינו תקין` (example, not in the error table).
@@ -90,6 +97,13 @@ on a saved card went through", asked with the two identifiers a merchant sent it
 - The empty answer is drawn as Grow's own answer with the sentence that says what it means, not as a blank panel: this
   read declares an empty answer as one it gives, because an empty `data.transactions[]` is what a charge nobody
   retraced leaves.
+
+## Fixtures
+
+A grow fixture carries the card facts and the scenario it names and no provider-native id: `providerIds` reads no key.
+A seeded `token` is refused `422`, because `createTransactionWithToken` answers `140` for a `cardToken` no saved
+process minted; `customerId` and `paymentMethodId` are refused with their own reasons. Any fixture `type` is accepted
+(`GrowFixtureCards.PAYMENT_METHOD_FIELDS`; core rules: [Fixtures](../../core/fixtures-and-personas.md#fixtures)).
 
 ## Seeded Personas
 

@@ -157,6 +157,13 @@ Simulator decisions (inference):
 - no `nickname` field: a completion carries none,
 - no merchant credential and no card number on the page.
 
+## Fixtures
+
+A fixture names a stored card by `providerIds.token` (`tokenData.slugToken`) and `providerIds.paymentMethodId`
+(`tokenData.slugStoredCard`), at least one of the two, as the [Payer Step](#payer-step) hands them back. Nothing is
+stored provider-side. `customerId` is refused, and only `type` `card` is accepted (`AutraFixtureCards`; core rules:
+[Fixtures](../../../core/fixtures-and-personas.md#fixtures)).
+
 ## Seeded Personas
 
 One persona per intent, each seeding one stored card (`AutraPersonas`). Core rules:

@@ -96,3 +96,7 @@ Simulator:
   reused on another operation is answered from the stored answer.
 - A request whose outcome is `UNKNOWN` releases its key, so a retry under the same key runs again.
 - A repeat while the first request runs is `409` ([Simulator Decisions](errors.md#simulator-decisions)).
+- Key roles on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector)
+  (`WorldlineKeyMechanisms.MECHANISMS`): the idempotence key header, in both spellings, is a true idempotency key, and
+  `payment.id` in the path, a new one per operation, is a correlation key. There is no duplicate-detection and no
+  current-state key.

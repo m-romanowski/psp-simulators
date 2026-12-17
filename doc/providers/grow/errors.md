@@ -98,7 +98,8 @@ in the message, not the code.
   failure envelope and a numeric `err.id` instead.
 - No card number produces a decline. The testing-environment page lists `4580458045804580`, `4580000000000000` and
   `4580111111111121`. The first is "suitable for testing failed transactions in multiple payments". Declines come from
-  scenario configuration.
+  scenario configuration. The presets `preauth-success-capture-decline` and `card-add-failed` are driven by a
+  `TERMINAL_FAILURE` rule for that reason; assert the failure envelope and a numeric `err.id` (`GrowPresets`).
 - A test may assert the envelope and `err.id`. On `createTransactionWithToken` it may also assert the published message
   and its class.
 - `retryWithAnotherSource` is not set for Grow. `סופי`/`לא סופי` is the retryability class the indicator would carry

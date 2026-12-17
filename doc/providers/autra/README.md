@@ -34,7 +34,8 @@ self-serve signup, so live-probe evidence is rare and labelled where used.
 
 ## Account Settings
 
-Keys of an account's `configuration` in `PUT /__simulator/autra/config`. Defaults come first.
+Keys of an account's `configuration` in `PUT /__simulator/autra/config`. Defaults come first. `clientSecret` and
+`webhookSecret` are secret fields: no read, screen or bundle carries them (`AutraMerchant.ACCOUNT_FIELDS`).
 
 | Setting                                  | Values and bounds                                                                 | Meaning or choice                                                           | Where                                                                 |
 |------------------------------------------|-----------------------------------------------------------------------------------|-----------------------------------------------------------------------------|-----------------------------------------------------------------------|

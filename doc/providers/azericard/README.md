@@ -57,6 +57,9 @@ Both content types are fixed; no setting serves another format.
 
 ## Account Settings
 
+`terminalId`, `apiKey` and `apiSecret` are required. `terminalId` is unique in the run. `apiSecret` is a secret field:
+no read, screen or bundle carries it (`AzericardTerminal.ACCOUNT_FIELDS`).
+
 | Setting                               | Values                                                                                    | Owner                                                    |
 |---------------------------------------|-------------------------------------------------------------------------------------------|----------------------------------------------------------|
 | `terminalId`                          | the `TERMINAL`, at most 32 characters                                                     | [Identifier Spaces](fields.md#identifier-spaces)         |
