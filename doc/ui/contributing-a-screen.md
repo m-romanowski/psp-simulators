@@ -1,16 +1,13 @@
 # Contributing a Screen
 
-A provider-specific screen is one HTML file dropped at
-`src/main/resources/templates/extensions/<provider>/<screen>.html`. The core discovers it, serves it at
-`GET /ui/x/<provider>/<screen>`, and offers a tab for it in the navigation. What the screen is, is none of the core's
-business: the file says what its tab reads and where the tab sits, and the core puts a fixed set of attributes in the
-model and nothing else.
+A provider-specific screen is one HTML file at `src/main/resources/templates/extensions/<provider>/<screen>.html`. The
+core discovers it, serves it at `GET /ui/x/<provider>/<screen>`, and offers a tab for it in the navigation. The file
+declares its tab's label and position; the core puts a fixed set of attributes in the model and nothing else.
 
-`src/main/resources/templates/extensions/autra/pix-checkout.html` is the worked example.
+Worked example: `src/main/resources/templates/extensions/autra/pix-checkout.html`.
 
-Each rule below says what enforces it. **Refused at startup** means the application does not start and the message names
-the file; the same refusals also fail `verifyClickableCapabilities`, which re-runs discovery. **Convention** means
-nothing checks it.
+Each rule says what enforces it. **Refused at startup**: the application does not start and the message names the file;
+the same refusals fail `verifyClickableCapabilities`, which re-runs discovery. **Convention**: nothing checks it.
 
 ## Where the file goes
 
@@ -22,22 +19,20 @@ nothing checks it.
 | Only `*.html` is discovered, by the classpath glob `classpath*:templates/extensions/**/*.html`. | `ContributedScreens` |
 | Any other file under a provider folder is never read, never served and never reported. | Convention |
 
-There is no place for a shared fragment under `extensions/<provider>/`: every `.html` there is read as a screen, so a
-partial dropped in is refused for declaring no tab. Shared markup belongs in `templates/fragments.html`.
-
-Pages are read in order of provider then screen, so the classpath never decides tab order.
-
-Discovery runs once, when `ContributedScreens` is constructed. Adding or editing a file while the simulator runs creates
-no route and re-runs none of these checks.
+- No shared fragment goes under `extensions/<provider>/`: every `.html` there is read as a screen, so a partial is
+  refused for declaring no tab. Shared markup belongs in `templates/fragments.html`.
+- Pages are read in order of provider then screen, so the classpath never decides tab order.
+- Discovery runs once, when `ContributedScreens` is constructed. A file added or edited while the simulator runs creates
+  no route and re-runs none of these checks.
 
 ## The route
 
 `ContributedScreenController` maps `/ui/x/{provider}/{screen}`, GET only, with an optional `testRunId` request
 parameter. It decides nothing and delegates to `ContributedPage`. The view rendered is `extensions/<provider>/<screen>`.
 
-An address no contributed file answers is a 404 (`UnknownContributedScreenException`) listing the paths this build does
-serve. The route matches against the discovered list and opens no file by the name in the URL, so no path in the URL
-reaches a file the contributors did not put there.
+An address no contributed file answers is a 404 (`UnknownContributedScreenException`) listing the paths this build
+serves. The route matches against the discovered list and opens no file by the name in the URL, so no URL reaches a file
+the contributors did not put there.
 
 ## The declarations
 
@@ -91,32 +86,32 @@ a tab of the same provider, or another `switch` of that provider.
 
 ## The tab label
 
-`TheRail` refuses at startup a label that reads like a tab the navigation already offers, comparing labels stripped and
-lower-cased, because a tester reading two tabs of one name cannot tell which screen either one opens. The refusal names
-both. It applies to:
+- `TheRail` refuses at startup a label that reads like a core tab (`TheRail.theScreensThisSimulatorCarries`, any
+  group), comparing labels stripped and lower-cased, because a tester cannot tell which of two same-named tabs opens
+  which screen. The refusal names both.
+- Two providers may contribute the same label: no tester sees both rails at once.
+- A screen's page titles itself with the `tab` it declares (`TheTitleOfAScreenIsItsLabelInTheRailTest`).
 
-- the core tabs, whatever group they are in. The list is `TheRail.theScreensThisSimulatorCarries`.
+### Naming a screen in words
 
-Two providers may contribute the same label, because no tester sees both rails at once.
+Words that send a tester to another screen spell its label in the navigation's own case
+(`AScreenIsMentionedByItsLabelInTheRailTest`), because two spellings of one place are two places to a tester who cannot
+read the code.
 
-A screen's own page titles itself with the `tab` it declares
-(`TheTitleOfAScreenIsItsLabelInTheRailTest`), and words on any screen that send a tester to another one spell that
-screen's label in the navigation's own case: the phrase `<name> screen` in any template or Java source of this
-repository is refused unless `<name>` is the label that screen is reached by
-(`AScreenIsMentionedByItsLabelInTheRailTest`). The name the code knows a screen by is refused there too, so
-`/ui/pairing` is "the Connect my app screen" and never "the Pairing screen", and a contributed page is named by the
-`switch` it declares, or by its `tab` when it declares none, a shared tab by its `tab`, and never by a file name. Both the core tabs and every
-contributed tab are in that sweep. Two spellings of one place are two places to a tester who cannot read the code.
-
-The sweep finds its own trees: every directory named `src` in this repository, outside what git ignores and what this
-build generates, so a module added later is swept without that test being touched, and finding fewer trees than this
-build has modules fails it. In each it reads every `.java`, `.kt` and `.html` file, so a screen named in a test — in an
-assertion description, or in a measurement a test prints — is held to the label too, and a tree that contributes no
-file fails the sweep, because a sweep that read nothing reports the zero a sweep that found nothing reports. It passes
-over one file, its own source, where the wrong-cased names it asserts on are written, and over exactly as many of them
-as it is written around: one more is a mention nothing reads in the one file it cannot look in, one fewer is an
-exemption with nothing left to exempt, and a rename of that file fails it. It does not read `doc/`, because no test
-here reads documentation prose.
+- The phrase `<name> screen` in any template or Java source is refused unless `<name>` is the label the screen is
+  reached by. The code's name for a screen is refused too: `/ui/pairing` is "the Connect my app screen", never "the
+  Pairing screen".
+- A contributed page is named by the `switch` it declares, or by its `tab` when it declares none; a shared tab by its
+  `tab`; never by a file name. Core and contributed tabs are both in the sweep.
+- The sweep finds its own trees: every directory named `src` in the repository, outside what git ignores and what the
+  build generates, so a module added later is swept without editing the test. Finding fewer trees than the build has
+  modules fails it.
+- In each tree it reads every `.java`, `.kt` and `.html` file, so a screen named in a test (an assertion description, a
+  printed measurement) is held to the label too. A tree that contributes no file fails the sweep, because a sweep that
+  read nothing reports the same zero as one that found nothing.
+- It skips exactly one file, its own source, and exactly as many wrong-cased names as that file is written around: one
+  more is a mention nothing reads, one fewer is an exemption with nothing to exempt, and renaming the file fails it.
+- It does not read `doc/`: no test reads documentation prose.
 
 ## What the model carries
 
@@ -187,10 +182,10 @@ convention.
 
 A contributed page has no controller. It posts to the core's own routes.
 
-These routes read a `returnTo` field: `POST /ui/objects/start` (`OriginationController`),
-`POST /ui/objects/complete`, `POST /ui/objects/follow-up`, `POST /ui/objects/act` and `POST /ui/objects/webhook`
-(`ObjectController`), and `POST /ui/accounts/setup` (`AccountSetupController`). Every one of them honours it on its refusals as well as on the answer it gives when the provider
-did the thing, so a contributed screen keeps the tester where they clicked.
+These routes read a `returnTo` field and honour it on a refusal as well as on success, so a contributed screen keeps the
+tester where they clicked: `POST /ui/objects/start` (`OriginationController`), `POST /ui/objects/complete`,
+`POST /ui/objects/follow-up`, `POST /ui/objects/act` and `POST /ui/objects/webhook` (`ObjectController`), and
+`POST /ui/accounts/setup` (`AccountSetupController`).
 
 `TheRail.theScreenToReturnTo` checks `returnTo` against an allow-list by **exact string equality**: every core
 destination that carries the provider and test-run selection, plus the `path()` of every contributed screen. There is no
@@ -224,15 +219,14 @@ Other fields these routes read:
   (`TheParameterATestersValueArrivesUnder.ON_A_FORM_CONTROL`, the one declaration both ports and both surfaces read)
   and the kind of payment under `startedAs`, whose value is the provider's own wire spelling.
 
-There is no CSRF token to carry: this build has no Spring Security, and no `/ui` form has one.
-
-There is no message bundle. Labels are literal English in the markup.
+- No CSRF token: this build has no Spring Security, and no `/ui` form carries one.
+- No message bundle: labels are literal English in the markup.
 
 ## A page reaches no bean of this application
 
-A contributed page reads the model its screen handed it and nothing else. A page that can reach one bean can reach the
-one holding the database password, and contributing a screen is dropping a file in, so this is enforced twice, both
-through `ATemplateReadsOnlyItsModel`:
+A contributed page reads its model and nothing else. A page that can reach one bean can reach the one holding the
+database password, and contributing a screen is dropping a file in, so this is enforced twice, both through
+`ATemplateReadsOnlyItsModel`:
 
 - **At startup**, `ContributedScreens` scans the markup and refuses a file that names any `@bean` inside a `${}`, `*{}`
   or `#{}` expression, listing what it reached. Character references are resolved before the scan, so `&commat;` does
