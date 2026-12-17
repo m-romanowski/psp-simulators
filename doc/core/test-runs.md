@@ -30,8 +30,7 @@ Hosted payer pages:
 
 - A hosted payer page that found its session, page, challenge or charge is recorded under that object's run with
   `OBJECT_CORRELATION`, and is not resolved by the order above. The object decided its run
-  (`kernel/testrun/WhereAPayerPageIsRecorded.java`; Tranzila builds it in `TranzilaDirectNg` and
-  `TranzilaHostedFields`).
+  (`kernel/testrun/WhereAPayerPageIsRecorded.java`).
 - A hosted payer page request whose object no run holds is recorded by the route that refused it, with no rule, as
   an inbound and an outbound row at its path, with the same redaction as a found page. It is recorded under the run its
   `testRunId` query parameter names, and under `UNKNOWN` when the query names none, or names one no row may hold. The
@@ -57,15 +56,16 @@ Hosted payer pages:
   512 characters.
 - A `to` no route answers is accepted and answers `404` when called.
 - An alias resolves requests only for the provider it was configured under.
-- Aliases merge on `PUT /config` ([configuration](configuration.md#put-config)). Removing an account leaves the run's
-  aliases bound. Release (`DELETE /config/route-aliases?from=`) is `200` with the remaining aliases, `404` if the run
-  holds no such URL, `400` when `from` names nothing or is not a URL.
+- Aliases merge on `PUT /config` ([configuration](configuration.md#put-config)). Release
+  (`DELETE /config/route-aliases?from=`) is the only way to free a `from`: removing an account and a reset leave the
+  run's aliases bound. It is `200` with the remaining aliases, `404` if the run holds no such URL, `400` when `from`
+  names nothing or is not a URL.
 
 ## Correlation Inspector
 
-`/ui/correlation` explains why a request landed in a test run. It reads the audit trail. Each ambiguous field links to
-the objects that carry it. That run is read on this
-screen and on `/ui/audit`, which holds its whole trail, requests and answers; each screen links the other.
+`/ui/correlation` explains why a request landed in a test run. It reads the audit trail. An ambiguous assignment lands
+in the reserved run `UNKNOWN` ([where it is read](../ui/screens.md#the-reserved-run-unknown)). Each ambiguous field
+links to the objects that carry it.
 
 Not supported: only the selected `testRunId`, the resolution rule and the matched object ids are recorded. The matched
 account, the owner, the scenario's priority and the rules it beat, the unmatched fields, and the candidates of an

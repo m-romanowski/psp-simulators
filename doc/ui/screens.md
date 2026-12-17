@@ -9,7 +9,8 @@ one-line link. Rules: [`screen-rules.md`](screen-rules.md).
 
 `/ui/objects`. Shows the provider payment id, merchant reference, customer, payment method, amount, the captured,
 cancelled and refunded balances derived from the operation list, the operation history, native and normalized status,
-and the available next actions.
+and the available next actions. The main list carries no account column; the hosted sessions panel does
+(`templates/objects.html`).
 
 - Object actions: capture or complete a hold, cancel or reverse a hold, refund a captured payment. These are all there
   are; any other value is refused (`kernel/spi/ObjectAction.java`, `ObjectAction.declared`).

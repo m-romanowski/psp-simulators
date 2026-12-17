@@ -56,8 +56,8 @@ What `/ui/webhooks` and the rules can do to a delivery:
 | send now, schedule later, retry, replay the same event id, duplicate | control route or screen (`delayMs`, `RETRY`, `reuseEventId`) |
 | another configured target for one attempt | screen only |
 | drop, delay, duplicate as a rule | scenario rule on `/ui/scenarios` |
-| out of order | delay one event with a rule. Grow and Azericard have one callback per object, and Worldline sends none, so none of the three can reorder |
-| corrupt signature | account setting: Stripe `webhookSignature`, Azericard `azericard.callback-signature` (`CORRUPTED`, `ABSENT`). No other provider has one |
+| out of order | delay one event with a rule. A provider with one callback per object, or none, cannot reorder |
+| corrupt or omit the signature | an account setting the provider declares, named in its contract (for example Stripe `webhookSignature`, `StripeWebhookSigning.EMISSION_SETTING`) |
 | remove a required field, change the native status | not supported. Change the object, not the message |
 
 Not supported: a preview of the payload before a manual send (headers and body appear once the delivery exists), and a

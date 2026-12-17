@@ -34,6 +34,5 @@ last run and `POST /ui/smoke/run` runs the checks. No control route starts them.
 - A failure names the provider, operation, field and sample, never the observed value.
 - A check with no vendor sample is reported as not applying. A provider with no checks is shown as uncovered.
 
-Coverage gaps: fixture and scenario creation is checked only through Grow and Stripe. Azericard and Autra have no retry
-or idempotency check. Grow's idempotency check is missing, because it needs a `cardToken`, which only a merchant callback
-carries.
+Coverage gaps: a provider may have no check of fixture or scenario creation, retry or idempotency. Each provider's
+contract names the checks it lacks.

@@ -65,8 +65,7 @@ Which run a provider request's rows are filed under is in [test-run resolution](
 Not supported:
 
 - An order or merchant reference, a payment-method token, or a customer id finds a payment only where the provider
-  lists that value among the object's related fields. Grow and Stripe list no order reference, and Grow lists no
-  `cardToken`.
+  lists that value among the object's related fields.
 - A state transition, a callback being scheduled, and an idempotent replay or conflict are not events on the timeline.
   The screen says so. Replays are on `/ui/idempotency`.
 - The timeline does not record who took a manual action. The simulator has no users.
@@ -94,7 +93,7 @@ may be declared again for other operations, and a recorded request is read under
 
 Each provider's declared keys, their roles and what a differing payload under one key does are in its contract (for
 example stripe `Idempotency-Key`, a true idempotency key whose differing payload is refused:
-[idempotency](../providers/stripe/request-handling.md#idempotency)).
+[errors](../providers/stripe/errors.md#authentication-and-version-errors)).
 
 What a request shows:
 
