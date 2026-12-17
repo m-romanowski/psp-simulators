@@ -1,7 +1,7 @@
 # Tranzila Duplicate Protection and Handshake V2
 
 `DCdisable` and the Handshake V2 `thtk`, the two mechanisms of DirectNG's "Preventing Duplicate Transactions". NUL
-characters in a `DCdisable`: [NUL Characters](README.md#nul-characters).
+characters in a `DCdisable`: [NUL Characters](transport.md#nul-characters).
 
 ## Duplicates and DCdisable
 
@@ -28,9 +28,14 @@ return fields, or for a duplicate the text the page shows; the Hosted Fields' an
 A 3-D Secure completion that meets an approved original under its `DCdisable` is kept under that key as a refused
 duplicate, as a create is.
 
+Key roles on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector)
+(`TranzilaKeyMechanisms.MECHANISMS`): each scoped `DCdisable` and `track_id` are duplicate-detection keys;
+`reference_txn_id` is a correlation key. There is no true or current-state idempotency key, and no published rule for a
+differing payload.
+
 ## Handshake V2
 
-`POST /v2/handshake/create`, four auth headers ([Authentication and Transport](README.md#authentication-and-transport)),
+`POST /v2/handshake/create`, four auth headers ([Authentication and Transport](transport.md#authentication-and-transport)),
 `{terminal_name, sum, request_params}`; `terminal_name` and `sum` required (published schema).
 
 | Answer | Body (published example)                                                             |

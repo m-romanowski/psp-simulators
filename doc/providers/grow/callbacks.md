@@ -14,7 +14,8 @@ err=&status=1&data%5Bstatus%5D=%D7%A2%D7%A1%D7%A7%D7%94%20%D7%9E%D7%95%D7%A9%D7%
 
 ### Authenticity and Correlation
 
-- Grow callbacks are unsigned: no `P_SIGN`, HMAC or signature header in provider-compatible mode.
+- Grow callbacks carry no signature.
+- One process sends one callback, so the preset `webhook-out-of-order` has nothing to reorder (`GrowPresets`).
 - Correlation relies on the private `notifyUrl`, the echoed `cField` values, the `processId`/`processToken` and
   `transactionId`/`transactionToken` pairs, and optionally `approveTransaction`.
 - `cField1` is an opaque merchant token and is echoed exactly.
@@ -81,9 +82,6 @@ Rule, parameter-mapping. Unknown values pass through:
   and regular-payment pages (`transactionTypeId` `6`), and for card (`1`) on payment-request-callback and
   recurring-payment-callback.
 
-Negative scenarios: wrong `cField1`, token mismatch, unknown process or transaction,
-duplicate callback, delayed callback, and a missing `approveTransaction`.
-
 ## Approve Transaction Callback
 
 `POST /api/light/server/1.0/approveTransaction`. The only credential is `pageCode`. The other fields (rule and Postman)
@@ -143,6 +141,8 @@ simulator's behaviour is a decision:
 
 - it re-sends the newest callback already addressed to `url`, through the normal delivery queue and audit, and answers
   `{"status": 1, "err": "", "data": ""}`,
-- a url no callback has been addressed to is refused with a diagnostic rather than a Grow envelope,
+- a url no callback has been addressed to is meant to be refused with a diagnostic rather than a Grow envelope. It is
+  answered `500` with no body and no `Content-Type`, as a [failure inside the gateway](transport-and-credentials.md#requests-grow-never-read):
+  `UpdateMyUrl.handle` throws `WebhookNotSchedulableException` and nothing on the grow route catches it (open defect),
 - no credential is read, and `url` comes from the query string,
 - a missing or empty `url` is answered `54`.

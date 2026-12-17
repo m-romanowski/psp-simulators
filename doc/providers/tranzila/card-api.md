@@ -1,6 +1,6 @@
 # Tranzila Card API
 
-`POST /v1/transaction/credit_card/create`. Authentication: [README](README.md#authentication-and-transport).
+`POST /v1/transaction/credit_card/create`. Authentication: [README](transport.md#authentication-and-transport).
 
 ## Create a Credit Card Transaction
 
@@ -72,8 +72,8 @@ Success (published schema, `200`; field names published, values illustrative):
 - `token`: "applies only to tokens service subscribers" (published schema). Simulator decision: always answered, as for
   a subscribed terminal, because a run's later `force`, `credit` and repeat charges need it. Format: `t`, 14 hex
   digits and the card's last four, 19 characters (simulator decision). The four Hosted Fields example tokens end in the
-  card's last four (e.g. `me4b50240d8c6222312` / `2312`, published example); the API's and the 3DS examples' tokens do
-  not.
+  card's last four (e.g. `me4b50240d8c6222312` / `2312`, published example); the API's and the 3DS examples' tokens
+  (`O5d55d2922ca4021382`, `Q823424234234dfsgdf029`) do not.
 - `card_type`: the API's values ("shva card type") are unpublished; the simulator answers the page's `cardtype` table
   (`1` Mastercard … `6` Maestro) from the card prefix (simulator decision). `card_locality`: always `domestic`
   (simulator decision).

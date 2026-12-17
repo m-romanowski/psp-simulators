@@ -90,15 +90,15 @@ instalments, `chargeDay` and refund counts.
 
 No void endpoint exists for a card hold. Cancel exists for Bit only (`pageCode`, `processId`, `processToken`), under
 two published paths: `POST /api/light/andriod/1.0/cancelBitTransaction/` (portal) and
-`POST /api/light/server/1.0/cancelBitTransaction` (Postman), served as in [Routes](README.md#routes). Grow's instruction is "you can release J5 by performing a J4 transaction and an immediate
-refund".
+`POST /api/light/server/1.0/cancelBitTransaction` (Postman). The simulator serves the Postman path only and answers
+`54` for a missing field, otherwise `730`. Grow's instruction is "you can release J5 by performing a J4 transaction and
+an immediate refund".
 
 - The void path is to settle the full held amount and then [refund](refunds.md#refund-transaction) the same amount on
   the same day. That refund is a cancellation, so a partial void cannot be expressed (`130`).
 - A second void attempt fails on the settle leg with `808`.
-- The preset `cancel-hold-success` expands to a `settleSuspendedTransaction` success, then a `refundTransaction`
-  success. Assert the normalized state, not `statusCode`. The rules carry no amount, so they are not pinned to the held
-  sum (`GrowPresets`).
+- The preset `cancel-hold-success` writes a `FIXED_SUCCESS` rule for `settleSuspendedTransaction` and one for
+  `refundTransaction`, carrying no amount (`GrowPresets`); assert the normalized state, not `statusCode`.
 - The native end state is undocumented: no example of a same-day full refund exists. The simulator always emits `3`
   (the only value Grow shows for a refund) and normalizes it to `REFUNDED`. Tests should assert the normalized state.
   Grow enumerates `4`, "Canceled before transmission", and nothing here writes it

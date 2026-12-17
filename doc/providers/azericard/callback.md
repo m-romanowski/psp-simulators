@@ -13,6 +13,8 @@ Queued by the [payer page](payer-page.md) and by [`/token/cgi_link`](stored-card
   ([signing](signing.md#authentication-signing-and-transport)).
 - Unpublished: acknowledgement rule, retry schedule, attempt cap, handling of non-2xx or timeout. **Simulator
   decision:** any `2xx` acknowledges; anything else, or no answer, is a refusal (`AzericardCallbackAcknowledgement.java`).
+  Retries follow the simulator's default plan ([Account Settings](README.md#account-settings)).
+- One payment sends one callback, so the preset `webhook-out-of-order` has nothing to reorder (`AzericardPresets`).
 - `CARD` is sent as twelve `*` and the card's last four digits when the payment's card was entered on the payer page or
   sent in the §2.3 fields (simulator decision: the published sample shows only `"CARD"="xxxxxxxx"`).
 - `azericard.callback-signature`: `VALID`, `CORRUPTED` or `ABSENT` (the last two are the simulator's own).

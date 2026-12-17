@@ -13,7 +13,7 @@
 | `transactionUniqueIdentifier`             | required. A positive 32-bit whole number with no leading zeros, else `1013`. Absent (or `0` in the simulator): `104` (probe) |
 | `pageField[fullName]`, `pageField[phone]` | required                                                                                                                    |
 | `pageField[email]`, `pageField[invoiceName]`, `pageField[invoiceLicenseNumber]` | optional                                                              |
-| `paymentNum`                              | published "optional -Determine payments number. 1-12". **Required on the wire:** omitting it answers `חסרים נתונים:paymentNum` (probe). The simulator requires it |
+| `paymentNum`                              | published "optional -Determine payments number. 1-12". **Required on the wire:** omitting it answers `חסרים נתונים:paymentNum` (probe). The simulator requires it. Instalments are not modelled: the value changes nothing (`allPaymentsNum` is always `1`) |
 | `transactionGroupIdentifier`              | optional                                                                                                                    |
 | `cField1`..`cField9`                      | optional, echoed by `getTransactionInfo`                                                                                    |
 
@@ -23,18 +23,16 @@ Rules:
   this ID" (rule). A `transactionGroupIdentifier` already carried by a successful payment is rejected (rule). Grow
   publishes no code for either. The simulator answers both with `712`, `העסקה כבר בוצעה`, the transaction was already
   carried out (decision).
-- Both are duplicate-detection keys on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector):
-  `transactionUniqueIdentifier` covers any earlier submission, successful or failed, and `transactionGroupIdentifier`
-  only a successful payment. Neither is an order identifier (`GrowOperations.NO_ORDER`). The
-  correlation key is `transactionId`, looked up with its `transactionToken`; a refund has an id and no token. There is
-  no true or current-state idempotency key, and no published rule for a differing payload under one key.
-  `processId`/`processToken` are not declared keys, and the retrace read writes no keyed record
-  (`GrowKeyMechanisms.MECHANISMS`).
+- Both are duplicate-detection keys on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector),
+  scoped as above; `transactionId`, with its `transactionToken`, is the correlation key (a refund has an id and no
+  token). No true or current-state key, no published rule for a differing payload; `processId`/`processToken` are not
+  keys and the retrace writes no keyed record (`GrowKeyMechanisms.MECHANISMS`). The simulator declares `match.orderId`
+  absent for grow, so a scenario cannot match on an order id (`GrowOperations.NO_ORDER`).
 - "Tokens can be saved for up to 180 payments" (rule, token page). No code is published for the 181st charge, and the
   simulator does not enforce the limit.
 - Unknown token: `140`, `לא ניתן לבצע תשלום עם טוקן, קוד מזהה טוקן אינו תקין` (example, not in the error table).
 - A decline or failure carries no `status`/`statusCode` pair, only the envelope ([Declines](errors.md#declines)).
-- Probe, unknown `userId`: a missing `userId`, `cardToken`, `paymentType` or `paymentNum` answered `54`; a missing
+- Probe, with credentials that match no business: a missing `userId`, `cardToken`, `paymentType` or `paymentNum` answered `54`; a missing
   `description`, `pageField[fullName]` or `pageField[phone]` did **not**. The caller matched no business, so whether
   Grow checks those three after the credential is unknown. The simulator enforces the published table and answers `54`
   for those three as well (decision).
@@ -45,6 +43,8 @@ Rules:
   (`140`), then the outcome.
 - The transaction a token charge creates carries no `processId`, so `relatedObjects` names the business and never the
   process whose payer saved the card. That is Grow's response shape.
+- On the [payment timeline](../../core/audit-trail.md#payment-timeline) a `cardToken` finds the process that saved it,
+  never a charge made with it, and no grow object lists an order reference (`GrowProcessObject`, `GrowProvider`).
 
 Success: the [Transaction Record](transport-and-credentials.md#transaction-record), as shown there.
 
@@ -89,7 +89,7 @@ on a saved card went through", asked with the two identifiers a merchant sent it
 
 | Field                         | How the screen fills it                                                                                    |
 |-------------------------------|------------------------------------------------------------------------------------------------------------|
-| `cardToken`                   | a box suggesting the cards the finished processes of this test run saved on the account; typing a token the business never saved reaches `err.id` 140 |
+| `cardToken`                   | a box suggesting the cards the finished processes of this test run saved on the account, taking any token as the [wizard's](#starting-a-token-charge-from-the-wizard) does |
 | `transactionUniqueIdentifier` | typed, because it is the merchant's own number, and an identifier nobody sent is what reaches the empty answer |
 | `userId`                      | the account's credential, declared under `DeclaredRead.fieldsItFillsInItself` with the sentence `GrowReads.THE_MERCHANT_IS_THE_ACCOUNTS_OWN`, because a field the simulator fills in is one the port refuses to also ask a tester for |
 
@@ -97,24 +97,3 @@ on a saved card went through", asked with the two identifiers a merchant sent it
 - The empty answer is drawn as Grow's own answer with the sentence that says what it means, not as a blank panel: this
   read declares an empty answer as one it gives, because an empty `data.transactions[]` is what a charge nobody
   retraced leaves.
-
-## Fixtures
-
-A grow fixture carries the card facts and the scenario it names and no provider-native id: `providerIds` reads no key.
-A seeded `token` is refused `422`, because `createTransactionWithToken` answers `140` for a `cardToken` no saved
-process minted; `customerId` and `paymentMethodId` are refused with their own reasons. Any fixture `type` is accepted
-(`GrowFixtureCards.PAYMENT_METHOD_FIELDS`; core rules: [Fixtures](../../core/fixtures-and-personas.md#fixtures)).
-
-## Seeded Personas
-
-Grow publishes **no persona for any intent**, and the catalogue says so per intent rather than offering one
-(`GrowPersonas.NO_INSTRUMENT_A_PERSONA_COULD_SEED`). A test run of this provider starts with nothing to pay with
-(Grow's contract).
-
-| Fact                                                                                                                | Why                                                                              |
-|---------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
-| A persona seeds an instrument and hands over the provider-native ids that instrument answers to. Grow reads none     | a `cardToken` is minted only where a hosted process saved a card, and `createTransactionWithToken` resolves one against the process that saved it (`GrowFixtureCards.A_CARD_TOKEN_IS_MINTED_BY_A_SAVED_PROCESS`) |
-| A Grow persona could still write this run's scenario rules and seed a card with no token                             | `createTransactionWithToken` would answer `err.id 140` for it, so the persona would hand a tester an instrument no Grow endpoint could charge |
-| Instead: press the preset on the Scenarios screen, then take a card through the hosted process                       | the only path Grow publishes to a `cardToken`                                    |
-| The `cardToken` that process mints is printed on the process object as `relatedObjects.cardToken`                    | the callback to the merchant's own endpoint is the only place it reaches the wire and the trail withholds it, so the Payments screen is where a tester reads the value `createTransactionWithToken` and `getTokenTransactionsByExternalIdentifiers` require (`GrowProcessObject.THE_TOKEN_A_SAVED_PROCESS_MINTED_IS_READ_FROM_ITS_OBJECT`) |
-| A tester who only clicks reaches both token routes without reading that value                                        | the wizard and the **Look a payment up** screen suggest the cards this run saved ([Starting a Token Charge from the Wizard](#starting-a-token-charge-from-the-wizard), [On the "Look a payment up" Screen](#on-the-look-a-payment-up-screen)) |

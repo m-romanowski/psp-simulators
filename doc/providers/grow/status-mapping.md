@@ -16,8 +16,8 @@ Refund transaction, `0` Not paid. It has no `3` and no `11`.
 | `9`  | none             | yes            | never                                                                            | never                           |
 
 The simulator (`GrowNativeStatus`) emits example values over enumeration values, and never a code that appears in
-neither. There is no published
-`statusCode` for a decline, an expired hold (only `803`), or a partly refunded transaction.
+neither. There is no published `statusCode` for a decline, an expired hold (only `803`), or a partly refunded
+transaction.
 
 ## Expected Normalized Mapping
 

@@ -130,7 +130,7 @@ class TimelineUiIntegrationTest extends PostgresBackedTest {
 
     assertThat(page)
         .contains("match.orderId")
-        .contains("provider grow publishes no order identifier on any endpoint of this contract");
+        .contains("this simulator declares no order identifier for provider grow");
     assertThat(page)
         .contains("true idempotency key")
         .contains("provider grow publishes no idempotency header");
