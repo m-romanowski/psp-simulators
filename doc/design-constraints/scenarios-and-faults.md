@@ -14,7 +14,7 @@ story key, and the kernel treats it as opaque.
 - A flow key is either drawn by the simulator or chosen by the merchant. Example of a drawn key: Grow's process id,
   which `CreatePaymentProcess` claims before the decision (`GrowStoryKey.ofProcess`). Example of a chosen key:
   Azericard's `(TERMINAL, ORDER)`, prefixed with the terminal's length so the pair is injective
-  (`AzericardStoryKey.ofPayment`); nothing is drawn before its decision, and `INT_REF` is claimed only on the path that
+  (`AzericardStoryKey.ofPayment`). Nothing is drawn before its decision, and `INT_REF` is claimed only on the path that
   stores an object.
 
 - The key must be resolvable **before** the operation, because a pre-effect fault decides without running it.
@@ -54,13 +54,13 @@ Both placements exist, because a lost response (`capture-accepted-response-lost`
 (`psp-5xx-then-success`) are different facts.
 
 - After the operation: fault injection runs after provider rendering and signing, so it can truncate or corrupt a valid
-  signed body, or drop the connection. The operation ran and its state is written; only the delivery is lost
-  ([Scenario rules](../core/scenarios.md#scenario-rules);
+  signed body, or drop the connection. The operation ran and its state is written. Only the delivery is lost
+  ([Scenario rules](../core/scenarios.md#scenario-rules),
   [azericard, Error and Fault Scenarios](../providers/azericard/results-and-errors.md#error-and-fault-scenarios)).
 - Instead of the operation: no ledger row, status change or object is written. The inbound and outbound audit rows and
   the story's new state are still written.
 - `TransportFault.answeredWithoutTheOperation` decides whether a fault can take the second placement. Only
-  `SERVER_ERROR` can; the other faults transform rendered bytes or delay them. A rule that asks for anything else is
+  `SERVER_ERROR` can. The other faults transform rendered bytes or delay them. A rule that asks for anything else is
   refused when written.
 - The status is always 500–599 and is never chosen by the provider.
 - `delivered.transportFault` on the audit row carries the fault and its placement. `INSTEAD_OF_THE_OPERATION` can only
@@ -79,8 +79,8 @@ Both placements exist, because a lost response (`capture-accepted-response-lost`
   [Error Envelope](../providers/worldline/errors.md#error-envelope)). The content type tells the two apart.
 - The kernel does not answer a `DELAYED_RESPONSE` cut short: `kernel/fault/DelayedDeliveries.java:hold` takes the
   provider's own handler for a `DeliveryAbandonment`, so the provider answers it. Each provider of this build answers it
-  under `text/plain; charset=utf-8` at the statuses below (for example `provider/grow/GrowLightApiController.java`);
-  nothing enforces the media type or the statuses.
+  under `text/plain; charset=utf-8` at the statuses below (for example `provider/grow/GrowLightApiController.java`).
+  Nothing enforces the media type or the statuses.
 
 | Cause                                                  | Status |
 |--------------------------------------------------------|--------|

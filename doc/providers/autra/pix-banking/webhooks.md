@@ -1,6 +1,6 @@
 # Pix Banking Webhook Subscription
 
-`PUT /v1/banking/webhooks/{domain}` needs a configured Banking identity; only `pix-payments` is supported. Sources: the
+`PUT /v1/banking/webhooks/{domain}` needs a configured Banking identity. Only `pix-payments` is supported. Sources: the
 [PUT reference](https://autra.readme.io/reference/put_v1-banking-webhooks-domain) and
 [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks), checked on 2026-12-03. Signature:
 [Headers and Signature](../acquiring/webhooks.md#headers-and-signature). Codes: [errors.md](errors.md).
@@ -8,12 +8,12 @@
 | Request field | Behavior                                                                            |
 |---------------|-------------------------------------------------------------------------------------|
 | `url`         | required HTTP or HTTPS URL with a host and no user information                      |
-| `secret`      | optional, at least 32 characters; replaces the shared tenant secret                 |
-| `eventTypes`  | optional string array, default `["*"]`; empty lists and duplicates accepted         |
+| `secret`      | optional, at least 32 characters, replaces the shared tenant secret                 |
+| `eventTypes`  | optional string array, default `["*"]`, empty lists and duplicates accepted         |
 | `enabled`     | optional boolean, default `true`                                                    |
 | `auth`        | omitted or `{"type":"NONE"}`                                                        |
 
-Autra requires HTTPS; the simulator also accepts HTTP for any host, so a receiver on a tester's machine is reachable.
+Autra requires HTTPS. The simulator also accepts HTTP for any host, so a receiver on a tester's machine is reachable.
 
 The `200` carries `id`, `tenantId`, `domain`, `url`, `secret`, `eventTypes`, `enabled`, `auth`, `createdAt`,
 `updatedAt` and `_secretShownOnce: true`. A repeated PUT replaces the subscription, keeping `id` and `createdAt`. One
@@ -41,7 +41,7 @@ subscription per account and run. Not implemented: auth other than `NONE`, listi
 - Leaving `secret` out reuses the active tenant secret, else the configured `webhookSecret`, else generates 64 hex
   characters.
 - The tenant secret also signs acquiring webhooks ([Acquiring Webhooks](../acquiring/webhooks.md#simulator)). Each
-  attempt signs its unchanged raw body with the current secret; earlier attempts' headers stay in history. Request and
+  attempt signs its unchanged raw body with the current secret. Earlier attempts' headers stay in history. Request and
   response secrets are redacted in audit.
 - Reset and identity changes: [Reset and Identity Changes](README.md#reset-and-identity-changes).
 

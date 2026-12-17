@@ -36,8 +36,8 @@ duplicate, drop) are in [scenario rules](scenarios.md#scenario-rules).
 | `UNDELIVERABLE` | cannot be rendered, e.g. the signing account was removed. Trail row `OUTBOUND_WEBHOOK_NOT_SENT`. Reconfigure and retry to send it. With `targetUrl` `null` the provider found no target: the trail row has no path, a `RETRY` is refused `409`, and the provider has to schedule it again |
 
 - A screen retry that names another target, and whose attempt the provider withholds for any reason (Azericard: the
-  target is not one of the account's; Stripe: the account is gone), is refused with a refusal row naming the delivery's
-  object and a message carrying the provider's reason. The delivery keeps its state, schedule and attempts; a not-sent
+  target is not one of the account's, Stripe: the account is gone), is refused with a refusal row naming the delivery's
+  object and a message carrying the provider's reason. The delivery keeps its state, schedule and attempts. A not-sent
   trail row records the withheld attempt. A withheld attempt at the delivery's own target, named or not, makes it
   `UNDELIVERABLE`. The control API retries only the delivery's own target.
 - Every attempt is an `OUTBOUND_WEBHOOK_ATTEMPT` trail row with the provider's verdict, the HTTP status, the target and

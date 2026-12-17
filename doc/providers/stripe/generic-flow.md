@@ -50,7 +50,7 @@ curl "$BASE/__simulator/stripe/fixtures/payment-methods" -H 'Content-Type: appli
 }'
 ```
 
-[Independent setup/charge controls](payment-lifecycle.md#where-the-outcome-lives); repeat the charge with `amount=1200`:
+[Independent setup/charge controls](payment-lifecycle.md#where-the-outcome-lives). Repeat the charge with `amount=1200`:
 
 ```sh
 curl "$BASE/__simulator/stripe/scenarios" -H 'Content-Type: application/json' -d '{
@@ -68,11 +68,11 @@ curl "$BASE/__simulator/stripe/scenarios" -H 'Content-Type: application/json' -d
 | Example read | Result |
 |---|---|
 | Charge `1000` | `succeeded`, `amount_received=1000`, `latest_charge` id |
-| Charge `1200` under the rule | [Insufficient-funds error](test-data.md#test-cards); retrievable `requires_payment_method` intent; saved setup/method retained |
+| Charge `1200` under the rule | [Insufficient-funds error](test-data.md#test-cards). Retrievable `requires_payment_method` intent. Saved setup/method retained |
 
 ## Authorize, Capture or Release
 
-For each alternative create a separate intent. Read `INTENT=id`, `PAYMENT_SECRET=client_secret` from create;
+For each alternative create a separate intent. Read `INTENT=id`, `PAYMENT_SECRET=client_secret` from create,
 read `CHARGE=latest_charge` from the merchant's secret-key retrieve. [Client response fields](client-keys.md#publishable-key).
 
 ```sh
@@ -83,13 +83,13 @@ curl "$BASE/v1/payment_intents/$INTENT/confirm" -u "$PK:" \
 curl "$BASE/v1/payment_intents/$INTENT" -u "$SK:"
 ```
 
-[Capture/cancel semantics](payment-lifecycle.md#paymentintents); examples:
+[Capture/cancel semantics](payment-lifecycle.md#paymentintents), examples:
 
 | Alternative | Server call or control call | Server read |
 |---|---|---|
-| Authorization | Secret-key retrieve | `requires_capture`, `amount_capturable=1000`, `amount_received=0`, `latest_charge` id; use that id as `CHARGE` |
-| Full capture | `POST /v1/payment_intents/$INTENT/capture`, empty body | `succeeded`, received `1000`, capturable `0`; Charge captured `1000`, `captured=true` |
-| Partial, then final | Capture `amount_to_capture=300&final_capture=false`, then `amount_to_capture=250&final_capture=true` | After first: capturable `700`; after final: received `550`, capturable `0`; Charge amount `1000`, captured `550` |
+| Authorization | Secret-key retrieve | `requires_capture`, `amount_capturable=1000`, `amount_received=0`, `latest_charge` id. Use that id as `CHARGE` |
+| Full capture | `POST /v1/payment_intents/$INTENT/capture`, empty body | `succeeded`, received `1000`, capturable `0`. Charge captured `1000`, `captured=true` |
+| Partial, then final | Capture `amount_to_capture=300&final_capture=false`, then `amount_to_capture=250&final_capture=true` | After first: capturable `700`. After final: received `550`, capturable `0`. Charge amount `1000`, captured `550` |
 | Release | `POST /v1/payment_intents/$INTENT/cancel` | `canceled`, received/capturable `0` |
 | Expiry | `POST /__simulator/stripe/clock/advance`, `{"testRunId":"stripe-flow","advanceBy":"PT2H"}` | [Expired hold](payment-lifecycle.md#paymentintents) |
 

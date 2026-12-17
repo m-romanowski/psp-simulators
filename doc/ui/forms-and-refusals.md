@@ -2,7 +2,7 @@
 
 ## Who consumes the value decides the control
 
-Applies to the payment wizard and the Look a payment up screen alike. No control judges a value the provider will judge;
+Applies to the payment wizard and the Look a payment up screen alike. No control judges a value the provider will judge.
 `verifyNoBrowserValidation` holds that ([No browser validation](#no-browser-validation)).
 
 - **A value the provider reads is a box** a tester types anything into. Values the provider declares, or values this
@@ -17,7 +17,7 @@ Applies to the payment wizard and the Look a payment up screen alike. No control
   holds no payment under. The three fields drawn that way (`GrowOrigination`, `GrowReads`, `AutraReads`) reach those
   refusals by typing.
 - **A callback target is the one list.** This simulator posts the callback, so it reads that address and refuses one
-  this run does not configure (`OriginationControl`, whose refusal says so;
+  this run does not configure (`OriginationControl`, whose refusal says so,
   `AFieldATesterFillsIn.thisSimulatorIsTheOneThatConsumesTheValue`, which both screens ask).
 - A read declares no callback target (`DeclaredRead` refuses one, because a read posts nothing), so the Look a payment
   up screen draws no list for any field and the two ports render one way. `ReadPageTest` holds that, for a run-produced
@@ -43,7 +43,7 @@ Applies to the payment wizard and the Look a payment up screen alike. No control
   clicking.
 - Exception: the control carries `inputmode="numeric"` (`ASpanOfTimeIsStatedAsANumberAndAUnitTest`), which raises a
   digits-only keypad on a phone, where a minus sign cannot be typed. The negative span a provider refuses is reachable
-  from a desk and not from a phone keyboard. The attribute constrains nothing; a pasted value is sent as pasted.
+  from a desk and not from a phone keyboard. The attribute constrains nothing. A pasted value is sent as pasted.
 
 ## No browser validation
 
@@ -52,9 +52,9 @@ Applies to the payment wizard and the Look a payment up screen alike. No control
 - any `<input>`, `<select>`, `<textarea>` or `<form>` of any template, provider-contributed ones included, carrying
   `min`, `max`, `step`, `pattern`, `required` or `novalidate` (`constraintsABrowserEnforces`), or a `type` of `number`,
   `range`, `date`, `datetime-local`, `month`, `week`, `time`, `email`, `url` or `color`
-  (`theTypesABrowserJudgesOrRewritesWhatWasTypedInto`);
+  (`theTypesABrowserJudgesOrRewritesWhatWasTypedInto`),
 - any source under `kernel` or `ui` that asks whether a provider publishes the value a tester typed (`.choice(`,
-  `.theValuesItAccepts(`; `theWaysASourceAsksWhetherAProviderPublishesAValue`). The core reads no declared list, and a
+  `.theValuesItAccepts(`, in `theWaysASourceAsksWhetherAProviderPublishesAValue`). The core reads no declared list, and a
   screen reads one (`.choices()`) only to offer it.
 
 The demo shop's templates are outside it: that application is a merchant's, where a required field is the merchant's
@@ -63,7 +63,7 @@ business.
 ## Printing a stored value
 
 Where a screen prints a stored field, the words lead and the stored value stays beside them. This holds for every value a
-screen reads back; the stored value is what the control API takes. The field's own explanation and the provider's
+screen reads back. The stored value is what the control API takes. The field's own explanation and the provider's
 refusals name both forms, because one sentence is read by a tester and by whoever writes the value into a call.
 
 ## Account form hints
@@ -113,7 +113,7 @@ and the rest a letter, a digit, a dot, a hyphen or an underscore, for example ch
 
 A shape `AShapeSaidInWords` cannot state is refused at construction rather than stated wrongly:
 
-- a class admitting part of a kind (`[0-5]{4}`), a run of lengths with a gap in it, counts multiplying past 512;
+- a class admitting part of a kind (`[0-5]{4}`), a run of lengths with a gap in it, counts multiplying past 512,
 - a grammar (Autra's `[0-9]{2} - .+`), a sign outside the character set (Azericard's `-?[0-9A-Za-z]{1,2}`, whose code
   part `[0-9A-Za-z]{1,2}` the core does state) and a set admitting a character the core has no word for (Worldline's
   `[^/?#]+`). These belong to whoever published them, and each carries the provider's own sentence beside the pattern,

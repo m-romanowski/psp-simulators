@@ -69,7 +69,7 @@ Minimum pre-authorization body:
   `cardPaymentMethodSpecificInput.token`, with no `errorCode` and no `code`, although the schema requires `errorCode` on
   every `aPIError`. A client that reads `errorCode` without allowing for its absence fails on that response (simulator
   decision: no status and no code are published for this id).
-- `amount` is minor units, `0` to `999999999999`; `amount` and `currencyCode` required; `currencyCode` three characters.
+- `amount` is minor units, `0` to `999999999999`. `amount` and `currencyCode` required. `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
 - NUL handling (simulator decision: no rule for that value is published):
 
@@ -110,7 +110,7 @@ Published schema, `createPaymentResponse`:
 
 - A pre-authorization succeeds at `PENDING_CAPTURE` / `PENDING_MERCHANT` / `5` (published rule, "Authorisation mode").
 - Simulator: a `SALE` answers `201` at `CAPTURED` / `COMPLETED` / `9`, and its operation list holds an authorization
-  and a capture. That is the statuses page's triple for `9`; the "Authorisation mode" row "Direct sale" publishes
+  and a capture. That is the statuses page's triple for `9`. The "Authorisation mode" row "Direct sale" publishes
   `PENDING_CAPTURE` / `PENDING_MERCHANT` / `9` ([both](statuses.md#where-worldlines-publications-disagree)).
 - Every declared error of this operation is `paymentErrorResponse` (`errorId`, `errors[]`, `paymentResult`). A decline is
   `402` "Payment Rejected" ([errors.md](errors.md)).
@@ -127,13 +127,13 @@ Published schema, `createPaymentResponse`:
 
 **Not served.**
 
-- `createPaymentResponse.merchantAction.actionType` has six values; `REDIRECT` means "The customer needs to be
+- `createPaymentResponse.merchantAction.actionType` has six values. `REDIRECT` means "The customer needs to be
   redirected using the details found in redirectData".
 - Server-to-server branches: frictionless (`actionType=null`), challenge (`REDIRECT`, redirect to
   `merchantAction.redirectData.redirectURL`, return via `cardPaymentMethodSpecificInput.returnUrl`), no 3-D Secure
   (`null`).
 - The challenge pairs with `REDIRECTED` / `46` "Waiting authentication", where an abandoned check stays "indefinitely".
-- The statuses page writes `MerchantAction.ActionType`; the schema spelling governs.
+- The statuses page writes `MerchantAction.ActionType`. The schema spelling governs.
 
 ## Approval Has No Endpoint
 

@@ -16,7 +16,7 @@ checks below hold that, within the gaps they name. What a payer follows is the p
   declares as `ThePayerStep.APageThisSimulatorServes` out of the compiled declaration, and refuses a template of this UI
   or a `dev.marcinromanowski.pspsim.ui` source that hardcodes it.
 - A provider that serves a page as `text/html` and declares none fails the same gate, so the set of addresses cannot
-  fall behind the providers without an edit in core; simulator decision.
+  fall behind the providers without an edit in core (simulator decision).
 - Two places in the shipped product print a payer page's route and are inside the floor: the sentence
   `ThePayerStep.APageThisSimulatorServes.asATesterReadsIt` returns, which `OriginationForm.wayOf` puts in the
   origination wizard, and the correlation table's route of a recorded hit.
@@ -42,9 +42,13 @@ page that same module declares. The refusal names the whole path from the state 
   refused, whichever side of the `put` it lands on.
 - A module naming another module's route is no offence: that path is answered for another provider's object and carries
   no token this module mints.
-- It reads no run value, so client free text cannot fail it: Autra `description`, `orderId` and `nickname`; Worldline
-  `merchantReference` and `merchantCustomerId`; Azericard `order`. None of these is pattern-validated. A run-time check
-  would answer 500 on every screen of an object the provider accepted.
+- It reads no run value, so client free text cannot fail it:
+  - Autra `description`, `orderId` and `nickname`.
+  - Worldline `merchantReference` and `merchantCustomerId`.
+  - Azericard `order`.
+
+  None of these is pattern-validated. A run-time check would answer 500 on every screen of an object the provider
+  accepted.
 - It is a build gate because the address Worldline computes at run time passes `verifyNoPayerUrlOnAScreen`, which
   sweeps sources and templates only, and because a provider added later is held by compiling rather than by an edit to
   a list.
@@ -55,15 +59,15 @@ page that same module declares. The refusal names the whole path from the state 
 
 The gate's own refusal names each, from `RelatedObjectAddressConvention.THE_SHAPES_THIS_GATE_MISSES`:
 
-- an address computed into a static field at class initialisation;
+- an address computed into a static field at class initialisation,
 - an address stored on a persisted row and handed over from there. No module keeps one: each address is built where it
   is answered. It stays listed because a provider added later could keep one. It is not closed over the name a value is handed over under, because `successUrl`, `cancelUrl`
   and `notifyUrl` are Grow's names for the merchant's own addresses, registered as readable in
-  `TrailWithholdingConvention.THE_ADDRESSES_A_MODULE_MAY_ANSWER_IN_THE_CLEAR`; simulator decision;
-- an address assembled from literals too short to name a whole path segment of a declared route;
+  `TrailWithholdingConvention.THE_ADDRESSES_A_MODULE_MAY_ANSWER_IN_THE_CLEAR` (simulator decision),
+- an address assembled from literals too short to name a whole path segment of a declared route,
 - a value the address floor admits. A route counts only where nothing but an address leads up to it and the value ends
   where the route does: at its end, or at a `?` or `#`. This keeps a refusal message, a quoted vendor example and a
-  longer path this build answers nowhere from failing it;
+  longer path this build answers nowhere from failing it,
 - a call the closure does not follow because no body is compiled for the method under the owner the call names: an
   address minted behind an interface, an abstract method, or the abstract method an enum leaves to each constant.
 
@@ -87,10 +91,10 @@ against the same address floor, for the payer pages that provider declares.
 - A page this simulator serves a payer is not under `/ui` and is not swept: it carries its own address as the action of
   the form a payer submits.
 - The route as the wizard promises it is no offence, nor is any value carrying the brace of a path variable. The wizard
-  prints that route in the sentence promising the page; a variable's segment reads as any run of non-separator
-  characters, so the comma of that sentence stands where an identifier would; and a browser asking for a segment
+  prints that route in the sentence promising the page. A variable's segment reads as any run of non-separator
+  characters, so the comma of that sentence stands where an identifier would. A browser asking for a segment
   spelled `{hostedCardSessionId}` reaches nothing this build mints.
-- The pages it sweeps for are a register of routes per provider (`theDeclaredPages()`); a provider declaring
+- The pages it sweeps for are a register of routes per provider (`theDeclaredPages()`). A provider declaring
   `NoPageThisSimulatorServes` is in `THE_PROVIDERS_THAT_SERVE_NO_PAYER_PAGE`. A provider in neither register is
   refused.
   `ThePayerPagesTheWizardPromisesIntegrationTest.the_pages_a_module_declares_are_the_pages_its_own_screens_are_swept_for`

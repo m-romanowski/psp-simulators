@@ -19,18 +19,18 @@ document (published rule, published schema):
 
 | Source                                   | Values                                                                                                                                  |
 |------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------|
-| guide "Acquiring", "Status do pagamento" | `ACCEPTED` "Aprovado pelo adquirente. Para venda direta, é o status final feliz."; `CAPTURED` "Pré-autorização foi capturada."; `PRE_AUTHORIZED` "Limite reservado, ainda não capturado."; `DECLINED`; `VOIDED` "Cancelado/estornado." |
-| guide "Payment Links", card table        | `ACCEPTED`, `CAPTURED`, `PREAUTH` "Pré-autorizado, aguardando captura ou expiração", `VOIDED`, `AUTH_REJECTED`, `CHALLENGE_REJECTED`, `SETUP_REJECTED`, `FAILED`; "a linha muda `PREAUTH` → `CAPTURED`" |
+| guide "Acquiring", "Status do pagamento" | `ACCEPTED` "Aprovado pelo adquirente. Para venda direta, é o status final feliz.", `CAPTURED` "Pré-autorização foi capturada.", `PRE_AUTHORIZED` "Limite reservado, ainda não capturado.", `DECLINED`, `VOIDED` "Cancelado/estornado." |
+| guide "Payment Links", card table        | `ACCEPTED`, `CAPTURED`, `PREAUTH` "Pré-autorizado, aguardando captura ou expiração", `VOIDED`, `AUTH_REJECTED`, `CHALLENGE_REJECTED`, `SETUP_REJECTED`, `FAILED`, "a linha muda `PREAUTH` → `CAPTURED`" |
 | guide "Pagamento com Cartão", "Estados" | `CREATED`, `AUTHORIZED` "O pagamento foi autorizado pela adquirência", `DECLINED`, `CAPTURED`, `VOIDED` "A transação foi cancelada antes da captura", beside "Nem toda autorização resulta em captura automática": `AUTHORIZED` is this page's reserved hold |
 | pre-authorization and capture `200`      | `status` is `{"type": "string", "example": "ACCEPTED"}`, no enum                                                                        |
 | listing `status` filter                  | "Aceitos: PENDING, ACCEPTED, AUTHORIZED, APPROVED, CAPTURED, VOIDED, PARTIALLY_VOIDED, REFUND_PENDING, PARTIAL_REFUND_PENDING, REFUNDED, SETTLED, PAID, NOT_FOUND, FAILED, ERROR, EXPIRED, DECLINED. Valor desconhecido → `400 INVALID_STATUS`." — seventeen, without `PRE_AUTHORIZED` |
 | listing endpoint description             | "Caso de uso principal: descobrir **quais pré-autorizações ainda estão abertas** (`?status=ACCEPTED&type=PREAUTH`) para cancelá-las via *Void payment*" |
 | void response, closed enum               | `VOIDED`, `PARTIALLY_VOIDED`, `REFUND_PENDING`, `PARTIAL_REFUND_PENDING`                                                                |
-| lookup, **open**                         | the same seventeen; "Trate valores desconhecidos como "outro" (a lista pode crescer)."                                                   |
+| lookup, **open**                         | the same seventeen, "Trate valores desconhecidos como "outro" (a lista pode crescer)."                                                   |
 
 ## Normalization
 
-The native values are Autra's; the mapping is this project's.
+The native values are Autra's, the mapping is this project's.
 
 | Native                                        | Normalized                                  |
 |-----------------------------------------------|---------------------------------------------|

@@ -16,7 +16,7 @@ API.**" ("Status do pagamento" and "Boas práticas" say the same.)
   tenant").
 
 The vendor contradicts itself on the sale's decline status: `200` (schema) or `422` (prose). The machine-readable `200` is
-the default; `autra.sale-decline-status` reaches both.
+the default, and `autra.sale-decline-status` reaches both.
 
 | Setting value              | Status | Body                                     | Consequence                                         |
 |----------------------------|--------|------------------------------------------|-----------------------------------------------------|
@@ -25,7 +25,7 @@ the default; `autra.sale-decline-status` reaches both.
 
 Either way the payment exists here, stored `DECLINED`.
 
-Elsewhere: pre-authorization and capture put every decline in `422` and publish no declined `200`; their `200` schemas
+Elsewhere: pre-authorization and capture put every decline in `422` and publish no declined `200`. Their `200` schemas
 have eight properties and no `required` list. Void may answer a provisional `200` ("aceito para análise"). OAuth has its
 own envelope ([OAuth](../authentication.md#oauth)).
 
@@ -33,7 +33,7 @@ own envelope ([OAuth](../authentication.md#oauth)).
 
 `POST /v1/acquiring/payments/initialize`
 
-Published: `documentId` is the cardholder's, "CPF ou CNPJ do portador (somente números)", example `12345678901`; the
+Published: `documentId` is the cardholder's, "CPF ou CNPJ do portador (somente números)", example `12345678901`. The
 guide: at initialize "`documentId` aqui é o **portador do cartão** (o pagador)", at the payment call "o **merchant**".
 
 **Live probe, 2026-09-22:** a live integration against `api.autra.io` sends the **merchant's** CPF/CNPJ here, as at
@@ -46,7 +46,7 @@ document.
 }
 ```
 
-Response ("Passo 1: Inicializar a sessão"); `transactionalToken` is not `required` in the schema:
+Response ("Passo 1: Inicializar a sessão"). `transactionalToken` is not `required` in the schema:
 
 ```json
 {
@@ -54,10 +54,10 @@ Response ("Passo 1: Inicializar a sessão"); `transactionalToken` is not `requir
 }
 ```
 
-- "**Curta validade** (alguns minutos)"; one sale per token ("FAQ"). Only published failure: `403` "Token inválido ou IP
+- "**Curta validade** (alguns minutos)", one sale per token ("FAQ"). Only published failure: `403` "Token inválido ou IP
   não autorizado".
 - Simulator: a `transactionalToken` neither expires nor is consumed. A session carries its opening moment and no
-  deadline, and nothing marks one spent (`AutraSession`, `AutraSessions`); the only refusal is a token naming no
+  deadline, and nothing marks one spent (`AutraSession`, `AutraSessions`). The only refusal is a token naming no
   session. One token drives sale after sale here, one sale at Autra.
 - Cross-use with the Pix initialize token: [Initialize Pix Session](pix-checkout.md#initialize-pix-session).
 
@@ -86,7 +86,7 @@ Optional: `orderId`, `paymentSplit`, `recurringData`. Exactly one of `card` or `
 
 - `transactionType`: `CREDIT` or `DEBIT`. `installments`: "`1` = à vista. `2-12` = parcelado."
 - `orderId`: "**Recomendado** — chave de idempotência".
-- "**Use `card` OU `tokenData`, nunca os dois.**" Prose only; the schema does not encode it.
+- "**Use `card` OU `tokenData`, nunca os dois.**" Prose only, the schema does not encode it.
 - `currency`: a string, "Use `BRL`", not an enum. Simulator: `BRL` only.
 - "Com `amount: 0` funciona como **validação de cartão (zero-dollar)**".
 
@@ -139,17 +139,17 @@ Simulator:
 
 | Case                                         | Answer                                                                                                        | Evidence                              |
 |----------------------------------------------|---------------------------------------------------------------------------------------------------------------|---------------------------------------|
-| `transactionType` `DEBIT`                    | accepted; the only endpoint here that does                                                                    |                                       |
+| `transactionType` `DEBIT`                    | accepted, the only endpoint here that does                                                                    |                                       |
 | `card`                                       | nothing inside it is read or stored                                                                           |                                       |
 | `card` and `tokenData` both, or neither      | `400 BAD_REQUEST`                                                                                             |                                       |
-| `tokenData` naming neither slug              | `400 BAD_REQUEST`                                                                                             | narrowing; no required member published |
-| `tokenData` naming no card of the run        | `422 TOKEN_NOT_AVAILABLE`; a card of the run is one tokenized on the hosted card page or a fixture's `providerIds.token`/`paymentMethodId`, and every named half must belong to that one card | inference: the published code for an ineligible token |
-| `transactionalToken` naming no session       | `400 BAD_REQUEST`; Autra publishes no refusal for it                                                          | inference                             |
-| `amount` below zero                          | `400 INVALID_AMOUNT`; zero is accepted and writes no monetary operation                                       | inference                             |
-| `paymentSplit`                               | accepted and not read; `SPLIT_MERCHANT_NOT_FOUND` is never answered                                           | code: `ChargeStoredCard` reads no such member |
+| `tokenData` naming neither slug              | `400 BAD_REQUEST`                                                                                             | narrowing, no required member published |
+| `tokenData` naming no card of the run        | `422 TOKEN_NOT_AVAILABLE`. A card of the run is one tokenized on the hosted card page or a fixture's `providerIds.token`/`paymentMethodId`, and every named half must belong to that one card | inference: the published code for an ineligible token |
+| `transactionalToken` naming no session       | `400 BAD_REQUEST`, Autra publishes no refusal for it                                                          | inference                             |
+| `amount` below zero                          | `400 INVALID_AMOUNT`, zero is accepted and writes no monetary operation                                       | inference                             |
+| `paymentSplit`                               | accepted and not read, `SPLIT_MERCHANT_NOT_FOUND` is never answered                                           | code: `ChargeStoredCard` reads no such member |
 | `recurringData`                              | `400 BAD_REQUEST` ([Recurring Series](#recurring-series))                                                     | simulator decision                    |
 | repeat of an approved `orderId`              | `409 ORDER_ALREADY_APPROVED` ([Acquiring Idempotency](idempotency.md))                                        | published rule                        |
-| approved                                     | one `CAPTURE` operation; statuses: [Normalization](card-payment-status.md#normalization)                      |                                       |
+| approved                                     | one `CAPTURE` operation, statuses: [Normalization](card-payment-status.md#normalization)                      |                                       |
 | declined                                     | HTTP status per `autra.sale-decline-status`                                                                   |                                       |
 | a later capture                              | refused: capture is published on pre-authorization alone, and "`PREAUTH` permanece mesmo após captura"         |                                       |
 
@@ -159,24 +159,24 @@ Published rules: `recurringData` is an optional sale member, "Omitido = venda co
 enum `true`, "Primeira venda da serie") or `brandReferenceId` (string, `minLength` 1, `maxLength` 256, pattern `^\S+$`,
 "Identificador da serie, devolvido na primeira venda"), sent "nas vendas seguintes, normalmente com
 `tokenData.slugStoredCard` e sem CVV". The response's `brandReferenceId` is "Presente so na primeira venda de uma serie
-recorrente". The request schema has eleven top-level members; the pre-authorization's has nine and names neither
+recorrente". The request schema has eleven top-level members, the pre-authorization's has nine and names neither
 `recurringData` nor `paymentSplit`.
 
 This simulator keeps no series, so a sale carrying `recurringData` is refused `400 BAD_REQUEST`
 (`ChargeStoredCard.A_RECURRING_SERIES_IS_NOT_SERVED`), and `brandReferenceId` is never answered, on the sale or the
-lookup (simulator decision). Real Autra would charge that sale; accepting it without the identifier would make the
+lookup (simulator decision). Real Autra would charge that sale. Accepting it without the identifier would make the
 second charge of the series impossible and say so nowhere.
 
 ## Pre-Authorization
 
 `POST /v1/acquiring/payments/pre-authorization`
 
-Schema required: `transactionalToken`, `documentId`, `transactionType`, `currency`, `amount`, `installments`; optional
+Schema required: `transactionalToken`, `documentId`, `transactionType`, `currency`, `amount`, `installments`. Optional:
 `orderId`, `card`, `tokenData`, "Envie `card` OU `tokenData` (um dos dois é obrigatório)". `documentId`: "Documento do
 merchant (CPF ou CNPJ, sem máscara)", example `25055662000190`. `transactionType`: **`CREDIT` only**. Amount "Valor a ser
 reservado (> 0)", no minimum.
 
-The guide's example sends three fields, with a cardholder-shaped document; `autra.pre-authorization-request-shape`
+The guide's example sends three fields, with a cardholder-shaped document. `autra.pre-authorization-request-shape`
 chooses which is enforced:
 
 ```http
@@ -205,26 +205,26 @@ per-property examples (`status` `ACCEPTED`, `amount` `150`, `currency` `BRL`), s
 }
 ```
 
-- `authorizationCode` is "Codigo de autorizacao do emissor"; `rrn` the card network's
+- `authorizationCode` is "Codigo de autorizacao do emissor", `rrn` the card network's
   ([The Acquirer's Transaction Identifier](identifiers.md#the-acquirers-transaction-identifier)).
 - `status` has no enum ([Card Payment Status](card-payment-status.md)). The guide's example spells `paymentId`
   ([Payment Identifier Spelling](identifiers.md#payment-identifier-spelling)).
 - "O limite do cartão está reservado, mas o cliente **ainda não foi cobrado**". Capture takes at most the reserved
-  amount ("Se precisar mais, faça uma nova venda direta pela diferença"); a hold lapses after the brand's period,
+  amount ("Se precisar mais, faça uma nova venda direta pela diferença"). A hold lapses after the brand's period,
   "geralmente 5 a 7 dias" (FAQ). The simulator never expires a hold.
 - Failures: `400` invalid body, `403` token or IP, `409` `ORDER_ALREADY_PREAUTHORIZED`, `422` declined with `errors[]`.
-  The `409` has a description and **no `content`**; here its body is the sale's `409` envelope with this code
+  The `409` has a description and **no `content`**. Here its body is the sale's `409` envelope with this code
   (inference).
 
-Simulator, as on the sale: `tokenData` naming neither slug `400 BAD_REQUEST` (narrowing); a slug of no card of the run
-`422 TOKEN_NOT_AVAILABLE`, nothing reserved; `transactionalToken` naming no session `400 BAD_REQUEST` (inference; no
+Simulator, as on the sale: `tokenData` naming neither slug `400 BAD_REQUEST` (narrowing). A slug of no card of the run
+`422 TOKEN_NOT_AVAILABLE`, nothing reserved. `transactionalToken` naming no session `400 BAD_REQUEST` (inference, no
 published refusal).
 
 ## Capture Pre-Authorization
 
 `POST /v1/acquiring/payments/{paymentId}/capture`
 
-The schema publishes one optional property, `amount` ("pode ser menor ou igual ao pré-autorizado"); the guide sends
+The schema publishes one optional property, `amount` ("pode ser menor ou igual ao pré-autorizado"). The guide sends
 `{"amount": 480.00}`. The error table also names `MISSING_DOCUMENT_ID` and `MISSING_TRANSACTIONAL_TOKEN`, so the
 simulator requires all three (inference):
 
@@ -261,9 +261,9 @@ values are the simulator's:
 | `422` | `AUTHORIZER_REJECTED` in `errors[]`                                                    | "O emissor recusou a captura, `msg` traz o código de resposta."                                          |
 | `422` | `MSG_GENERAL_ERROR` in `errors[]`                                                      | "Erro técnico transitório no processamento — retente, a reserva continua de pé."                         |
 
-- `MSG_GENERAL_ERROR` is a retryable `4xx`; the hold survives.
+- `MSG_GENERAL_ERROR` is a retryable `4xx`, and the hold survives.
 - No `500` is published on capture (only on the sale, `ACQUIRER_COMMUNICATION_ERROR`).
-- Simulator: `card` or `tokenData` on a capture is `400 INVALID_JSON`. `INVALID_STATUS` messages are unpublished; the
+- Simulator: `card` or `tokenData` on a capture is `400 INVALID_JSON`. `INVALID_STATUS` messages are unpublished. The
   simulator's texts are its own.
 
 ## Void and Cancellation
@@ -289,26 +289,26 @@ body. `autra.void-request-shape` chooses.
   missing `nsu`).
 - Status (closed enum): `VOIDED` "cancelamento total aceito (síncrono, mesmo dia)", `PARTIALLY_VOIDED` "cancelamento
   parcial aceito", `REFUND_PENDING` / `PARTIAL_REFUND_PENDING` "aceito para análise", resolved later by
-  `acquiring.financial_cycle` by `rrn`; "`PENDING` nunca é retornado como erro". FAQ: same day, before the acquirer's
-  batch, `VOIDED` and the debit never shows; after the batch, a refund, credited in the next cycle. That this is the
-  `REFUND_PENDING` path is an inference; which status a resolved one lands on is unpublished, `REFUNDED` is the
+  `acquiring.financial_cycle` by `rrn`, "`PENDING` nunca é retornado como erro". FAQ: same day, before the acquirer's
+  batch, `VOIDED` and the debit never shows. After the batch, a refund, credited in the next cycle. That this is the
+  `REFUND_PENDING` path is an inference. Which status a resolved one lands on is unpublished, `REFUNDED` is the
   inference.
 - Eligibility is the acquirer's: `422` with a reason, "ex.: `AMOUNT_IS_HIGHER_THAN_THE_REMAINING_BALANCE`,
   `CANT_REFUND_TRANSACTION_FROM_TODAY`, `ORIGINAL_TRANSACTION_DATE_IS_TOO_OLD`, `CARD_BRAND_NOT_SUPPORTED`,
-  `ORIGINAL_CYCLE_NOT_ACCEPTED`" (open list). `CANT_REFUND_TRANSACTION_FROM_TODAY` means *later*;
+  `ORIGINAL_CYCLE_NOT_ACCEPTED`" (open list). `CANT_REFUND_TRANSACTION_FROM_TODAY` means *later*,
   `ORIGINAL_TRANSACTION_DATE_IS_TOO_OLD` means *never*.
-- `400` `INVALID_AMOUNT` (`amount <= 0`) and `INVALID_JSON`; `403`; `404`. No `500`.
+- `400` `INVALID_AMOUNT` (`amount <= 0`) and `INVALID_JSON`, `403`, `404`. No `500`.
 
 Simulator:
 
-- Synchronous `VOIDED` / `PARTIALLY_VOIDED` only; the pending statuses are never written
+- Synchronous `VOIDED` / `PARTIALLY_VOIDED` only. The pending statuses are never written
   ([Pending Reversals](card-payment-status.md#pending-reversals)).
 - No `amount` (the guide's bodyless call): the whole remainder.
 - The presets `cancel-hold-success`, `refund-full-success` and `refund-partial-then-full` all expand to one successful
   `VOID`. `refund-partial-then-full` has no partial first leg, and it is not refused (`AutraPresets`).
 - An `amount` above the remainder: `422 AMOUNT_IS_HIGHER_THAN_THE_REMAINING_BALANCE`. Nothing remaining (a repeated
-  full void): `422 INVALID_STATUS` (simulator decision; no published code).
-- A pre-authorization that has captured nothing is released whole; an `amount` below what it reserved is
+  full void): `422 INVALID_STATUS` (simulator decision, no published code).
+- A pre-authorization that has captured nothing is released whole. An `amount` below what it reserved is
   `422 INVALID_AMOUNT` (`ReverseOrRelease.A_RESERVATION_IS_RELEASED_WHOLE`). A partial reversal of captured money is
   served and lands `PARTIALLY_VOIDED`.
 - An uncaptured hold reports `refundsAccepted` `true` with `refundableRemainder` zero

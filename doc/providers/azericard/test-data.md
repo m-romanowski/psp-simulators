@@ -16,17 +16,17 @@ The third is "Tam Card Visa (For ABB Merchants)", on the Azerbaijani page "Tam C
 
 No per-card outcome is published. Section 4 says one can "simulate results (approved, declined)" and names no
 mechanism. **Simulator decision**, on the [payer page](payer-page.md) and in the
-[§2.3 fields](fields.md#s2s-card-fields) alike: the three published cards are authorized through the scenario rules; any
+[§2.3 fields](fields.md#s2s-card-fields) alike: the three published cards are authorized through the scenario rules. Any
 other number, an expiry before the current month of the run's clock, a malformed expiry, or a CVC that is not three
 digits (where a CVC is expected, see `CVC2_RC`) is declined `ACTION=2`, `RC=ZZ`. No SMS OTP step is simulated.
 
 ## Test Terminals and Keys
 
 - Published test terminals ("4.2 Test terminal"): `17205353`, `17205354` (paired with the ABB card), `17205355`.
-- "4.2.1" prints a private key ("must be used to perform test operations"); "4.3 Callback Verification" prints a public
+- "4.2.1" prints a private key ("must be used to perform test operations"). "4.3 Callback Verification" prints a public
   key ("must be used to verify the authenticity and integrity of the callback"). Both are 2048-bit, `e = 65537`,
   different moduli: **not a pair**. The private key is the merchant's, the public key is the gateway's.
-- "MPI" is the gateway itself (host `testmpi.3dsecure.az`; "MPI will send Authorization Response"). Unpublished:
+- "MPI" is the gateway itself (host `testmpi.3dsecure.az`, "MPI will send Authorization Response"). Unpublished:
   whether the test public key serves all three terminals, and whether the `MPI Public Key` and `AZERICARDpublic.pem` are
   one file ("9" and "10" still say "File will be provided during the test").
 
@@ -35,10 +35,10 @@ digits (where a CVC is expected, see `CVC2_RC`) is declined `ACTION=2`, `RC=ZZ`.
 2026-09-25:
 
 - a `TRTYPE=90` for an unknown `ORDER`, signed with the published private key, is answered `-24` on all three published
-  terminals; the same request signed with a local key is answered `-17`. The published key is enrolled on those
+  terminals. The same request signed with a local key is answered `-17`. The published key is enrolled on those
   terminals.
-- `77777777` (curl samples), `99999999` and `17202191` (the "8.3" example) answer `-17` even under the published key;
-  they are illustrative. The "8.3" example's `P_SIGN` is reproduced by neither published key.
+- `77777777` (curl samples), `99999999` and `17202191` (the "8.3" example) answer `-17` even under the published key.
+  They are illustrative. The "8.3" example's `P_SIGN` is reproduced by neither published key.
 - the published public key verifies the `TRTYPE=90` response signature: the recovered block is well-formed PKCS#1 v1.5,
   leading bytes `00 01 ff`, then the SHA-256 DigestInfo prefix `3031300d060960864801650304020105000420`. That it
   verifies a callback is published ("4.3"), not probed.

@@ -25,7 +25,7 @@ Published example, unknown payment id ("Error Notifications"):
 }
 ```
 
-- `errorResponse` requires `errorId` and `errors`; `aPIError` requires `errorCode` only.
+- `errorResponse` requires `errorId` and `errors`. `aPIError` requires `errorCode` only.
 - `code` is deprecated ("Deprecated: Use errorCode instead.", `x-deprecated-by: errorCode`). Both are digit strings:
   `code` "4- to 8-digit error code linked to errors.category", `errorCode` "8-digit error code linked to technical
   errors (for 5xxxxxxx errors) or transaction exceptions."
@@ -37,13 +37,13 @@ Published example, unknown payment id ("Error Notifications"):
 - `propertyName` is a JSonata query: "a.b selects the value of property b of root property a", "a[1] selects the first
   element of the array in root property a".
 - `retriable`: see [Idempotency](authentication-and-transport.md#idempotency).
-- Envelopes by route: `paymentErrorResponse` (adds `paymentResult`) on every `CreatePayment` error;
-  `refundErrorResponse` (adds deprecated `refundResult`) on refund `400`/`404`; `errorResponse` elsewhere.
+- Envelopes by route: `paymentErrorResponse` (adds `paymentResult`) on every `CreatePayment` error,
+  `refundErrorResponse` (adds deprecated `refundResult`) on refund `400`/`404`, `errorResponse` elsewhere.
 
 ## HTTP Statuses
 
 **Published: 200, 201, 202, 400, 402, 403, 404, 409, 410, 500, 502, 503**, and "Make sure your application can handle
-HTTP error codes not included in this list." `403` "Not authorized"; `402` "Payment Rejected"; `502` "We were unable to
+HTTP error codes not included in this list." `403` "Not authorized", `402` "Payment Rejected", `502` "We were unable to
 process a message from a downstream partner/acquirer."
 
 `409` has three published meanings:
@@ -62,9 +62,9 @@ With the published `errors.id` ("Fix errors.id") or code:
 |-------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 | invalid API key or secret                 | `403`, `ACCESS_TO_MERCHANT_NOT_ALLOWED`                                                                     |
 | unknown token                             | `UNKNOWN_TOKEN_ID`, with no status and no `errorCode` published. Simulator: `400` `UNKNOWN_TOKEN_ID` naming `cardPaymentMethodSpecificInput.token`, no `errorCode` and no `code`, although the schema requires `errorCode` on every `aPIError`. A client that reads `errorCode` without allowing for its absence fails on that response. Simulator decision ([Create Payment](payments.md#create-payment-with-stored-token)) |
-| unknown payment id                        | `404`, `UNKNOWN_PAYMENT_ID`; siblings `UNKNOWN_REFUND_ID`, `UNKNOWN_PAYOUT_ID`, `UNKNOWN_CAPTURE_ID`        |
-| invalid currency or amount                | `INVALID_VALUE`; bad amount example `errorCode` "50001111", `code` "1008", `propertyName` "order.amountOfMoney" |
-| issuer decline                            | `402`, `paymentErrorResponse`; codes `30921001`, `40001134` (3-D Secure failed), `40001137` (3-D Secure missing), `50001054` (brand/PAN mismatch) |
+| unknown payment id                        | `404`, `UNKNOWN_PAYMENT_ID`. Siblings `UNKNOWN_REFUND_ID`, `UNKNOWN_PAYOUT_ID`, `UNKNOWN_CAPTURE_ID`        |
+| invalid currency or amount                | `INVALID_VALUE`. Bad amount example `errorCode` "50001111", `code` "1008", `propertyName` "order.amountOfMoney" |
+| issuer decline                            | `402`, `paymentErrorResponse`. Codes `30921001`, `40001134` (3-D Secure failed), `40001137` (3-D Secure missing), `50001054` (brand/PAN mismatch) |
 | capture rejected                          | `REJECTED_CAPTURE`, `93`, still capturable                                                                  |
 | cancellation rejected                     | status `CANCELLATION_REJECTED`, `63`, not an error body                                                     |
 | refund rejected                           | `83`, stays at `9`                                                                                          |
@@ -83,7 +83,7 @@ With the published `errors.id` ("Fix errors.id") or code:
 | an address no route answers                  | `404` `errorResponse` with neither `errors.id` nor `errors.errorCode`                                                                                                        | the published unknown-object ids (`UNKNOWN_PAYMENT_ID`, `UNKNOWN_REFUND_ID`, `UNKNOWN_PAYOUT_ID`, `UNKNOWN_CAPTURE_ID`, `UNKNOWN_TOKEN_ID`) each name an object a request sent. Worldline publishes no status for this case. Its troubleshooting page's example, "Technical error (non-existent/wrong API endpoint)", is "header content-lenght = 0", an empty body, while the schema states "We use JSON for all of our payloads, including error messages." |
 | a method an address does not answer          | `405` `errorResponse`                                                                                                                                                        | `405` is absent from the published list, and the same page instructs a caller to handle statuses outside it |
 | a failure nothing else answered              | bodyless `5xx`                                                                                                                                                               | no `errors.id` or `errorCode` is published for a failure of the platform itself |
-| `ACTION_NOT_ALLOWED_ON_TRANSACTION`          | `400`, or `409` on a cancel of a payment not awaiting capture; no `errorCode` unless a scenario rule names one                                                               |                                                                                           |
+| `ACTION_NOT_ALLOWED_ON_TRANSACTION`          | `400`, or `409` on a cancel of a payment not awaiting capture. No `errorCode` unless a scenario rule names one                                                               |                                                                                           |
 | a repeat while the first request runs        | `409` with no `errors.id`, no `errorCode`, `retriable` `true`                                                                                                                | none published                                                                            |
 
-Only `INVALID_VALUE` (`1008`) and `UNKNOWN_PAYMENT_ID` (`1002`) carry the deprecated `code`; no other answer does.
+Only `INVALID_VALUE` (`1008`) and `UNKNOWN_PAYMENT_ID` (`1002`) carry the deprecated `code`. No other answer does.

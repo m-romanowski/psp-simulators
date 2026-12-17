@@ -8,7 +8,7 @@
 - Never logged: a full PAN, CVV/CVC, bearer token, private key, PSP signing secret or one-time token.
 - Provider authentication behaves as each provider's contract says.
 - Permissive authentication, which accepts invalid or absent credentials, is a per-provider, test-only mode, off by
-  default and shown in the UI. A provider that has one names its setting in its own doc; for example
+  default and shown in the UI. A provider that has one names its setting in its own doc. For example,
   `worldline.authentication` = `THE_SIGNATURE_IS_NOT_VERIFIED` skips the HMAC check but still requires an `apiKey` that
   names the account.
 - The `X-Simulator-Test-Run-Id` header only chooses a test run. It weakens no credential or signature check.

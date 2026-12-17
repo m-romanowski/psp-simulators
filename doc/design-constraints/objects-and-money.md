@@ -15,7 +15,7 @@ identity.
   draw that string, it is a lookup convenience, not the identity.
 - Example: an Azericard merchant who lost the authorization response holds only `TERMINAL` and `ORDER`, and recovers
   the payment with the status inquiry, which refuses when more than one payment matches
-  (`provider/azericard/LookUpStatus.java`; the pair is not unique across days,
+  (`provider/azericard/LookUpStatus.java`, the pair is not unique across days,
   [azericard, Identifier Spaces](../providers/azericard/fields.md#identifier-spaces)).
 - A provider must not expand a preset for a journey its identity cannot complete without saying so in the answer.
 - A multi-step scenario keys on the flow, not on the object identity:
@@ -23,7 +23,7 @@ identity.
 
 ## Money keeps its lexical form
 
-Keep the exact lexical form of an amount from end to end; a numeric column plus a formatter is not enough.
+Keep the exact lexical form of an amount from end to end. A numeric column plus a formatter is not enough.
 `kernel/money/Amount.java` holds the value as a string.
 
 - Azericard's MAC prefixes each value with its length, so `10.00` and `10.0` sign differently. `AMOUNT` varies in form
@@ -59,7 +59,7 @@ timestamp ([state response rules](../core/payment-objects.md#state-response-rule
 
 The normalized status may depend on the monetary state as well as the native status, so it cannot be a lookup map in
 configuration. Example: a Worldline `PENDING_CAPTURE` payment holding a capture and a capturable remainder is
-`PARTIALLY_CAPTURED` (`provider/worldline/WorldlinePayment.java:normalizedStatus`;
+`PARTIALLY_CAPTURED` (`provider/worldline/WorldlinePayment.java:normalizedStatus`,
 [worldline, Status Mapping](../providers/worldline/statuses.md#status-mapping)). A provider's status list may also be
 open: Autra publishes its status list and its webhook `productType` as open ("a lista pode crescer")
 ([autra, Status of an Open Reservation](../providers/autra/acquiring/card-payment-status.md#status-of-an-open-reservation),

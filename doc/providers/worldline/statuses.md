@@ -18,7 +18,7 @@ How native statuses map to the normalized vocabulary, and the status codes World
 | `CANCELLATION_REJECTED` (`63`)                   | `READY_FOR_CAPTURE` (inference: "The payment remains authorised.")                           |
 | `REDIRECTED` (`46`)                              | `UNKNOWN`                                                                                    |
 | `REJECTED`                                       | `FAILED`                                                                                     |
-| `REJECTED_CAPTURE` (`93`)                        | `READY_FOR_CAPTURE`; answered only, never stored: a refused capture leaves `PENDING_CAPTURE` and records no capture ([Scenario Refusals](maintenance-operations.md#scenario-refusals)) |
+| `REJECTED_CAPTURE` (`93`)                        | `READY_FOR_CAPTURE`. Answered only, never stored: a refused capture leaves `PENDING_CAPTURE` and records no capture ([Scenario Refusals](maintenance-operations.md#scenario-refusals)) |
 | unrecognized                                     | `UNKNOWN`                                                                                    |
 
 - `WorldlineStatus.normalizedPaymentStatus` carries a case for `CREATED`, `PENDING_CAPTURE`, `CAPTURE_REQUESTED`,
@@ -35,7 +35,7 @@ How native statuses map to the normalized vocabulary, and the status codes World
 Monetary qualifiers, from the operation list:
 
 - captured below authorized, remainder open (after `isFinal=false`): `PARTIALLY_CAPTURED`. Worldline publishes no native
-  status for this; the label needs `PRE_AUTHORIZATION`,
+  status for this. The label needs `PRE_AUTHORIZATION`,
 - captured equal to authorized, or `isFinal=true`: `SUCCEEDED` under the default landing `CAPTURED_9`.
 
 A closing capture takes its landing's native status, so with `worldline.capture-landing` set to `CAPTURE_REQUESTED_91`
@@ -59,19 +59,27 @@ it normalizes to `PROCESSING` and with `PENDING_CAPTURE_9` to `READY_FOR_CAPTURE
 
 Per-resource tables:
 
-- `RefundPayment` / `GetRefunds`: `REJECTED` / `UNSUCCESSFUL` / `73`, `83`; `REFUND_REQUESTED` /
-  `PENDING_CONNECT_OR_3RD_PARTY` / `71`, `72`, `81`, `82`; `REFUNDED` / `REFUNDED` / `7`, `8`, `85`,
-- `CapturePayment` / `GetCapture`: `REJECTED_CAPTURE` / `93`; `CAPTURE_REQUESTED` / `4`, `91`, `92`, `99`; no category
-  column and no successful status,
-- `CancelPayment`: `CANCELLED` / `PENDING_MERCHANT` / `61`, `62`; `CANCELLATION_REJECTED` / `UNSUCCESSFUL` / `63`;
-  `CANCELLED` / `UNSUCCESSFUL` / `6`,
-- `GetHostedCheckoutStatus`: `REDIRECTED` / `PENDING_PAYMENT` / `0`, `46`; `CAPTURE_REQUESTED` /
-  `PENDING_CONNECT_OR_3RD_PARTY` / `4`, `91`, `92`, `99`; `REFUND_REQUESTED` / `REVERSED` / `81`, `82`; `REFUNDED` /
-  `REVERSED` / `7`, `8`, `85`.
+- `RefundPayment` / `GetRefunds`:
+  - `REJECTED` / `UNSUCCESSFUL` / `73`, `83`
+  - `REFUND_REQUESTED` / `PENDING_CONNECT_OR_3RD_PARTY` / `71`, `72`, `81`, `82`
+  - `REFUNDED` / `REFUNDED` / `7`, `8`, `85`
+- `CapturePayment` / `GetCapture`:
+  - `REJECTED_CAPTURE` / `93`
+  - `CAPTURE_REQUESTED` / `4`, `91`, `92`, `99`
+  - no category column and no successful status
+- `CancelPayment`:
+  - `CANCELLED` / `PENDING_MERCHANT` / `61`, `62`
+  - `CANCELLATION_REJECTED` / `UNSUCCESSFUL` / `63`
+  - `CANCELLED` / `UNSUCCESSFUL` / `6`
+- `GetHostedCheckoutStatus`:
+  - `REDIRECTED` / `PENDING_PAYMENT` / `0`, `46`
+  - `CAPTURE_REQUESTED` / `PENDING_CONNECT_OR_3RD_PARTY` / `4`, `91`, `92`, `99`
+  - `REFUND_REQUESTED` / `REVERSED` / `81`, `82`
+  - `REFUNDED` / `REVERSED` / `7`, `8`, `85`
 
 The `GetPayment` / `CreatePayment` table has no `CAPTURE_REQUESTED`, `REFUND_REQUESTED` or `REFUNDED` row.
 
-`CANCELLATION_REJECTED` (`63`) is on the statuses page and in **no schema enum**; the mapping knows it.
+`CANCELLATION_REJECTED` (`63`) is on the statuses page and in **no schema enum**. The mapping knows it.
 
 Code `85`, "Refund processed by merchant": "All refunded transactions for all payment methods going through our
 acquiring services will reach this status instead of status 8."
@@ -98,7 +106,7 @@ A successful capture is published four ways, with three answers:
 |-------------------------------------------------------------------|---------------------|--------------------|-----------------------|--------------------------|
 | statuses page, `GetPayment` / `CreatePayment` table               | `CAPTURED`          | `COMPLETED`        | `9`                   | `CAPTURED_9` (default)   |
 | `GetHostedCheckoutStatus` sample                                  | `CAPTURED`          | `COMPLETED`        | `9`                   | `CAPTURED_9`             |
-| statuses page, `CapturePayment` / `GetCapture` table; prose for code `5`: "The subsequent status will be statusOutput.statusCode=91" | `CAPTURE_REQUESTED` | none published | `91` (of `4`, `91`, `92`, `99`) | `CAPTURE_REQUESTED_91` |
+| statuses page, `CapturePayment` / `GetCapture` table. Prose for code `5`: "The subsequent status will be statusOutput.statusCode=91" | `CAPTURE_REQUESTED` | none published | `91` (of `4`, `91`, `92`, `99`) | `CAPTURE_REQUESTED_91` |
 | "Authorisation and Direct Sale" page, "Authorisation mode", row "Direct sale": "status="PENDING_CAPTURE" / statusOutput.statusCategory="PENDING_MERCHANT" / statusOutput.statusCode=9" | `PENDING_CAPTURE` | `PENDING_MERCHANT` | `9` | `PENDING_CAPTURE_9` |
 
 `CAPTURE_REQUESTED_91` answers category `PENDING_MERCHANT`, a simulator decision.
@@ -106,5 +114,5 @@ A successful capture is published four ways, with three answers:
 ## `statusCategory` and `REVERSED`
 
 The statuses page defines seven categories (`CREATED`, `UNSUCCESSFUL`, `PENDING_PAYMENT`, `PENDING_MERCHANT`,
-`PENDING_CONNECT_OR_3RD_PARTY`, `REFUNDED`, `COMPLETED`) without `REVERSED`; its own tables and the schema's
-`statusCategoryValue` enum use `REVERSED`. Unresolved; the simulator emits no `REVERSED`.
+`PENDING_CONNECT_OR_3RD_PARTY`, `REFUNDED`, `COMPLETED`) without `REVERSED`. Its own tables and the schema's
+`statusCategoryValue` enum use `REVERSED`. Unresolved. The simulator emits no `REVERSED`.

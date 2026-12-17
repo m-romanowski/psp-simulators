@@ -23,10 +23,10 @@ Response (published example):
 }
 ```
 
-- `hostedCardUrl`: "Curta duração e uso único"; SDK: "hostedCardUrl is short-lived and single-use — mint one per
+- `hostedCardUrl`: "Curta duração e uso único". SDK: "hostedCardUrl is short-lived and single-use — mint one per
   attempt."
 - `expiresAt`: always present, RFC 3339 UTC with `Z`, "É a criação mais 15 minutos (TTL)." **The only numeric TTL Autra
-  publishes** in this surface; imitated and enforced by the store (`autra_card_session`).
+  publishes** in this surface, imitated and enforced by the store (`autra_card_session`).
 - "Server-to-server: chame do seu backend com o access token, nunca do app. O IP do backend precisa estar na allow-list
   do tenant (senão `403`)."
 - "After `expiresAt` the session no longer loads — create a new one."
@@ -36,7 +36,7 @@ Response (published example):
 
 ### SDK Result
 
-`AutraCardTokenizedResult` ("Callback data"; names complete, types unpublished):
+`AutraCardTokenizedResult` ("Callback data", names complete, types unpublished):
 
 ```json
 {
@@ -63,9 +63,9 @@ Response (published example):
 | `requestId`           | "Correlation id for support"                                           |                                                                                      |
 | `expirationMonth`, `expirationYear`, `brand` | —                                               | integer and uppercase network name are inferences                                    |
 
-The two pages disagree on which slug to prefer for a repeat charge; the simulator follows the pre-authorization schema
-(`slugToken`), the page describing the charging endpoint. Autra publishes the slugs' origin three ways (initialize and
-`tokenize-card`; `tokenize-card`; the SDK's `onSuccess`); the payer step mints both.
+The two pages disagree on which slug to prefer for a repeat charge. The simulator follows the pre-authorization schema
+(`slugToken`), the page describing the charging endpoint. Autra publishes the slugs' origin three ways: (1) initialize and
+`tokenize-card`, (2) `tokenize-card`, (3) the SDK's `onSuccess`. The payer step mints both.
 
 SDK error object (closed: "The table below is the **complete** set of `code` values."): `{ code, message, requestId?,
 retryable? }`, codes `configuration_error`, `token_expired`, `message_origin_rejected`, `message_invalid`,
@@ -74,9 +74,9 @@ retryable? }`, codes `configuration_error`, `token_expired`, `message_origin_rej
 ### Simulator
 
 - the session is its own provider object with **no amount and no currency**,
-- `documentId` comes from the account; `nickname` from the create body, because the card page does not ask for it,
+- `documentId` comes from the account, `nickname` from the create body, because the card page does not ask for it,
 - `hostedCardUrl` is `{simulator.public-base-url}/tokenize/sessions/{hostedCardSessionId}?token=<24 hex>`, served by
-  this simulator; only the create answer carries it: no screen, `/state` or audit row of autra names it,
+  this simulator. Only the create answer carries it: no screen, `/state` or audit row of autra names it,
 - statuses are the simulator's (Autra publishes none) and are not in the payment status vocabulary:
 
   | Session status | Normalized   |
@@ -86,7 +86,7 @@ retryable? }`, codes `configuration_error`, `token_expired`, `message_origin_rej
   | `EXPIRED`      | `CANCELLED`  |
 
 - `409 ACQUIRING_NOT_READY` and the CPF/CNPJ `422` have no producer,
-- `card-add-success` and `card-add-failed` expand onto this endpoint; `card-add-callback-delayed` is not expressible,
+- `card-add-success` and `card-add-failed` expand onto this endpoint. `card-add-callback-delayed` is not expressible,
   because Autra publishes no tokenization webhook,
 - NUL in `nickname`: [Amounts and Field Formats](identifiers.md#amounts-and-field-formats).
 
@@ -94,7 +94,7 @@ retryable? }`, codes `configuration_error`, `token_expired`, `message_origin_rej
 
 The hosted card page ([Hosted Card Page](#hosted-card-page)) or
 `POST /__simulator/autra/hosted/{hostedCardSessionId}/complete` (also on the Payments screen), with the same effect.
-Autra publishes no test card ("request them from Autra"); the payer step offers the SDK example's card (`VISA`,
+Autra publishes no test card ("request them from Autra"). The payer step offers the SDK example's card (`VISA`,
 `4111`/`1111`, 12/2030, alias `published-4111`) plus every payment-method [fixture](test-data.md#fixtures) of the run.
 
 | Completion           | Result                                                                                                   |
@@ -102,7 +102,7 @@ Autra publishes no test card ("request them from Autra"); the payer step offers 
 | `PAID`               | `TOKENIZED`, recording `slugToken`, `slugStoredCard`, `tokenExpirationDate`, `brand`, `first4`, `last4` |
 | `ABANDONED`          | `EXPIRED`                                                                                                |
 | `DECLINED`           | refused: no SDK error code is a session state, and a card page charges nothing                           |
-| past `expiresAt`     | refused; the session becomes `EXPIRED`                                                                   |
+| past `expiresAt`     | refused, the session becomes `EXPIRED`                                                                   |
 | second completion    | refused ("uso único")                                                                                    |
 
 - Slugs are minted as uppercase hex (Autra prints only placeholders: `"token-slug"`, `"stored-card-slug"`,
@@ -114,7 +114,7 @@ Autra publishes no test card ("request them from Autra"); the payer step offers 
 ### Tokenize Card
 
 `POST /v1/acquiring/tokenize-card` (body `{ "documentId": ... }`, the **cardholder's**, "CPF ou CNPJ do portador") has
-no `200` schema, only "Cartão tokenizado"; "A tokenização real acontece no **lado do cliente** com o SDK Dock — esta rota
+no `200` schema, only "Cartão tokenizado". "A tokenização real acontece no **lado do cliente** com o SDK Dock — esta rota
 da Autra **prepara a sessão** para a tokenização." **Not served.**
 
 ## Hosted Card Page
@@ -123,19 +123,19 @@ da Autra **prepara a sessão** para a tokenização." **Not served.**
 page `hostedCardUrl` names, opened by a shop's webview.
 
 Published ([Card Session Creation](#card-session-creation)): origin `https://cards.autra.io`, path
-`/tokenize/sessions/{hostedCardSessionId}`, token after `#token=`; single use; "After `expiresAt` the session no longer
-loads"; `nickname` is typed on the page; the app receives `AutraCardTokenizedResult` or an SDK error from the SDK.
+`/tokenize/sessions/{hostedCardSessionId}`, token after `#token=`. Single use. "After `expiresAt` the session no longer
+loads". `nickname` is typed on the page. The app receives `AutraCardTokenizedResult` or an SDK error from the SDK.
 Unpublished: the page's transport to the SDK, any redirect, any read of a card session.
 
 | Request                                                             | Answer                                                                                          |
 |---------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
-| `GET`, session waiting                                              | `200`: `card` select of the run's aliases; buttons `outcome=PAID` "Save this card", `outcome=ABANDONED` "Leave without saving" |
-| `POST` `token`, `outcome=PAID`, `card=<alias>`                      | `200`; `TOKENIZED`; `AutraCardTokenizedResult` JSON in `<pre id="autra-card-tokenized-result">` |
-| `POST` `outcome=ABANDONED`                                          | `200`; `EXPIRED`                                                                                |
-| `POST` other or no outcome, alias not offered                       | `422` with the refusal; session unchanged                                                       |
+| `GET`, session waiting                                              | `200`: `card` select of the run's aliases, buttons `outcome=PAID` "Save this card", `outcome=ABANDONED` "Leave without saving" |
+| `POST` `token`, `outcome=PAID`, `card=<alias>`                      | `200`, `TOKENIZED`, `AutraCardTokenizedResult` JSON in `<pre id="autra-card-tokenized-result">` |
+| `POST` `outcome=ABANDONED`                                          | `200`, `EXPIRED`                                                                                |
+| `POST` other or no outcome, alias not offered                       | `422` with the refusal, session unchanged                                                       |
 | `GET` of a session tokenized, expired or past `expiresAt`           | `410` with the reason                                                                           |
 | `POST` to such a session                                            | `422` with the reason                                                                           |
-| unknown `token`, or another session's token                         | `404`; nothing changed                                                                          |
+| unknown `token`, or another session's token                         | `404`, nothing changed                                                                          |
 
 - Every answer carrying the page carries `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
@@ -150,7 +150,7 @@ Unpublished: the page's transport to the SDK, any redirect, any read of a card s
 Simulator decisions (inference):
 
 - token in the query, not the fragment: a fragment never reaches a server and the page runs no script,
-- the test run is resolved from the token, unique across runs by index; `hostedCardSessionId` is unique only per run.
+- the test run is resolved from the token, unique across runs by index. `hostedCardSessionId` is unique only per run.
   Rows stored before the column get their URL's token, else a random one,
 - a card is picked by alias from the [Payer Step](#payer-step) list, never typed,
 - the result is printed on the page, with no redirect,

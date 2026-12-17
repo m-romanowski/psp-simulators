@@ -1,6 +1,6 @@
 # Acquiring Webhooks
 
-Published on "Outbound Webhooks" unless marked. Subscriptions are per domain, `PUT /v1/banking/webhooks/{domain}`; the
+Published on "Outbound Webhooks" unless marked. Subscriptions are per domain, `PUT /v1/banking/webhooks/{domain}`. The
 `acquiring` domain covers "Adquirência (POS + Pix Checkout)". Delivered only "para merchants cadastrados/associados na
 plataforma Autra." The `pix-payments` subscription this simulator serves:
 [Pix Banking Webhook Subscription](../pix-banking/webhooks.md).
@@ -14,17 +14,17 @@ plataforma Autra." The `pix-payments` subscription this simulator serves:
 | `X-Autra-Signature` | `sha256=<hex lowercase>`                                      |
 | `Authorization`     | "Opcional, conforme `auth` da subscription (Basic ou Bearer)" |
 
-Transport auth modes: `NONE` (default), `BASIC`, `BEARER`, `HEADER`; a custom header may not be `Host`,
+Transport auth modes: `NONE` (default), `BASIC`, `BEARER`, `HEADER`. A custom header may not be `Host`,
 `Content-Length`, `Content-Type`, `X-Autra-Signature` or `User-Agent`.
 
 Signature ("Validação do `X-Autra-Signature` (HMAC-SHA256)"):
 
 - `"sha256=" + hex(HMAC-SHA256(secret, raw_body))`, lowercase: "Não aplique `toUpperCase` na comparação",
 - secret: "uma string de 32+ chars **única por tenant** — compartilhada entre todos os domínios. Não há secret separado
-  por domínio"; server-generated ones are 64 hex characters,
+  por domínio". Server-generated ones are 64 hex characters,
 - over the raw bytes: "Capture os bytes ANTES de qualquer parse",
 - "Compare a string inteira (`"sha256=" + hex`) ou strippe de ambos os lados",
-- constant-time; a mismatch is answered **401**,
+- constant-time, and a mismatch is answered **401**,
 - every retry is re-signed with the tenant's current secret.
 
 ## Events and Envelope
@@ -125,8 +125,8 @@ Card (the envelope sample, "Request"):
 - `payload` is passed through: "Parseie de forma **tolerante** — campos podem ser adicionados sem aviso." Its status is
   `transactionStatus`,
 - "**`totalAmount`** é **decimal em reais** (ex.: `12.50`, `0.01`) — **não** é inteiro em centavos",
-- "`acquiring.payout.payload.payoutId` == `acquiring.financial_transaction.payload.slug`"; `muid` differs from `pixId`,
-- **the outcome sits in different places**: a transaction has top-level `status` and `payload.transactionStatus`; a
+- "`acquiring.payout.payload.payoutId` == `acquiring.financial_transaction.payload.slug`", and `muid` differs from `pixId`,
+- **the outcome sits in different places**: a transaction has top-level `status` and `payload.transactionStatus`. A
   payout example has **no top-level `status`**, only `payload.status`, although the page lists `status` as always
   present.
 
@@ -150,27 +150,27 @@ Meaning:
 | attempts 12–16   | one per ten minutes                                      |
 | after attempt 16 | abandoned, recorded as `DESPREZADO`                      |
 
-"**Total: 16 tentativas em ~60 min** antes de DESPREZAR." Only `2xx` counts; a timeout re-queues. The published
+"**Total: 16 tentativas em ~60 min** antes de DESPREZAR." Only `2xx` counts, and a timeout re-queues. The published
 guidance: answer at once, process asynchronously.
 
 ## Simulator
 
-Pix only; deliveries appear on the **Webhooks** screen.
+Pix only. Deliveries appear on the **Webhooks** screen.
 
 - renders `acquiring.financial_transaction` and `acquiring.payout` from the Pix examples, each with its own status
-  placement; the other three types are refused (no payload published),
+  placement. The other three types are refused (no payload published),
 - envelope `eventId`, `eventType`, `occurredAt`, `userDocument` (the merchant's `documentId`), `status` (not on a
-  payout) and `operationData`; **no** `tenantId`, `ownerId`, `counterpartyName`: none exists in this contract, and the
+  payout) and `operationData`. **No** `tenantId`, `ownerId`, `counterpartyName`: none exists in this contract, and the
   Pix examples carry none,
 - amounts are JSON numbers,
 - the retry plan above is the default of `webhook.retryPlan`,
 - nothing is queued for a `PENDING` Pix, or for a merchant with no callback target,
-- a Pix past `expiresAt` reads `EXPIRED` by the clock and queues nothing; the `ABANDONED` payer step moves it to
-  `EXPIRED` and queues `acquiring.financial_transaction` with `status` and `payload.transactionStatus` `EXPIRED`; SEND
+- a Pix past `expiresAt` reads `EXPIRED` by the clock and queues nothing. The `ABANDONED` payer step moves it to
+  `EXPIRED` and queues `acquiring.financial_transaction` with `status` and `payload.transactionStatus` `EXPIRED`. SEND
   of that event on an `EXPIRED` Pix is honoured,
-- `acquiring.payout` is queued by `settle` ([Simulator](pix-checkout.md#simulator)); `payload.status` is the Pix's
-  stored status. SEND of `acquiring.payout` is a resend: `SETTLED` only; `AUTHORIZED` is `422` naming `settle`,
-- signing as published; without a secret Checkout callbacks are unsigned; the tenant secret is shared with the
+- `acquiring.payout` is queued by `settle` ([Simulator](pix-checkout.md#simulator)). `payload.status` is the Pix's
+  stored status. SEND of `acquiring.payout` is a resend: `SETTLED` only, `AUTHORIZED` is `422` naming `settle`,
+- signing as published. Without a secret Checkout callbacks are unsigned. The tenant secret is shared with the
   `pix-payments` subscription ([Signing Secret](../pix-banking/webhooks.md#signing-secret)),
 - no card webhooks: the one card example carries `slugMerchant`, `payerName`, `payerDocument`, `payerEmail`, which no
   request here supplies.
