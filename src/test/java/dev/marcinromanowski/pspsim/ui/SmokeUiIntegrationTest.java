@@ -128,7 +128,7 @@ class SmokeUiIntegrationTest extends PostgresBackedTest {
             "Grow signs no server-to-server callback, so a signature has nothing to be checked"
                 + " against (grow/unsigned-callback: published example,"
                 + " https://developers.grow.business/reference/server-to-server-callback"
-                + " (doc/providers/grow/README.md, Merchant Callback Contract);"
+                + " (doc/providers/grow/callbacks.md, Merchant Callback Contract);"
                 + " the published callback carries no signature)");
   }
 
