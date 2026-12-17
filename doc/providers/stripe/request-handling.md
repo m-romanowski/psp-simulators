@@ -67,7 +67,7 @@ leaves query brackets unescaped (**example**, [expand](https://docs.stripe.com/e
 | Pre-execution refusal | Form/version/key/client-secret errors, PI/SI/PM create refusals and a confirm's own parameter errors are not cached | rule [idempotency], [low-level]; decision (boundary) |
 | Executed refusal | Confirm refusals about state, unknown/detached/other-customer method or incompatible type are stored; declined state changes also replay | decision; rule (executed failure caching) [idempotency] |
 | Lookup before key | Publishable intent missing from this account/run gives its resource error before conflict with an existing key; existing answer remains replayable | decision |
-| Wrong parameters / concurrency / long key | [Idempotency errors](errors.md#authentication-and-version-errors) | rule/decision there |
+| Wrong parameters / concurrency / long key | Reuse with another endpoint or parameters is `400` `idempotency_error`; all three: [idempotency errors](errors.md#authentication-and-version-errors) | rule/decision there |
 | `Stripe-Should-Retry` | Stripe: true/false or absent when unknown; not emitted by simulator | rule [low-level]; decision |
 
 ## Rows Stored by Older Builds
@@ -77,7 +77,7 @@ How rows written before a field or rule existed are read (**decision** throughou
 | Stored row | Reading | Reason |
 |---|---|---|
 | Account without `publishableKey` | Has none | — |
-| Account without a stored API version | Answered at `2026-10-28.endive` | [Account default](api-versions.md#answered-versions) |
+| Account without a stored API version | Answered at the [account default](api-versions.md#answered-versions) | — |
 | Ephemeral key, Customer, PM, SI or Charge with an invalid stem (secret stem for an ephemeral id, ephemeral-id stem for the others) | Removed, not renamed; lookups use id/secret without parsing the id | A renamed short-lived id was never handed to its client |
 | Selection | PI keeps `["card"]`, SI `["card", "paypal"]`; both read as dynamic | Preserve their answered lists |
 | PM without creation attributes | Brand as its sole network; empty metadata | — |

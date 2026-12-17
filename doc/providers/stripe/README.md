@@ -1,7 +1,7 @@
 # Stripe Simulator Contract
 
 Stripe `/v1` as served by this simulator. Shared terms: [evidence classes](../../core/README.md#evidence-classes) and
-[normalized states](../../core/README.md#common-normalized-state-vocabulary). Evidence labels and recordings: [Sources](sources.md).
+[normalized states](../../core/README.md#common-normalized-state-vocabulary).
 
 ## Files
 
@@ -20,6 +20,7 @@ Stripe `/v1` as served by this simulator. Shared terms: [evidence classes](../..
 | Error envelope and every refusal | [Errors](errors.md) |
 | Test cards and personas | [Test Data](test-data.md) |
 | Unsupported behaviour and evidence limits | [What Still Cannot Be Trusted Here](#what-still-cannot-be-trusted-here) |
+| Compatibility checks and their gaps | [Compatibility Checks](#compatibility-checks) |
 | Evidence classes, recordings, OpenAPI snapshots | [Sources](sources.md) |
 
 ## Clients
@@ -59,7 +60,10 @@ customer. Authentication/refusal details: [transport](#authentication-and-transp
 | `GET /v1/payment_methods/{id}` | yes | no | no | no | [PaymentMethods](payment-methods.md#paymentmethods) |
 | `POST /v1/payment_methods/{id}/detach` | yes | no | no | no | [PaymentMethods](payment-methods.md#paymentmethods) |
 
-Not served: SetupIntent cancel, Refund retrieve, Charge list, Refund list (`StripeApiController`).
+Any other method or address under `/v1/customers`, `/v1/ephemeral_keys`, `/v1/setup_intents`, `/v1/payment_intents`,
+`/v1/charges`, `/v1/refunds` or `/v1/payment_methods` answers [`404`](errors.md#authentication-and-version-errors)
+(Unknown address/method; `StripeWireFaults`). Other `/v1` addresses are
+[contested](../../design-constraints/unanswered-requests.md#nested-and-contested-namespaces).
 
 ## Authentication and Transport
 
@@ -82,12 +86,16 @@ Not served: SetupIntent cancel, Refund retrieve, Charge list, Refund list (`Stri
 | `secretKey` | Required `sk_test_`, at most 255 code points; the only value a request carries its account on | rule (prefix) [keys]; decision (bound) |
 | `publishableKey` | Optional `pk_test_`, at most 255; blank means none; disclosed without redaction | rule (public key/prefix) [keys]; decision (bound/blank) |
 | Key uniqueness | An account's credentials are unique within a run; different runs may reuse them. An unconfigured run cannot use the key | decision |
-| `captureWindow` | Required ISO-8601 duration, from one microsecond (stored deadline precision) to 365 days (simulator bound); no default: Stripe never fixes the window | decision; [capture expiry](payment-lifecycle.md#paymentintents) |
+| `captureWindow` | Required ISO-8601 duration, from one microsecond (stored deadline precision) to 365 days (simulator bound); no default: Stripe names seven days as a default but publishes no fixed window, so the simulator adopts none | decision; [capture expiry](payment-lifecycle.md#paymentintents) |
 | `refundStatus` | `PENDING`, `REQUIRES_ACTION`, `SUCCEEDED`, `FAILED` or `CANCELED`, upper case; each gives the matching lower-case [refund status](payment-lifecycle.md#refunds). Default `SUCCEEDED` | decision |
-| `apiVersion` | One answered release, `2025-03-31.basil`…`2026-10-28.endive`; mobile pins refused. Empty gives `2026-10-28.endive`; [resolution](api-versions.md#answered-versions) | rule/decision there |
+| `apiVersion` | One answered release; mobile pins refused; [default and resolution](api-versions.md#answered-versions) | rule/decision there |
 | `webhookSecret` | Optional `whsec_` signing secret, at most 255 code points; absent means no `Stripe-Signature`. [Signing](webhooks.md#transport-and-signing) | rule [webhooks](https://docs.stripe.com/webhooks); decision (bound) |
 | `webhookSignature` | `VALID` (default) or `CORRUPTED`; refused without `webhookSecret`. [Controls](webhooks.md#transport-and-signing) | decision |
 | `webhookTimestampAge` | ISO-8601 duration from `PT0S` (default) to 365 days; negative refused; refused without `webhookSecret`. [Controls](webhooks.md#transport-and-signing) | decision |
+| `settings.webhook.retryPlan` (run setting) | Not declared: setting it is `422`; deliveries follow `simulator.webhook.retry-delays` ([provider settings](../../core/configuration.md#provider-settings)) | decision |
+
+`secretKey` and `webhookSecret` are [secret fields](../../core/configuration.md#account-keys)
+(`StripeAccount.ACCOUNT_FIELDS`).
 
 Requests resolve the run from configured credentials; an application needs no simulator header (**decision**).
 
@@ -104,6 +112,12 @@ Requests resolve the run from configured credentials; an application needs no si
 | Refund events | No `charge.refunded` (published payload is Charge, real accounts also get it beside `refund.created`, including for partial refunds), `refund.updated`, `charge.refund.updated` or `refund.failed`; latter updates concern selected methods or status changes, while [refund status](payment-lifecycle.md#refunds) is fixed here | decision; rule [event-types], [refund-object] |
 | Selection dimensions | Beyond [modelled compatibility](payment-methods.md#payment-method-selection), Stripe also weighs amount, country, customer and Dashboard settings | rule [selection-change](https://docs.stripe.com/changelog/2023-08-16/automatic-payment-methods.md); decision |
 | After-effect faults | Capture/refund transport failures are simulator fault controls; [authoritative reads](payment-lifecycle.md#status-mapping) define reconciliation | decision; rule [low-level](https://docs.stripe.com/error-low-level) |
+
+## Compatibility Checks
+
+[Checks](../../core/compatibility-checks.md) (`StripeCompatibilityChecks`): a hold, a decline, an idempotent replay,
+the webhook signature, an authentication refusal, scenario and fixture creation, and the audit trail. None covers
+webhook retries.
 
 [auth]: https://docs.stripe.com/api/authentication
 [event-types]: https://docs.stripe.com/api/events/types

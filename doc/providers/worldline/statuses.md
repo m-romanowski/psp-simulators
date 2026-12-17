@@ -18,13 +18,12 @@ How native statuses map to the normalized vocabulary, and the status codes World
 | `CANCELLATION_REJECTED` (`63`)                   | `READY_FOR_CAPTURE` (inference: "The payment remains authorised.")                           |
 | `REDIRECTED` (`46`)                              | `UNKNOWN`                                                                                    |
 | `REJECTED`                                       | `FAILED`                                                                                     |
-| `REJECTED_CAPTURE` (`93`)                        | `READY_FOR_CAPTURE`; the capture operation is `FAILED`                                       |
+| `REJECTED_CAPTURE` (`93`)                        | `READY_FOR_CAPTURE`; answered only, never stored: a refused capture leaves `PENDING_CAPTURE` and records no capture ([Scenario Refusals](maintenance-operations.md#scenario-refusals)) |
 | unrecognized                                     | `UNKNOWN`                                                                                    |
 
 - `WorldlineStatus.normalizedPaymentStatus` carries a case for `CREATED`, `PENDING_CAPTURE`, `CAPTURE_REQUESTED`,
   `CAPTURED`, `REJECTED`, `REJECTED_CAPTURE`, `CANCELLED` and `CANCELLATION_REJECTED`, and answers `UNKNOWN` for every
-  other native value. It maps each native value to one normalized state, so no scenario chooses between `PROCESSING`
-  and `UNKNOWN` for an in-flight status.
+  other native value.
 - `REDIRECTED`, `REFUND_REQUESTED` and `REFUNDED` are published by Worldline and produced by no route of this
   simulator, which is why each falls to `UNKNOWN`.
 - No route writes a Worldline refund ([Maintenance State Rules](maintenance-operations.md#maintenance-state-rules)),
