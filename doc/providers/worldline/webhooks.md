@@ -27,7 +27,6 @@ Connect, not Direct: `X-GCS-Signature` and `X-GCS-KeyId` on its webhooks page, a
   Java and PHP server SDKs; the signature is Base64 HMAC-SHA256 over the raw body, compared in constant time. Neither
   string occurs on any of the 198 pages the Direct sitemap lists, and `GCS` does not occur in the contract document.
 - Other `X-GCS-` headers (idempotence key, its response timestamp, the date header) are documented on Direct.
-- Sources that say the Direct guide documents these headers conflate Direct with Connect.
 
 ## Configuration
 

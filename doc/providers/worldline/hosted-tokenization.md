@@ -20,7 +20,7 @@ Response (published schema, `createHostedTokenizationResponse`):
 - `partialRedirectUrl` is deprecated (`x-deprecated-by: hostedTokenizationUrl`) **and populated** in the published
   example: `"preprod.direct.worldline-solutions.com//hostedtokenization/tokenization/form/2f4d08d6ddfc411e944e81c54d824a99"`,
   with "You will need to add the protocol and the relevant subdomain to this URL". The simulator keeps the double slash.
-- Simulator: both URLs are built from `simulator.public-base-url`, as Grow's `url` is.
+- Simulator: both URLs are built from `simulator.public-base-url`.
   - `hostedTokenizationUrl` is `{public-base-url}/hostedtokenization/tokenization/form/{hostedTokenizationId}`, the
     vendor's own form path under this simulator's host.
   - `partialRedirectUrl` is the host and path of `public-base-url`, a slash, then that form path, so it keeps the double
@@ -29,6 +29,9 @@ Response (published schema, `createHostedTokenizationResponse`):
 - `invalidTokens`, `expiredCardTokens` and `sri` are published and optional. A listed token holding a NUL is returned in
   `invalidTokens` (simulator decision).
 - Lifetime: "Sessions have a maximum life span of 3 hours." Enforced.
+- A scenario rule that declines the create is answered `400` `errorResponse`, `PAYMENT_PLATFORM_ERROR`, with the rule's
+  code and `errors.id` `PAYMENT_PRODUCT_NOT_AVAILABLE` (inference: no decline is published for either hosted
+  tokenization route; `CreateHostedTokenization.NO_DECLINE_IS_PUBLISHED_FOR_THIS_ROUTE`).
 
 ## The Hosted Tokenization Page
 
@@ -42,7 +45,6 @@ Response (published schema, `createHostedTokenizationResponse`):
   `token` and a `tokenStatus` of `UNCHANGED`, `CREATED` or `UPDATED` ([Get Hosted Tokenization](#get-hosted-tokenization)),
   or charged by creating a payment with the `hostedTokenizationId`
   ([Create Payment With Stored Token](payments.md#create-payment-with-stored-token)).
-- A session lives three hours.
 - No page this contract was read from publishes a list of test cards. The published samples print one card,
   `************1111` expiring `1230`.
 - Nothing published describes the page's fields, its look, or how it tells the embedding merchant page that the payer
@@ -71,13 +73,12 @@ Every rule below is a **simulator decision**.
   | Case                                                                                                   | Answer |
   |--------------------------------------------------------------------------------------------------------|--------|
   | an id no run holds                                                                                     | `404`  |
-  | a session already tokenized or past its three hours, in the words the control completion uses          | `410`  |
-  | a `POST` that loses a race to another request completing the same session between this page's own offer check and its completion | `410` |
+  | a session already tokenized, past its three hours, or lost to a race with another completion between this page's offer check and its own | `410`, in the control completion's words |
   | an outcome or card the page does not offer, or a store naming no card; changes nothing                 | `422`  |
 
 - **Test run.** The page takes no `X-Simulator-Test-Run-Id` header and needs none. `hostedTokenizationId` is 32
   random lowercase hex digits and is unique across every run, so the id in the path names exactly one session and
-  its run, as Grow's unguessable link does. A create that draws an id another run holds draws again, as it does
+  its run. A create that draws an id another run holds draws again, as it does
   within one run.
 - **Framing.** The vendor's page is embedded in the merchant's page, so the answer carries no `X-Frame-Options` and no
   `frame-ancestors`. It carries, in this order: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
@@ -120,7 +121,11 @@ Every rule below is a **simulator decision**.
 - Both members are optional; no example of an unfinished session is published. Simulator: `200 {}` before a payer
   finishes; session states `AWAITING_THE_PAYER` and `EXPIRED` are its own words.
 - An unknown session is `404` with the unknown-payment `errorCode` and no `errors.id`
-  ([Simulator Decisions](errors.md#simulator-decisions)).
+  ([Simulator Decisions](errors.md#simulator-decisions)). So is a session no payer finished within three hours, or one
+  the payer left; a read past three hours moves an unfinished session to `EXPIRED`. A tokenized session past three
+  hours still reads `200` with its token.
+- A scenario rule that declines the read is answered as for the create
+  ([Create Hosted Tokenization](#create-hosted-tokenization)).
 
 ## Seeded Personas
 

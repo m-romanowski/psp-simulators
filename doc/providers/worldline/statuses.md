@@ -27,12 +27,8 @@ How native statuses map to the normalized vocabulary, and the status codes World
   and `UNKNOWN` for an in-flight status.
 - `REDIRECTED`, `REFUND_REQUESTED` and `REFUNDED` are published by Worldline and produced by no route of this
   simulator, which is why each falls to `UNKNOWN`.
-- Refunds: Worldline qualifies a captured payment by what has been refunded against it: a full refund resolves to
-  `REFUNDED` at `8` or `85`, or through the deletion branch to `7`, and a refused refund (`83`) leaves the payment at
-  `9`. This simulator writes no Worldline refund through any route (`WorldlineApiController`) and answers
-  `refundsAccepted` `false` on every payment (`WorldlinePayment.refundsAccepted`). So a `CAPTURED` payment here is
-  `SUCCEEDED`, no refund total qualifies it, and no Worldline payment of this simulator carries `PARTIALLY_REFUNDED` or
-  `REFUNDED`.
+- No route writes a Worldline refund ([Maintenance State Rules](maintenance-operations.md#maintenance-state-rules)),
+  so `CAPTURED` is always `SUCCEEDED`, and no Worldline payment carries `PARTIALLY_REFUNDED` or `REFUNDED`.
 
 Monetary qualifiers, from the operation list:
 
@@ -75,7 +71,9 @@ Per-resource tables:
 Code `85`, "Refund processed by merchant": "All refunded transactions for all payment methods going through our
 acquiring services will reach this status instead of status 8."
 
-## What a successful capture lands in: four publications, three answers
+## Capture Landing
+
+A successful capture is published four ways, with three answers:
 
 | Publication                                                       | Status              | Category           | Code                  | Setting value            |
 |-------------------------------------------------------------------|---------------------|--------------------|-----------------------|--------------------------|

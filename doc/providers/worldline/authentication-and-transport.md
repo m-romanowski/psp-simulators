@@ -50,16 +50,19 @@ the signature subject, make sure to add it in the actual request."
 - `worldline.authentication` set to `THE_SIGNATURE_IS_NOT_VERIFIED` leaves the signature and the `Date` unchecked while
   the `apiKey` must still name the account. Worldline publishes no such mode; it is this simulator's own. The two values
   and the reason for the second are `WorldlineAuthentication.WHY_THERE_ARE_TWO`.
-- An invalid signature, stale date or unknown API key is `403`, not `401`; `401` is not a published status. A credential
-  or account mismatch is `403` with `errors.id` `ACCESS_TO_MERCHANT_NOT_ALLOWED` (published example, "Error
-  Notifications"). The body carries no `errorCode`: see [Simulator Decisions](errors.md#simulator-decisions).
+- Each refusal below is `403`, not `401` (`401` is not a published status), with `errors.id`
+  `ACCESS_TO_MERCHANT_NOT_ALLOWED` (published example, "Error Notifications", for a credential or account mismatch) and
+  no `errorCode` ([Simulator Decisions](errors.md#simulator-decisions)):
+  - an unknown API key, or a `merchantId` whose account does not hold that key,
+  - an `Authorization` header not in the published scheme,
+  - a missing or unparsable `Date`, or one older than five minutes,
+  - a signature that does not match.
 
 ## Signing Contradictions
 
 | Contradiction                         | Publication A                                                                                                                                              | Publication B                                                                                                                                                           | Simulator                                                     |
 |---------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
 | path version in the signed string     | `v2`: "The major versions of our APIs are indicated in the URLs (e.g., v2)"; property table: "including the API version and your merchantId i.e. "/v2/merchantId/hostedcheckouts""; every schema path | `v1`: the manual-authentication worked examples end `/v1/{merchantId}/payments\n` and `/v1/{merchantId}/payments/{paymentId}\n`; the schema itself is served from `/v1/` | `worldline.signed-path-version`; routes `v2` under both      |
-| idempotence-key header name           | `X-GCS-Idempotence-Key` ("Supported Methods": "Using universally unique identifiers (UUIDs) for generating the X-GCS-Idempotence-Key , minimising the risk of key collisions."; Java SDK: "The SDK will send an X-GCS-Idempotence-Key header") | `X-GCS-Idempotency-Key`, canonicalised `x-gcs-idempotency-key`, in the manual-authentication table and all six language samples                                        | both read; both with different values refused, because no precedence is published |
 
 ## Idempotency
 
@@ -79,5 +82,17 @@ Published rule, "Implement Idempotent Requests" and "Possible outcomes of idempo
 - `aPIError.retriable` (published schema): "the same request can safely be sent again with a new idempotence key", so a
   retriable failure is retried under a **new** key.
 
-The simulator refuses a key over 40 characters or outside ASCII. The header name is spelled two ways; see
-[Signing Contradictions](#signing-contradictions).
+The header name is published two ways:
+
+| Contradiction                         | Publication A                                                                                                                                              | Publication B                                                                                                                                                           | Simulator                                                     |
+|---------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
+| idempotence-key header name           | `X-GCS-Idempotence-Key` ("Supported Methods": "Using universally unique identifiers (UUIDs) for generating the X-GCS-Idempotence-Key , minimising the risk of key collisions."; Java SDK: "The SDK will send an X-GCS-Idempotence-Key header") | `X-GCS-Idempotency-Key`, canonicalised `x-gcs-idempotency-key`, in the manual-authentication table and all six language samples                                        | both read; both with different values refused, because no precedence is published |
+
+Simulator:
+
+- A key over 40 characters, a key outside ASCII, or both spellings with different values is `400` `INVALID_VALUE`
+  naming the header.
+- A key is held for the whole test run, per account, and does not expire. It is not scoped to the operation: a key
+  reused on another operation is answered from the stored answer.
+- A request whose outcome is `UNKNOWN` releases its key, so a retry under the same key runs again.
+- A repeat while the first request runs is `409` ([Simulator Decisions](errors.md#simulator-decisions)).

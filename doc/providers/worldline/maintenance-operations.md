@@ -49,7 +49,7 @@ to and reports `addressedBy` and `answersTo` beside `providerObjectId`
 
 `amount` is a bare integer at the root; this is the one maintenance route without `amountOfMoney`.
 
-Response `201` (published schema, `captureResponse`; no published example, reassembled from field examples):
+Response `201` (published schema, `captureResponse`):
 
 ```json
 {
@@ -61,7 +61,7 @@ Response `201` (published schema, `captureResponse`; no published example, reass
 ```
 
 `captureStatusOutput` publishes only `statusCode`. The simulator's landing status is `worldline.capture-landing`
-([capture landing](statuses.md#what-a-successful-capture-lands-in-four-publications-three-answers)).
+([Capture Landing](statuses.md#capture-landing)).
 
 - Only from `PENDING_CAPTURE`: "This API allows multiple, partial captures of the authorized funds."
 - "The amount can be lower than the amount that was authorized, but not higher."
@@ -73,6 +73,12 @@ Response `201` (published schema, `captureResponse`; no published example, reass
 - Asynchronous capture: `CAPTURE_REQUESTED` at `4`, `91`, `92` or `99`.
 - A rejected capture (`93`, "Your acquirer declined your data capture request.") is **not terminal**: "The global status
   of the transaction will remain in statusOutput.statusCode=5 . Therefore, you can retry the operation at a later point."
+
+Simulator:
+
+- An `amount` over the capturable remainder is `400` `INVALID_VALUE` naming `amount`.
+- A capture of a payment not awaiting capture is `400` `ACTION_NOT_ALLOWED_ON_TRANSACTION`, not the cancel route's `409`.
+- See [Scenario Refusals](#scenario-refusals) for a refused capture.
 
 ## Cancel Payment
 
@@ -118,10 +124,28 @@ Simulator:
 - A cancel lands at `CANCELLED` / `UNSUCCESSFUL` / `6`, the settled code, and never at `61` or `62`: the two published
   ways a caller learns how a `61` resolved, the webhook and `GET .../details`, are both unserved
   (`CancelPayment.A_CANCELLATION_LANDS_AT_THE_SETTLED_CODE`).
-- A cancel naming less than the remaining authorized amount is answered `ACTION_NOT_ALLOWED_ON_TRANSACTION`, although
-  Worldline publishes partial cancellation under `PRE_AUTHORIZATION`. This simulator's monetary ledger has an
+- A cancel naming less than the remaining authorized amount is answered `400` `ACTION_NOT_ALLOWED_ON_TRANSACTION`,
+  although Worldline publishes partial cancellation under `PRE_AUTHORIZATION`. This simulator's monetary ledger has an
   `AUTHORIZATION`, a `CAPTURE` and a `REFUND` and no operation that lowers an authorization without capturing
-  (`CancelPayment.THIS_SLICE_CANCELS_IN_FULL_ONLY`).
+  (`CancelPayment.THIS_SLICE_CANCELS_IN_FULL_ONLY`). A cancel naming the whole remainder, or no amount, is served, also
+  after a partial capture.
+- Every accepted cancel closes the authorization; `isFinal` is not read.
+- The `409` answers every payment not awaiting capture, including a declined payment and a `SALE`. It carries `errors.id`
+  `ACTION_NOT_ALLOWED_ON_TRANSACTION` and no `errorCode`.
+- See [Scenario Refusals](#scenario-refusals) for a refused cancel.
+
+## Scenario Refusals
+
+A scenario rule may refuse a capture or a cancel by naming `93` or `63` (either code on either route), or a
+`CreatePayment` decline code (`WorldlineErrors.theCodesAScenarioMayName`).
+
+| Rule names                 | Capture                                                                                   | Cancel                                                                   |
+|----------------------------|-------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| `93` or `63`               | `201` `REJECTED_CAPTURE` / `93`; `captureOutput.amountOfMoney` is the authorized total     | `200` `CANCELLATION_REJECTED` / `UNSUCCESSFUL` / `63`                    |
+| a decline code             | `400` `errorResponse`, `PAYMENT_PLATFORM_ERROR`, `ACTION_NOT_ALLOWED_ON_TRANSACTION`, the rule's `errorCode` | the same                                         |
+
+A `93` or `63` mints a new `payment.id` and leaves the payment at `PENDING_CAPTURE` / `PENDING_MERCHANT` / `5`, as the
+vendor publishes for both refusals.
 
 ## Refund Payment
 
@@ -184,8 +208,8 @@ Published walk under `PRE_AUTHORIZATION`:
 
 Every step mints a new `payment.id`; amounts are recoverable from `GET .../details`.
 
-Simulator: of that walk, the partial cancel is refused ([Cancel Payment](#cancel-payment)) and no route reaches the
-refund steps: `WorldlineApiController` maps five routes and none of them refunds. A captured payment reports
+Simulator: of that walk, the capture and cancel steps are served ([Cancel Payment](#cancel-payment)) and no route
+reaches the refund steps: `WorldlineApiController` maps five routes and none of them refunds. A captured payment reports
 `derivedBalances.refundableRemainder` equal to the captured amount with `refundsAccepted` `false`
 (`WorldlinePayment.refundsAccepted`).
 

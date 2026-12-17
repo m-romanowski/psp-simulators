@@ -1,7 +1,6 @@
 # Worldline Hosted Checkout
 
-**Not served.** What Worldline publishes for the hosted checkout page, for a client that will meet it at the vendor.
-Index: [README.md](README.md).
+**Not served.** The vendor's contract only. Index: [README.md](README.md).
 
 ## Create Hosted Checkout
 

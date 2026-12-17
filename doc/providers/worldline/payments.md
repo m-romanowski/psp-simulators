@@ -20,8 +20,8 @@ Published schema `authorizationMode`, published rule "Process requests":
 | `SALE`                | "Blocks and captures the order.amountOfMoney.amount in one go."                                                                                   | —               | —              |
 | unspecified           | "In case the acquirer does not allow this to be specified the authorizationMode is 'unspecified', which behaves similar to a final authorization." | no            | no             |
 
-Simulator: an omitted `authorizationMode` is `FINAL_AUTHORIZATION` (inference from the last row). The simulator refuses
-every partial cancel, including under `PRE_AUTHORIZATION` ([Cancel Payment](maintenance-operations.md#cancel-payment)).
+Simulator: an omitted `authorizationMode` is `FINAL_AUTHORIZATION` (inference from the last row). Cancel in the
+simulator: [Cancel Payment](maintenance-operations.md#cancel-payment).
 
 ### Request
 
@@ -59,7 +59,8 @@ Minimum pre-authorization body:
 
 - Instead of the token, a root-level `hostedTokenizationId` may be sent: "Use this field after a successful Hosted
   Tokenization session to create a payment with the tokenized payment method details." Simulator: one of the two is
-  required, both is refused.
+  required, both is refused. An unknown `hostedTokenizationId`, or one no payer has finished, is `400` `INVALID_VALUE`
+  naming `hostedTokenizationId` (simulator decision: no published `errors.id` fits a session).
 - `amount` is minor units, `0` to `999999999999`; `amount` and `currencyCode` required; `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
 - NUL handling (simulator decision: no rule for that value is published):
@@ -68,7 +69,7 @@ Minimum pre-authorization body:
   |---------------------------------------------|-------------------------------------------------|
   | `merchantReference` or `merchantCustomerId` | `400` `INVALID_VALUE` naming that property      |
   | `currencyCode`                              | `400` `INVALID_VALUE` naming `order.amountOfMoney` |
-  | `token` or `hostedTokenizationId`           | names nothing                                   |
+  | `token` or `hostedTokenizationId`           | treated as naming no stored object: answered as an unknown token or session |
 
 ### Response
 
@@ -100,8 +101,12 @@ Published schema, `createPaymentResponse`:
 ```
 
 - A pre-authorization succeeds at `PENDING_CAPTURE` / `PENDING_MERCHANT` / `5` (published rule, "Authorisation mode").
+- Simulator: a `SALE` answers `201` at `CAPTURED` / `COMPLETED` / `9`, and its operation list holds an authorization
+  and a capture.
 - Every declared error of this operation is `paymentErrorResponse` (`errorId`, `errors[]`, `paymentResult`). A decline is
   `402` "Payment Rejected" ([errors.md](errors.md)).
+- Simulator: a declined payment is stored at `REJECTED` / `UNSUCCESSFUL` / `2` and returned as `paymentResult`. Its
+  `errors[]` item carries `PAYMENT_PLATFORM_ERROR`, the scenario rule's `errorCode` and no `errors.id`.
 
 ### Wallets
 
