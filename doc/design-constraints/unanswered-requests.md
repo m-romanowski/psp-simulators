@@ -1,11 +1,9 @@
 # Unanswered Requests
 
 What answers a request that reaches no operation: an address a namespace does not serve, a method one of its addresses
-does not answer, or a failure raised before or outside a route that nothing answered. What each answer is, is in
-[the shape table](#every-shape-published-where-nothing-answered); the sections above it give the mechanism and the
-reasons. How the control API and `/` answer their own faults is in
-[core, Faults and Error Shapes](../core/errors.md#faults-and-error-shapes); the screens', in
-[ui, Route separation](../ui/README.md#route-separation).
+does not answer, or a failure raised before or outside a route that nothing answered. How the control API and `/`
+answer their own faults is in [core, Faults and Error Shapes](../core/errors.md#faults-and-error-shapes); the screens',
+in [ui, Route separation](../ui/README.md#route-separation).
 
 "The status nothing else chose" is the status the container had already set when the mechanism was asked.
 
@@ -50,25 +48,29 @@ reasons. How the control API and `/` answer their own faults is in
 
 - A fault its contract publishes an answer for: its own envelope.
 - An unserved address or unanswered method its contract publishes nothing for: the provider says so, and the core
-  writes this simulator's `text/plain` diagnostic naming the provider and what its contract publishes instead. No
-  provider of this build answers a client in `text/plain`, so the diagnostic cannot be read as any provider's shape. An
-  envelope in the vendor's field names, invented because the vendor publishes none, is indistinguishable from the
-  vendor's to every client that logs one, so it is not written.
+  writes this simulator's `text/plain` diagnostic, at the status nothing else chose, naming the provider and what its
+  contract publishes instead (`kernel/spi/WhatAProviderAnswersOffItsRoutes.java:theGapItNames`). An envelope in the
+  vendor's field names, invented because the vendor publishes none, is indistinguishable from the vendor's to every
+  client that logs one, so it is not written (one open defect, below).
+- No provider operation of this build answers `text/plain`. The other `text/plain` answers are this simulator's own: a
+  held response cut short, which each provider's controller answers (for example `GrowLightApiController`), and a
+  transport-fault `SERVER_ERROR` (`kernel/fault/GatewayAnswer.java`); both are in
+  [A transport-fault 5xx is the gateway's](scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways). So the
+  diagnostic cannot be read as a provider's envelope.
 - A platform failure its contract publishes nothing for: no body. A bodyless `5xx` emits nothing the vendor never
   sends, while a `text/plain` body would make a client dispatching on content type, or with a strict `Accept`, behave
-  differently than against the real thing. Vendors publish that shape (published rule): 5 of the 23 `5xx`
-  declarations under autra's `/v1/acquiring` carry no body, `capture` and `void` among them at `502`
-  ([autra, 5xx](../providers/autra/acquiring/errors.md#5xx)).
+  differently than against the real thing. Vendors publish that shape (published rule): some of autra's `/v1/acquiring`
+  `5xx` declarations carry no body ([autra, 5xx](../providers/autra/acquiring/errors.md#5xx)).
 - The reason is on the trail instead, in a row written before the client can read it back
   ([the trail row](#the-trail-row-of-a-failure-nothing-answered)).
 - `WireAnswer` refuses bytes handed over without a media type, so the bodyless answer is the only unlabelled one.
-- Example of a contract that publishes a platform failure: autra answers `500 application/json`
-  `{"errors":[{"code":"INTERNAL_ERROR","msg":"Falha interna."}]}` on `/v1/acquiring`, and nothing on its token route
-  ([autra, 5xx](../providers/autra/acquiring/errors.md#5xx)). Each provider file records what its contract publishes for the
-  three faults, for example [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions).
-- In this build autra's `/v1/banking` answers all three faults in autra's own envelope (`404 NOT_FOUND`,
-  `405 METHOD_NOT_ALLOWED`, `500 INTERNAL_ERROR`, `provider/autra/AutraBankingWireFaults.java:theAnswerTo`), which
-  [autra, Pix Banking Errors](../providers/autra/pix-banking/errors.md) calls simulator decisions.
+- Each provider's errors file records what its contract publishes for the three faults, for example
+  [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions).
+- **Open defect** (`provider/autra/AutraBankingWireFaults.java:theAnswerTo`). Vendor: the Pix Banking material publishes
+  no answer for an unserved address, an unanswered method or a platform failure, so the rules above give `/v1/banking`
+  the `text/plain` diagnostic and a bodyless `5xx`. Simulator: an envelope in autra's field names that the vendor never
+  published, `404 NOT_FOUND`, `405 METHOD_NOT_ALLOWED` and `500 INTERNAL_ERROR` `Falha interna.`
+  ([autra, Pix Banking Errors](../providers/autra/pix-banking/errors.md)).
 
 ## One mechanism per namespace
 
@@ -79,7 +81,7 @@ reasons. How the control API and `/` answer their own faults is in
 - The one exception a provider catches on this path is one it decided: a held delivery abandoned or timed out is an
   answer about the simulator's own scenario machinery, not a failure nothing planned for.
 - A module is asked with the address as well as the fault, because a contract may publish one shape on one namespace
-  and nothing on another: autra publishes a `500` body on `/v1/acquiring` and no `5xx` at all on its token route.
+  and nothing on another (autra: [5xx](../providers/autra/acquiring/errors.md#5xx)).
 
 ## An address nobody claims
 
@@ -89,20 +91,23 @@ Simulator decision.
   `ThisSimulatorsOwnAddresses.thisSimulatorAnswersIt` is false for it and no `ASurfaceOfThisSimulator` owns it.
 - One address answers one shape: a `404` and a `5xx` there are the same bytes, for an API client and a browser alike.
 - No diagnostic is written: there is no provider to name.
-- All three faults reach such an address. Measured (live probe): `GET /zzz` and `OPTIONS /zzz` answer `404`, and
-  `TRACE /zzz` answers `405`, because the connector refuses that method before any filter runs (tomcat's `allowTrace`
-  is left at its default). No route is mapped there, so no handler of this application raises the `405`.
+- All three faults reach such an address. Measured against this simulator: `GET /zzz` and `OPTIONS /zzz` answer `404`,
+  and `TRACE /zzz` answers `405`, because the connector refuses that method before any filter runs (tomcat's
+  `allowTrace` is left at its default). No route is mapped there, so no handler of this application raises the `405`.
 - The mechanism writes one `INFO` line of the server log naming the method, the address and the status, for every fault
   it answers there (`WhoeverWasAsked.WHAT_THE_SERVER_LOG_SAYS`). Without it a mistyped address leaves nothing a tester
   can read: a `5xx` there logs a stack trace carrying neither the path nor the method. It is the only logger in the main
-  sources.
+  sources, and the only channel left: the wire is silent, the trail has no key
+  ([below](#the-trail-row-of-a-failure-nothing-answered)), and no control route or screen publishes the fault.
 - The method on that line is the client's for every fault a filter saw, which is every `404` and every `5xx`. For a
   method the connector refused nothing remembers it (no `jakarta.servlet.error.*` attribute carries the method), so the
   line reports the dispatch's own, and the address and status identify the request.
 - The predicate reads the raw request URI out of `jakarta.servlet.error.request_uri`, while tomcat routes on the
-  normalised path, so a path parameter on a reserved prefix segment reads as nobody's. Measured (live probe):
+  normalised path, so a path parameter on a reserved prefix segment reads as nobody's. Measured against this simulator:
   `/__simulator;x=1/nothingHere` and `/ui;x=1/nothingHere` answer a bodyless `404`, while
   `/__simulator/nothingHere;x=1` and `/ui/nothingHere;x=1` answer spring's envelope.
+- The surfaces half of the predicate changes no answer in this build: the one surface owns `/__simulator`, which is
+  reserved already (`control/TheControlApiInItsOwnWords.java:owns`).
 
 ## The trail row of a failure nothing answered
 
@@ -110,17 +115,18 @@ Simulator decision.
   module whose namespace covers it, or the provider an address of the control API names), with the cause chain under
   `causes` (`kernel/audit/ActionTrail.java`, `kernel/audit/TheCausesOfAFailure.java`). The chain is in the row's fact
   bag, the field a control action's facts are recorded in. The screens read the same chain for a `/ui` address.
-- Run: the run the `X-Simulator-Test-Run-Id` header named, else the run the query named, because resolution reads the
-  header first (`kernel/http/WhoeverWasAsked.java`). A header naming a run this simulator holds nothing under, a value
-  outside the shape of an id, or two runs, files the row under `UNKNOWN` and the query is not read. No header and a
-  query naming no run, or one no namespace can hold, also files it under `UNKNOWN`. An error dispatch cannot read a run
-  out of a body nothing parsed, and `UNKNOWN` is the id this build uses for a resolution that failed.
+- Run: the header's, else the query's, as [test-run resolution](../core/test-runs.md#test-run-resolution) reads them
+  (`kernel/http/WhoeverWasAsked.java`). A header naming a run this simulator holds nothing under, a value outside the
+  shape of an id, or two runs, files the row under `UNKNOWN` and the query is not read; so does no header with a query
+  naming no run or one no namespace can hold. An error dispatch cannot read a run out of a body nothing parsed, and
+  `UNKNOWN` is the id this build uses for a resolution that failed.
 - `GET /__simulator/{provider}/audit?testRunId=UNKNOWN` reads those rows, and so do `/ui/audit` and `/ui/correlation`.
 - The row is written before the answer reaches the wire, so a client that meets the `500` and reads the trail on the
   same connection finds it. The answer is written whatever the record did (`try`/`finally`), so an unreachable trail
   does not cost the client its answer.
 - Not a refusal: `RefusedActionStatus.refuses` is the client errors alone, and a row of a control surface carrying `5xx`
-  names no `RefusalSubject` and may not name one.
+  names no `RefusalSubject` and may not name one. A refusal is a decision this simulator published; `500` is the
+  absence of one.
 - Method: the client's, read off the dispatch that still had it (`THE_METHOD_THE_CLIENT_ASKED_WITH`, remembered as the
   request arrives). An error dispatch reports its own method, so reading it there would file
   `POST /v1/acquiring/payments` as `GET /v1/acquiring/payments`, a published operation of the same provider.
@@ -128,16 +134,20 @@ Simulator decision.
 - Redaction: before storage, not on the way out. Each cause keeps its exception's simple class name and what it said,
   with every fully-qualified type name collapsed to its simple name and everything a driver quotes back in brackets
   replaced by the one `[redacted]` marker (`kernel/audit/TheCausesOfAFailure.java`). The trail travels in run bundles
-  and bug-report bundles.
-- An address no provider and no surface owns leaves no row. The trail is keyed by provider: the `provider` column is
-  `not null`, and a row under a provider the address never named is one no tester of it asked for. Every control route
-  resolves `ProviderRegistry.find` before it reads, so `GET /__simulator/nobody/audit?testRunId=UNKNOWN` answers `404`
-  `{"message":"unknown provider; this simulator knows " + names()}` (`kernel/spi/ProviderRegistry.java`), and the
-  screens are offered only the names the registry holds (inference, `ui/CorrelationController.java`).
-- For such an address the reason is in the server log, under the container deployment `docker logs`.
-  `AnAddressNobodyClaimsIntegrationTest` pins that an `ERROR` entry there carries the cause chain of exactly this
-  failure. Nothing in this build calls `HttpServletResponse.sendError`, so a `5xx` there is always a raised failure,
-  and the container logs every one that reaches it.
+  and bug-report bundles, and a diagnostic names the field, never the value
+  ([withholding-and-redaction.md](withholding-and-redaction.md#a-diagnostic-names-the-field-never-the-value)).
+- An address no provider and no surface owns leaves no row: the `provider` column is `not null`, a row under a provider
+  the address never named is one no tester of it asked for, and a reserved provider id is not a key a tester can read a
+  row back through. The control API answers an unknown provider `404` (`kernel/spi/ProviderRegistry.java`,
+  [core, Rules for Every Route](../core/README.md#rules-for-every-route)), and the screens offer only the names the
+  registry holds (inference, `ui/CorrelationController.java`).
+- The reserved run `UNKNOWN` is a different case and applies wherever a row is written: a run is a namespace inside one
+  provider's trail, and that provider is known.
+- For an address nobody owns the reason is in the server log, under the container deployment `docker logs`. Nothing in
+  this build calls `HttpServletResponse.sendError`, so a `5xx` there is always a raised failure, and the container logs
+  every one that reaches it. A filter or handler that swallowed such a failure and set the status itself would take
+  that channel; `AnAddressNobodyClaimsIntegrationTest` guards it by pinning that an `ERROR` entry carries the cause
+  chain of exactly this failure.
 
 ## No exception handler answers this build's own faults
 
@@ -163,9 +173,11 @@ its body, such as a payer page's policy and `Cache-Control: no-store`: tokens fo
 | Where it was asked                                    | Fault                                                                                                                | What it answers                                                                                           | Evidence           |
 |-------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------|--------------------|
 | a provider's namespace                                | one its contract publishes an answer for                                                                             | that provider's own envelope                                                                              | published rule     |
-| a provider's namespace                                | an unserved address or unanswered method, where its contract publishes nothing                                       | this simulator's `text/plain` diagnostic naming the provider and what its contract publishes instead       | simulator decision |
+| a provider's namespace                                | an unserved address or unanswered method, where its contract publishes nothing                                       | this simulator's `text/plain` diagnostic at the status nothing else chose, naming the provider and what its contract publishes instead | simulator decision |
 | a provider's namespace                                | a failure nothing else answered, **where its contract publishes nothing for a failure of its own platform**          | no body, no `Content-Type`, at the status nothing else chose                                              | simulator decision |
 | `/v1/acquiring`                                       | a failure nothing else answered                                                                                      | autra's `500` envelope (see below)                                                                        | published rule     |
+| `/v1/banking`                                         | an unserved address, an unanswered method                                                                            | autra's envelope, `404 NOT_FOUND`, `405 METHOD_NOT_ALLOWED`                                               | open defect ([above](#what-a-provider-answers)) |
+| `/v1/banking`                                         | a failure nothing else answered                                                                                      | autra's envelope, `500 INTERNAL_ERROR`                                                                    | open defect ([above](#what-a-provider-answers)) |
 | a path exactly one provider publishes under           | any                                                                                                                  | whatever that provider's namespace would answer                                                           | simulator decision |
 | a path more than one provider publishes under (`/v1`) | an address nobody serves, a method nobody answers                                                                    | this simulator's `text/plain` diagnostic naming the contested path and every provider publishing under it | simulator decision |
 | a path more than one provider publishes under (`/v1`) | a failure nothing else answered                                                                                      | no body, no `Content-Type`                                                                                | simulator decision |

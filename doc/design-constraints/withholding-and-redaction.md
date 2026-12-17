@@ -13,13 +13,12 @@ page's address is the floor of the response declaration ([payer-pages.md](payer-
   `Errors.reject` with the path in the message.
 - The rule covers diagnostics, not form state. An input field may show back what its reader typed.
 - A redacted entry keeps its key, and one fixed-length marker per value sent. Key matching ignores case.
-- Reasons: a redacted value is redacted the same way wherever that happens, secrets arrive as values that something
-  validates, and the configuration surface carries credentials
-  ([ui, Security model](../ui/security-and-runtime.md#security-model),
-  [Non-functional requirements](../ui/security-and-runtime.md#non-functional-requirements);
-  [Common Simulator Control API](../core/README.md#common-simulator-control-api)).
-- A run bundle carries no secret and names the field it left out in `PortableAccount.secretsItDoesNotCarry`, so there is
-  nothing in it to redact ([ui, Non-functional requirements](../ui/security-and-runtime.md#non-functional-requirements)).
+- Reasons: a redacted value is redacted the same way wherever that happens
+  ([ui, Non-functional requirements](../ui/security-and-runtime.md#non-functional-requirements)), secrets arrive as
+  values that something validates, and the configuration surface carries credentials
+  ([core, Account Keys](../core/configuration.md#account-keys)).
+- A run bundle withholds a secret rather than redacting it
+  ([ui, Non-functional requirements](../ui/security-and-runtime.md#non-functional-requirements)).
 
 ## Response declarations
 
@@ -28,13 +27,16 @@ Every provider declares what its answers are withheld under.
 - Each provider module declares `SENSITIVE_RESPONSE_FIELDS` in one class of its own package. Every class of that module
   which writes an `OUTBOUND_RESPONSE` row reads that declaration. A provider added with no declaration, or with a class
   that answers around it, fails the build.
+- Where a module registers a decision in a `TrailWithholdingConvention` register instead of withholding, the
+  registration is the decision; the gate reports only that nobody made it.
 - A row is read as carrying the `AuditDirection` named where it is built and in the methods of its own class that reach
   that builder. A row-building method whose direction no reaching method names fails the build, because the gate could
   read no direction for it and its class would drop out of the set the gate examines.
 - A module's declaration is read from what one of its own classes stores into its own field of that name. A store into
   another class's field declares nothing, and a class storing into its own declaration twice is refused.
 - The gate checks that every answering class reads and applies the declaration, even where its keys can match nothing
-  in the body that class hands the trail (grow's payer page, for example, whose row is keyed `normalizedStatus`).
+  in the body that class hands the trail: grow's payer page, whose row is keyed `normalizedStatus`, or a module that
+  declares no key at all (`AzericardFields.SENSITIVE_RESPONSE_FIELDS`).
   Whether the keys match is asserted by that row's unit test, which must also assert the recorded key: the key a name
   is finally published under is composed at run time, and the gate cannot see it.
 - A response header is outside this mechanism: the declaration is applied to the body a module hands the trail, and a
@@ -71,8 +73,9 @@ Every provider declares what its deliveries are withheld under, and composing a 
 - Composing, not minting, obliges a module to withhold a field or register that it has none.
 - A module whose delivered body holds nothing to withhold declares an empty set and is registered in
   `TrailWithholdingConvention.THE_DELIVERIES_WHOSE_BODY_HOLDS_NOTHING_TO_WITHHOLD`, with the reason every field of that
-  body is one this build keeps readable (azericard, for example). The registration is the decision; the gate reports
-  only that nobody made it.
+  body is one this build keeps readable (azericard, for example;
+  [a registration is the decision](#response-declarations)). An empty declaration redacts nothing, so no unit test of a
+  row can tell applying it from not: that gate alone carries it.
 
 ### Delivery key matching
 
@@ -92,7 +95,10 @@ Every provider declares what its deliveries are withheld under, and composing a 
   constant, and the module's delivery declaration withholds it in no delivery.
 - Example: azericard's `TOKEN` is the 28-character handle this simulator mints for a stored card (its
   `ProviderObjectIdentity`, the handle `AzericardObjectActions.A_STORED_CARD_IS_NOT_A_TRANSACTION` tells a tester to pay
-  with). Withholding it would cost a tester the one row they can read it from and remove nothing, since the token-route
-  call made with it keeps it one row later and `AzericardProvider.relatedObjectsOf` hands it to the object screen.
+  with). Withholding it would cost a tester the one row they can read it from and remove nothing: azericard's request
+  declaration names the card data and never the `TOKEN`, so the token-route call made with it keeps it one row later,
+  and `AzericardProvider.relatedObjectsOf` hands it to the object screen. Grow, by contrast, withholds its card token in
+  both directions (`cardToken`, `data[cardToken]`); azericard keeps the handle readable because addressing a stored card
+  by its id is a capability of this product.
 - Example: azericard's `P_SIGN` is the MAC this gateway computes with its own key, which the holder of the public key can
   recompute; comparing the MAC sent with the MAC answered is the work a tester does against this contract.

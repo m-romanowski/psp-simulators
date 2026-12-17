@@ -7,19 +7,17 @@ How the kernel delivers a provider's webhook or callback, and what stays with th
 
 ## Payload encoding belongs to the provider
 
-Webhook payloads are not uniformly JSON: encoding, nesting and parameter repetition belong to the provider. Example:
-Grow's callbacks are form-encoded with nested keys (`data[customFields][cField1]`)
-([grow, Encoding](../providers/grow/callbacks.md#encoding)), and Azericard needs a negative test with duplicate
-parameters, so the writer must be able to repeat a key
-([azericard, Merchant Callback](../providers/azericard/callback.md#merchant-callback),
-[Error and Fault Scenarios](../providers/azericard/results-and-errors.md#error-and-fault-scenarios)).
+Webhook payloads are not uniformly JSON: encoding, nesting and parameter repetition belong to the provider. A payload
+is bytes and its sanitized body is multi-valued (`kernel/webhook/WebhookPayload.java`), so a provider can repeat a key.
+Example: Grow's callbacks are form-encoded with nested keys
+([grow, Encoding](../providers/grow/callbacks.md#encoding)).
 
 ## Each attempt may be rendered afresh
 
-Delivery storage may keep a rendered payload, but the provider must be free to render each attempt. Example: Stripe's
-`Stripe-Signature` signs `t.payload`, where `t` is the time of the attempt, and a stale timestamp must be reachable only
-by configuration ([stripe, Transport and Signing](../providers/stripe/webhooks.md#transport-and-signing)). The time
-between attempts has no upper limit in simulator time.
+Delivery storage may keep a rendered payload, but the provider must be free to render each attempt. Example: Stripe
+signs each attempt with its own time, and a stale timestamp must be reachable only by configuration
+([stripe, Transport and Signing](../providers/stripe/webhooks.md#transport-and-signing)). The time between attempts has
+no upper limit in simulator time.
 
 - A provider may register an `AttemptRendering`. `renderFor(delivery, targetUrl, attemptedAt)` answers
   `Rendering.Sending(payload)` or `Rendering.NothingThisProviderWouldSend(reason)`, which withholds the attempt.
@@ -30,10 +28,10 @@ between attempts has no upper limit in simulator time.
 
 ## Acknowledgement belongs to the provider
 
-Webhook delivery is not "2xx means delivered". Acknowledgement may need a separate inbound call. Grow can hold a
-delivery until `approveTransaction`, keeps a missing acknowledgement visible and retryable, and resends up to 5 more
-times ([grow, Acknowledgement and Resend](../providers/grow/callbacks.md#acknowledgement-and-resend)). The common
-model allows this ([Common Webhook and Callback Delivery](../core/webhooks.md#common-webhook-and-callback-delivery)).
+Webhook delivery is not "2xx means delivered". Acknowledgement may need a separate inbound call, and the common model
+allows it ([Common Webhook and Callback Delivery](../core/webhooks.md#common-webhook-and-callback-delivery)). Example:
+Grow can hold a delivery until `approveTransaction`
+([grow, Acknowledgement and Resend](../providers/grow/callbacks.md#acknowledgement-and-resend)).
 
 ## Delivery is claimed by conditional updates
 

@@ -5,29 +5,25 @@ grammar is in [Scenario rules](../core/scenarios.md#scenario-rules).
 
 ## Story keys
 
-A multi-step scenario is keyed on a flow the provider names, not on the object a request addresses. The provider
-supplies the story key, and the kernel treats it as opaque. One Grow payment addresses a `processId`
-([grow, Create Hosted Payment Process](../providers/grow/hosted-payment.md#create-hosted-payment-process)) and a
-`transactionId` ([Transaction Record](../providers/grow/transport-and-credentials.md#transaction-record)). An Azericard
-payment is addressed by different field sets
-([azericard, Transaction Status](../providers/azericard/payments.md#transaction-status),
-[Sales Completion](../providers/azericard/payments.md#sales-completion)).
+A multi-step scenario is keyed on a flow the provider names, not on the object a request addresses: one payment may be
+addressed by more than one identifier (Grow: a `processId` and a `transactionId`,
+[Create Hosted Payment Process](../providers/grow/hosted-payment.md#create-hosted-payment-process),
+[Transaction Record](../providers/grow/transport-and-credentials.md#transaction-record)). The provider supplies the
+story key, and the kernel treats it as opaque.
 
-|                            | Grow                                             | Azericard                                                                                                                         |
-|----------------------------|--------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| flow key                   | the process id, drawn by the simulator           | `(TERMINAL, ORDER)`, chosen by the merchant                                                                                       |
-| drawn before the decision  | yes, `CreatePaymentProcess` claims the id first  | no. `INT_REF` is claimed only on the path that stores an object                                                                   |
-| key form                   | `GrowStoryKey.ofProcess`                         | `AzericardStoryKey.ofPayment`: `payment:` + the terminal's length + terminal + separator + order. The length keeps the pair injective |
+- A flow key is either drawn by the simulator or chosen by the merchant. Example of a drawn key: Grow's process id,
+  which `CreatePaymentProcess` claims before the decision (`GrowStoryKey.ofProcess`). Example of a chosen key:
+  Azericard's `(TERMINAL, ORDER)`, prefixed with the terminal's length so the pair is injective
+  (`AzericardStoryKey.ofPayment`); nothing is drawn before its decision, and `INT_REF` is claimed only on the path that
+  stores an object.
 
 - The key must be resolvable **before** the operation, because a pre-effect fault decides without running it.
 - Drawing an id is not running the operation. A drawn id is **claimed** under a uniqueness constraint, never probed
   first, and is never released.
 - The key is also the lock. One flow contends with itself. Two flows contend only when a story is keyed on the test run.
-- A key names its space. `StoryKey` refuses a key without `<space>` + `StoryKey.NAMES_THE_SPACE`. A space name is
-  lower-case letters, digits and hyphens, starting with a letter. The story table enforces the same rule. The kernel
-  cannot check that the space is the right one.
-- A rule declares `keyedOn`: the flow (the default) or the whole test run. A column holds this, not a sentinel inside the
-  key. Steps of one story must declare the same key.
+- A key names its space (`StoryKey`, grammar in [core, Stories](../core/scenarios.md#stories)), and the story table
+  enforces the same rule. The kernel cannot check that the space is the right one.
+- A rule's `keyedOn` is a column, not a sentinel inside the key. Steps of one story must declare the same key.
 - A decision locks only the keys it reads, in an order the key fixes.
 - How configuration checks a story key before storing: [accounts-and-transactions.md](accounts-and-transactions.md#refused-before-anything-is-written).
 
@@ -37,15 +33,13 @@ A rule matches a request or a delivery, and nothing matches both.
 
 - Actions come in two sealed sub-interfaces: request actions and delivery actions. Each decision point switches
   exhaustively over its own kind.
-- A delivery carries a merchant, a provider object and, for some providers, an event type. A delivery rule that narrows
-  on an order, customer, payment method, amount, currency, operation or header is refused when written, and the database
-  refuses it too.
+- A delivery carries a merchant, a provider object and, for some providers, an event type, so a delivery rule narrows
+  on nothing else ([core, Scenario rules](../core/scenarios.md#scenario-rules)). The database refuses one that does,
+  too.
 - The shaping rule's id is stored on the delivery, so every audit row the delivery produces carries it. A withheld
   delivery is written to the trail when it is withheld.
-- Three delivery actions are configurable as scenarios: `DELIVERY_DELAYED`, `DELIVERY_DUPLICATED` and
-  `DELIVERY_DROPPED` ([Scenario rules](../core/scenarios.md#scenario-rules)).
-- Out of order needs two deliveries. It is composed from `DELIVERY_DELAYED` by holding the earlier one back, not a fourth
-  action. A provider with one callback per object says it has nothing to reorder.
+- Out of order is composed from `DELIVERY_DELAYED`, not a fourth action. A provider with one callback per object says
+  it has nothing to reorder.
 
 ## A vocabulary's absences are the provider's
 
@@ -81,9 +75,12 @@ Both placements exist, because a lost response (`capture-accepted-response-lost`
 - The body never says which placement happened: a real edge 5xx cannot tell the caller whether the provider processed
   the request.
 - This is a floor, not a universal rule. Worldline's own `502` is an `errors[]` body that a Worldline operation renders
-  ([worldline, HTTP Statuses](../providers/worldline/errors.md#http-statuses)). The content type tells the two apart.
-- The kernel does not answer a `DELAYED_RESPONSE` cut short: each provider answers it itself, under
-  `text/plain; charset=utf-8`, as `provider/grow/GrowLightApiController.java` does. A new provider must do the same.
+  ([worldline, HTTP Statuses](../providers/worldline/errors.md#http-statuses),
+  [Error Envelope](../providers/worldline/errors.md#error-envelope)). The content type tells the two apart.
+- The kernel does not answer a `DELAYED_RESPONSE` cut short: `kernel/fault/DelayedDeliveries.java:hold` takes the
+  provider's own handler for a `DeliveryAbandonment`, so the provider answers it. Each provider of this build answers it
+  under `text/plain; charset=utf-8` at the statuses below (for example `provider/grow/GrowLightApiController.java`);
+  nothing enforces the media type or the statuses.
 
 | Cause                                                  | Status |
 |--------------------------------------------------------|--------|
