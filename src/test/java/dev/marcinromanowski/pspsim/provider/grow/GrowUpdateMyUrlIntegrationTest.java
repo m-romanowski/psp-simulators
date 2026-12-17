@@ -5,11 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.PostgresBackedTest;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunHeader;
+import java.util.List;
 import java.util.Map;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.RestClient;
@@ -77,13 +80,24 @@ class GrowUpdateMyUrlIntegrationTest extends PostgresBackedTest {
         .onStatus(status -> true, (request, response) -> {})
         .toBodilessEntity();
 
-    String trail =
+    List<Map<String, Object>> trail =
         http.get()
             .uri("/__simulator/grow/audit?testRunId=" + THE_RUN)
             .accept(MediaType.APPLICATION_JSON)
             .retrieve()
-            .body(String.class);
+            .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
 
-    assertThat(trail).contains("\"status\":422").doesNotContain("\"status\":500");
+    assertThat(trail)
+        .filteredOn(row -> "OUTBOUND_RESPONSE".equals(row.get("direction")))
+        .filteredOn(row -> String.valueOf(row.get("path")).contains("updateMyUrl"))
+        .singleElement()
+        .satisfies(
+            answered -> {
+              assertThat(answered).containsEntry("status", 422);
+              assertThat(answered).containsEntry("outcome", "FAILURE");
+              assertThat(answered.get("refusal"))
+                  .asInstanceOf(InstanceOfAssertFactories.map(String.class, Object.class))
+                  .containsEntry("subject", "NO_OBJECT_WAS_NAMED");
+            });
   }
 }
