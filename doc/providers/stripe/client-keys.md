@@ -6,17 +6,17 @@
 
 | Rule | Contract | Evidence |
 |---|---|---|
-| Recorded visibility | PI omits `customer`, `metadata`, `latest_charge`, `amount_received`, `amount_capturable`; SI omits `customer`, `metadata`, `latest_attempt`, `mandate`. Recorded allowlists below exceed page badges | probe [recordings]; rule (badges) [pi-object], [si-object] |
+| Recorded visibility | PI omits `customer`, `metadata`, `latest_charge`, `amount_received`, `amount_capturable`. SI omits `customer`, `metadata`, `latest_attempt`, `mandate`. Recorded allowlists below exceed page badges | probe [recordings], rule (badges) [pi-object], [si-object] |
 | Permission | Client key can identify the account and create tokens/PMs, not read account data or create charges | rule [keys] |
-| Intent retrieval | `client_secret` in query; return a subset | rule [pi-retrieve](https://docs.stripe.com/api/payment_intents/retrieve.md), [si-retrieve](https://docs.stripe.com/api/setup_intents/retrieve.md) |
-| Mobile request example | PaymentSheet retrieves/confirms with `expand[0]=payment_method`; confirm sends `payment_method` and `use_stripe_sdk=true` in addition to the secret. Unread fields follow [omissions](README.md#what-still-cannot-be-trusted-here) | probe [r-valid-pi], [r-valid-si]; example [ios-sdk](https://github.com/stripe/stripe-ios) |
-| Intent confirm | `client_secret` in body; same operation, scenarios, selection and redirect rules as secret-key confirmation | rule [pi-confirm], [si-confirm]; decision (same core) |
-| Secret validation | At its step of the [validation order](request-handling.md#validation-order): require nonblank scalar → find own account/run intent → compare exact secret. Refusals have no state/key effect | rule (required) [pi-confirm], [si-confirm]; probe [r-wrong-secret], [r-mismatched]; decision (order/malformed/SI wording) |
+| Intent retrieval | `client_secret` in query, return a subset | rule [pi-retrieve](https://docs.stripe.com/api/payment_intents/retrieve.md), [si-retrieve](https://docs.stripe.com/api/setup_intents/retrieve.md) |
+| Mobile request example | PaymentSheet retrieves/confirms with `expand[0]=payment_method`. Confirm sends `payment_method` and `use_stripe_sdk=true` in addition to the secret. Unread fields follow [omissions](README.md#what-still-cannot-be-trusted-here) | probe [r-valid-pi], [r-valid-si], example [ios-sdk](https://github.com/stripe/stripe-ios) |
+| Intent confirm | `client_secret` in body. Same operation, scenarios, selection and redirect rules as secret-key confirmation | rule [pi-confirm], [si-confirm], decision (same core) |
+| Secret validation | At its step of the [validation order](request-handling.md#validation-order): require nonblank scalar → find own account/run intent → compare exact secret. Refusals have no state/key effect | rule (required) [pi-confirm], [si-confirm], probe [r-wrong-secret], [r-mismatched], decision (order/malformed/SI wording) |
 | Secret-key request | Does not read `client_secret` | inference: published requirement is only for publishable keys |
-| Manual confirmation | Stripe requires a secret key for `confirmation_method=manual`; this field is not modelled, so no simulator intent is manual | rule [pi-confirm]; decision |
-| Reduction | Apply recursively on fresh/replayed answers, errors, lists, includables and event envelopes, at any depth; expanded Customer/Charge/Refund becomes its id; PM loses metadata and reduces nested relations | decision; rule [keys]; probe [r-attached], [r-decline-pi] |
-| Expansion | Validate paths normally; apply the reduction above | probe (PM customer id) [r-attached]; decision (other relations) |
-| Allowlist | A listed but unmodelled member stays absent; [omissions](README.md#what-still-cannot-be-trusted-here) | probe [recordings]; rule (schema badges) [pi-object], [si-object] |
+| Manual confirmation | Stripe requires a secret key for `confirmation_method=manual`. This field is not modelled, so no simulator intent is manual | rule [pi-confirm], decision |
+| Reduction | Apply recursively on fresh/replayed answers, errors, lists, includables and event envelopes, at any depth. Expanded Customer/Charge/Refund becomes its id. PM loses metadata and reduces nested relations | decision, rule [keys], probe [r-attached], [r-decline-pi] |
+| Expansion | Validate paths normally, apply the reduction above | probe (PM customer id) [r-attached], decision (other relations) |
+| Allowlist | A listed but unmodelled member stays absent, [omissions](README.md#what-still-cannot-be-trusted-here) | probe [recordings], rule (schema badges) [pi-object], [si-object] |
 
 | Object | Publishable allowlist | Evidence |
 |---|---|---|
@@ -28,14 +28,14 @@
 
 | Property | Contract | Evidence |
 |---|---|---|
-| Published create input | Optional `customer`, `issuing_card`, `nonce`, `verification_session`; “short-lived API key for a given resource” | rule [ephemeral-create](https://docs.stripe.com/api/ephemeral_keys/create) |
-| Simulator resource | `customer` only; [missing-resource error](errors.md#resource-and-method-errors) | decision |
-| Object | `id`, `object=ephemeral_key`, `associated_objects`, `created`, `expires`, `livemode`, `secret`; customer association contains `type=customer`, string `id` | rule/example [ephemeral-object]; [schema extension](api-versions.md#response-conformance) |
-| TTL | One hour; example `expires-created=3600`, no prose TTL guarantee | inference [ephemeral-object] |
-| Wire credential | Bearer secret; [id/secret shapes](request-handling.md#resource-identifiers), [own-customer routes](README.md#routes); expired/foreign resource or operation [refuses](errors.md#authentication-and-version-errors) | example [ephemeral-object], [android-sdk]; decision |
-| Published example shapes | `ephkey_` + 24 alphanumerics; `ek_test_` + 82 base64url characters. The example secret does not embed its key id; no normative shape/width published | example [ephemeral-object] |
-| SDK parsing | Android fixtures pair `ephkey_123` with `ek_test_123`; parser treats secret as opaque | example [android-sdk] |
-| Version creation | Server SDK requires an explicit version for the mobile client; direct HTTP without it uses [account resolution](api-versions.md#answered-versions), since API's missing-header refusal is unpublished | example [java-ephemeral](https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/service/EphemeralKeyService.java), [node-ephemeral](https://github.com/stripe/stripe-node/blob/master/src/resources/EphemeralKeys.ts), [android-sdk]; decision |
+| Published create input | Optional `customer`, `issuing_card`, `nonce`, `verification_session`, “short-lived API key for a given resource” | rule [ephemeral-create](https://docs.stripe.com/api/ephemeral_keys/create) |
+| Simulator resource | `customer` only, [missing-resource error](errors.md#resource-and-method-errors) | decision |
+| Object | `id`, `object=ephemeral_key`, `associated_objects`, `created`, `expires`, `livemode`, `secret`. Customer association contains `type=customer`, string `id` | rule/example [ephemeral-object], [schema extension](api-versions.md#response-conformance) |
+| TTL | One hour, example `expires-created=3600`, no prose TTL guarantee | inference [ephemeral-object] |
+| Wire credential | Bearer secret, [id/secret shapes](request-handling.md#resource-identifiers), [own-customer routes](README.md#routes). Expired/foreign resource or operation [refuses](errors.md#authentication-and-version-errors) | example [ephemeral-object], [android-sdk], decision |
+| Published example shapes | `ephkey_` + 24 alphanumerics, `ek_test_` + 82 base64url characters. The example secret does not embed its key id, no normative shape/width published | example [ephemeral-object] |
+| SDK parsing | Android fixtures pair `ephkey_123` with `ek_test_123`. Parser treats secret as opaque | example [android-sdk] |
+| Version creation | Server SDK requires an explicit version for the mobile client. Direct HTTP without it uses [account resolution](api-versions.md#answered-versions), since API's missing-header refusal is unpublished | example [java-ephemeral](https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/service/EphemeralKeyService.java), [node-ephemeral](https://github.com/stripe/stripe-node/blob/master/src/resources/EphemeralKeys.ts), [android-sdk], decision |
 
 [android-sdk]: https://github.com/stripe/stripe-android
 [ephemeral-object]: https://docs.stripe.com/api/ephemeral_keys/object

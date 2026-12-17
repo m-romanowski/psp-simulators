@@ -4,19 +4,19 @@
 
 | Evidence | Scope |
 |---|---|
-| Rule | Stripe API pages linked at each fact; [API versions](https://docs.stripe.com/api-versions.md), [upgrades](https://docs.stripe.com/upgrades.md) and immutable OpenAPI sources below |
-| Example | Published examples and SDK sources: [Java form encoder](https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/net/FormEncoder.java); [Java](https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/service/EphemeralKeyService.java) and [Node](https://github.com/stripe/stripe-node/blob/master/src/resources/EphemeralKeys.ts) ephemeral-key creation; [iOS](https://github.com/stripe/stripe-ios) `STPAPIClient.swift`, `STPAPIClient+Payments.swift`; [Android](https://github.com/stripe/stripe-android) `ApiVersion.kt`, `RequestHeadersFactory.kt`, `StripeApiRepository.kt`, `EphemeralKeyFixtures.kt`, `EphemeralKeyManager` |
-| Probe | No-key POST to [Stripe](https://api.stripe.com/v1/payment_intents), without account/version, 2026-09-28; [Stripe-owned iOS recordings][recordings] use publishable keys and `Stripe-Version: 2020-08-27`; linked developer reports retain their separate scope |
-| Decision / inference | Simulator choices and inferred statuses are labeled at their facts; they are not observed Stripe responses |
-| Versioned inputs | [Endive create parameters](https://docs.stripe.com/api/payment_intents/create.md?api-version=2026-10-28.endive) and corresponding PI/SI create/confirm/object pages at `2026-08-26.dahlia`; immutable schemas determine historical inputs, not the page's version query |
-| Reported publishable refusal | [2017 stripe-php `GET /v1/account` trace](https://mage2.pro/t/topic/4773): 403, “This API call cannot be made with a publishable API key. Please use a secret API key.”; [simulator error](errors.md#authentication-and-version-errors) uses published code wording |
-| Expansion reports | [2025 Subscription create](https://forum.adalo.com/t/stripe-subscription-component-error/56346) refused `payment_intent`; [2017 Charges list](https://github.com/stripe/stripe-python/issues/316) suggested `data.application` for `application`; [2020 Plans list](https://github.com/stripe/stripe-node/issues/1007) did the same for `tiers`; [2017 Events thread](https://groups.google.com/a/lists.stripe.com/g/api-discuss/c/GN--PqYSzQs) gives the event-path examples in [expansion errors](errors.md#parameter-and-expansion-errors). Reports provide no status/type/param |
-| Non-expandable observation | [2025 PK intent retrieve][r-ignored] with `expand[0]=metadata` and `client_secret`: HTTP 200, no `metadata`; no secret-key counterpart recorded |
-| Recording corpus | Two invalid-key 401s have no version header; PM creation: 132 responses, three requests sent metadata, none returned it; inline confirms: 34 PI and 13 SI HTTP 200 responses |
+| Rule | Stripe API pages linked at each fact, [API versions](https://docs.stripe.com/api-versions.md), [upgrades](https://docs.stripe.com/upgrades.md) and immutable OpenAPI sources below |
+| Example | Published examples and SDK sources: [Java form encoder](https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/net/FormEncoder.java). [Java](https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/service/EphemeralKeyService.java) and [Node](https://github.com/stripe/stripe-node/blob/master/src/resources/EphemeralKeys.ts) ephemeral-key creation. [iOS](https://github.com/stripe/stripe-ios) `STPAPIClient.swift`, `STPAPIClient+Payments.swift`. [Android](https://github.com/stripe/stripe-android) `ApiVersion.kt`, `RequestHeadersFactory.kt`, `StripeApiRepository.kt`, `EphemeralKeyFixtures.kt`, `EphemeralKeyManager` |
+| Probe | No-key POST to [Stripe](https://api.stripe.com/v1/payment_intents), without account/version, 2026-09-28. [Stripe-owned iOS recordings][recordings] use publishable keys and `Stripe-Version: 2020-08-27`. Linked developer reports retain their separate scope |
+| Decision / inference | Simulator choices and inferred statuses are labeled at their facts. They are not observed Stripe responses |
+| Versioned inputs | [Endive create parameters](https://docs.stripe.com/api/payment_intents/create.md?api-version=2026-10-28.endive) and corresponding PI/SI create/confirm/object pages at `2026-08-26.dahlia`. Immutable schemas determine historical inputs, not the page's version query |
+| Reported publishable refusal | [2017 stripe-php `GET /v1/account` trace](https://mage2.pro/t/topic/4773): 403, “This API call cannot be made with a publishable API key. Please use a secret API key.” [Simulator error](errors.md#authentication-and-version-errors) uses published code wording |
+| Expansion reports | [2025 Subscription create](https://forum.adalo.com/t/stripe-subscription-component-error/56346) refused `payment_intent`. [2017 Charges list](https://github.com/stripe/stripe-python/issues/316) suggested `data.application` for `application`. [2020 Plans list](https://github.com/stripe/stripe-node/issues/1007) did the same for `tiers`. [2017 Events thread](https://groups.google.com/a/lists.stripe.com/g/api-discuss/c/GN--PqYSzQs) gives the event-path examples in [expansion errors](errors.md#parameter-and-expansion-errors). Reports provide no status/type/param |
+| Non-expandable observation | [2025 PK intent retrieve][r-ignored] with `expand[0]=metadata` and `client_secret`: HTTP 200, no `metadata`. No secret-key counterpart recorded |
+| Recording corpus | Two invalid-key 401s have no version header. PM creation: 132 responses, three requests sent metadata, none returned it. Inline confirms: 34 PI and 13 SI HTTP 200 responses |
 
 ## Recording References
 
-Evidence class: probe. Relative links are committed recordings; GitHub links are upstream.
+Evidence class: probe. Relative links are committed recordings, GitHub links are upstream.
 
 | Reference | Recording |
 |---|---|
