@@ -4,7 +4,7 @@
     "excerpt": true,
     "note": "keeps desc, action and rc of the fifteen-element published response, in its published order",
     "source": "https://developer-test.azericard.com/en",
-    "reference": "doc/providers/azericard/README.md, Status and Decision Mapping",
+    "reference": "doc/providers/azericard/results-and-errors.md, Status and Decision Mapping",
     "body": "authorization-approved.xml"
   },
   "authorization-content-type": {
@@ -13,7 +13,7 @@
     "excerpt": true,
     "note": "the Content-Type of the answer to TRTYPE=21, which the published example does not show",
     "source": "https://testmpi.3dsecure.az/cgi-bin/cgi_link",
-    "reference": "doc/providers/azericard/README.md, Status and Decision Mapping",
+    "reference": "doc/providers/azericard/README.md, Routes and Response Formats",
     "headers": {
       "Content-Type": "text/html"
     }
@@ -24,7 +24,7 @@
     "excerpt": true,
     "note": "keeps action, rc and desc of the elements the answer returned",
     "source": "https://testmpi.3dsecure.az/cgi-bin/cgi_link",
-    "reference": "doc/providers/azericard/README.md, Error and Fault Scenarios",
+    "reference": "doc/providers/azericard/results-and-errors.md, Error and Fault Scenarios",
     "status": 200,
     "body": "refused-p-sign.xml"
   },
@@ -34,7 +34,7 @@
     "excerpt": true,
     "note": "the vendor publishes no markup for this page, so the body is its text, one sentence per line",
     "source": "https://testmpi.3dsecure.az/cgi-bin/cgi_link",
-    "reference": "doc/providers/azericard/README.md, Error and Fault Scenarios",
+    "reference": "doc/providers/azericard/results-and-errors.md, Error and Fault Scenarios",
     "status": 200,
     "headers": {
       "Content-Type": "text/html"
@@ -47,7 +47,7 @@
     "excerpt": true,
     "note": "the signature the answer returned is shortened",
     "source": "https://testmpi.3dsecure.az/cgi-bin/cgi_link",
-    "reference": "doc/providers/azericard/README.md, Transaction Status",
+    "reference": "doc/providers/azericard/payments.md, Transaction Status",
     "headers": {
       "Content-Type": "application/json; charset=UTF-8"
     },
