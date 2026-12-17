@@ -30,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -204,6 +205,27 @@ class GrowUpdateMyUrlTest {
     assertThat(Optional.ofNullable(answered.refusal()).flatMap(RefusalSubject::theObjectItNames))
         .isEmpty();
     assertThat(response.providerObjectId()).isNull();
+  }
+
+  @Test
+  void the_refusal_of_a_url_no_callback_was_addressed_to_credits_the_resend_to_this_simulator() {
+    updateMyUrl("https://elsewhere.example/hook");
+
+    AuditRecord answered =
+        audit.all().stream()
+            .filter(r -> r.path().equals(UPDATE_MY_URL))
+            .filter(r -> r.direction() == AuditDirection.OUTBOUND_RESPONSE)
+            .findFirst()
+            .orElseThrow();
+    assertThat(answered.refusal())
+        .asInstanceOf(InstanceOfAssertFactories.type(RefusalSubject.NoObjectWasNamed.class))
+        .extracting(RefusalSubject.NoObjectWasNamed::whatItRefusedInstead)
+        .asString()
+        .contains(
+            "\"simulates the callback notification by sending an HTTP request to the URL you"
+                + " specify\"")
+        .contains("is this simulator's choice")
+        .doesNotContain("provider grow re-sends");
   }
 
   @Test

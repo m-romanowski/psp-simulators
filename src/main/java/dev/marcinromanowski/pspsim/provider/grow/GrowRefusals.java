@@ -44,9 +44,10 @@ final class GrowRefusals {
           + " name";
 
   static final String NO_CALLBACK_WAS_ADDRESSED_TO_THAT_URL =
-      "provider grow re-sends a callback this simulator already addressed to the url the request"
-          + " names, and no callback of this test run was addressed to that url, so the refusal"
-          + " has no object of this test run to name";
+      "provider grow publishes only that this call \"simulates the callback notification by"
+          + " sending an HTTP request to the URL you specify\". Re-sending a callback already"
+          + " addressed to that url is this simulator's choice, and no callback of this test run"
+          + " was addressed to that url, so the refusal has no object of this test run to name";
 
   private GrowRefusals() {}
 
