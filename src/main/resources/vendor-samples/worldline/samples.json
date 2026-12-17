@@ -3,7 +3,7 @@
     "evidence": "published example",
     "note": "the schema example of createPaymentResponse",
     "source": "https://payment.preprod.direct.worldline-solutions.com/v1/public-contract-definition.yaml",
-    "reference": "doc/providers/worldline/README.md, Create Payment With Stored Token",
+    "reference": "doc/providers/worldline/payments.md, Create Payment With Stored Token",
     "status": 201,
     "body": "create-payment-pending-capture.json"
   },
@@ -11,14 +11,14 @@
     "evidence": "published example",
     "note": "the schema example of captureResponse.id",
     "source": "https://payment.preprod.direct.worldline-solutions.com/v1/public-contract-definition.yaml",
-    "reference": "doc/providers/worldline/README.md, Payment Identifiers and the Operation List",
+    "reference": "doc/providers/worldline/maintenance-operations.md, Payment Identifiers and the Operation List",
     "body": "capture-response.json"
   },
   "payment-id-grammar": {
     "evidence": "published rule",
     "note": "a separate, unique payment.id for every CreatePayment request and every maintenance operation, which implements the formula PAYID_PAYIDSUB",
     "source": "https://docs.direct.worldline-solutions.com/en/integration/api-developer-guide/transaction-feedback",
-    "reference": "doc/providers/worldline/README.md, Payment Identifiers and the Operation List",
+    "reference": "doc/providers/worldline/maintenance-operations.md, Payment Identifiers and the Operation List",
     "rules": {
       "formula": "PAYID_PAYIDSUB"
     }
@@ -27,7 +27,7 @@
     "evidence": "published rule",
     "note": "a credential or account mismatch is 403 with errors.id ACCESS_TO_MERCHANT_NOT_ALLOWED, and no errorCode is published for it",
     "source": "https://docs.direct.worldline-solutions.com/en/integration/api-developer-guide/api-troubleshooting",
-    "reference": "doc/providers/worldline/README.md, Authentication and Transport",
+    "reference": "doc/providers/worldline/authentication-and-transport.md, Credential Checks",
     "rules": {
       "httpStatus": "403",
       "errors.id": "ACCESS_TO_MERCHANT_NOT_ALLOWED"
@@ -36,7 +36,7 @@
   "unknown-payment-id": {
     "evidence": "published example",
     "source": "https://docs.direct.worldline-solutions.com/en/integration/api-developer-guide/api-troubleshooting",
-    "reference": "doc/providers/worldline/README.md, Error Shape",
+    "reference": "doc/providers/worldline/errors.md, Error Envelope",
     "status": 404,
     "body": "unknown-payment-id.json"
   },
@@ -44,7 +44,7 @@
     "evidence": "published rule",
     "note": "a completed request is answered with the same outcome as the original, and the answer carries the timestamp header",
     "source": "https://docs.direct.worldline-solutions.com/en/integration/api-developer-guide/idempotent-requests",
-    "reference": "doc/providers/worldline/README.md, Idempotency",
+    "reference": "doc/providers/worldline/authentication-and-transport.md, Idempotency",
     "rules": {
       "sameOutcomeAsTheOriginal": "true",
       "replayHeader": "X-GCS-Idempotence-Request-Timestamp"
