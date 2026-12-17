@@ -3,6 +3,7 @@ package dev.marcinromanowski.pspsim.provider.worldline;
 import dev.marcinromanowski.pspsim.kernel.ANulCharacter;
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
 import dev.marcinromanowski.pspsim.kernel.ids.IdGenerator;
 import dev.marcinromanowski.pspsim.kernel.money.Ledger;
 import dev.marcinromanowski.pspsim.kernel.money.MonetaryOperation;
@@ -479,8 +480,10 @@ final class CreatePayment {
   }
 
   private WorldlineOperationResult anUnknownToken() {
+    String theFieldThatNamedIt =
+        WorldlineFields.CARD_PAYMENT_METHOD_SPECIFIC_INPUT + "." + WorldlineFields.TOKEN;
     return WorldlineOperationResult.failed(
-        WorldlineRefusals.theBodyWasRefused(),
+        RefusalSubject.noObjectAnsweredTo(theFieldThatNamedIt),
         WorldlineBody.of(
             WorldlineAnswers.BAD_REQUEST,
             WorldlineErrors.envelope(
@@ -492,9 +495,7 @@ final class CreatePayment {
                     WorldlineAnswers.BAD_REQUEST,
                     WorldlineErrors.UNKNOWN_TOKEN_ID,
                     NO_TOKEN_ANSWERS_TO_THAT_VALUE,
-                    WorldlineFields.CARD_PAYMENT_METHOD_SPECIFIC_INPUT
-                        + "."
-                        + WorldlineFields.TOKEN,
+                    theFieldThatNamedIt,
                     false))));
   }
 

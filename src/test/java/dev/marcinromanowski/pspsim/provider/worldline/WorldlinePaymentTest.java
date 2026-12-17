@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
+import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.fixture.FixtureCard;
 import dev.marcinromanowski.pspsim.kernel.fixture.InMemoryPaymentMethodFixtures;
 import dev.marcinromanowski.pspsim.kernel.fixture.NewPaymentMethodFixture;
@@ -502,6 +504,21 @@ class WorldlinePaymentTest {
         .contains("\"httpStatusCode\":400")
         .contains("\"category\":\"DIRECT_PLATFORM_ERROR\"")
         .contains("\"propertyName\":\"cardPaymentMethodSpecificInput.token\"");
+  }
+
+  @Test
+  void the_trail_files_an_unknown_token_as_no_object_answering_to_the_field_that_named_it() {
+    configure(Map.of());
+    create(
+        WorldlineWire.aPaymentBody(
+            FIFTY, "PLN", "token-nobody-minted", WorldlineAuthorizationMode.SALE.name()));
+    assertThat(
+            audit.all().stream()
+                .filter(record -> record.direction() == AuditDirection.OUTBOUND_RESPONSE)
+                .reduce((first, last) -> last)
+                .orElseThrow()
+                .refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo("cardPaymentMethodSpecificInput.token"));
   }
 
   @Test
