@@ -34,6 +34,10 @@ payment endpoints need merchant credentials.
 
 ## Account Settings
 
+`merchantId` (the PSPID), `apiKey` and `apiSecret` are required. `merchantId` is at most 128 code points. `merchantId`
+and `apiKey` are unique in the run. `apiSecret` is the HMAC-SHA256 key and a secret field: no read, screen or bundle
+carries it (`WorldlineMerchant.ACCOUNT_FIELDS`).
+
 | Setting                          | Values (default first)                                                                                  | Chooses between                                                     |
 |----------------------------------|---------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|
 | `worldline.signed-path-version`  | `V2_AS_THE_SCHEMA_AND_THE_PROPERTY_TABLE_PUBLISH_IT`, `V1_AS_THE_WORKED_EXAMPLES_SIGN_IT`                | `v2` or `v1` inside the signed string; routing is always `v2`       |

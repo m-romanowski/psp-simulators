@@ -59,8 +59,7 @@ Which run a provider request's rows are filed under is in [test-run resolution](
 - The timeline is the audit trail in arrival order. A retry shows its attempt number and the callback's next scheduled
   attempt, and an accepted operation whose response was lost is flagged on its row (`TimelineScreen.Entry`,
   `TimelineScreen.Callback`).
-- The ledger and the callbacks are shown in panels beside it (`doc/design-constraints/README.md`, "A timeline is one
-  store's order, and the other stores hang off it").
+- The ledger and the callbacks are shown in panels beside it ([a timeline is one store's order](../design-constraints/objects-and-money.md#a-timeline-is-one-stores-order)).
 - It carries no account column (`templates/timeline.html`).
 
 Not supported:

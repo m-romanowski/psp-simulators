@@ -10,7 +10,7 @@ disagree with the code, so no file here carries a JSON schema.
 
 | Question                                                                                     | File                                                   |
 |----------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| every control route, its screen, status codes and the rules every route follows               | [below](#common-simulator-control-api)                 |
+| every control route, its screen, status codes, the rules every route follows, fault shapes     | [below](#common-simulator-control-api)                 |
 | which test run a request lands in, route aliases, why a request landed there, what to point an app at | [test-runs.md](test-runs.md)                    |
 | accounts, account keys, secret fields, retry plans, the pinned clock                          | [configuration.md](configuration.md)                   |
 | seeding stored instruments, personas                                                          | [fixtures-and-personas.md](fixtures-and-personas.md)   |
@@ -25,7 +25,7 @@ disagree with the code, so no file here carries a JSON schema.
 
 ## Provider Surfaces
 
-Each provider's contract is `doc/providers/<id>/README.md`: routes served and not built, published statuses never
+Each provider's contract is [`doc/providers/<id>/README.md`](../providers/): routes served and not built, published statuses never
 reached, account settings, fixture keys, idempotency keys, preset expansions and vendor deviations.
 
 ## Common Simulator Control API
@@ -106,17 +106,12 @@ Screens with no control route: `/ui/timeline` ([payment timeline](audit-trail.md
   `500`). A cursor the run no longer holds, or an empty `?after=`, is `404`.
 - `idempotency` pages by `after` and `limit` (default `50`, `1` to `500`). An empty `after` starts from the newest row,
   and an `after` that is not a whole number above zero is `400` (`KeyedExchangeQuery.afterOf`). No cursor is `404`.
-- An unknown provider is `404`. A malformed `testRunId` is `400`.
+- An unknown provider is `404` in this API's words and leaves no trail row, because the trail is keyed by provider. A
+  malformed `testRunId` is `400`.
 - Status codes: `200` read or update, `201` created, `400` malformed request, `404` unknown provider, run or object,
   `409` conflict, `422` valid JSON the provider cannot apply.
-- A body a reader of this API could not parse is `400` carrying `message`, the `properties` the reading stopped at
-  where it named one, and nothing of what the body said. Where it named none the answer is `message` alone. It leaves
-  one row: under the query's `testRunId` for `POST .../scenarios/{scenarioId}/copy`, the only body route that reads
-  its run from the query, and under `UNKNOWN` otherwise.
-- A `Content-Type` no route of this API reads is `415` in Spring Boot's own `{"timestamp","status","error","path"}` and
-  leaves no trail row.
-  An address this API does not serve and a method one of its addresses does not answer are answered the same way
-  ("Every shape this application publishes when nothing answered the request" in `doc/design-constraints/README.md`).
+- An unreadable body, a `Content-Type` no route reads, an address not served, a method not answered and a failure
+  nothing planned for: [faults and error shapes](#faults-and-error-shapes).
 - A refused configure, run-bundle or repro-bundle import, fixture seed or persona seed changes nothing: each writes in
   one transaction.
 - A value another request claims between a call's check and its write is `409` and nothing of the call is kept. A
@@ -141,6 +136,76 @@ NUL (`%00`) handling:
 - Configuration, fixture, scenario and audit-filter values: see [PUT /config](configuration.md#put-config),
   [fixtures](fixtures-and-personas.md#fixtures), [scenario rules](scenarios.md#scenario-rules) and
   [audit trail](audit-trail.md#audit-trail).
+
+### Faults and Error Shapes
+
+An address under `/__simulator` belongs to no provider: a surface of this simulator claims it the way a module claims
+its namespaces (`kernel/http/ASurfaceOfThisSimulator.java`, `control/TheControlApiInItsOwnWords.java`). Who is asked,
+and the trail row a failure leaves: [unanswered requests](../design-constraints/unanswered-requests.md). What the
+screens answer: [route separation](../ui/README.md#route-separation).
+
+Simulator decision: the namespace answers these shapes, and a CI suite that parses control-API errors reads all of them.
+
+| Where                         | Fault                                          | Answer                                                                                                                                | Evidence           |
+|-------------------------------|------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------|--------------------|
+| `/__simulator`                | a failure nothing planned for                  | `500 application/json` `{"message": …}`                                                                                               | simulator decision |
+| `/__simulator`                | a body a reader was handed and could not parse | `400` `message`, plus `properties` where it named one                                                                                 | simulator decision |
+| `/__simulator`, `/actuator`   | an address not served                          | Spring Boot's `{"timestamp","status","error","path"}` to a JSON `Accept`, its Whitelabel HTML page to a browser `Accept` (276 bytes under `/__simulator`) | live probe         |
+| `/__simulator`, `/actuator`   | a method an address does not answer            | the same two shapes at `405` (Whitelabel 285 bytes): `PUT /__simulator/grow/audit` and `PUT /actuator/health`                         | live probe         |
+| `/__simulator`                | a `Content-Type` no route reads                | the same two shapes at `415` (Whitelabel 289 bytes), and no trail row                                                                 | live probe         |
+| `/`                           | a method it does not answer                    | the same two shapes at `405`: `POST`, `PUT`, `DELETE`, `PATCH` and `TRACE`                                                            | live probe         |
+| `/`                           | a failure raised before routing                | the same two shapes at `500`                                                                                                          | live probe         |
+
+- The surface publishes no answer for an address it does not serve, a method it does not answer or a `Content-Type` it
+  does not read. Each is decided on what a request says it is (its address, its method, the type of its body) before
+  any reader is chosen, so no reader was chosen, nothing of the body was looked at, and the handler holds no fields to
+  name and no words of its own
+  (`RefusedActionsIntegrationTest.a_content_type_no_route_of_this_api_reads_is_turned_away_before_any_reader_and_leaves_none`).
+
+A failure nothing planned for:
+
+- It carries the one `message` field every other refusal of this API carries. Spring Boot's own envelope would be a
+  second shape on the same route, which a client cannot read against one contract.
+- The message names no exception, class, stack frame, SQL or file path, and does not repeat what the failure said.
+
+A body the control API could not read is a refusal this API decided, and it leaves one row:
+
+- Owner: the handler that answers it, not a route. Argument resolution raises it before the route body runs, so the
+  handler is the last place holding the request. It is an `@ExceptionHandler` on the controller that owns the routes,
+  because nothing here is a `@ControllerAdvice` (`control/SimulatorControlController.java`). It answers in this API's
+  shape because the route that would have decided it never ran.
+- Answer: `400` in this API's own shape, `message` beside the `properties` the reading stopped at, so a suite parsing
+  what this API refuses reads one contract. Both shapes a refusal of this API is answered in are published for every
+  route as an `anyOf` over `ControlError` and `ControlRefusal` (`control.json`).
+- Words: this build's own, never the reader's. A body nothing parsed is where a mistyped credential is still sitting,
+  and what the reader said about it is not published or stored anywhere. Only the fields are, read off the path the
+  reader's failure carries and nothing else of it, spelled as other refusals spell it: `accounts[0].configuration`
+  (`control/ABodyTheControlApiCouldNotRead.java`).
+- `properties` is absent from the row and the answer where the failure named no field (a body whose first bytes stopped
+  the reader, or a route handed no body at all, which this API refuses as the one decision it is), rather than present
+  and empty: an empty list would tell a tester this API named a field and lost it. Absent from the answer means the
+  `message`-only `ControlError`; a refusal that names a property is a `ControlRefusal`, where `properties` is required
+  and never empty.
+- The row is a refusal, not a failure: `400` is a status this simulator decided. Its subject is `NO_OBJECT_WAS_NAMED`
+  over the body itself, because nothing read the body and no object of the run was named in it.
+- Run: the run the request named in its query, where the route it was heading to reads its run from its query, and
+  `UNKNOWN` otherwise. Never the default run this API applies to a body it read, and never a query parameter the route
+  does not read: either would show a tester a call that may have named another run. Of the routes that read a body,
+  only `POST /scenarios/{scenarioId}/copy` reads its run from its query; the rest name it in the body, which is what
+  nothing parsed. The route is the `HandlerMethod` Spring offers the handler, and whether it reads a run there is read
+  off its own `@RequestParam`s (in either spelling of that annotation), not off a list of addresses
+  (`control/ABodyTheControlApiCouldNotRead.java`).
+
+The front door, `/`:
+
+- `/` is the only address of this simulator outside its three namespaces. It redirects to `/ui`.
+- A `GET` of it raises no fault. A method it does not answer and a failure raised before routing both do (table above):
+  `GET /` with the database stopped answers `500`, because the route-alias filter reads the database for it. So `/` is
+  inside the fault mechanism, and it is not nobody's.
+- `/` is named once, in `kernel/ThisSimulatorsOwnAddresses.THE_ADDRESS_A_TESTER_TYPES`, which
+  `platform/BareHostNameConfiguration.java` reads, so the address that redirects and the address the mechanism leaves
+  alone cannot drift apart. Why a route alias may still be bound from it:
+  [route aliases](../design-constraints/provider-routes.md#route-aliases).
 
 ## Evidence Classes
 

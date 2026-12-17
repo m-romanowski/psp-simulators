@@ -43,10 +43,16 @@ digits (where a CVC is expected, see `CVC2_RC`) is declined `ACTION=2`, `RC=ZZ`.
   leading bytes `00 01 ff`, then the SHA-256 DigestInfo prefix `3031300d060960864801650304020105000420`. That it
   verifies a callback is published ("4.3"), not probed.
 
+## Fixtures
+
+`providerIds.token` is required and exactly 28 characters, the `TOKEN` a stored-card payment sends, and becomes a stored
+card. A run holds one stored card per `TOKEN`, so a second is `422`. `customerId` and `paymentMethodId` are refused.
+Only `type` `card` is accepted. `merchantId` must name a terminal the run configures (`AzericardFixtureCards`).
+
 ## Seeded Personas
 
 One persona per intent, each seeding one stored card (`AzericardPersonas`). Core rules:
-[Seeded Personas](../../core/README.md#seeded-personas), [Fixtures](../../core/README.md#fixtures).
+[Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas), [Fixtures](../../core/fixtures-and-personas.md#fixtures).
 
 | Persona                                                 | Intent                                      | Writes                            |
 |---------------------------------------------------------|---------------------------------------------|-----------------------------------|

@@ -3,7 +3,9 @@
 What answers a request that reaches no operation: an address a namespace does not serve, a method one of its addresses
 does not answer, or a failure raised before or outside a route that nothing answered. What each answer is, is in
 [the shape table](#every-shape-published-where-nothing-answered); the sections above it give the mechanism and the
-reasons. How the control API, the screens and `/` answer their own faults is in `doc/core/README.md`.
+reasons. How the control API and `/` answer their own faults is in
+[core, Faults and Error Shapes](../core/README.md#faults-and-error-shapes); the screens', in
+[ui, Route separation](../ui/README.md#route-separation).
 
 "The status nothing else chose" is the status the container had already set when the mechanism was asked.
 
@@ -56,17 +58,17 @@ reasons. How the control API, the screens and `/` answer their own faults is in 
   sends, while a `text/plain` body would make a client dispatching on content type, or with a strict `Accept`, behave
   differently than against the real thing. Vendors publish that shape (published rule): 5 of the 23 `5xx`
   declarations under autra's `/v1/acquiring` carry no body, `capture` and `void` among them at `502`
-  (`doc/providers/autra/README.md`, "Error Catalogue").
+  ([autra, 5xx](../providers/autra/acquiring/errors.md#5xx)).
 - The reason is on the trail instead, in a row written before the client can read it back
   ([the trail row](#the-trail-row-of-a-failure-nothing-answered)).
 - `WireAnswer` refuses bytes handed over without a media type, so the bodyless answer is the only unlabelled one.
 - Example of a contract that publishes a platform failure: autra answers `500 application/json`
   `{"errors":[{"code":"INTERNAL_ERROR","msg":"Falha interna."}]}` on `/v1/acquiring`, and nothing on its token route
-  (`doc/providers/autra/README.md`, "Error Catalogue"). Each provider file records what its contract publishes for the
+  ([autra, 5xx](../providers/autra/acquiring/errors.md#5xx)). Each provider file records what its contract publishes for the
   three faults, for example [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions).
 - In this build autra's `/v1/banking` answers all three faults in autra's own envelope (`404 NOT_FOUND`,
   `405 METHOD_NOT_ALLOWED`, `500 INTERNAL_ERROR`, `provider/autra/AutraBankingWireFaults.java:theAnswerTo`), which
-  `doc/providers/autra/README.md` calls simulator decisions.
+  [autra, Pix Banking Errors](../providers/autra/pix-banking/errors.md) calls simulator decisions.
 
 ## One mechanism per namespace
 

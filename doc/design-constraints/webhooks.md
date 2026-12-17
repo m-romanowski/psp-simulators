@@ -1,7 +1,7 @@
 # Webhooks and Callback Delivery
 
 How the kernel delivers a provider's webhook or callback, and what stays with the provider. The common model is in
-`doc/core/README.md`, "Common Webhook and Callback Delivery". Shaping a delivery with a scenario is in
+[Common Webhook and Callback Delivery](../core/webhooks.md#common-webhook-and-callback-delivery). Shaping a delivery with a scenario is in
 [scenarios-and-faults.md](scenarios-and-faults.md#request-rules-and-delivery-rules); withholding its body is in
 [withholding-and-redaction.md](withholding-and-redaction.md#delivery-declarations).
 
@@ -33,7 +33,7 @@ between attempts has no upper limit in simulator time.
 Webhook delivery is not "2xx means delivered". Acknowledgement may need a separate inbound call. Grow can hold a
 delivery until `approveTransaction`, keeps a missing acknowledgement visible and retryable, and resends up to 5 more
 times ([grow, Acknowledgement and Resend](../providers/grow/callbacks.md#acknowledgement-and-resend)). The common
-model allows this (`doc/core/README.md`, "Common Webhook and Callback Delivery").
+model allows this ([Common Webhook and Callback Delivery](../core/webhooks.md#common-webhook-and-callback-delivery)).
 
 ## Delivery is claimed by conditional updates
 

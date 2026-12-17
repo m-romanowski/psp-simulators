@@ -17,7 +17,7 @@
   Postman collection is `200 OK`). Success is body `status=1`; a failure has `status` other than `1` and an `err`
   object ([Response Envelope](#response-envelope)). The simulator also answers otherwise: an injected scenario fault,
   a held delay cut short (`503`/`504` `text/plain`,
-  [A 5xx a transport fault answers is the gateway's](../../design-constraints/README.md#a-5xx-a-transport-fault-answers-is-the-gateways-and-it-says-so-in-bytes)),
+  [A transport-fault 5xx is the gateway's](../../design-constraints/scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways)),
   and a [request Grow never read](#requests-grow-never-read).
 - Callbacks are unsigned: [Merchant Callback Contract](callbacks.md#merchant-callback-contract).
 - Currency: Grow publishes no currency parameter and no currency error on any in-scope endpoint. ILS is the currency
@@ -185,5 +185,8 @@ Unpublished: whether `paymentType` in the response echoes the request or reflect
 
 Nothing is published for a request Grow never read: an address under `/api/light` that Grow does not serve, a method
 one of its addresses does not answer, and a failure inside the gateway have no code and no status in the error table.
-The one published status rule, HTTP 200 for every answer on the API routes, means the operation ran. The simulator answers these in `text/plain` of its own and never in the Grow envelope
-([No shared error rendering and no shared exception handling over provider routes](../../design-constraints/README.md#no-shared-error-rendering-and-no-shared-exception-handling-over-provider-routes)).
+The one published status rule, HTTP 200 for every answer on the API routes, means the operation ran. The simulator
+never answers these in the Grow envelope. An unserved address and an unanswered method get this simulator's
+`text/plain` diagnostic; a failure inside the gateway gets no body and no `Content-Type`
+(`GrowWireFaults.THE_ANSWER`, `WhatAProviderAnswersOffItsRoutes.answeredBy`, `WireAnswer.withNothingInIt`;
+[what a provider answers](../../design-constraints/unanswered-requests.md#what-a-provider-answers)).

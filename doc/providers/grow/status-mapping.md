@@ -35,7 +35,7 @@ neither. There is no published
 
 - A partial refund needs clock control, because a same-day partial refund is `130`
   ([Refund Transaction](refunds.md#refund-transaction),
-  [Time Travel / Clock Control](../../core/testing-support-features.md#time-travel--clock-control)).
+  [Clock](../../core/configuration.md#clock)).
 - There is no `PARTIALLY_CAPTURED` for Grow, because the fate of an unsettled remainder is unpublished.
 - A registered card never expires, while its 1-unit `11` transaction looks like a hold. The two are not reconciled.
 - After one refund on the default allowance, the transaction stays `PARTIALLY_REFUNDED` with `refundsAccepted` false.

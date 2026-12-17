@@ -26,7 +26,7 @@ Pix Banking on an already opened Autra Banking account. Onboarding, KYC and devi
 Shared by every `/v1/banking` route:
 
 - An OAuth bearer from the acquiring token route ([Authentication and Transport](../authentication.md)) and standard
-  [test-run resolution](../../../core/README.md#test-run-resolution).
+  [test-run resolution](../../../core/test-runs.md#test-run-resolution).
 - Timestamps use the run clock at microsecond precision.
 - EVP keys do not appear in Payments.
 

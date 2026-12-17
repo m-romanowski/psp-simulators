@@ -34,6 +34,7 @@
 | Reused key, different endpoint/parameters | 400 | `idempotency_error` | — | — | Reuse conflict | rule [idempotency]; decision (status) |
 | Concurrent key | 409 | `idempotency_error` | `idempotency_key_in_use` | — | “The idempotency key provided is currently being used in another request. This occurs if your integration is making duplicate requests simultaneously.” Retryable | rule [idempotency], [low-level](https://docs.stripe.com/error-low-level) |
 | Unknown address/method | 404 | `invalid_request_error` | — | — | Simulator's own sentence names the simulator; `405` absent from published statuses | decision; rule (status list) [errors] |
+| Failure nothing else answered | `5xx`, no body, no `Content-Type` | — | — | — | — | decision: `api_error` is a type, and no code, message or body is published for a failure of the platform (`StripeWireFaults`) |
 
 ## Client-Secret Errors
 

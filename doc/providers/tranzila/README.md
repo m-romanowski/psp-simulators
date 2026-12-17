@@ -14,6 +14,7 @@ self-serve credential or general test-card list is published; only the 3-D Secur
 | How is a call signed; what does a nonce allow?                  | [Authentication and Transport](#authentication-and-transport)  |
 | Which base URL does each host take; where does the payer post?  | [Hosts and Paths](#hosts-and-paths)                            |
 | What happens to a NUL character; what does the trail withhold?  | [NUL Characters](#nul-characters), [Withheld from the Trail](#withheld-from-the-trail) |
+| What may a fixture carry; which personas does a run seed?      | [Fixtures](#fixtures), [Seeded Personas](#seeded-personas)     |
 | Which normalized status does a transaction take; what does each host answer on a failure? | [status-and-errors.md](status-and-errors.md) |
 | Where does Tranzila contradict itself, and which way does the simulator go? | [vendor-contradictions.md](vendor-contradictions.md) |
 
@@ -38,8 +39,11 @@ step on the page's own screen pays it or leaves it.
 
 ## Account Settings
 
-| Setting                                  | Values (default first)                                                         | Chooses between                                                                                   |
+| Setting                                  | Values (default first)                                                         | Meaning or choice                                                                                 |
 |------------------------------------------|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| `terminalName`                           | required; `^[a-z][a-z0-9]{2,15}$` (simulator decision); unique in the run      | the `terminal_name` every create request carries; it must name the terminal the app key belongs to |
+| `appKey`                                 | required; unique in the run                                                    | the `X-tranzila-api-app-key` a call names its account on                                          |
+| `appSecret`                              | required; secret: no read, screen or bundle carries it                         | the key the access token is an HMAC-SHA256 of; never sent ([Authentication and Transport](#authentication-and-transport)) |
 | `tranzila.access-token`                  | `AS_THE_AUTHENTICATION_PAGES_PUBLISH_IT`, `AS_THE_QUICKSTART_SIGNS_IT`         | the two published HMAC constructions ([Authentication and Transport](#authentication-and-transport)) |
 | `tranzila.authentication`                | `THE_ACCESS_TOKEN_IS_VERIFIED`, `THE_ACCESS_TOKEN_IS_NOT_VERIFIED`             | simulator decision: permissive auth for local tests; the app key must still name the account      |
 | `tranzila.verification-approval-code`    | `777`, `000`                                                                   | the published code table (`777`) and vendor correspondence (`000`) for an approved J2, J5 or page `K` |
@@ -84,7 +88,7 @@ Section names are Tranzila's. Where the two card API pages disagree, the visible
   publishes only that its address arrives in `challengeUrl`.
 - The pairing screen publishes one base URL per host: `TRANZILA_API_BASE_URL` (`/v1`), `TRANZILA_API_V2_BASE_URL`
   (`/v2`), `TRANZILA_DIRECTNG_BASE_URL` (`/tranzila/directng`), `TRANZILA_HF_BASE_URL` (`/tranzila/hf`),
-  `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). [Route aliases](../../core/README.md#route-aliases)
+  `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). [Route aliases](../../core/test-runs.md#route-aliases)
   map the vendor's absolute URLs.
 - Payer routes of the simulator's page, not vendor addresses: `/tranzila/directng/{terminal}/payer/{pageId}` takes the
   payer's submission, and a `GET` there shows the waiting page again;
@@ -97,7 +101,7 @@ Section names are Tranzila's. Where the two card API pages disagree, the visible
   recorded, as on every other payer page, because it changes nothing.
 - At the root, Tranzila claims `/v1/transaction`, `/v1/transactions` (lookups) and the one route `/v2/handshake/create`. The
   deeper of two overlapping namespaces answers the faults under it
-  ([provider routes](../../design-constraints/README.md#no-shared-error-rendering-and-no-shared-exception-handling-over-provider-routes),
+  ([nested and contested namespaces](../../design-constraints/unanswered-requests.md#nested-and-contested-namespaces),
   `ProviderWireRoutes.theDeepestClaimOn`): tranzila answers an unknown address under `/v2/handshake/create` or a wrong
   method on it ([Error Shape](status-and-errors.md#error-shape)); anything else under `/v2`, a worldline merchant named
   `handshake` included, is worldline's.
@@ -153,6 +157,31 @@ Tranzila publishes no answer for an unusable value; the simulator chose these:
   request row, from `original_request` in the response row and from the keyed exchange answer, and a duplicate check's
   fingerprint does not read it; every other entry's value stays readable.
 - The lookups' `transactions.credit_card_token` and `transactions.credit_card_owner_id` are withheld.
+
+## Fixtures
+
+`providerIds.token` is required: the value a request sends as `card_number` in place of the card number, letters and
+digits, 8 to 19 of them, at least one a letter. `customerId` and `paymentMethodId` are refused. Only `type` `card` with
+card facts is accepted, and `brand` must be one of the payment page's six card types (`TranzilaFixtureCards`; core
+rules: [Fixtures](../../core/fixtures-and-personas.md#fixtures)).
+
+## Seeded Personas
+
+One persona per intent, each seeding one card fixture (`TranzilaPersonas`). Core rules:
+[Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas).
+
+| Intent                                      | Persona                                     | Preset                            | What a tester gets                                                                                                  |
+|---------------------------------------------|---------------------------------------------|-----------------------------------|---------------------------------------------------------------------------------------------------------------------|
+| `a-saved-card-that-succeeds`                | `tranzila-token-that-is-forced`             | `preauth-success-capture-success` | "A token this run will hold with a J5 and force."                                                                   |
+| `a-saved-card-that-is-declined`             | `tranzila-token-whose-force-is-declined`    | `preauth-success-capture-decline` | "A token this run will hold with a J5 and then decline 004 on the force."                                           |
+| `a-saved-card-whose-capture-answer-is-lost` | `tranzila-token-whose-force-answer-is-lost` | `capture-accepted-response-lost`  | "A token whose force this run drops the connection on, so the caller never learns whether the money moved."        |
+
+Every persona's fixture: alias = persona name, owner `a-card-holder-tranzila-holds-a-token-for`, type `card`, `visa`,
+`last4` `4245`, expiry `07/2030`, funding `unpublished`, "because tranzila publishes none". The card facts are "the
+published create example's, a Visa ending 4245". `providerIds.token` is minted "the way an approved transaction of this
+simulator mints one: a letter, fourteen hexadecimal characters and the card's last four digits, the way the Hosted
+Fields response example's token ends in the last four digits it answers" (`TranzilaPersonas.HOW_A_TOKEN_IS_MINTED`,
+`TranzilaIdentifiers.aTokenFor`).
 
 ## Out of Scope
 

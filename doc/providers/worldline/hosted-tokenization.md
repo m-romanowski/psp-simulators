@@ -130,7 +130,8 @@ Every rule below is a **simulator decision**.
 ## Seeded Personas
 
 One persona per intent, each seeding one tokenized card (`WorldlinePersonas`). Core rules:
-[Seeded Personas](../../core/README.md#seeded-personas).
+[Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas). A fixture's `providerIds.token` is required;
+`customerId` and `paymentMethodId` are refused, and only `type` `card` is accepted (`WorldlineFixtureCards`).
 
 | Persona                                                | Intent                                      | Writes                            |
 |--------------------------------------------------------|---------------------------------------------|-----------------------------------|

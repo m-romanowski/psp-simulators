@@ -1,7 +1,7 @@
 # Scenarios and Transport Faults
 
 How a scenario story is keyed and locked, what its rules may match, and where a transport fault acts. The scenario
-grammar is in `doc/core/README.md`, "Scenario rules".
+grammar is in [Scenario rules](../core/scenarios.md#scenario-rules).
 
 ## Story keys
 
@@ -43,7 +43,7 @@ A rule matches a request or a delivery, and nothing matches both.
 - The shaping rule's id is stored on the delivery, so every audit row the delivery produces carries it. A withheld
   delivery is written to the trail when it is withheld.
 - Three delivery actions are configurable as scenarios: `DELIVERY_DELAYED`, `DELIVERY_DUPLICATED` and
-  `DELIVERY_DROPPED` (`doc/core/README.md`, "Common Webhook and Callback Delivery").
+  `DELIVERY_DROPPED` ([Scenario rules](../core/scenarios.md#scenario-rules)).
 - Out of order needs two deliveries. It is composed from `DELIVERY_DELAYED` by holding the earlier one back, not a fourth
   action. A provider with one callback per object says it has nothing to reorder.
 
@@ -61,7 +61,7 @@ Both placements exist, because a lost response (`capture-accepted-response-lost`
 
 - After the operation: fault injection runs after provider rendering and signing, so it can truncate or corrupt a valid
   signed body, or drop the connection. The operation ran and its state is written; only the delivery is lost
-  (`doc/core/README.md`, "Scenario rules";
+  ([Scenario rules](../core/scenarios.md#scenario-rules);
   [azericard, Error and Fault Scenarios](../providers/azericard/results-and-errors.md#error-and-fault-scenarios)).
 - Instead of the operation: no ledger row, status change or object is written. The inbound and outbound audit rows and
   the story's new state are still written.

@@ -14,7 +14,7 @@
 - The `X-Simulator-Test-Run-Id` header only chooses a test run. It weakens no credential or signature check.
 - An invalid credential or signature is produced only by sending one: no scenario action answers either
   (`ScenarioGrammar.theDeclarableActionTypes`). The refusal is a trail row whose `refusal` says what it refused instead
-  of naming an object (`RefusalSubject.NoObjectWasNamed`, [Audit trail](../core/README.md#audit-trail)).
+  of naming an object (`RefusalSubject.NoObjectWasNamed`, [Audit trail](../core/audit-trail.md#audit-trail)).
 - An outbound callback's signature is corrupted or omitted by an account setting: Stripe `webhookSignature`
   (`StripeWebhookSigning.EMISSION_SETTING`) and Azericard `azericard.callback-signature` (`AzericardCallbackSignature`).
 

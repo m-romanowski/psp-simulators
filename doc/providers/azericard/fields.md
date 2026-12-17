@@ -81,3 +81,8 @@ customer identifier; `NAME` is the cardholder's name.
 | `NONCE`    | 1-64 characters carrying 8-32 random bytes                                                                                                             |                                                                                                                                                                                 |
 | `TOKEN`    | 28; no charset, no example                                                                                                                             |                                                                                                                                                                                 |
 | `P_SIGN`   | 1-256 hex characters; observed 512 (2048-bit RSA, live probe)                                                                                          | the real signature length, never truncated                                                                                                                                      |
+
+Key roles on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector)
+(`AzericardKeyMechanisms.MECHANISMS`): `ORDER` is a duplicate-detection key, its last six digits per terminal per day;
+`RRN` and `INT_REF` are correlation keys. There is no true or current-state idempotency key, and no published rule for
+a differing payload. `TERMINAL` is not a declared key.

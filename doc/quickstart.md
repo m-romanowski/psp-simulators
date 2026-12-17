@@ -36,7 +36,7 @@ curl -s -X PUT http://localhost:8080/__simulator/grow/config \
 - Pin the clock. Grow has same-day rules, and the callback renders a `paymentDate`.
 - `callbackAcknowledgement: APPROVE_TRANSACTION` makes step 6 matter. Under the default, `HTTP_2XX`, the merchant's `200`
   closes the delivery.
-- Grow's account settings: [Routes](providers/grow/README.md#routes). An unknown key's refusal prints the whole set.
+- Grow's account settings: [Account Settings](providers/grow/README.md#account-settings). An unknown key's refusal prints the whole set.
 
 ### 2. Write the scenario rule
 
@@ -49,7 +49,7 @@ curl -s -X POST http://localhost:8080/__simulator/grow/scenarios \
 ```
 
 - Answers `201` with a `scn_...` id. The audit row of every exchange the rule decided carries that id.
-- The action vocabulary: [Scenario rules](core/README.md#scenario-rules). A refusal also prints it.
+- The action vocabulary: [Scenario rules](core/scenarios.md#scenario-rules). A refusal also prints it.
 - A rule with no `match` matches everything. If a narrow rule loses its `match` in an edit, it widens and does not fail.
 
 ### 3. Create the hosted payment process
@@ -71,10 +71,10 @@ Answers `{"status":1,"err":"","data":{"processId":...,"processToken":...,"url":.
 - **A typed HTTP client fails on this step.** Every Grow API answer is JSON under
   `Content-Type: text/html; charset=UTF-8`, as on the live wire. Clients that pick a converter by content type, such as Spring's
   `RestClient`, refuse it. Read the body as text, or set the account's `wireForm` to `PUBLISHED_EXAMPLE`, which answers
-  `application/json` ([Authentication and Transport](providers/grow/README.md#authentication-and-transport)).
+  `application/json` ([Content Type and Hebrew Escaping](providers/grow/transport-and-credentials.md#content-type-and-hebrew-escaping)).
 - **`chargeType` decides what the payment becomes**: `2` a hold that `settleSuspendedTransaction` settles, `3` a saved
   card that `createTransactionWithToken` charges. `cField2` does not decide it
-  ([The Hosted Page, and What Completing It Produces](providers/grow/README.md#the-hosted-page-and-what-completing-it-produces)).
+  ([The Hosted Page, and What Completing It Produces](providers/grow/hosted-payment.md#the-hosted-page-and-what-completing-it-produces)).
 - The `url` is `/far?l=<link>` on `simulator.public-base-url` (default `http://localhost:8080`). If the simulator listens
   elsewhere, keep the `l=` value and build the URL around it. A link stops working when its run is reset.
 
@@ -125,7 +125,7 @@ curl -s -X POST http://localhost:8080/api/light/server/1.0/approveTransaction \
 - Before this call, `GET .../webhooks` shows the delivery `PENDING`, with its attempt `AWAITING_SEPARATE_CALL`. After it,
   the delivery is `DELIVERED`.
 - `pageCode` is the only credential. Grow says the call does not change the transaction
-  ([Approve Transaction Callback](providers/grow/README.md#approve-transaction-callback)).
+  ([Approve Transaction Callback](providers/grow/callbacks.md#approve-transaction-callback)).
 
 ### 7. Settle the hold
 
@@ -138,9 +138,9 @@ curl -s -X POST http://localhost:8080/api/light/server/1.0/settleSuspendedTransa
 
 - Answers Grow's transaction record with `statusCode` `"2"` and `status` `שולם`. Every scalar is a JSON string.
 - `userId` is the only credential. The amount rule:
-  [Settle Suspended Transaction](providers/grow/README.md#settle-suspended-transaction).
+  [Settle Suspended Transaction](providers/grow/holds.md#settle-suspended-transaction).
 - Before asserting on the card fields, read
-  [The Hosted Page, and What Completing It Produces](providers/grow/README.md#the-hosted-page-and-what-completing-it-produces).
+  [The Hosted Page, and What Completing It Produces](providers/grow/hosted-payment.md#the-hosted-page-and-what-completing-it-produces).
 
 ## Callbacks and completions a payer cannot cause
 
@@ -194,10 +194,10 @@ curl -s -X POST http://localhost:8080/api/light/server/1.0/getPaymentProcessInfo
 
 The requests are signed, the callback is signed back, and there is no acknowledgement call. This journey sends the card
 in the S2S fields, so the gateway answers at once and a control call delivers the callback. Without the card fields the
-same request opens the payer page instead ([Payer Page](providers/azericard/README.md#payer-page)).
+same request opens the payer page instead ([Payer Page](providers/azericard/payer-page.md)).
 
 Generate two RSA key pairs, one for the merchant and one for the gateway
-([Authentication, Signing and Transport](providers/azericard/README.md#authentication-signing-and-transport) has the
+([Authentication, Signing and Transport](providers/azericard/signing.md#authentication-signing-and-transport) has the
 commands). Put the merchant's **public** key in `apiKey` and the gateway's **private** key in `apiSecret`. Keep the
 gateway's public key to verify the callback.
 
@@ -232,7 +232,7 @@ prints this list.
 `EXP_YEAR` and `CVC2` (`4127208104942601`, `05`, `31`, `796`). The card fields are not signed.
 
 - `P_SIGN` signs the authorization field order `AMOUNT`, `CURRENCY`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`,
-  `MERCH_URL` ([Signature Field Order](providers/azericard/README.md#signature-field-order)), not the order of the
+  `MERCH_URL` ([Signature Field Order](providers/azericard/signing.md#signature-field-order)), not the order of the
   request field table.
 - Each value is prefixed with its decimal length. An absent field is written as `-`. Sign with `SHA256withRSA`, and send
   the hex in either case.
@@ -270,7 +270,7 @@ and `<trtype>21</trtype>`.
 `ORDER`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`. It finds the payment by `ORDER` and answers JSON under
 `application/json`, with the keys `actionCode`, `responseCode`, `statusMsg`, `amount`, `currency`, `transactionDate`,
 `order`, `approval`, `rrn`, `intRef`, `tr_type`, `nonce`, `signature` and `timestamp`. Seven of these keys are the
-simulator's invention ([Transaction Status](providers/azericard/README.md#transaction-status)).
+simulator's invention ([Transaction Status](providers/azericard/payments.md#transaction-status)).
 
 ## The same two payments, from the screens
 

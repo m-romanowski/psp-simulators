@@ -26,6 +26,11 @@ Payer addresses: [`payer-addresses.md`](payer-addresses.md). Form fields and ref
 - A screen action skips the provider's credential and signature checks, so it cannot exercise a credential failure.
 - A `match.header` rule never fires from a screen. The screen lists the run's header rules.
 - A card is shown as brand, last four digits, expiry and alias, never as a number.
+- A screen withholds, it does not redact. Redaction happens on write and reads return what was stored, so a screen never
+  redacts again and never reverses a redaction
+  ([one redaction mechanism](security-and-runtime.md#non-functional-requirements)). It decides only what is visible,
+  and applies that uniformly: a field's name and how many times it was sent are always shown; its value only in the one
+  record that was opened, and only when asked for by name. The trail keeps `pageField[...]` personal data in clear.
 - A screen finishes a hosted page by the id it printed. No screen source or template writes a payer page's address
   ([`payer-addresses.md`](payer-addresses.md)).
 - A payer page a provider hands out (Grow's `/far`, Worldline's `hostedTokenizationUrl`) is a provider route, not a

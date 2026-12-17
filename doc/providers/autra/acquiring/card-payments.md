@@ -302,10 +302,12 @@ Simulator:
 - Synchronous `VOIDED` / `PARTIALLY_VOIDED` only; the pending statuses are never written
   ([Pending Reversals](card-payment-status.md#pending-reversals)).
 - No `amount` (the guide's bodyless call): the whole remainder.
+- The presets `cancel-hold-success`, `refund-full-success` and `refund-partial-then-full` all expand to one successful
+  `VOID`. `refund-partial-then-full` has no partial first leg, and it is not refused (`AutraPresets`).
 - An `amount` above the remainder: `422 AMOUNT_IS_HIGHER_THAN_THE_REMAINING_BALANCE`. Nothing remaining (a repeated
   full void): `422 INVALID_STATUS` (simulator decision; no published code).
 - A pre-authorization that has captured nothing is released whole; an `amount` below what it reserved is
   `422 INVALID_AMOUNT` (`ReverseOrRelease.A_RESERVATION_IS_RELEASED_WHOLE`). A partial reversal of captured money is
   served and lands `PARTIALLY_VOIDED`.
 - An uncaptured hold reports `refundsAccepted` `true` with `refundableRemainder` zero
-  ([State response rules](../../../core/README.md#state-response-rules)).
+  ([State response rules](../../../core/payment-objects.md#state-response-rules)).

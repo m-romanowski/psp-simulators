@@ -16,8 +16,8 @@ page's address is the floor of the response declaration ([payer-pages.md](payer-
 - Reasons: a redacted value is redacted the same way wherever that happens, secrets arrive as values that something
   validates, and the configuration surface carries credentials
   ([ui, Security model](../ui/security-and-runtime.md#security-model),
-  [Non-functional requirements](../ui/security-and-runtime.md#non-functional-requirements); `doc/core/README.md`,
-  "Common Simulator Control API").
+  [Non-functional requirements](../ui/security-and-runtime.md#non-functional-requirements);
+  [Common Simulator Control API](../core/README.md#common-simulator-control-api)).
 - A run bundle carries no secret and names the field it left out in `PortableAccount.secretsItDoesNotCarry`, so there is
   nothing in it to redact ([ui, Non-functional requirements](../ui/security-and-runtime.md#non-functional-requirements)).
 

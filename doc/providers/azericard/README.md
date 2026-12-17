@@ -36,6 +36,7 @@ published. The base URL is configurable.
 | `TRTYPE=90`                       | JSON under `application/json, charset=UTF-8`, keys `terminal`, `actionCode`, `responseCode`, `statusMsg`, `tr_type`, `nonce`, `signature`, `timestamp` (live probe)                                                                                                            | JSON under `application/json; charset=UTF-8` (`AzericardStatusResponse.CONTENT_TYPE`) |
 | missing required field            | `HTTP 200`, `text/html`, a human page with no `ACTION`, `RC` or signature (live probe)                                                                                                                                                                                       | the same three sentences in HTML of the simulator's own (`AzericardErrorPage.java`)   |
 | an address not served, or a method an address does not answer | nothing published                                                                                                                                                                                                                                | `text/plain` of the simulator's own, never the HTML page: that page is HTTP 200 and names a request field |
+| a failure of the gateway nothing answered | nothing published: what the vendor publishes is HTTP `200` carrying either a signed refusal or an unsigned HTML page, and neither answers a fault of the platform behind it | `5xx` with no body and no `Content-Type` (`AzericardWireFaults`) |
 
 Both content types are fixed; no setting serves another format.
 
@@ -56,6 +57,9 @@ Both content types are fixed; no setting serves another format.
   read by a browser like any other page these routes answer with).
 
 ## Account Settings
+
+`terminalId`, `apiKey` and `apiSecret` are required. `terminalId` is unique in the run. `apiSecret` is a secret field:
+no read, screen or bundle carries it (`AzericardTerminal.ACCOUNT_FIELDS`).
 
 | Setting                               | Values                                                                                    | Owner                                                    |
 |---------------------------------------|-------------------------------------------------------------------------------------------|----------------------------------------------------------|

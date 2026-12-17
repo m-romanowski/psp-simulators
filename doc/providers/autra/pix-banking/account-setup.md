@@ -38,7 +38,7 @@ values and bounds: [Account Settings](../README.md#account-settings).
   exchange identities between accounts atomically; conflicting concurrent writes are refused without partial changes.
 - Runs may reuse account labels, credentials and Banking identities. Credentials shared by several runs need explicit
   run selection, by `X-Simulator-Test-Run-Id` or a route alias
-  ([test-run resolution](../../../core/README.md#test-run-resolution)). Clients sharing a run and account share its
+  ([test-run resolution](../../../core/test-runs.md#test-run-resolution)). Clients sharing a run and account share its
   state.
 - Reset clears the run's sessions and execution state ([Reset and Identity Changes](README.md#reset-and-identity-changes)).
 - Pairing exposes `AUTRA_BANKING_ACCOUNT_UUID`, `AUTRA_TENANT_ID` and `AUTRA_DOCUMENT_ID` beside the credentials; the
