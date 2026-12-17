@@ -3,14 +3,14 @@
     "evidence": "published example",
     "note": "the example named OK",
     "source": "https://autra.readme.io/reference/post_v1-oauth-token",
-    "reference": "doc/providers/autra/README.md, OAuth",
+    "reference": "doc/providers/autra/authentication.md, OAuth",
     "body": "oauth-token-ok.json"
   },
   "oauth-invalid-client-secret": {
     "evidence": "published rule",
     "note": "the error table names the text, and the envelope is one string under error",
     "source": "https://autra.readme.io/reference/post_v1-oauth-token",
-    "reference": "doc/providers/autra/README.md, OAuth",
+    "reference": "doc/providers/autra/authentication.md, OAuth",
     "rules": {
       "httpStatus": "400",
       "error": "invalid clientSecret"
@@ -20,14 +20,14 @@
     "evidence": "published example",
     "note": "the example named Aprovado",
     "source": "https://autra.readme.io/reference/post_v1-acquiring-payments",
-    "reference": "doc/providers/autra/README.md, Direct Sale With Tokenized Card",
+    "reference": "doc/providers/autra/acquiring/card-payments.md, Direct Sale With Tokenized Card",
     "body": "sale-approved.json"
   },
   "sale-declined": {
     "evidence": "published example",
     "note": "the example named Recusado",
     "source": "https://autra.readme.io/reference/post_v1-acquiring-payments",
-    "reference": "doc/providers/autra/README.md, Direct Sale With Tokenized Card",
+    "reference": "doc/providers/autra/acquiring/card-payments.md, Direct Sale With Tokenized Card",
     "status": 200,
     "body": "sale-declined.json"
   },
@@ -35,7 +35,7 @@
     "evidence": "published rule",
     "note": "the headers every acquiring webhook carries",
     "source": "https://autra.readme.io/reference/outbound-webhooks",
-    "reference": "doc/providers/autra/README.md, Acquiring Webhooks",
+    "reference": "doc/providers/autra/acquiring/webhooks.md, Headers and Signature",
     "rules": {
       "Content-Type": "application/json",
       "User-Agent": "Autra-Webhooks/1.0",
@@ -46,14 +46,14 @@
     "evidence": "published example",
     "note": "the 200 example of POST /v1/banking/accounts/{accountId}/pix-keys under 7. Criar chave Pix, whose status the listing shows for the same key",
     "source": "https://autra.readme.io/reference/banking",
-    "reference": "doc/providers/autra/README.md, Pix Banking EVP Keys",
+    "reference": "doc/providers/autra/pix-banking/account-setup.md, EVP Keys",
     "body": "pix-key-created.json"
   },
   "pix-subscription-secret": {
     "evidence": "published rule",
     "note": "a subscription that leaves secret out reuses the acquiring signing secret, and the PUT answers the secret it holds. The check reads that answer, which shows the secret held, not that a delivery was signed with it",
     "source": "the Pix Banking guide supplied by Autra, step 2, and https://autra.readme.io/reference/put_v1-banking-webhooks-domain",
-    "reference": "doc/providers/autra/README.md, Pix Banking Webhook Subscription",
+    "reference": "doc/providers/autra/pix-banking/webhooks.md, Pix Banking Webhook Subscription",
     "rules": {
       "secret": "the acquiring webhook secret"
     }
@@ -62,14 +62,14 @@
     "evidence": "published example",
     "note": "the step 3 request, whose idempotencyKey the charge answers as its txId",
     "source": "the Pix Banking guide supplied by Autra, step 3",
-    "reference": "doc/providers/autra/README.md, Pix Banking Immediate Charges",
+    "reference": "doc/providers/autra/pix-banking/charges.md, Immediate Charges",
     "body": "pix-charge-request.json"
   },
   "pix-charge-status": {
     "evidence": "published rule",
     "note": "a charge is ACTIVE when it is ready to be paid and COMPLETED once paid",
     "source": "the Pix Banking guide supplied by Autra, steps 3 and 4",
-    "reference": "doc/providers/autra/README.md, Pix Banking Immediate Charges",
+    "reference": "doc/providers/autra/pix-banking/charges.md, Immediate Charges",
     "rules": {
       "unpaid": "ACTIVE",
       "paid": "COMPLETED"
@@ -79,14 +79,14 @@
     "evidence": "published example",
     "note": "read from this simulator's record of the delivery, because a check runs no receiver",
     "source": "the Pix Banking guide supplied by Autra, step 4",
-    "reference": "doc/providers/autra/README.md, Pix Banking Received Payments",
+    "reference": "doc/providers/autra/pix-banking/charges.md, Received Payments",
     "body": "pix-payment-received.json"
   },
   "pix-payments-webhook-signature": {
     "evidence": "published rule",
     "note": "the X-Autra-Signature validation of the acquiring webhook keeps working on the pix-payments subscription",
     "source": "the Pix Banking guide supplied by Autra, step 2, and https://autra.readme.io/reference/outbound-webhooks",
-    "reference": "doc/providers/autra/README.md, Pix Banking Webhook Subscription",
+    "reference": "doc/providers/autra/pix-banking/webhooks.md, Pix Banking Webhook Subscription",
     "rules": {
       "X-Autra-Signature": "sha256=<hex lowercase>"
     }
@@ -95,14 +95,14 @@
     "evidence": "published example",
     "note": "the payload Autra answered for pix_reversal.completed, read from this simulator's record of the delivery because a check runs no receiver, found by accountUuid, as Autra advises, and by the reversal the check created, its eventType and status compared with this example, and confirmed by GET. The check reads the refund once, relying on this simulator landing it at acceptance",
     "source": "Autra's answer to the Pix Banking reversal questions, and https://autra.readme.io/reference/get_v1-banking-pix-reversals-id",
-    "reference": "doc/providers/autra/README.md, Pix Banking Reversals",
+    "reference": "doc/providers/autra/pix-banking/reversals.md, Pix Banking Reversals",
     "body": "pix-reversal-completed.json"
   },
   "pix-reversal-window-expired": {
     "evidence": "published rule",
     "note": "a Pix is refunded up to 90 days after the payment, and a refund past that window is refused",
     "source": "the Pix Banking guide supplied by Autra, and https://autra.readme.io/reference/post_v1-banking-pix-reversals",
-    "reference": "doc/providers/autra/README.md, Pix Banking Reversals",
+    "reference": "doc/providers/autra/pix-banking/reversals.md, Pix Banking Reversals",
     "rules": {
       "httpStatus": "409",
       "errors.code": "REFUND_WINDOW_EXPIRED"
