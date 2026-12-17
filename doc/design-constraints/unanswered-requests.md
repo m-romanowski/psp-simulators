@@ -3,7 +3,9 @@
 What answers a request that reaches no operation: an address a namespace does not serve, a method one of its addresses
 does not answer, or a failure raised before or outside a route that nothing answered. What each answer is, is in
 [the shape table](#every-shape-published-where-nothing-answered); the sections above it give the mechanism and the
-reasons. How the control API, the screens and `/` answer their own faults is in `doc/core/README.md`.
+reasons. How the control API and `/` answer their own faults is in
+[core, Faults and Error Shapes](../core/README.md#faults-and-error-shapes); the screens', in
+[ui, Route separation](../ui/README.md#route-separation).
 
 "The status nothing else chose" is the status the container had already set when the mechanism was asked.
 
