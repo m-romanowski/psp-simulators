@@ -7,8 +7,9 @@ schema. The simulator answers `ACCEPTED` to an open reservation and uses `type` 
 (simulator decision): that is what the schemas publish and what the listing's headline query
 `?status=ACCEPTED&type=PREAUTH` requires.
 
-Four vocabularies name a reserved hold. Of the three guide answers, only `AUTHORIZED` is accepted by the listing filter,
-and it is not chosen. Each count, date and value below is read off the published pages (published rule):
+Four vocabularies name a reserved hold. Of the three guide answers, only `AUTHORIZED` is accepted by the listing filter
+(published rule), and it is not chosen. Each count, date and value below is read off the published pages and the OpenAPI
+document (published rule, published schema):
 
 - `PRE_AUTHORIZED` appears on 1 page of 189 and in 0 of 274 enums.
 - `AUTHORIZED` comes from "Pagamento com Cartão", the oldest acquiring page (`updatedAt 2026-01-08`, against

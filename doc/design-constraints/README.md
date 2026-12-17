@@ -17,6 +17,6 @@ Grow is not the baseline; each rule gives one example and links the provider fil
 | How is a scenario story keyed, what may a rule match, and where does a transport fault act?                        | [scenarios-and-faults.md](scenarios-and-faults.md)                       |
 | What may a diagnostic say, and what does the trail withhold of an answer or a delivery?                            | [withholding-and-redaction.md](withholding-and-redaction.md)             |
 
-Evidence labels are defined in [Evidence Classes](../core/README.md#evidence-classes). An inference is read off this
-simulator's code. Code paths are relative to
+Evidence labels are defined in [Evidence Classes](../core/README.md#evidence-classes). In this area an inference is read
+off this simulator's code. Code paths are relative to
 `src/main/java/dev/marcinromanowski/pspsim/`.

@@ -77,8 +77,8 @@ The callback retry plan is the provider setting `webhook.retryPlan`, default `PT
 
 `GrowCompatibilityChecks.all()` ([core rules](../../core/compatibility-checks.md)): `createPaymentProcess` success,
 a scenario decline and a credential failure; the callback signature (not applying: Grow signs none); the callback resend; scenario
-and fixture creation on the control API; the audit trail. None checks idempotency: it needs a `cardToken`, which only a
-merchant callback carries.
+and fixture creation on the control API; the audit trail. None checks idempotency: its keys are on `createTransactionWithToken`,
+which needs a `cardToken` minted by a completed hosted process ([test data](test-data.md)).
 
 ## Sources
 

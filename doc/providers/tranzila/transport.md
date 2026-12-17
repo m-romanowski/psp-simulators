@@ -24,8 +24,7 @@ Index: [README.md](README.md).
   `/tranzila/directng/{terminal}/payer/{pageId}/wallet/{wallet}` is the stand-in wallet sheet
   ([Apple Pay and Google Pay](payment-page.md#apple-pay-and-google-pay)).
 - A `POST` to the payer's route or to the challenge page is recorded as an inbound and an outbound row under the run of
-  the page or challenge it found, with `OBJECT_CORRELATION` (built by `TranzilaDirectNg` and `TranzilaHostedFields`
-  themselves; the challenge page uses `WhereAPayerPageIsRecorded`). A page or challenge no run holds, or a page named under
+  the page or challenge it found, with `OBJECT_CORRELATION`. A page or challenge no run holds, or a page named under
   another terminal, is recorded the same way, `404` naming no object, under the run its `testRunId` query parameter
   names, or `UNKNOWN`, with no rule. A `GET` of the payer's route, the wallet sheet or the challenge page is not
   recorded, as on every other payer page, because it changes nothing.

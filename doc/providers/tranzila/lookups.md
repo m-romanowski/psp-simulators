@@ -1,7 +1,7 @@
 # Tranzila Transaction Lookups
 
 `POST /v1/transactions` on `api.tranzila.com` and `POST /tranzila/report/v1/transaction` (`report.tranzila.com`).
-Authentication: [README](transport.md#authentication-and-transport).
+Authentication: [Authentication and Transport](transport.md#authentication-and-transport).
 
 ## Routes and Rules
 
@@ -25,7 +25,7 @@ match is `{"transactions":[],"user_defined":[…],"total":"0","rows":0}`, `user_
 | order                                        | "by transaction date", default `desc` (reports); unpublished for `/v1/transactions` | reports as published; `/v1/transactions` oldest first, so a page read keeps its rows as transactions arrive (simulator decision); equal times oldest first in arrival order, and newest first in reverse arrival order under `desc` |
 | `total`, `rows`                              | "across all pages", "in this response page" (reports) | as published                                                                    |
 | any other body field                         | schema                                     | refused: `/v1/transactions` `400` `20004`, reports `400`                                       |
-| `ufields`, `dfields`                         | schema                                     | simulator decision: refused rather than ignored, because an ignored filter answers rows the caller excluded; an empty array filters nothing and is accepted |
+| `ufields`, `dfields`                         | schema                                     | simulator decision: refused `400` rather than ignored, because an ignored filter answers rows the caller excluded; an empty array filters nothing and is accepted |
 | a lookup                                     | a read                                     | recorded in the trail both ways; no keyed exchange; no scenario rule applies to it (simulator decision) |
 
 ## Fields

@@ -4,7 +4,7 @@ Tranzila's card API, 3-D Secure over the API, Handshake V2, the two transaction 
 Hosted Fields: what the vendor publishes and what this simulator answers on each route.
 
 Each statement names its [evidence class](../../core/README.md#evidence-classes); the vendor script is the JavaScript at
-`hf.tranzila.com`. No live probe: no sandbox host, test terminal, self-serve credential or general test-card list is
+`hf.tranzila.com`, and vendor correspondence is Tranzila's written answer to a merchant questionnaire. No live probe: no sandbox host, test terminal, self-serve credential or general test-card list is
 published; only the 3-D Secure test cards are.
 
 | Question                                                                                   | Where                                                          |

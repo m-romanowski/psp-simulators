@@ -80,8 +80,8 @@ receives a new `payment.id` has no Worldline route to read it back. Testers use 
 ## Compatibility Checks
 
 [Checks](../../core/compatibility-checks.md) (`WorldlineCompatibilityChecks`): a hold, a capture minting a new
-`payment.id`, a refused signature, an unknown payment, an idempotent replay and the audit trail. None creates a fixture
-or a scenario.
+`payment.id`, a refused signature, an unknown payment, an idempotent replay and the audit trail. The setup creates a
+payment-method fixture; no check compares a fixture or scenario answer with a sample.
 
 ## Sources
 

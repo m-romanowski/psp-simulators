@@ -137,12 +137,14 @@ merchant's Grow account, and Grow publishes no name for it.
 Rule, on the per-flow callback pages, server-response-1, token-server-response and Postman:
 `GET https://sandbox.meshulam.co.il/api/light/server/1.0/updateMyUrl/?url=MySiteURL`, "This GET request simulates the
 callback notification by sending an HTTP request to the URL you specify." Grow publishes no body and no response. The
-simulator's behaviour is a decision:
+simulator's decisions:
 
 - it re-sends the newest callback already addressed to `url`, through the normal delivery queue and audit, and answers
   `{"status": 1, "err": "", "data": ""}`,
-- a url no callback has been addressed to is meant to be refused with a diagnostic rather than a Grow envelope. It is
-  answered `500` with no body and no `Content-Type`, as a [failure inside the gateway](transport-and-credentials.md#requests-grow-never-read):
-  `UpdateMyUrl.handle` throws `WebhookNotSchedulableException` and nothing on the grow route catches it (open defect),
 - no credential is read, and `url` comes from the query string,
 - a missing or empty `url` is answered `54`.
+
+Open defect: a url no callback has been addressed to is meant to be refused with a diagnostic rather than a Grow
+envelope. It is answered `500` with no body and no `Content-Type`, as a
+[failure inside the gateway](transport-and-credentials.md#requests-grow-never-read): `UpdateMyUrl.handle` throws
+`WebhookNotSchedulableException` and nothing on the grow route catches it.

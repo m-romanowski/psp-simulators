@@ -478,7 +478,7 @@ class TimelineScreenTest {
         .filteredOn(named -> "match.orderId".equals(named.what()))
         .singleElement()
         .extracting(TimelineScreen.Absent::why)
-        .isEqualTo("provider grow publishes no order identifier on any endpoint of this contract");
+        .isEqualTo("this double declares no order identifier");
   }
 
   @Test
@@ -1064,7 +1064,7 @@ class TimelineScreenTest {
                 StoryKeyLifetime.AN_IDENTIFIER_THE_OBJECT_KEEPS_FOR_LIFE)),
         Map.of(
             MatchFact.ORDER_ID,
-            "provider grow publishes no order identifier on any endpoint of this contract",
+            "this double declares no order identifier",
             MatchFact.CUSTOMER_ID,
             "provider grow publishes no customer or owner id on any endpoint of this contract",
             MatchFact.CURRENCY,
