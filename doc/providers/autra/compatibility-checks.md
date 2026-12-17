@@ -35,5 +35,5 @@ Limits:
   the bytes sent.
 - The shared signing secret is checked by the `secret` the subscription answers: the secret held, not the one a delivery
   was signed with.
-- The refund is read back once, right after creation. That relies on the default landing at acceptance; Autra settles
+- The refund is read back once, right after creation. That relies on the default landing at acceptance. Autra settles
   later and advises against a fixed duration, so the check fails rather than waits when the landing is later.

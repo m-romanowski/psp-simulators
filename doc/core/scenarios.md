@@ -29,10 +29,10 @@ holding one finds no rule.
 | `DELIVERY_DUPLICATED`                  | post a delivery twice under one event id                                                                  |
 | `DELIVERY_DROPPED`                     | record a delivery as dropped and never post it                                                            |
 
-- A provider's vocabulary may declare the failure codes each operation answers; otherwise every operation answers every
-  code the provider declares; `GET /operations` answers each operation's in `failsWith`. A vocabulary declaring
+- A provider's vocabulary may declare the failure codes each operation answers. Otherwise every operation answers every
+  code the provider declares. `GET /operations` answers each operation's in `failsWith`. A vocabulary declaring
   them for some operations declares them for every one. A rule naming `match.operation` is judged by that
-  operation's codes alone, so it may name a code outside the provider-wide list; one that operation does not answer is
+  operation's codes alone, so it may name a code outside the provider-wide list. One that operation does not answer is
   refused `422`, naming both. A rule naming no operation is judged by the provider-wide list, and its `providerCode`
   matches only the operations that answer that code: elsewhere it is no match, the next rule or the provider's default
   decides, and its story does not move.
@@ -56,7 +56,7 @@ holding one finds no rule.
 - A flow-keyed story may not span an operation whose object may replace its id (Worldline capture and cancel). Keyed on
   `TEST_RUN`, it may.
 - A configured value a provider spells into a key (an Azericard terminal) is checked at `PUT /config`, `422` naming the
-  property (`StoryKey.rejectWhatNoStoryKeyCanCarry`; [refused before anything is written](../design-constraints/accounts-and-transactions.md#refused-before-anything-is-written)).
+  property (`StoryKey.rejectWhatNoStoryKeyCanCarry`, [refused before anything is written](../design-constraints/accounts-and-transactions.md#refused-before-anything-is-written)).
 
 ## Scenario Presets
 
@@ -100,6 +100,6 @@ new rule from one with the edits applied, given as an `edit` map and a `clear` l
 
 - The answer lists the properties that differ, those alike, and the dimensions a comparison cannot reach.
 - A header is compared by name only. Its value is withheld.
-- `404` names the missing side. `400` if `against` is absent; an empty `against=` is looked up and answers `404`.
+- `404` names the missing side. `400` if `against` is absent. An empty `against=` is looked up and answers `404`.
   `422` for rules of two providers.
 - Not compared: resting state, the delivery plan beyond one delivery, damaged wire bytes, and a story's current state.

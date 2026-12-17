@@ -2,7 +2,7 @@
 
 What a diagnostic may say, and what the trail keeps of an answer or a delivery. The gate named throughout is
 `verifyEveryProviderWithholdsWhatItAnswers`, which runs `src/test/.../documentation/TrailWithholdingConvention` over
-the compiled classes. Keyed-exchange bodies are withheld the same way ([idempotency.md](idempotency.md#body)); a payer
+the compiled classes. Keyed-exchange bodies are withheld the same way ([idempotency.md](idempotency.md#body)). A payer
 page's address is the floor of the response declaration ([payer-pages.md](payer-pages.md#the-address-is-the-withholding-floor)).
 
 ## A diagnostic names the field, never the value
@@ -28,7 +28,7 @@ Every provider declares what its answers are withheld under.
   which writes an `OUTBOUND_RESPONSE` row reads that declaration. A provider added with no declaration, or with a class
   that answers around it, fails the build.
 - Where a module registers a decision in a `TrailWithholdingConvention` register instead of withholding, the
-  registration is the decision; the gate reports only that nobody made it.
+  registration is the decision, and the gate reports only that nobody made it.
 - A row is read as carrying the `AuditDirection` named where it is built and in the methods of its own class that reach
   that builder. A row-building method whose direction no reaching method names fails the build, because the gate could
   read no direction for it and its class would drop out of the set the gate examines.
@@ -73,7 +73,7 @@ Every provider declares what its deliveries are withheld under, and composing a 
 - Composing, not minting, obliges a module to withhold a field or register that it has none.
 - A module whose delivered body holds nothing to withhold declares an empty set and is registered in
   `TrailWithholdingConvention.THE_DELIVERIES_WHOSE_BODY_HOLDS_NOTHING_TO_WITHHOLD`, with the reason every field of that
-  body is one this build keeps readable (azericard, for example;
+  body is one this build keeps readable (azericard, for example,
   [a registration is the decision](#response-declarations)). An empty declaration redacts nothing, so no unit test of a
   row can tell applying it from not: that gate alone carries it.
 
@@ -98,7 +98,7 @@ Every provider declares what its deliveries are withheld under, and composing a 
   with). Withholding it would cost a tester the one row they can read it from and remove nothing: azericard's request
   declaration names the card data and never the `TOKEN`, so the token-route call made with it keeps it one row later,
   and `AzericardProvider.relatedObjectsOf` hands it to the object screen. Grow, by contrast, withholds its card token in
-  both directions (`cardToken`, `data[cardToken]`); azericard keeps the handle readable because addressing a stored card
+  both directions (`cardToken`, `data[cardToken]`). Azericard keeps the handle readable because addressing a stored card
   by its id is a capability of this product.
 - Example: azericard's `P_SIGN` is the MAC this gateway computes with its own key, which the holder of the public key can
-  recompute; comparing the MAC sent with the MAC answered is the work a tester does against this contract.
+  recompute. Comparing the MAC sent with the MAC answered is the work a tester does against this contract.

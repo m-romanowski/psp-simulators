@@ -43,7 +43,7 @@ API routes are `POST /api/light/server/1.0/<name>` unless stated otherwise. Grow
 | `createTransactionWithToken`                                        | `userId`               | stored-card charge                                                                          | `paymentNum` required (probe), duplicates answered `712` (decision), declines from the published token table                  | [token-charges.md](token-charges.md#create-stored-card-transaction) |
 | `getTokenTransactionsByExternalIdentifiers` (trailing `/` accepted) | `userId`               | retraces a token charge by the caller's identifier, from the wire or the **Look a payment up** screen | the response shape is a decision, because Grow publishes none                                                       | [token-charges.md](token-charges.md#retracing-a-token-payment-by-the-callers-own-identifier) |
 | `approveTransaction`                                                | `pageCode`             | acknowledges a callback                                                                     | every failure is `180`                                                                                                        | [callbacks.md](callbacks.md#approve-transaction-callback) |
-| `GET updateMyUrl?url=` (trailing `/` accepted)                      | none                   | re-sends the newest callback already addressed to `url`                                     | Grow publishes no answer; a url no callback has been addressed to is answered `500` with no body (open defect)                | [callbacks.md](callbacks.md#resend-on-demand-updatemyurl) |
+| `GET updateMyUrl?url=` (trailing `/` accepted)                      | none                   | re-sends the newest callback already addressed to `url`                                     | Grow publishes no answer. A url no callback has been addressed to is answered `500` with no body (open defect)                | [callbacks.md](callbacks.md#resend-on-demand-updatemyurl) |
 | `settleSuspendedTransaction`                                        | `userId`               | captures a hold (J4)                                                                        | ceiling `804` by default and `814` by setting, unknown transaction `813` (decision)                                           | [holds.md](holds.md#settle-suspended-transaction) |
 | `refundTransaction`                                                 | `userId` or `pageCode` | refund, which creates a new transaction row                                                 | credential code set by what was sent (`801`, `716` or `724`), excess `105`/`190`/`218` by setting, allowance of 1 or 2 refunds | [refunds.md](refunds.md#refund-transaction) |
 | `getTransactionInfo`                                                | `pageCode`             | transaction lookup                                                                          | `716` for every failure                                                                                                       | [lookups.md](lookups.md#get-transaction-info) |
@@ -75,9 +75,15 @@ The callback retry plan is the provider setting `webhook.retryPlan`, default `PT
 
 ## Compatibility Checks
 
-`GrowCompatibilityChecks.all()` ([core rules](../../core/compatibility-checks.md)): `createPaymentProcess` success,
-a scenario decline and a credential failure; the callback signature (not applying: Grow signs none); the callback resend; scenario
-and fixture creation on the control API; the audit trail. None checks idempotency: its keys are on `createTransactionWithToken`,
+`GrowCompatibilityChecks.all()` ([core rules](../../core/compatibility-checks.md)):
+
+- `createPaymentProcess` success, a scenario decline and a credential failure,
+- the callback signature (not applying: Grow signs none),
+- the callback resend,
+- scenario and fixture creation on the control API,
+- the audit trail.
+
+None checks idempotency: its keys are on `createTransactionWithToken`,
 which needs a `cardToken` minted by a completed hosted process ([test data](test-data.md)).
 
 ## Sources

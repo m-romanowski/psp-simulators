@@ -72,16 +72,16 @@ instalments, `chargeDay` and refund counts.
 | Bound                          | Evidence | Reason                                                                               |
 |--------------------------------|----------|--------------------------------------------------------------------------------------|
 | longer than nothing            | decision | a hold whose span closes at or before the moment it is created can never be captured. An expired hold is reached instead by stating a span a test can outlive and moving the clock past it |
-| at most 365 days               | decision | the simulator holds a span, not a deadline, and reads a deadline by adding the span to the hold's creation instant; far enough out `Instant.plus` throws instead of answering. None of Grow's three figures is adopted as this bound: each is phrased as a ceiling on the product and they disagree |
+| at most 365 days               | decision | the simulator holds a span, not a deadline, and reads a deadline by adding the span to the hold's creation instant. Far enough out `Instant.plus` throws instead of answering. None of Grow's three figures is adopted as this bound: each is phrased as a ceiling on the product and they disagree |
 | a whole number of microseconds | decision | the column keeps a span as a Postgres `interval`, whose resolution is a microsecond, so a span stated more finely is not the span that would be stored |
 
 - Every bound is enforced in `GrowHoldWindow` (in `of` for a value a caller states, and in the canonical constructor so
   that a row read back from the store cannot carry one either) and again by a check constraint on each column.
-- Column and `GrowHoldWindow` admit the same canonical texts in both directions; the column admits nothing
+- Column and `GrowHoldWindow` admit the same canonical texts in both directions. The column admits nothing
   `Duration.parse` cannot read.
 - The column's predicate is narrower than `Duration.parse`, and the migration carrying it resets what the predicate does
   not admit (decision). `Duration.parse` also reads `+PT1H`, `pt1h`, `PT+1H` and `PT0,5S`, which are spans inside the
-  floor; the predicate is case-sensitive, sign-free and knows no comma decimal, so a row holding one of those four is
+  floor. The predicate is case-sensitive, sign-free and knows no comma decimal, so a row holding one of those four is
   reset to the published default rather than kept.
 - Only a row backfilled by `V27` can hold such a text: `JdbcGrowAccounts` writes `Duration.toString()`, which is always
   the canonical `PT...` form, so no route produces one.
@@ -98,7 +98,7 @@ an immediate refund".
   the same day. That refund is a cancellation, so a partial void cannot be expressed (`130`).
 - A second void attempt fails on the settle leg with `808`.
 - The preset `cancel-hold-success` writes a `FIXED_SUCCESS` rule for `settleSuspendedTransaction` and one for
-  `refundTransaction`, carrying no amount (`GrowPresets`); assert the normalized state, not `statusCode`.
+  `refundTransaction`, carrying no amount (`GrowPresets`). Assert the normalized state, not `statusCode`.
 - The native end state is undocumented: no example of a same-day full refund exists. The simulator always emits `3`
   (the only value Grow shows for a refund) and normalizes it to `REFUNDED`. Tests should assert the normalized state.
   Grow enumerates `4`, "Canceled before transmission", and nothing here writes it

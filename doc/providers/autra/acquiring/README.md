@@ -22,7 +22,7 @@ Settings: [Account Settings](../README.md#account-settings).
 |--------------------------------------------------------|---------------------------------------------|-----------------------------------------------------------------------|
 | `POST /v1/oauth/token`                                 | reference shape by default, settings reach the guide's | [OAuth](../authentication.md#oauth)                          |
 | `POST /v1/acquiring/card-sessions`                     | statuses are the simulator's                | [Card Session Creation](card-sessions.md#card-session-creation)       |
-| `GET`/`POST /tokenize/sessions/{hostedCardSessionId}`  | token in the query; result printed on the page | [Hosted Card Page](card-sessions.md#hosted-card-page)                 |
+| `GET`/`POST /tokenize/sessions/{hostedCardSessionId}`  | token in the query, result printed on the page | [Hosted Card Page](card-sessions.md#hosted-card-page)                 |
 | `POST /v1/acquiring/tokenize-card`                     | not served                                  | [Tokenize Card](card-sessions.md#tokenize-card)                       |
 | `POST /v1/acquiring/payments/initialize`               | merchant's document (live probe)            | [Payment Initialize](card-payments.md#payment-initialize)             |
 | `POST /v1/acquiring/payments`                          | decline status per setting                  | [Direct Sale](card-payments.md#direct-sale-with-tokenized-card)       |

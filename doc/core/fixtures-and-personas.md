@@ -22,7 +22,7 @@ routes.
 - One fixture of a provider and run claims a `providerIds` value, and the `alias` the same way: a second naming it is
   `409` (`kernel/fixture/Seeding.java`, `Claimed`). The one exception is a key the provider declares as naming the owner
   an instrument belongs to rather than the instrument itself, for example stripe `customerId`
-  (`ProviderPaymentMethodFields.keysThatNameAnOwner`); many fixtures of a run may name one value under it. A provider
+  (`ProviderPaymentMethodFields.keysThatNameAnOwner`). Many fixtures of a run may name one value under it. A provider
   claiming its own object besides refuses in its own words, with `422` rather than `409` (for example azericard, which
   holds one stored card per `token`).
 - `defaultScenario` names a rule the run already holds. An unknown name is `422`. The rule fires through

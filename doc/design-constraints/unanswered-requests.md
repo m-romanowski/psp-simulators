@@ -2,7 +2,7 @@
 
 What answers a request that reaches no operation: an address a namespace does not serve, a method one of its addresses
 does not answer, or a failure raised before or outside a route that nothing answered. How the control API and `/`
-answer their own faults is in [core, Faults and Error Shapes](../core/errors.md#faults-and-error-shapes); the screens',
+answer their own faults is in [core, Faults and Error Shapes](../core/errors.md#faults-and-error-shapes), the screens',
 in [ui, Route separation](../ui/README.md#route-separation).
 
 "The status nothing else chose" is the status the container had already set when the mechanism was asked.
@@ -25,7 +25,7 @@ in [ui, Route separation](../ui/README.md#route-separation).
 
 - Two namespaces of different providers may cover one address, one inside the other: the deeper one answers it
   (`ProviderWireRoutes.theDeepestClaimOn`). Tranzila's `/v2/handshake/create` lies inside worldline's `/v2` and takes
-  the addresses under it; every other address under `/v2` is worldline's.
+  the addresses under it. Every other address under `/v2` is worldline's.
 - Two providers claiming one namespace at one depth are refused at application start
   (`ProviderWireRoutes.refuseTwoClaimingOneNamespace`), so no answer depends on the order the modules are listed in.
 - An address no namespace covers is read through the paths above it, deepest first
@@ -33,7 +33,7 @@ in [ui, Route separation](../ui/README.md#route-separation).
   under `/`, and reading an address through it would take the screens.
 - Exactly one provider publishes under a path above it: that provider is asked, as if the address were in its
   namespace. A client that mistyped the segment below could have meant no one else. Example: `/api` is grow's alone.
-  The set is derived from the declared namespaces; worldline's `/hostedtokenization/tokenization/form` is in it because
+  The set is derived from the declared namespaces. Worldline's `/hostedtokenization/tokenization/form` is in it because
   the published form path ends in a separator and the address without one is covered by nothing.
 - More than one provider publishes under it (`/v1`): the core answers in this simulator's own voice
   (`WhatAProviderAnswersOffItsRoutes.thePathMoreThanOneProviderPublishesUnder`), naming the contested path, every
@@ -54,7 +54,7 @@ in [ui, Route separation](../ui/README.md#route-separation).
   client that logs one, so it is not written (one open defect, below).
 - No provider operation of this build answers `text/plain`. The other `text/plain` answers are this simulator's own: a
   held response cut short, which each provider's controller answers (for example `GrowLightApiController`), and a
-  transport-fault `SERVER_ERROR` (`kernel/fault/GatewayAnswer.java`); both are in
+  transport-fault `SERVER_ERROR` (`kernel/fault/GatewayAnswer.java`). Both are in
   [A transport-fault 5xx is the gateway's](scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways). So the
   diagnostic cannot be read as a provider's envelope.
 - A platform failure its contract publishes nothing for: no body. A bodyless `5xx` emits nothing the vendor never
@@ -70,7 +70,7 @@ in [ui, Route separation](../ui/README.md#route-separation).
 - Worldline and tranzila answer an unserved address or an unanswered method in their own envelopes (simulator
   decision: [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions),
   [tranzila, Error Shape](../providers/tranzila/status-and-errors.md#error-shape)). Vendor: tranzila publishes nothing
-  for either; worldline publishes no status, and its troubleshooting page's example for a wrong endpoint is "header
+  for either. Worldline publishes no status, and its troubleshooting page's example for a wrong endpoint is "header
   content-lenght = 0", an empty body, while its schema states "We use JSON for all of our payloads, including error
   messages."
 - **Open defect** against the rules above (`provider/autra/AutraBankingWireFaults.java:theAnswerTo`). Vendor: autra
@@ -127,7 +127,7 @@ Simulator decision.
   bag, the field a control action's facts are recorded in. The screens read the same chain for a `/ui` address.
 - Run: the header's, else the query's, as [test-run resolution](../core/test-runs.md#test-run-resolution) reads them
   (`kernel/http/WhoeverWasAsked.java`). A header naming a run this simulator holds nothing under, a value outside the
-  shape of an id, or two runs, files the row under `UNKNOWN` and the query is not read; so does no header with a query
+  shape of an id, or two runs, files the row under `UNKNOWN` and the query is not read. So does no header with a query
   naming no run or one no namespace can hold. An error dispatch cannot read a run out of a body nothing parsed, and
   `UNKNOWN` is the id this build uses for a resolution that failed.
 - `GET /__simulator/{provider}/audit?testRunId=UNKNOWN` reads those rows, and so do `/ui/audit` and `/ui/correlation`.
@@ -135,7 +135,7 @@ Simulator decision.
   same connection finds it. The answer is written whatever the record did (`try`/`finally`), so an unreachable trail
   does not cost the client its answer.
 - Not a refusal: `RefusedActionStatus.refuses` is the client errors alone, and a row of a control surface carrying `5xx`
-  names no `RefusalSubject` and may not name one. A refusal is a decision this simulator published; `500` is the
+  names no `RefusalSubject` and may not name one. A refusal is a decision this simulator published. `500` is the
   absence of one.
 - Method: the client's, read off the dispatch that still had it (`THE_METHOD_THE_CLIENT_ASKED_WITH`, remembered as the
   request arrives). An error dispatch reports its own method, so reading it there would file
@@ -156,16 +156,16 @@ Simulator decision.
 - For an address nobody owns the reason is in the server log, under the container deployment `docker logs`. Nothing in
   this build calls `HttpServletResponse.sendError`, so a `5xx` there is always a raised failure, and the container logs
   every one that reaches it. A filter or handler that swallowed such a failure and set the status itself would take
-  that channel; `AnAddressNobodyClaimsIntegrationTest` guards it by pinning that an `ERROR` entry carries the cause
+  that channel. `AnAddressNobodyClaimsIntegrationTest` guards it by pinning that an `ERROR` entry carries the cause
   chain of exactly this failure.
 
 ## No exception handler answers this build's own faults
 
 - No `@ExceptionHandler` answers an exception of this build's own packages
-  (`ArchitectureRulesTest.an_exception_handler_answers_only_a_fault_raised_before_a_route_decided`; the rule reads both
+  (`ArchitectureRulesTest.an_exception_handler_answers_only_a_fault_raised_before_a_route_decided`, the rule reads both
   the annotation's value and the handler's parameters).
 - Reason: a refusal this simulator decided is answered and recorded by the route that decided it, which holds the run
-  the row belongs to, the subject it names and the words it was answered in; a handler holds none of the three. An
+  the row belongs to, the subject it names and the words it was answered in. A handler holds none of the three. An
   exception that escapes such a route is a defect, and reaches the mechanism above as a `5xx` carrying a row.
 - Nothing declares a `@ControllerAdvice` (`nothing_declares_a_controller_advice`), and no exception class outside the
   screens' package carries a `@ResponseStatus` (`no_fault_outside_the_screens_carries_a_status_of_its_own`), which

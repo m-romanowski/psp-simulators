@@ -57,7 +57,7 @@ The `701` callback failure example on token-server-response carries the same sho
 
 `GET /far?l=<link>` and `POST /far`
 
-What the page shows and how it is recorded is a simulator decision; Grow publishes the URL and what completion
+What the page shows and how it is recorded is a simulator decision. Grow publishes the URL and what completion
 produces: the callbacks in [Merchant Callback Contract](callbacks.md#merchant-callback-contract),
 the zeroed row in [Get Payment Process Info](lookups.md#get-payment-process-info), and the three test cards.
 

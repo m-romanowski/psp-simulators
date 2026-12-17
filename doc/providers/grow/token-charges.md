@@ -24,15 +24,15 @@ Rules:
   publishes no code for either. The simulator answers both with `712`, `העסקה כבר בוצעה`, the transaction was already
   carried out (decision).
 - Both are duplicate-detection keys on the [idempotency inspector](../../core/audit-trail.md#idempotency-inspector),
-  scoped as above; `transactionId`, with its `transactionToken`, is the correlation key (a refund has an id and no
-  token). No true or current-state key, no published rule for a differing payload; `processId`/`processToken` are not
+  scoped as above. `transactionId`, with its `transactionToken`, is the correlation key (a refund has an id and no
+  token). No true or current-state key, no published rule for a differing payload. `processId`/`processToken` are not
   keys and the retrace writes no keyed record (`GrowKeyMechanisms.MECHANISMS`). The simulator declares `match.orderId`
   absent for grow, so a scenario cannot match on an order id (`GrowOperations.NO_ORDER`).
 - "Tokens can be saved for up to 180 payments" (rule, token page). No code is published for the 181st charge, and the
   simulator does not enforce the limit.
 - Unknown token: `140`, `לא ניתן לבצע תשלום עם טוקן, קוד מזהה טוקן אינו תקין` (example, not in the error table).
 - A decline or failure carries no `status`/`statusCode` pair, only the envelope ([Declines](errors.md#declines)).
-- Probe, with credentials that match no business: a missing `userId`, `cardToken`, `paymentType` or `paymentNum` answered `54`; a missing
+- Probe, with credentials that match no business: a missing `userId`, `cardToken`, `paymentType` or `paymentNum` answered `54`. A missing
   `description`, `pageField[fullName]` or `pageField[phone]` did **not**. The caller matched no business, so whether
   Grow checks those three after the credential is unknown. The simulator enforces the published table and answers `54`
   for those three as well (decision).

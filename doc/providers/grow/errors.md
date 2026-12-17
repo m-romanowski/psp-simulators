@@ -7,7 +7,7 @@ Envelope: [Response Envelope](transport-and-credentials.md#response-envelope). C
 
 Source: https://developers.grow.business/reference/errors unless marked. "There might be more", so the table is not
 exhaustive. A scenario may emit any code of 2 to 4 digits with no leading zero (`GrowErrors.ERROR_ID_PATTERN`), with an empty
-`err.message` whatever this table records; a [decline](#declines) named by its scenario code carries its published text
+`err.message` whatever this table records. A [decline](#declines) named by its scenario code carries its published text
 (`GrowErrors.chosenByScenario`).
 
 | Code   | Wire text                                                                                           | Gloss                                                           | Emitted by the simulator                                        |
@@ -65,7 +65,7 @@ Required scenarios with no published code, and how the simulator answers them:
 | duplicate `transactionUniqueIdentifier`                    | `712` (decision)                                        |
 | duplicate `transactionGroupIdentifier`                     | `712` (decision)                                        |
 | full refund of an unsettled hold                           | `813` (decision)                                        |
-| zero or negative amount                                    | `707` (published row; the probe answered it, not `890`) |
+| zero or negative amount                                    | `707` (published row, the probe answered it, not `890`) |
 | unsupported currency                                       | none: Grow has no currency parameter                    |
 | transient HTTP or network error, malformed `data` or `err` | scenario faults                                         |
 
@@ -100,7 +100,7 @@ in the message, not the code.
 - No card number produces a decline. The testing-environment page lists `4580458045804580`, `4580000000000000` and
   `4580111111111121`. The first is "suitable for testing failed transactions in multiple payments". Declines come from
   scenario configuration. The presets `preauth-success-capture-decline` and `card-add-failed` are driven by a
-  `TERMINAL_FAILURE` rule for that reason; assert the failure envelope and a numeric `err.id` (`GrowPresets`).
+  `TERMINAL_FAILURE` rule for that reason. Assert the failure envelope and a numeric `err.id` (`GrowPresets`).
 - A test may assert the envelope and `err.id`. On `createTransactionWithToken` it may also assert the published message
   and its class.
 - `retryWithAnotherSource` is not set for Grow. `סופי`/`לא סופי` is the retryability class the indicator would carry

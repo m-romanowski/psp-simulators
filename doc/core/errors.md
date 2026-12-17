@@ -7,8 +7,8 @@ What the screens answer: [route separation](../ui/README.md#route-separation).
 
 ## Shapes
 
-Every shape a client of `/__simulator`, `/actuator` and `/` can meet; a CI suite parsing control-API errors reads
-all of them. Only the first two rows are this API's own; the rest are what the container answers where this API
+Every shape a client of `/__simulator`, `/actuator` and `/` can meet. A CI suite parsing control-API errors reads
+all of them. Only the first two rows are this API's own. The rest are what the container answers where this API
 publishes nothing.
 
 | Where                         | Fault                                          | Answer                                                                                                                                | Evidence                        |
@@ -50,14 +50,14 @@ A refusal this API decided, and it leaves one row.
   (`control/ABodyTheControlApiCouldNotRead.java`).
 - `properties` is absent from the row and the answer where the failure named no field (a body whose first bytes stopped
   the reader, or a route handed no body at all), rather than present and empty: an empty list would tell a tester this
-  API named a field and lost it. Absent from the answer means the `message`-only `ControlError`; a refusal that names a
+  API named a field and lost it. Absent from the answer means the `message`-only `ControlError`. A refusal that names a
   property is a `ControlRefusal`, where `properties` is required and never empty.
 - The row is a refusal, not a failure: `400` is a status this simulator decided. Its subject is `NO_OBJECT_WAS_NAMED`
   over the body itself, because nothing read the body and no object of the run was named in it.
 - Run: the run the request named in its query, where the route it was heading to reads its run from its query, and
   `UNKNOWN` otherwise. Never the default run this API applies to a body it read, and never a query parameter the route
   does not read: either would show a tester a call that may have named another run. Of the routes that read a body,
-  only `POST /scenarios/{scenarioId}/copy` reads its run from its query; the rest name it in the body, which is what
+  only `POST /scenarios/{scenarioId}/copy` reads its run from its query. The rest name it in the body, which is what
   nothing parsed. Whether the route reads a run there is read off the `@RequestParam`s (in either spelling of that
   annotation) of the `HandlerMethod` Spring offers the handler, not off a list of addresses
   (`control/ABodyTheControlApiCouldNotRead.java`).

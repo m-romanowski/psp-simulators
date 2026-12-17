@@ -352,7 +352,7 @@ The screens cover what the API covers and no more ([Coverage and credentials](ui
 - **Shape a delivery from the payment screen.** It sends one callback now. A delay or a reused event id is composed on
   `/ui/webhooks`, and a drop is a rule on `/ui/scenarios`.
 - **Expire a session, complete and save the method, complete as hold, fail with a provider error.** None is a session
-  action; [Hosted Sessions](ui/screens.md#hosted-sessions) says where each is done instead.
+  action. [Hosted Sessions](ui/screens.md#hosted-sessions) says where each is done instead.
 - **Tell two Grow rows apart.** Open one and read `relatedObjects`.
 
 ## What could not be done at all

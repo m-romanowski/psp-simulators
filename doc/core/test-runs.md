@@ -34,7 +34,7 @@ Hosted payer pages:
 - A hosted payer page request whose object no run holds is recorded by the route that refused it, with no rule, as
   an inbound and an outbound row at its path, with the same redaction as a found page. It is recorded under the run its
   `testRunId` query parameter names, and under `UNKNOWN` when the query names none, or names one no row may hold. The
-  header, then the query, are read; a run named only in a form body is ignored (`kernel/routing/TheRunARequestNames.java`,
+  header, then the query, are read. A run named only in a form body is ignored (`kernel/routing/TheRunARequestNames.java`,
   `kernel/http/WhoeverWasAsked.java`). A route whose published parameters include `testRunId` reads it as
   that parameter, because the run is part of the object's address there. A verb that records nothing for a found page
   records nothing here either.

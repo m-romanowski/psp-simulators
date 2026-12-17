@@ -2,7 +2,7 @@
 
 For someone adding or changing a provider: what the kernel does for a provider, what the provider must do itself, and
 why. Each rule exists because at least one provider contract breaks an assumption shared code would otherwise make.
-Grow is not the baseline; each rule gives one example and links the provider files.
+Grow is not the baseline. Each rule gives one example and links the provider files.
 
 | Question                                                                                                           | File                                                                     |
 |--------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
