@@ -15,8 +15,8 @@
 - An invalid credential or signature is produced only by sending one: no scenario action answers either
   (`ScenarioGrammar.theDeclarableActionTypes`). The refusal is a trail row whose `refusal` says what it refused instead
   of naming an object (`RefusalSubject.NoObjectWasNamed`, [Audit trail](../core/audit-trail.md#audit-trail)).
-- An outbound callback's signature is corrupted or omitted by an account setting: Stripe `webhookSignature`
-  (`StripeWebhookSigning.EMISSION_SETTING`) and Azericard `azericard.callback-signature` (`AzericardCallbackSignature`).
+- An outbound callback's signature is corrupted or omitted only by an account setting the provider declares
+  ([callback lab](../core/webhooks.md#callback-lab)).
 
 ## Non-functional requirements
 

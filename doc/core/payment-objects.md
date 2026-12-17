@@ -66,8 +66,8 @@ a decline says about retrying is read from the provider's own vocabulary, record
   `automaticVoidAfter`.
 - `refundableRemainder` is captures less refunds. `refundsAccepted` says whether a refund would be admitted now. They
   differ for a Grow transaction that has used its refund allowance, and for Worldline, which has no refund.
-- An open uncaptured Autra or Azericard hold reports both acceptances `true` and `refundableRemainder` zero: the
-  reversal releases the hold.
+- An open uncaptured hold whose reversal releases it reports both acceptances `true` and `refundableRemainder` zero;
+  the release shows in `capturableRemainder`. Each provider where this holds says so in its contract.
 - Both acceptances are floors: a rule, a ceiling or a decline can still refuse. An object nothing can capture or refund
   reports `false`. A state that contradicts its own balances is refused, not returned.
 - Past a Stripe capture window the intent reports `canceled`, `CANCELLED`, remainder zero and `capturesAccepted`
@@ -114,4 +114,3 @@ What the payment screens show and do is in [screens](../ui/screens.md#payments).
 - **Starting a payment**: `GET /ui/objects/new` asks which kind of payment, then only for the fields that provider
   reads. `POST /ui/objects/start` runs it. A run with no account is told so first. The same two steps are the
   `originations` routes, which read the same declaration and run the same core port.
-- The main payments list carries no account column; the hosted sessions panel does (`templates/objects.html`).

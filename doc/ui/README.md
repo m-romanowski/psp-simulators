@@ -25,11 +25,11 @@ and by clicking, is [`../quickstart.md`](../quickstart.md). State, test runs and
   ([State response rules](../core/payment-objects.md#state-response-rules)).
 
 What `/ui` answers where no screen did (the control API's and `/`'s:
-[faults and error shapes](../core/README.md#faults-and-error-shapes)):
+[faults and error shapes](../core/errors.md#faults-and-error-shapes)):
 
-| Fault                                         | Answer                                                                                                                                                                                              | Evidence           |
+| Fault                                         | Answer                                                                                                                                                                                              | Evidence                        |
 |-----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------|
 | an address not served, browser `Accept`       | the `not-served` page inside the screens' shell, carrying the cause chain where nothing decided the status (`ui/TheScreenAnErrorIsDrawnOn.java`, `ui/WhatAScreenCouldNotDo.java`)                   | simulator decision |
-| a method an address does not answer, browser `Accept` | `302` with `Location` back to the address a refresh lands on, and an empty body, not the `not-served` page: `POST`, `PUT` and `TRACE` on `/ui/dashboard` (`ui/TheScreenAnErrorIsDrawnOn.java`, `ui/WhereARefreshLands.java`) | live probe |
-| a `Content-Type` no route reads               | not a fault: no screen reads a body through a message converter (every screen route binds query or form parameters), so the screen answers its page. `POST /ui/configuration/account` with `Content-Type: text/plain` answers `200` and the page | live probe |
-| any, JSON `Accept`                            | Spring Boot's envelope widened by `message`, `provider`, `testRunId` and `theRunItWasIn`, and by `causes` where nothing decided the status. No screen publishes an answer for a JSON `Accept`        | live probe         |
+| a method an address does not answer, browser `Accept` | `302` with `Location` back to the address a refresh lands on, and an empty body, not the `not-served` page: `POST`, `PUT` and `TRACE` on `/ui/dashboard` (`ui/TheScreenAnErrorIsDrawnOn.java`, `ui/WhereARefreshLands.java`) | measured against this simulator |
+| a `Content-Type` no route reads               | not a fault: no screen reads a body through a message converter (every screen route binds query or form parameters), so the screen answers its page. `POST /ui/configuration/account` with `Content-Type: text/plain` answers `200` and the page | measured against this simulator |
+| any, JSON `Accept`                            | Spring Boot's envelope widened by `message`, `provider`, `testRunId` and `theRunItWasIn`, and by `causes` where nothing decided the status. No screen publishes an answer for a JSON `Accept`        | measured against this simulator |

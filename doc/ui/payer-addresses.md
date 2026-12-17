@@ -67,9 +67,10 @@ The gate's own refusal names each, from `RelatedObjectAddressConvention.THE_SHAP
 - a call the closure does not follow because no body is compiled for the method under the owner the call names: an
   address minted behind an interface, an abstract method, or the abstract method an enum leaves to each constant.
 
-`name()` and `ordinal()` on an enum are followed into `java.lang.Enum`, where both are final, and are counted apart
-from unfollowed calls. `RelatedObjectAddressConventionTest` mints an address behind each bodiless kind to prove the
-gate misses it.
+No call goes unfollowed in this build. `name()` and `ordinal()` on an enum are followed into `java.lang.Enum`, where
+both are final, and are counted apart from unfollowed calls: a name carries no `/` and an ordinal is no string. Any
+call in the unfollowed list is an address the gate cannot see. `RelatedObjectAddressConventionTest` holds the
+unfollowed list of this build empty, and mints an address behind each bodiless kind to prove the gate misses it.
 
 ## Journey sweep
 
@@ -80,8 +81,9 @@ against the same address floor, for the payer pages that provider declares.
 - Reach is the client, not a method name: every reader in `dev.marcinromanowski.pspsim.journey` is covered. Readers
   outside it, such as `FollowUpUiIntegrationTest`, use their own client and are not.
 - `ObjectScreen`, `TimelineScreen`, `CorrelationScreen` and `InspectorScreen` print the same related map, so sweeping
-  the object's own screen covers all four. `EveryScreenThatPrintsARelatedObjectTest` pins the four classes and three
-  templates, so a fifth reader fails it.
+  the object's own screen covers all four: the objects listing of a run prints no value of that map at all, and
+  `/ui/timeline` prints one only where a `key` selects that same object as its subject.
+  `EveryScreenThatPrintsARelatedObjectTest` pins the four classes and three templates, so a fifth reader fails it.
 - A page this simulator serves a payer is not under `/ui` and is not swept: it carries its own address as the action of
   the form a payer submits.
 - The route as the wizard promises it is no offence, nor is any value carrying the brace of a path variable. The wizard

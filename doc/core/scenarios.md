@@ -56,7 +56,7 @@ holding one finds no rule.
 - A flow-keyed story may not span an operation whose object may replace its id (Worldline capture and cancel). Keyed on
   `TEST_RUN`, it may.
 - A configured value a provider spells into a key (an Azericard terminal) is checked at `PUT /config`, `422` naming the
-  property ([identifier spaces](../providers/azericard/fields.md#identifier-spaces)).
+  property ([refused before anything is written](../design-constraints/accounts-and-transactions.md#refused-before-anything-is-written)).
 
 ## Scenario Presets
 

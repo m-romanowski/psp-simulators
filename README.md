@@ -57,13 +57,13 @@ A first payment is [`doc/quickstart.md`](doc/quickstart.md). To work on the simu
 |------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|
 | Grow / Meshulam  | the hosted payment process and its payer page, the stored-card charge, settlement, refund, the callback handshake and resend, and three reconciliation lookups                                                                           | [`doc/providers/grow/README.md`](doc/providers/grow/README.md)           |
 | Azericard        | the gateway form post: authorization, pre-authorization, sales completion, both reversals, the status inquiry and card storage, signed both ways                                                                                         | [`doc/providers/azericard/README.md`](doc/providers/azericard/README.md) |
-| Stripe           | [Supported variants](doc/providers/stripe/README.md#files), [generic flow](doc/providers/stripe/generic-flow.md)                                                                                                                                       | [`doc/providers/stripe/README.md`](doc/providers/stripe/README.md)       |
+| Stripe           | customers, ephemeral keys, SetupIntents, PaymentIntents with confirm, capture and cancel, charges, refunds and PaymentMethods ([routes](doc/providers/stripe/README.md#routes)), signed webhooks, and the [generic flow](doc/providers/stripe/generic-flow.md) | [`doc/providers/stripe/README.md`](doc/providers/stripe/README.md)       |
 | Autra            | the OAuth token, acquiring session, pre-authorization with capture and void, Pix Checkout, hosted card session with direct sale, and Pix Banking account configuration, EVP keys, webhook subscriptions, immediate charges and reversals | [`doc/providers/autra/README.md`](doc/providers/autra/README.md)         |
 | Worldline Direct | hosted tokenization, the pre-authorization hold with capture and cancel, the charge of a stored token, and HMAC signing                                                                                                                  | [`doc/providers/worldline/README.md`](doc/providers/worldline/README.md) |
 | Tranzila         | the card transaction API (debit, J2/J5 verification, force, reversal, credit, cancel, 3-D Secure), Handshake V2, the DirectNG payment page, Hosted Fields and two lookups                                                                | [`doc/providers/tranzila/README.md`](doc/providers/tranzila/README.md)   |
 
 [`doc/core/README.md`](doc/core/README.md) is the whole control API and the shared rules. Each provider's contract is its
-[`doc/providers/<id>/README.md`](doc/providers/).
+directory under `doc/providers/`, indexed by its `README.md` ([index](doc/README.md)).
 Each provider file records what the vendor publishes, what it does not, and where the simulator departs from it.
 
 ## What it does for a test

@@ -34,8 +34,8 @@ attempt, none negative, at most 20.
 
 - A provider either declares `webhook.retryPlan` with its own default plan (for example grow
   `PT0S,PT1S,PT5S,PT30S,PT2M,PT5M`), or does not declare it: setting it is then `422`, and its deliveries follow
-  `simulator.webhook.retry-delays` (default `PT0S,PT1S,PT5S,PT30S,PT2M`). Which providers declare one, and their
-  plans, are in each provider's contract.
+  `simulator.webhook.retry-delays` ([its default and startup rules](../../README.md#run-the-application)). Which
+  providers declare one, and their plans, are in each provider's contract.
 - A key the provider does not declare is `422` naming the key. A bad value is refused by position, as in
   `settings.webhook.retryPlan[1]`.
 - `/ui/configuration` offers one field per setting the chosen provider declares, and submits it to
