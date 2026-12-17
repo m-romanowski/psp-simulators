@@ -83,9 +83,9 @@ class StripeAcceptanceJourneyIntegrationTest extends PostgresBackedTest {
   @RepeatedTest(2)
   void the_documented_manual_flow_reads_the_charge_on_the_merchants_server() throws Exception {
     String section =
-        Files.readString(Path.of("doc/providers/stripe/README.md"))
-            .split("### Authorize, capture or release", 2)[1]
-            .split("### Reconcile", 2)[0];
+        Files.readString(Path.of("doc/providers/stripe/generic-flow.md"))
+            .split("## Authorize, Capture or Release", 2)[1]
+            .split("## Reconcile", 2)[0];
     assertThat(section)
         .containsSubsequence(
             "curl \"$BASE/v1/payment_intents\" -u \"$SK:\"",
