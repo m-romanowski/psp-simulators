@@ -44,7 +44,7 @@ address, built on `simulator.public-base-url`. It is not a payable Pix BR Code.
 - Audit: under the charge's run with `OBJECT_CORRELATION` when the charge exists; a well-formed `testRunId` naming no
   charge under that run, a malformed one under the reserved run `UNKNOWN`, both with no resolution rule. A failure
   nothing answered is filed as every such failure is
-  ([A failure nothing answered leaves one row on the trail](../../../design-constraints/README.md#a-failure-nothing-answered-leaves-one-row-on-the-trail)):
+  ([The trail row of a failure nothing answered](../../../design-constraints/unanswered-requests.md#the-trail-row-of-a-failure-nothing-answered)):
   by its `X-Simulator-Test-Run-Id` header, else under the run the form posts in the query.
 - Audit and keyed history redact `qrCode`, here and on Pix Checkout; provider API responses keep it.
 

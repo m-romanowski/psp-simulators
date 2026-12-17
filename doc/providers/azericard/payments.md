@@ -60,7 +60,7 @@ What the simulator does:
 - A repeated identical partial `22` is applied again and appends another `RELEASE`, because no replay rule is
   published.
 - A hold that completed nothing reports `refundsAccepted` `true` with `refundableRemainder` zero; the release is
-  reported by `capturableRemainder` ([state response rules](../../core/README.md#state-response-rules)).
+  reported by `capturableRemainder` ([state response rules](../../core/payment-objects.md#state-response-rules)).
 
 ## Transaction Status
 

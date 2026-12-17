@@ -22,4 +22,4 @@ and by clicking, is [`../quickstart.md`](../quickstart.md). State, test runs and
 - A UI action calls the same application service as the matching control route.
 - A provider state change appears in the audit at once.
 - The UI shows the surface that created each object, its `origin`
-  ([State response rules](../core/README.md#state-response-rules)).
+  ([State response rules](../core/payment-objects.md#state-response-rules)).

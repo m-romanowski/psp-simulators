@@ -160,7 +160,7 @@ Simulator decisions (inference):
 ## Seeded Personas
 
 One persona per intent, each seeding one stored card (`AutraPersonas`). Core rules:
-[Seeded Personas](../../../core/README.md#seeded-personas).
+[Seeded Personas](../../../core/fixtures-and-personas.md#seeded-personas).
 
 | Persona                                             | Intent                                      | Writes                            |
 |-----------------------------------------------------|---------------------------------------------|-----------------------------------|

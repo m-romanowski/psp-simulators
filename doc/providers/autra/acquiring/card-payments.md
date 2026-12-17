@@ -308,4 +308,4 @@ Simulator:
   `422 INVALID_AMOUNT` (`ReverseOrRelease.A_RESERVATION_IS_RELEASED_WHOLE`). A partial reversal of captured money is
   served and lands `PARTIALLY_VOIDED`.
 - An uncaptured hold reports `refundsAccepted` `true` with `refundableRemainder` zero
-  ([State response rules](../../../core/README.md#state-response-rules)).
+  ([State response rules](../../../core/payment-objects.md#state-response-rules)).

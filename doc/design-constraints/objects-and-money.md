@@ -33,17 +33,17 @@ Keep the exact lexical form of an amount from end to end; a numeric column plus 
   ([azericard, Authentication, Signing and Transport](../providers/azericard/signing.md#authentication-signing-and-transport),
   [Shared Fields](../providers/azericard/fields.md#shared-fields)).
 - One business amount has several wire forms: Autra sends decimal reais, never integer cents
-  (`doc/providers/autra/README.md`, "Amounts, Currencies and Identifiers"), while Worldline sends minor units
+  ([autra, Amounts and Field Formats](../providers/autra/acquiring/identifiers.md#amounts-and-field-formats)), while Worldline sends minor units
   ([worldline, Create Payment With Stored Token](../providers/worldline/payments.md#create-payment-with-stored-token)).
-- Control API amounts are strings that keep their lexical form, with the currency beside them (`doc/core/README.md`,
-  "Common Simulator Control API").
+- Control API amounts are strings that keep their lexical form, with the currency beside them
+  ([state response rules](../core/payment-objects.md#state-response-rules)).
 - A derived amount keeps the scale its arithmetic produced and is always written in plain notation, never as `1E+3`
   (`Amount.of` writes `toPlainString()`).
 
 ## Monetary state is a ledger
 
 An object can be in more than one monetary state at once, so it is not a status plus totals. The control API carries an
-ordered operation list and derives the balances from it (`doc/core/README.md`, "Common Simulator Control API").
+ordered operation list and derives the balances from it ([state response rules](../core/payment-objects.md#state-response-rules)).
 
 - A Worldline capture of 2000 of 5000 with `isFinal=false` leaves 3000 both capturable and cancellable
   ([worldline, Maintenance State Rules](../providers/worldline/maintenance-operations.md#maintenance-state-rules)).
@@ -57,7 +57,7 @@ ordered operation list and derives the balances from it (`doc/core/README.md`, "
 
 `updatedAt` is the time of the object's last change, not of the last request that addressed it. `LedgerClaim` probes,
 claims, then records, and records only on `APPLIED`. A refused operation writes nothing: no row and no timestamp. A
-repeated refused call shows up in the audit, not on the object (`doc/core/README.md`, "State response rules").
+repeated refused call shows up in the audit, not on the object ([state response rules](../core/payment-objects.md#state-response-rules)).
 
 ## Status mapping is not a static table
 
@@ -66,7 +66,8 @@ configuration. Example: a Worldline `PENDING_CAPTURE` payment holding a capture 
 `PARTIALLY_CAPTURED` (`provider/worldline/WorldlinePayment.java:normalizedStatus`;
 [worldline, Status Mapping](../providers/worldline/statuses.md#status-mapping)). A provider's status list may also be
 open: Autra publishes its status list and its webhook `productType` as open ("a lista pode crescer")
-(`doc/providers/autra/README.md`, "Card Payment Status Expectations").
+([autra, Status of an Open Reservation](../providers/autra/acquiring/card-payment-status.md#status-of-an-open-reservation),
+[Events and Envelope](../providers/autra/acquiring/webhooks.md#events-and-envelope)).
 
 ## Ordering and time
 

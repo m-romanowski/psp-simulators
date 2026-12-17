@@ -102,7 +102,7 @@ has no value for is left out, never sent empty; the `200` marks nothing required
   payment stored before `autra_payment_event` existed has an empty `events`.
 - `includeRecurring` is accepted and changes nothing.
 - Unreachable: `TENANT_REQUIRED` (the tenant is always resolved,
-  [Test-run resolution](../../../core/README.md#test-run-resolution)), `403` (no IP allow-list,
+  [Test-run resolution](../../../core/test-runs.md#test-run-resolution)), `403` (no IP allow-list,
   [Transport](../authentication.md#transport)) and `500 PAYMENT_LOOKUP_ERROR` (one store, no acquirer). A dead bearer is
   `401`.
 

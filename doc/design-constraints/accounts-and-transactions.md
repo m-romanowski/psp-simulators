@@ -19,7 +19,7 @@ The core keys an account by an opaque label, unique per provider and test run, n
 only to key rows, echo the configured list, and name a webhook target's account. A provider with a merchant id maps it
 to the label in its own table; example: Azericard carries `TERMINAL`, not a merchant
 ([azericard, Shared Fields](../providers/azericard/fields.md#shared-fields)). Test-run resolution by credential never
-reads the label (`doc/core/README.md`, "Common Simulator Control API").
+reads the label ([test-run resolution](../core/test-runs.md#test-run-resolution)).
 
 ## Refused before anything is written
 

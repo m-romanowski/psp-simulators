@@ -46,7 +46,7 @@ digits (where a CVC is expected, see `CVC2_RC`) is declined `ACTION=2`, `RC=ZZ`.
 ## Seeded Personas
 
 One persona per intent, each seeding one stored card (`AzericardPersonas`). Core rules:
-[Seeded Personas](../../core/README.md#seeded-personas), [Fixtures](../../core/README.md#fixtures).
+[Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas), [Fixtures](../../core/fixtures-and-personas.md#fixtures).
 
 | Persona                                                 | Intent                                      | Writes                            |
 |---------------------------------------------------------|---------------------------------------------|-----------------------------------|

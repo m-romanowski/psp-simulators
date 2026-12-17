@@ -27,8 +27,8 @@ payments, holds, and the completion and reversal of a hold
 ## Test-run resolution can read the body
 
 Rule 3 of resolution (credential binding) reads body fields: Grow's `userId`/`pageCode` and Azericard's `TERMINAL`. An
-ambiguous resolution is `UNKNOWN`, so resolution must see every candidate before it chooses (`doc/core/README.md`,
-"Common Simulator Control API").
+ambiguous resolution is `UNKNOWN`, so resolution must see every candidate before it chooses
+([test-run resolution](../core/test-runs.md#test-run-resolution)).
 
 ## Route aliases
 

@@ -102,7 +102,7 @@ in the message, not the code.
 - A test may assert the envelope and `err.id`. On `createTransactionWithToken` it may also assert the published message
   and its class.
 - `retryWithAnotherSource` is not set for Grow. `סופי`/`לא סופי` is the retryability class the indicator would carry
-  ([State Model](../../ui/technical-ui-requirements.md#state-model)).
+  ([Durable State](../../core/payment-objects.md#durable-state)).
 - Growin wallet SDK (browser, out of scope) client messages: `onFailure` `{"status": 0, "message": "תשלום נכשל"}`
   (payment failed), and `onError` `{"status": 0, "message": "לא ניתן לבצע עסקת תשלומים על כרטיס מסוג זה"}` (instalments
   not possible on this card type) and `{"status": 0, "message": "התשלום סורב"}` (payment refused).

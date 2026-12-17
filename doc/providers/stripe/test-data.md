@@ -33,7 +33,7 @@ Evidence: rule [testing-declines], [declines](https://docs.stripe.com/declines/c
 
 ## Seeded Personas
 
-One Customer and saved card per persona (**decision**); shared rules: [Seeded Personas](../../core/README.md#seeded-personas).
+One Customer and saved card per persona (**decision**); shared rules: [Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas).
 
 | Persona | Intent | Scenario preset |
 |---|---|---|

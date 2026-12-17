@@ -84,7 +84,7 @@ Section names are Tranzila's. Where the two card API pages disagree, the visible
   publishes only that its address arrives in `challengeUrl`.
 - The pairing screen publishes one base URL per host: `TRANZILA_API_BASE_URL` (`/v1`), `TRANZILA_API_V2_BASE_URL`
   (`/v2`), `TRANZILA_DIRECTNG_BASE_URL` (`/tranzila/directng`), `TRANZILA_HF_BASE_URL` (`/tranzila/hf`),
-  `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). [Route aliases](../../core/README.md#route-aliases)
+  `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). [Route aliases](../../core/test-runs.md#route-aliases)
   map the vendor's absolute URLs.
 - Payer routes of the simulator's page, not vendor addresses: `/tranzila/directng/{terminal}/payer/{pageId}` takes the
   payer's submission, and a `GET` there shows the waiting page again;
@@ -97,7 +97,7 @@ Section names are Tranzila's. Where the two card API pages disagree, the visible
   recorded, as on every other payer page, because it changes nothing.
 - At the root, Tranzila claims `/v1/transaction`, `/v1/transactions` (lookups) and the one route `/v2/handshake/create`. The
   deeper of two overlapping namespaces answers the faults under it
-  ([provider routes](../../design-constraints/README.md#no-shared-error-rendering-and-no-shared-exception-handling-over-provider-routes),
+  ([nested and contested namespaces](../../design-constraints/unanswered-requests.md#nested-and-contested-namespaces),
   `ProviderWireRoutes.theDeepestClaimOn`): tranzila answers an unknown address under `/v2/handshake/create` or a wrong
   method on it ([Error Shape](status-and-errors.md#error-shape)); anything else under `/v2`, a worldline merchant named
   `handshake` included, is worldline's.

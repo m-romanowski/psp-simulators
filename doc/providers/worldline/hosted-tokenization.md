@@ -130,7 +130,7 @@ Every rule below is a **simulator decision**.
 ## Seeded Personas
 
 One persona per intent, each seeding one tokenized card (`WorldlinePersonas`). Core rules:
-[Seeded Personas](../../core/README.md#seeded-personas).
+[Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas).
 
 | Persona                                                | Intent                                      | Writes                            |
 |--------------------------------------------------------|---------------------------------------------|-----------------------------------|

@@ -36,11 +36,11 @@ Not a session action:
 - hold versus save the method: chosen when the payment is started;
 - a decline with a chosen provider error: a scenario rule;
 - an expired session: advance the run's clock past its deadline
-  ([Time Travel / Clock Control](../core/testing-support-features.md#time-travel--clock-control)).
+  ([Clock](../core/configuration.md#clock)).
 
 ### Start a payment
 
-`/ui/objects/new`: [The Screens a Tester Drives](../core/README.md#the-screens-a-tester-drives). Its fields:
+`/ui/objects/new`: [Payment Screens](../core/payment-objects.md#payment-screens). Its fields:
 [`forms-and-refusals.md`](forms-and-refusals.md).
 
 ### Look a payment up
@@ -57,12 +57,12 @@ Not a session action:
 - Retry now, replay the same event id, send a duplicate, send out of order.
 - Inspect the sanitized payload and headers. Signature validation material is shown only at a safe level, never with
   secrets.
-- Gaps: [Webhook / Callback Lab](../core/testing-support-features.md#webhook--callback-lab).
+- Gaps: [Callback Lab](../core/webhooks.md#callback-lab).
 
 ### Retries
 
 `/ui/idempotency`:
-[Retry, Idempotency and Correlation Inspector](../core/testing-support-features.md#retry-idempotency-and-correlation-inspector).
+[Idempotency Inspector](../core/audit-trail.md#idempotency-inspector).
 
 ## Set up
 
@@ -95,11 +95,11 @@ state, the delivery plan and the priority. Recent matches are a link to `/ui/aud
 
 ### Compare scenarios
 
-`/ui/scenarios/diff`: [Scenario Diff](../core/testing-support-features.md#scenario-diff).
+`/ui/scenarios/diff`: [Scenario Diff](../core/scenarios.md#scenario-diff).
 
 ### Personas
 
-`/ui/personas`: [Seeded Personas](../core/testing-support-features.md#seeded-personas).
+`/ui/personas`: [Seeded Personas](../core/fixtures-and-personas.md#seeded-personas).
 
 ## Evidence
 
@@ -151,18 +151,18 @@ and Correlation.
 
 ### Timeline
 
-`/ui/timeline`: [Payment Timeline / Trace View](../core/testing-support-features.md#payment-timeline--trace-view).
+`/ui/timeline`: [Payment Timeline](../core/audit-trail.md#payment-timeline).
 
 ### Correlation
 
-`/ui/correlation`: [Correlation Inspector](../core/testing-support-features.md#correlation-inspector).
+`/ui/correlation`: [Correlation Inspector](../core/test-runs.md#correlation-inspector).
 
 ## Take it elsewhere
 
 | Screen                      | Route              | Documented in                                                                                  |
 |-----------------------------|--------------------|------------------------------------------------------------------------------------------------|
-| Run bundle                  | `/ui/run-bundle`   | [Run Bundle Schema](../core/README.md#run-bundle-schema)                                       |
-| Reproduction bundle         | `/ui/repro-bundle` | [Bug Reproduction Bundle](../core/testing-support-features.md#bug-reproduction-bundle)         |
-| Checks against the real PSP | `/ui/smoke`        | [Contract Compatibility Checks](../core/README.md#contract-compatibility-checks)               |
-| Connect my app              | `/ui/pairing`      | [Connect my app](../core/README.md#connect-my-app)                                             |
+| Run bundle                  | `/ui/run-bundle`   | [Run bundle](../core/bundles.md#run-bundle)                                                    |
+| Reproduction bundle         | `/ui/repro-bundle` | [Repro bundle](../core/bundles.md#repro-bundle)                                                |
+| Checks against the real PSP | `/ui/smoke`        | [Contract Compatibility Checks](../core/compatibility-checks.md)                               |
+| Connect my app              | `/ui/pairing`      | [Connect my app](../core/test-runs.md#connect-my-app)                                          |
 | API                         | `/openapi/index.html` | the generated OpenAPI documents ([`../core/README.md`](../core/README.md))                  |
