@@ -5,23 +5,24 @@ operation is in [unanswered-requests.md](unanswered-requests.md).
 
 ## Authentication runs in provider code
 
-Provider authentication runs inside provider code, after the body is parsed and the operation is known. It cannot be a
+Authentication runs inside provider code, after the body is parsed and the operation is known. It cannot be a
 pre-routing filter.
 
-| Provider  | Why                                                                                                                                                                                                                                                   | Citation                                                                                                                 |
-|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
-| Grow      | credentials are multipart body fields, and differ per endpoint (`userId`+`pageCode`, `userId` only, or `pageCode` only). Whether credentials are checked before business rules also varies by operation                                               | `doc/providers/grow/README.md`, "Authentication and Transport", "Invalid Credentials"                                    |
-| Azericard | `P_SIGN` covers operation-specific fields in a published order, with length prefixes. The algorithm is set per terminal. Four orders are published and two are the simulator's own. The operation is the body field `TRTYPE`                          | `doc/providers/azericard/README.md`, "Authentication, Signing and Transport", "Signature Field Order", "Shared Fields"   |
+- Grow's credentials are multipart body fields, and differ per endpoint (`userId`+`pageCode`, `userId` only, or
+  `pageCode` only). Whether credentials are checked before business rules varies by operation
+  ([grow, Credentials per Endpoint](../providers/grow/transport-and-credentials.md#credentials-per-endpoint),
+  [Invalid Credentials](../providers/grow/transport-and-credentials.md#invalid-credentials)).
+- Azericard's `P_SIGN` covers operation-specific fields in an order set per operation, with length prefixes, and the
+  algorithm is set per terminal. The operation is the body field `TRTYPE`
+  ([azericard, Signature Field Order](../providers/azericard/signing.md#signature-field-order)).
 
 ## The provider resolves the operation
 
-The operation is not derivable from method and path. Operation resolution belongs to the provider and may need the
-parsed body (`doc/providers/azericard/README.md`, "Routes and Response Formats"):
-
-- Azericard's `POST /cgi-bin/cgi_link` carries authorization, pre-authorization, completion, reversal and status,
-  selected by `TRTYPE` `0`/`1`, `21`, `22`/`24` and `90`.
-- `POST /token/cgi_link` multiplexes card storage, stored-card payments and holds, and the completion and reversal of a
-  hold.
+The operation is not derivable from method and path, so resolving it belongs to the provider and may need the parsed
+body. Azericard's `POST /cgi-bin/cgi_link` carries authorization, pre-authorization, completion, reversal and status,
+selected by `TRTYPE` `0`/`1`, `21`, `22`/`24` and `90`; `POST /token/cgi_link` multiplexes card storage, stored-card
+payments, holds, and the completion and reversal of a hold
+([azericard, Routes and Response Formats](../providers/azericard/README.md#routes-and-response-formats)).
 
 ## Test-run resolution can read the body
 
@@ -40,58 +41,40 @@ A route alias routes before the body is read, and supplies a candidate rather th
 - The filter never authenticates. The provider checks an aliased request against the accounts of that run.
 - An alias `to` may not point inside `/__simulator`, `/ui` or `/actuator`, and requests to those paths are never looked
   up.
+- An alias may be bound from the bare root `/` of a host and is resolved there, because `/` is not in
+  `RESERVED_FOR_THIS_SIMULATOR` (inference: `RouteAliasGrammar.keyOf` refuses no path, and only the alias filter's early
+  return skips a reserved namespace).
 - A bound URL is unique across the whole simulator (the `simulator_route_alias` primary key). A second claim gets `422`.
   Only `DELETE /__simulator/{provider}/config/route-aliases` releases one.
-- An alias may be bound from the bare root of a host: see [the front door](unanswered-requests.md#the-front-door).
 
 ## The outcome is in the body, not the HTTP status
 
-Shared code must not derive success, failure or processing from the HTTP status of a provider response.
-
-| Provider  | Where the outcome is                                                                                                              | Citation                                                                                                      |
-|-----------|-----------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------|
-| Grow      | body `status=1`, or `status != 1` with `err`, always HTTP 200, even for credential failures. `status` is `1`, `"0"` or `0`        | `doc/providers/grow/README.md`, "Authentication and Transport", "Invalid Credentials", "Response Envelope"    |
-| Azericard | the pair `ACTION`+`RC` in a signed body. A refusal is HTTP 200 with `ACTION=3`                                                    | `doc/providers/azericard/README.md`, "ACTION and RC", "Error and Fault Scenarios"                             |
-| Autra     | `status` or `errors` present in the body, on the same endpoint as success. Capture alone reads 2xx as success                     | `doc/providers/autra/README.md`, "Where the Outcome Lives", "Capture Pre-Authorization"                       |
+Shared code must not derive success, failure or processing from the HTTP status of a provider response. Example: Grow
+answers HTTP 200 for every outcome, credential failures included, with `status=1` or `status != 1` plus `err`
+([grow, Response Envelope](../providers/grow/transport-and-credentials.md#response-envelope)). Each provider file says
+where its outcome lives.
 
 ## A provider renders its own bytes
 
-Provider response bodies are bytes, not shared-serialized DTOs. Shared code does not choose the content type, the field
-names or the serializer.
-
-- Azericard serves XML under `text/html` for every operation except `TRTYPE=90`, which is JSON. The field names differ
-  between the two (`intref` against `intRef`). A missing field gets an HTML page. Values must reach the merchant exactly
-  as signed (`doc/providers/azericard/README.md`, "Routes and Response Formats", "Authentication, Signing and
-  Transport").
-- Grow answers JSON, and its callbacks are form-encoded (`doc/providers/grow/README.md`, "Authentication and
-  Transport").
-
-## Request and response field names are two vocabularies
-
-Request keys (`GrowFields`) and response keys (`GrowResponseFields`) are separate constant sets that never reference
-each other, so a renamed request field cannot silently rename a response key. Envelope keys, contract-check expectations
-and database column names keep their literals.
+Provider response bodies are bytes, not shared-serialized DTOs: shared code does not choose the content type, the field
+names or the serializer. Example: Azericard serves XML under `text/html` for every operation except `TRTYPE=90`, which is
+JSON, with different field names (`intref` against `intRef`); values must reach the merchant exactly as signed
+([azericard, Routes and Response Formats](../providers/azericard/README.md#routes-and-response-formats)).
 
 ## Error shapes are per provider
 
 Provider routes share no exception handler and no error body, because each provider has its own error shapes, some more
-than one. Provider routes never return simulator-native payloads (`doc/ui/technical-ui-requirements.md`, "Route
-Separation").
+than one. Example: Tranzila answers its card API with `error_code` + `message`, Handshake V2 with `error_code` equal to
+the HTTP status, its reports with `error` + `message`, and Hosted Fields with `errors[]` at HTTP 200
+([tranzila, Error Shape](../providers/tranzila/status-and-errors.md#error-shape),
+[Errors](../providers/tranzila/hosted-fields.md#errors)). Each provider's errors file holds its shapes. Provider routes
+never return simulator-native payloads ([ui, Route separation](../ui/README.md#route-separation)).
 
-| Provider                                   | Shape                                                                                                                                                       | Citation                                                                       |
-|--------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| Stripe                                     | `error` with `type`, `code`, `message`                                                                                                                      | `doc/providers/stripe/README.md`, "Required Error Shape"                       |
-| Grow                                       | `status=0` + `err`, at HTTP 200. The JSON types of `status` and `err.id` vary                                                                               | `doc/providers/grow/README.md`, "Response Envelope"                            |
-| Autra (acquiring)                          | `errors[]` of `code`+`msg`. A decline adds `paymentID`. A `409` names no payment                                                                            | `doc/providers/autra/README.md`, "Error Catalogue", "Idempotency"              |
-| Autra (OAuth)                              | a single `error` string                                                                                                                                     | `doc/providers/autra/README.md`, "Error Catalogue"                             |
-| Worldline                                  | `errorId` + `errors[]` of `category`, `code`, `message`, `propertyName`                                                                                     | `doc/providers/worldline/README.md`, "Error Shape"                             |
-| Azericard (signed)                         | an ordinary signed response: `ACTION=2` with an issuer `RC`, or `ACTION=3` with a negative `RC`                                                             | `doc/providers/azericard/README.md`, "ACTION and RC"                           |
-| Azericard (missing field)                  | an HTML page with no `ACTION`, `RC` or signature                                                                                                            | `doc/providers/azericard/README.md`, "Error and Fault Scenarios"               |
-| Tranzila (card API)                        | `error_code` + `message`: an integer at HTTP 200 for an application error, a string under the `Error` schema for `400`, `401`, `404` and `405`             | `doc/providers/tranzila/README.md`, "Error Shape"                              |
-| Tranzila (Handshake V2)                    | `error_code` equal to the HTTP status + `message`                                                                                                           | `doc/providers/tranzila/README.md`, "Error Shape"                              |
-| Tranzila (reports)                         | `error` + `message`                                                                                                                                         | `doc/providers/tranzila/README.md`, "Error Shape"                              |
-| Tranzila (Hosted Fields)                   | `errors[]` of `code`, `param`, `message` beside `transaction_response` `null` and `response_hash`, at HTTP 200                                              | `doc/providers/tranzila/README.md`, "Hosted Fields"                            |
-| Tranzila (payment page, frames, challenge) | an HTML page in this simulator's own words                                                                                                                  | `doc/providers/tranzila/README.md`, "Error Shape"                              |
+A fault no route answered is not an exception: the provider still decides the bytes
+([unanswered-requests.md](unanswered-requests.md)).
 
-A fault no route answered (an unserved address, an unanswered method, a failure nothing planned for) is not an
-exception to this rule: the provider still decides the bytes. See [unanswered-requests.md](unanswered-requests.md).
+## Request and response keys are separate constants
+
+Keep request and response key constants in separate classes that never reference each other (`GrowFields`,
+`GrowResponseFields`), so renaming a request field cannot rename a response key. Envelope keys, contract-check
+expectations and database column names stay literals.

@@ -6,9 +6,12 @@ grammar is in `doc/core/README.md`, "Scenario rules".
 ## Story keys
 
 A multi-step scenario is keyed on a flow the provider names, not on the object a request addresses. The provider
-supplies the story key, and the kernel treats it as opaque. One Grow payment addresses a `processId` and a
-`transactionId` (`doc/providers/grow/README.md`, "Minimum API Surface"). An Azericard payment is addressed by different
-field sets (`doc/providers/azericard/README.md`, "Transaction Status", "Sales Completion").
+supplies the story key, and the kernel treats it as opaque. One Grow payment addresses a `processId`
+([grow, Create Hosted Payment Process](../providers/grow/hosted-payment.md#create-hosted-payment-process)) and a
+`transactionId` ([Transaction Record](../providers/grow/transport-and-credentials.md#transaction-record)). An Azericard
+payment is addressed by different field sets
+([azericard, Transaction Status](../providers/azericard/payments.md#transaction-status),
+[Sales Completion](../providers/azericard/payments.md#sales-completion)).
 
 |                            | Grow                                             | Azericard                                                                                                                         |
 |----------------------------|--------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
@@ -44,16 +47,24 @@ A rule matches a request or a delivery, and nothing matches both.
 - Out of order needs two deliveries. It is composed from `DELIVERY_DELAYED` by holding the earlier one back, not a fourth
   action. A provider with one callback per object says it has nothing to reorder.
 
+## A vocabulary's absences are the provider's
+
+A provider vocabulary may declare a match fact absent only if the provider never carries it, not because the operations
+built so far do not carry it. Example: Azericard declares `CUSTOMER_ID` absent, because the gateway carries no customer
+(`provider/azericard/AzericardOperations.java:VOCABULARY`). `ProviderVocabulary` refuses an operation that carries a fact
+the vocabulary says is never carried. The other direction is not checked.
+
 ## Where a transport fault acts
 
 Both placements exist, because a lost response (`capture-accepted-response-lost`) and a request that never took effect
 (`psp-5xx-then-success`) are different facts.
 
-| Placement                     | What runs                                                                                                                                                                                     |
-|-------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| after the operation           | fault injection runs after provider rendering and signing, so it can truncate or corrupt a valid signed body, or drop the connection. The operation ran and its state is written. Only the delivery is lost (`doc/core/README.md`, "Scenario rules", `doc/providers/azericard/README.md`, "Error and Fault Scenarios") |
-| instead of the operation      | no operation runs: no ledger row, status change or object is written. The inbound and outbound audit rows and the story's new state are still written                                       |
-
+- After the operation: fault injection runs after provider rendering and signing, so it can truncate or corrupt a valid
+  signed body, or drop the connection. The operation ran and its state is written; only the delivery is lost
+  (`doc/core/README.md`, "Scenario rules";
+  [azericard, Error and Fault Scenarios](../providers/azericard/results-and-errors.md#error-and-fault-scenarios)).
+- Instead of the operation: no ledger row, status change or object is written. The inbound and outbound audit rows and
+  the story's new state are still written.
 - `TransportFault.answeredWithoutTheOperation` decides whether a fault can take the second placement. Only
   `SERVER_ERROR` can; the other faults transform rendered bytes or delay them. A rule that asks for anything else is
   refused when written.
@@ -70,14 +81,14 @@ Both placements exist, because a lost response (`capture-accepted-response-lost`
 - The body never says which placement happened: a real edge 5xx cannot tell the caller whether the provider processed
   the request.
 - This is a floor, not a universal rule. Worldline's own `502` is an `errors[]` body that a Worldline operation renders
-  (`doc/providers/worldline/README.md`, "Error Shape"). The content type tells the two apart.
-- A `DELAYED_RESPONSE` cut short answers the same way, under `text/plain; charset=utf-8`, in each provider controller
-  (`provider/grow/GrowLightApiController.java`):
+  ([worldline, HTTP Statuses](../providers/worldline/errors.md#http-statuses)). The content type tells the two apart.
+- The kernel does not answer a `DELAYED_RESPONSE` cut short: each provider answers it itself, under
+  `text/plain; charset=utf-8`, as `provider/grow/GrowLightApiController.java` does. A new provider must do the same.
 
-| Cut short by            | Status |
-|-------------------------|--------|
-| `RESET_WHILE_HELD` (the run was reset)          | `503` |
-| `STOPPING_WHILE_HELD` (the simulator is stopping) | `503` |
-| `UNDELIVERED` (the request deadline passed first) | `504` |
+| Cause                                                  | Status |
+|--------------------------------------------------------|--------|
+| `DeliveryAbandonment.TEST_RUN_RESET` (the run was reset) | `503`  |
+| `DeliveryAbandonment.SIMULATOR_STOPPING`               | `503`  |
+| the request deadline passed first                      | `504`  |
 
 - Every `FaultedDelivery` names a non-null content type. `Connection: close` is sent only when the body is incomplete.

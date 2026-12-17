@@ -7,37 +7,33 @@ How the kernel delivers a provider's webhook or callback, and what stays with th
 
 ## Payload encoding belongs to the provider
 
-Webhook payloads are not uniformly JSON. Encoding, nesting and parameter repetition belong to the provider.
-
-- Grow and Azericard callbacks are form-encoded. Grow nests keys (`data[customFields][cField1]`).
-- Azericard needs a negative test with duplicate parameters, so the writer must be able to repeat a key
-  (`doc/providers/grow/README.md`, "Merchant Callback Contract", `doc/providers/azericard/README.md`, "Merchant
-  Callback", "Error and Fault Scenarios").
-- Stripe and Autra send JSON.
+Webhook payloads are not uniformly JSON: encoding, nesting and parameter repetition belong to the provider. Example:
+Grow's callbacks are form-encoded with nested keys (`data[customFields][cField1]`)
+([grow, Encoding](../providers/grow/callbacks.md#encoding)), and Azericard needs a negative test with duplicate
+parameters, so the writer must be able to repeat a key
+([azericard, Merchant Callback](../providers/azericard/callback.md#merchant-callback),
+[Error and Fault Scenarios](../providers/azericard/results-and-errors.md#error-and-fault-scenarios)).
 
 ## Each attempt may be rendered afresh
 
-Delivery storage may keep a rendered payload, but the provider must be free to render each attempt.
+Delivery storage may keep a rendered payload, but the provider must be free to render each attempt. Example: Stripe's
+`Stripe-Signature` signs `t.payload`, where `t` is the time of the attempt, and a stale timestamp must be reachable only
+by configuration ([stripe, Transport and Signing](../providers/stripe/webhooks.md#transport-and-signing)). The time
+between attempts has no upper limit in simulator time.
 
-- Stripe's `Stripe-Signature` signs `t.payload`, where `t` is the time of the attempt, and a stale timestamp must be
-  reachable only by configuration (`doc/providers/stripe/README.md`, "Webhooks"). The time between attempts has no
-  upper limit in simulator time.
-- `AttemptRendering.renderFor(delivery, instant)` answers either nothing, which sends the stored payload, or a fresh
-  render. A replay is an attempt and is rendered again.
-
-| Provider  | Registers                                                                                                     |
-|-----------|---------------------------------------------------------------------------------------------------------------|
-| Grow      | nothing (unsigned)                                                                                            |
-| Azericard | nothing (its signature covers only payment fields)                                                            |
-| Stripe    | `StripeWebhookRendering`, which re-signs each attempt and reaches a stale timestamp only through `webhookTimestampAge` |
-| Worldline | sends no callbacks                                                                                            |
+- A provider may register an `AttemptRendering`. `renderFor(delivery, targetUrl, attemptedAt)` answers
+  `Rendering.Sending(payload)` or `Rendering.NothingThisProviderWouldSend(reason)`, which withholds the attempt.
+- A provider that registers none sends the stored payload (`kernel/webhook/WebhookDispatcher.java:renderingOf`).
+- A replay is an attempt and is rendered again.
+- Example: `StripeWebhookRendering` re-signs each attempt and reaches a stale timestamp only through
+  `webhookTimestampAge`.
 
 ## Acknowledgement belongs to the provider
 
 Webhook delivery is not "2xx means delivered". Acknowledgement may need a separate inbound call. Grow can hold a
 delivery until `approveTransaction`, keeps a missing acknowledgement visible and retryable, and resends up to 5 more
-times (`doc/providers/grow/README.md`, "Approve Transaction Callback"). The common model allows this
-(`doc/core/README.md`, "Common Webhook and Callback Delivery").
+times ([grow, Acknowledgement and Resend](../providers/grow/callbacks.md#acknowledgement-and-resend)). The common
+model allows this (`doc/core/README.md`, "Common Webhook and Callback Delivery").
 
 ## Delivery is claimed by conditional updates
 
@@ -58,7 +54,7 @@ Outbound delivery is one `post` that returns a status and a bounded preview. Eve
 contract here reads the merchant's body to decide anything.
 
 - Endpoint verification by GET-and-echo is Worldline Connect's, not Direct's; Direct publishes dedicated test endpoints
-  instead (`doc/providers/worldline/README.md`, "Webhooks"). A provider that needs such a call adds a second port
+  instead ([worldline, Delivery](../providers/worldline/webhooks.md#delivery)). A provider that needs such a call adds a second port
   operation that compares the whole body. The preview cannot do this, because it is bounded.
 - Destroy the outbound `HttpClient` explicitly. Its threads outlive a closed application context.
 - A request the client rejects before sending anything (a bad target, or a header the transport reserves) is reported

@@ -4,18 +4,11 @@ How duplicates are handled, and how the kernel records a request made under a ke
 
 ## Duplicate handling is provider code
 
-Idempotency is not a shared header interceptor: the key, its storage and its outcome differ by provider.
-
-| Provider  | Mechanism                                                                                                                                                                                                                       | Citation                                                                  |
-|-----------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| Stripe    | `Idempotency-Key` header. A differing payload is refused                                                                                                                                                                        | `doc/providers/stripe/README.md`, "Idempotency"                           |
-| Worldline | idempotence-key header, spelled two ways. A differing payload is replayed. `409` means the first request is still running                                                                                                       | `doc/providers/worldline/README.md`, "Authentication and Transport"       |
-| Autra     | body `orderId`, with three policies: a sale `409`, a pre-authorization `409` that is released when the attempt fails, and no idempotency on PIX. A released key is neither new nor a duplicate                                  | `doc/providers/autra/README.md`, "Idempotency"                            |
-| Grow      | `transactionUniqueIdentifier` gives a duplicate error. `transactionGroupIdentifier` is a duplicate only against a successful payment. Neither is a replay                                                                       | `doc/providers/grow/README.md`, "Create Stored-Card Transaction"          |
-| Azericard | derived from state: the last six digits of `ORDER`, per terminal, per day                                                                                                                                                       | `doc/providers/azericard/README.md`, "Identifier Spaces"                  |
-| Tranzila  | `DCdisable` in the body or a page parameter, per terminal, `txn_type` and `verify_mode`, 24 hours back: only an approved original blocks, and its repeat is answered as a duplicate rather than replayed. `track_id` completes a 3-D Secure challenge once | `doc/providers/tranzila/README.md`, "Duplicates and DCdisable" |
-
-The per-provider key table is in `doc/core/testing-support-features.md`, "Retry, Idempotency and Correlation Inspector".
+Idempotency is not a shared header interceptor: the key, its storage and its outcome differ by provider. Example: Stripe
+refuses a differing payload under one `Idempotency-Key`, while Worldline replays it
+([stripe, Idempotency](../providers/stripe/request-handling.md#idempotency),
+[worldline, Idempotency](../providers/worldline/authentication-and-transport.md#idempotency)). Every provider's keys
+and their roles are in `doc/core/testing-support-features.md`, "Retry, Idempotency and Correlation Inspector".
 
 ## The kernel records a keyed exchange
 
@@ -35,15 +28,25 @@ exchange on its own.
 ### Verdict
 
 - The insert decides the verdict of a request that ran the operation, from the rows it follows: a first request only
-  where no request that ran precedes it, otherwise the repeat its key's role names. A read separate from the insert
-  would let concurrent requests all read "first".
+  where no request that ran precedes it, otherwise the repeat its key's role names (`KeyRole.aRepeatThatRanTheOperation`).
+  A read separate from the insert would let concurrent requests all read "first".
 
-| Key role                     | Repeat that ran the operation         | Repeat that ran nothing |
-|------------------------------|---------------------------------------|-----------------------------------------------------------------------------------------|
-| duplicate check              | `REPEAT_ADMITTED`                     | the verdict its outcome names |
-| correlation key              | `CORRELATED_RETRY`                    | the verdict its outcome names |
-| true idempotency key         | first request (the provider forgot the key) | `TRUE_IDEMPOTENT_REPLAY`; `CONFLICTING_PAYLOAD` for a payload refused as different |
-| current-state idempotency key | first request (the provider forgot the key) | `OBJECT_ANSWERED_AS_IT_STANDS`; `CONFLICTING_PAYLOAD` for a payload refused as different |
+| Key role                      | A repeat that ran the operation              |
+|-------------------------------|----------------------------------------------|
+| duplicate-detection key       | `REPEAT_ADMITTED`                            |
+| correlation key               | `CORRELATED_RETRY`                           |
+| true idempotency key          | `FIRST_REQUEST` (the provider forgot the key) |
+| current-state idempotency key | `FIRST_REQUEST` (the provider forgot the key) |
+
+- A request that ran nothing keeps the verdict its outcome names, whatever the role (`KeyedOutcome`):
+
+| Outcome                            | Verdict                          |
+|------------------------------------|----------------------------------|
+| `REFUSED_AS_A_DUPLICATE`           | `DUPLICATE_KEY_REFUSAL`          |
+| `REPLAYED`                         | `TRUE_IDEMPOTENT_REPLAY`         |
+| `ANSWERED_THE_OBJECT_AS_IT_STANDS` | `OBJECT_ANSWERED_AS_IT_STANDS`   |
+| `REFUSED_AS_A_CONFLICT`            | `CONFLICTING_PAYLOAD`            |
+| `REFUSED_WHILE_THE_KEY_WAS_HELD`   | `REFUSED_WHILE_THE_KEY_WAS_HELD` |
 
 - Only `FIRST_REQUEST`, `REPEAT_ADMITTED` and `CORRELATED_RETRY` count as having run the operation.
 - A key value is scoped to what the provider's duplicate rule scopes. Azericard's `ORDER` value is the UTC day of the
@@ -100,6 +103,5 @@ failure, which is the one thrown.
 - The key is never displayed, exported or logged, so a fingerprint compares two requests of one run and can be checked
   against no guessed input. Reason: an unkeyed digest of a card number, a CVV or an account secret is a dictionary
   oracle.
-- A fingerprint stored before V86 is rehashed with a salt V86 discards: equal ones stay equal, none can be recomputed,
-  and none matches a fingerprint minted under a run's key, so a repeat of a key claimed before V86 compares as different
-  parameters.
+- A fingerprint stored before V86 is rehashed with a salt V86 discards: equal ones stay equal and none can be
+  recomputed, but none matches a newer one, so a repeat of a key claimed before V86 compares as different parameters.

@@ -17,12 +17,9 @@ A provider owns its account schema. The core owns the identity, the transaction 
 
 The core keys an account by an opaque label, unique per provider and test run, not by a merchant id. It uses the label
 only to key rows, echo the configured list, and name a webhook target's account. A provider with a merchant id maps it
-to the label in its own table.
-
-- Azericard carries `TERMINAL`, not a merchant (`doc/providers/azericard/README.md`, "Shared Fields").
-- Grow carries `userId`/`pageCode` (`doc/providers/grow/README.md`, "Authentication and Transport").
-- Worldline's `{merchantId}` path value is mapped by Worldline itself.
-- Test-run resolution by credential never reads the label (`doc/core/README.md`, "Common Simulator Control API").
+to the label in its own table; example: Azericard carries `TERMINAL`, not a merchant
+([azericard, Shared Fields](../providers/azericard/fields.md#shared-fields)). Test-run resolution by credential never
+reads the label (`doc/core/README.md`, "Common Simulator Control API").
 
 ## Refused before anything is written
 
