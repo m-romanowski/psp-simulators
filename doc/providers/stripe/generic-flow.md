@@ -2,7 +2,7 @@
 
 Simulator call examples (**decision**).
 
-## Configure the run
+## Configure the Run
 
 Set `BASE=http://localhost:8080`, `SK=sk_test_StripeFlow`, `PK=pk_test_StripeFlow`.
 [Account settings and credential resolution](README.md#account-settings):
@@ -17,7 +17,7 @@ curl -X PUT "$BASE/__simulator/stripe/config" -H 'Content-Type: application/json
 }'
 ```
 
-## Save a card, then charge it
+## Save a Card, Then Charge It
 
 | Step | Variables from the response | Details |
 |---|---|---|
@@ -70,7 +70,7 @@ curl "$BASE/__simulator/stripe/scenarios" -H 'Content-Type: application/json' -d
 | Charge `1000` | `succeeded`, `amount_received=1000`, `latest_charge` id |
 | Charge `1200` under the rule | [Insufficient-funds error](test-data.md#test-cards); retrievable `requires_payment_method` intent; saved setup/method retained |
 
-## Authorize, capture or release
+## Authorize, Capture or Release
 
 For each alternative create a separate intent. Read `INTENT=id`, `PAYMENT_SECRET=client_secret` from create;
 read `CHARGE=latest_charge` from the merchant's secret-key retrieve. [Client response fields](client-keys.md#publishable-key).
@@ -98,7 +98,7 @@ curl -X POST "$BASE/v1/payment_intents/$INTENT/capture" -u "$SK:"
 curl "$BASE/v1/charges/$CHARGE" -u "$SK:"
 ```
 
-## Reconcile a lost response and expand a read
+## Reconcile a Lost Response and Expand a Read
 
 Use a separate authorization. [Fault reconciliation](payment-lifecycle.md#status-mapping), [idempotency](request-handling.md#idempotency),
 [expansion](expansion.md):

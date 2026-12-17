@@ -24,7 +24,7 @@
     "probed": "2026-09-28",
     "note": "curl -i -X POST with no credentials",
     "source": "https://api.stripe.com/v1/payment_intents",
-    "reference": "doc/providers/stripe/README.md, Authentication and Transport",
+    "reference": "doc/providers/stripe/errors.md, Authentication and Version Errors",
     "status": 401,
     "headers": {
       "content-type": "application/json",

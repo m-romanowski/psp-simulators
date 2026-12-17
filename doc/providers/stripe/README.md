@@ -10,11 +10,11 @@ Stripe `/v1` as served by this simulator. Shared terms: [evidence classes](../..
 | HTTP save-then-charge, manual capture, reconciliation | [Generic Flow](generic-flow.md) |
 | Routes and secret, publishable or ephemeral access | [Routes](#routes) |
 | Credentials, HTTP, CORS, account settings | [Authentication and Transport](#authentication-and-transport) |
-| Form grammar, stored values, withholding, retry and replay | [Request Handling](request-handling.md) |
+| Validation order, form grammar, stored values, withholding, retry and replay, rows stored by older builds | [Request Handling](request-handling.md) |
 | Server releases, mobile pins, breaking changes, schema conformance | [API Versions](api-versions.md) |
 | Client secrets, reduced responses, ephemeral keys | [Client Keys](client-keys.md) |
 | Relations and includables | [Expansion](expansion.md) |
-| Dynamic or explicit selection, card input, tokens, inline methods, test-id copies, PaymentMethod objects | [Payment Methods](payment-methods.md) |
+| Dynamic or explicit selection, redirect and `return_url` requirement, card input, tokens, inline methods, test-id copies, PaymentMethod objects | [Payment Methods](payment-methods.md) |
 | Outcome control, Customers, intents, capture, charges, refunds, status mapping | [Payment Lifecycle](payment-lifecycle.md) |
 | Signing, delivery and events | [Webhooks](webhooks.md) |
 | Error envelope and every refusal | [Errors](errors.md) |
@@ -27,14 +27,14 @@ Stripe `/v1` as served by this simulator. Shared terms: [evidence classes](../..
 | Client | Evidence |
 |---|---|
 | Raw form/query HTTP | example: [Generic Flow](generic-flow.md) |
-| `stripe-java 33.4.2`, `2026-08-26.dahlia` | example: [Java form encoding][java-form] and [mobile-key version requirement][java-ephemeral] |
+| `stripe-java 33.4.2`, `2026-08-26.dahlia` | example: [Java form encoding][java-form] and [mobile-key version requirement](https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/service/EphemeralKeyService.java) |
 | Stripe's iOS client traffic at `2020-08-27` | probe: [recordings][recordings]; [sample coverage](sources.md) |
 
 ## Routes
 
 Access is scoped to the key's account and the resolved test run (**decision**). Ephemeral access is also scoped to its
 customer. Authentication/refusal details: [transport](#authentication-and-transport), [client secrets](client-keys.md#publishable-key),
-[errors](errors.md#authentication-and-version-errors). Scenario column: **decision**; operation details are linked.
+[errors](errors.md#authentication-and-version-errors). Scenario column: **decision**.
 
 | Route | Secret | Publishable | Ephemeral | Scenario | Details |
 |---|---|---|---|---|---|
@@ -68,25 +68,24 @@ customer. Authentication/refusal details: [transport](#authentication-and-transp
 | Key families | `sk_test_`, `pk_test_` as configured; restricted `rk_test_` and all live-mode prefixes unsupported | rule (prefixes) [keys]; decision (support) |
 | TLS | Stripe rejects plain HTTP; simulator does not enforce TLS | rule [auth]; decision |
 | Body/query | POST reads only `application/x-www-form-urlencoded`; other body types, including JSON, supply no fields. GET reads its query; responses are JSON | example [auth], [java-form]; decision |
-| `Request-Id` | Every API answer; `req_sim_` + 24 hex characters. Stripe publishes the header name and an error request id beginning `req` | rule [errors]; decision (shape) |
+| `Request-Id` | Every API answer; `req_sim_` + 24 hex characters. Stripe publishes the header name and an error request id beginning `req` | rule [errors](https://docs.stripe.com/api/errors); decision (shape) |
 | CORS on Stripe routes | `Access-Control-Allow-Origin: *`; `Access-Control-Allow-Credentials: true`; methods `GET, HEAD, PUT, PATCH, POST, DELETE`; expose `Request-Id, Stripe-Manage-Version, Stripe-Should-Retry, X-Stripe-External-Auth-Required, X-Stripe-Privileged-Session-Required`; max age `300`; `Vary: Origin`, with or without `Origin` | probe [recordings]: 3744/3745 responses, including errors |
 | Preflight | OPTIONS with `Origin` and `Access-Control-Request-Method`: `200`, same CORS headers, requested `Access-Control-Allow-Headers`; no endpoint execution | decision: Authorization-bearing browser requests need it; no recorded preflight |
 | CORS scope | Stripe addresses after alias resolution only; absent from other providers, UI, control API and trail | decision |
 
-### Account settings
+### Account Settings
 
 | Field | Constraint/default | Evidence |
 |---|---|---|
-| `secretKey` | Required `sk_test_`, at most 255 characters | rule (prefix) [keys]; decision (bound) |
+| `secretKey` | Required `sk_test_`, at most 255 code points; the only value a request carries its account on | rule (prefix) [keys]; decision (bound) |
 | `publishableKey` | Optional `pk_test_`, at most 255; blank means none; disclosed without redaction | rule (public key/prefix) [keys]; decision (bound/blank) |
-| Legacy publishable key | Accounts stored without it have none | decision |
 | Key uniqueness | An account's credentials are unique within a run; different runs may reuse them. An unconfigured run cannot use the key | decision |
-| `captureWindow` | Required ISO-8601 duration, at least one microsecond; no default, because stored deadlines have microsecond precision | decision; [capture expiry](payment-lifecycle.md#paymentintents) |
-| `refundStatus` | Default `succeeded`; allowed [refund states](payment-lifecycle.md#refunds) | decision |
-| `apiVersion` | [Version resolution](api-versions.md#answered-versions) | rule/decision there |
-| `webhookSecret` | Optional `whsec_` signing secret | rule [webhooks] |
-| `webhookSignature` | `VALID` or `CORRUPTED` | decision |
-| `webhookTimestampAge` | ISO-8601 duration | decision |
+| `captureWindow` | Required ISO-8601 duration, from one microsecond (stored deadline precision) to 365 days (simulator bound); no default: Stripe never fixes the window | decision; [capture expiry](payment-lifecycle.md#paymentintents) |
+| `refundStatus` | `PENDING`, `REQUIRES_ACTION`, `SUCCEEDED`, `FAILED` or `CANCELED`, upper case; each gives the matching lower-case [refund status](payment-lifecycle.md#refunds). Default `SUCCEEDED` | decision |
+| `apiVersion` | One answered release, `2025-03-31.basil`…`2026-10-28.endive`; mobile pins refused. Empty gives `2026-10-28.endive`; [resolution](api-versions.md#answered-versions) | rule/decision there |
+| `webhookSecret` | Optional `whsec_` signing secret, at most 255 code points; absent means no `Stripe-Signature`. [Signing](webhooks.md#transport-and-signing) | rule [webhooks](https://docs.stripe.com/webhooks); decision (bound) |
+| `webhookSignature` | `VALID` (default) or `CORRUPTED`; refused without `webhookSecret`. [Controls](webhooks.md#transport-and-signing) | decision |
+| `webhookTimestampAge` | ISO-8601 duration from `PT0S` (default) to 365 days; negative refused; refused without `webhookSecret`. [Controls](webhooks.md#transport-and-signing) | decision |
 
 Requests resolve the run from configured credentials; an application needs no simulator header (**decision**).
 
@@ -97,27 +96,19 @@ Requests resolve the run from configured credentials; an application needs no si
 | Intent responses | Omit `confirmation_method`, `next_action`, `shipping`, `description`, `canceled_at`, `processing`, `setup_future_usage`, legacy `source` and other fields beyond the [rendered subsets](payment-lifecycle.md); [response conformance](api-versions.md#response-conformance) defines schema bounds | decision; probe [recordings]; rule [openapi] |
 | Refund responses | Omit `next_action`, `pending_reason`, `failure_reason`; no action payload modeled. Pinned schemas make `next_action` optional/non-nullable, current prose nullable; omission satisfies both | decision; rule [refund-object], [openapi] |
 | Unread parameters | Accepted without effect on every route/version. Stripe returns 400 / `invalid_request_error` / `parameter_unknown`, `param={name}`, “Received unknown parameter: {name}”. Public schemas omit real inputs such as `payment_method_data[card]`, so schema-only rejection would reject real integrations | decision; probe [r-unknown-param], [r-inline-missing] |
-| Collection clients | No `/v1/elements/sessions`, Checkout Sessions API, Tokens API, complete Stripe.js/PaymentSheet, live collection or non-card rails. PaymentSheet's first `/v1/elements/sessions` call is absent from the published OpenAPI paths; SDK host override uses non-public mobile members and is unavailable on web | decision; rule [openapi]; example [ios-sdk], [android-sdk] |
-| Authentication | No 3DS, challenge or `next_action` completion | decision; rule [testing] |
+| Collection clients | No `/v1/elements/sessions`, Checkout Sessions API, Tokens API, complete Stripe.js/PaymentSheet, live collection or non-card rails. PaymentSheet's first `/v1/elements/sessions` call is absent from the published OpenAPI paths; SDK host override uses non-public mobile members and is unavailable on web | decision; rule [openapi]; example [ios-sdk](https://github.com/stripe/stripe-ios), [android-sdk](https://github.com/stripe/stripe-android) |
+| Authentication | No 3DS, challenge or `next_action` completion | decision; rule [testing](https://docs.stripe.com/testing.md) |
 | Events | No `payment_intent.requires_action`, `setup_intent.succeeded`, `setup_intent.setup_failed`, `payment_method.attached`, `payment_method.detached` | decision; rule [event-types] |
 | Refund events | No `charge.refunded` (published payload is Charge, real accounts also get it beside `refund.created`, including for partial refunds), `refund.updated`, `charge.refund.updated` or `refund.failed`; latter updates concern selected methods or status changes, while [refund status](payment-lifecycle.md#refunds) is fixed here | decision; rule [event-types], [refund-object] |
-| Selection dimensions | Beyond [modelled compatibility](payment-methods.md#payment-method-selection), Stripe also weighs amount, country, customer and Dashboard settings | rule [selection-change]; decision |
-| After-effect faults | Capture/refund transport failures are simulator fault controls; [authoritative reads](payment-lifecycle.md#status-mapping) define reconciliation | decision; rule [low-level] |
+| Selection dimensions | Beyond [modelled compatibility](payment-methods.md#payment-method-selection), Stripe also weighs amount, country, customer and Dashboard settings | rule [selection-change](https://docs.stripe.com/changelog/2023-08-16/automatic-payment-methods.md); decision |
+| After-effect faults | Capture/refund transport failures are simulator fault controls; [authoritative reads](payment-lifecycle.md#status-mapping) define reconciliation | decision; rule [low-level](https://docs.stripe.com/error-low-level) |
 
-[android-sdk]: https://github.com/stripe/stripe-android
 [auth]: https://docs.stripe.com/api/authentication
-[errors]: https://docs.stripe.com/api/errors
 [event-types]: https://docs.stripe.com/api/events/types
-[ios-sdk]: https://github.com/stripe/stripe-ios
-[java-ephemeral]: https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/service/EphemeralKeyService.java
 [java-form]: https://github.com/stripe/stripe-java/blob/v33.4.2/src/main/java/com/stripe/net/FormEncoder.java
 [keys]: https://docs.stripe.com/keys.md
-[low-level]: https://docs.stripe.com/error-low-level
 [openapi]: https://github.com/stripe/openapi
 [r-inline-missing]: ../../../src/test/resources/stripe-ios-recorded-traffic/STPPaymentHandlerFunctionalTests/testconfirmsetupintentsendsanalytic/0000_post_v1_setup_intents_seti_1P1xLBFY0qyl6XeWc7c2LrMK_confirm.tail
 [r-unknown-param]: https://github.com/stripe/stripe-ios/tree/master/StripePayments/StripePaymentsTestUtils/Resources/recorded_network_traffic/STPPaymentMethodModernTest/testCreateCardPaymentMethodWithAdditionalAPIStuff/0000_post_v1_payment_methods.tail
 [recordings]: https://github.com/stripe/stripe-ios/tree/master/StripePayments/StripePaymentsTestUtils/Resources/recorded_network_traffic
 [refund-object]: https://docs.stripe.com/api/refunds/object
-[selection-change]: https://docs.stripe.com/changelog/2023-08-16/automatic-payment-methods.md
-[testing]: https://docs.stripe.com/testing.md
-[webhooks]: https://docs.stripe.com/webhooks

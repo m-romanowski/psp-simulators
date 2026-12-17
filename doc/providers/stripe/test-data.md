@@ -2,7 +2,7 @@
 
 ## Test Cards
 
-Card mappings: **rule** [testing-declines], [declines]; alias/setup qualifications are in the rules table below.
+Evidence: rule [testing-declines], [declines](https://docs.stripe.com/declines/codes); qualifications below.
 
 | Card number | Suffix after `pm_card_` | `code` | `decline_code` | Failed operation |
 |---|---|---|---|---|
@@ -28,9 +28,8 @@ Card mappings: **rule** [testing-declines], [declines]; alias/setup qualificatio
 | Capture | No separate issuer failure for these cards after authorization. Authorization allowed by a scenario can be captured | rule [testing]; decision (no invented second decline) |
 | Attachment | Issuer-decline cards fail setup and remain unattached. `chargeCustomerFail` succeeds at setup and remains attached after its charge declines; [attachment surface](payment-lifecycle.md#setupintents) | rule [testing]; probe [r-decline-si]; decision (SI as attachment, successful setup and generic reason for `chargeCustomerFail`) |
 | CVC | Omission skips incorrect-CVC behavior. Named methods/tokens imply the check was supplied. Store behavior name, never PAN/CVC | rule [testing]; decision (named input, storage) |
-| Legacy cards | Known copies recover behavior from `copied_from`; older PAN-free raw cards/fixtures under ordinary ids have none because last4 cannot identify a card. Held methods named by published decline ids retain their id's outcome | decision |
 | Decline representation | [Issuer errors](errors.md#issuer-errors), [embedded objects](errors.md#required-error-shape), [failed charges](payment-lifecycle.md#charges), [idempotent replay](request-handling.md#idempotency) | probe [r-decline-pi], [r-decline-si], [r-checkout-decline]; decision |
-| Authentication scenario | Explicit `authentication_required` decline in [issuer errors](errors.md#issuer-errors); card-driven authentication is [outside the contract](README.md#what-still-cannot-be-trusted-here) | example [without-auth]; decision |
+| Authentication scenario | Explicit `authentication_required` decline in [issuer errors](errors.md#issuer-errors); card-driven authentication is [outside the contract](README.md#what-still-cannot-be-trusted-here) | example [without-auth](https://docs.stripe.com/payments/without-card-authentication); decision |
 
 ## Seeded Personas
 
@@ -67,11 +66,9 @@ Evidence: rule [testing]; simulator boundary: decision.
 
 Out-of-scope ids use the [permissive test-id handling](payment-methods.md#inline-methods-and-test-id-copies); numbers create ordinary card methods.
 
-[declines]: https://docs.stripe.com/declines/codes
 [r-checkout-decline]: ../../../src/test/resources/stripe-ios-recorded-traffic/CheckoutConfirmationFunctionalTests/testconfirmwithdeclinedcardallowsretrywithvalidcard/0004_post_v1_checkout_client_cs_test_a16zwjB2W92T7K1rsfTdZFaTuVGUvRcAogIlG1J7DdFWdtj51dqYfmml1X_confirm.tail
 [r-decline-pi]: ../../../src/test/resources/stripe-ios-recorded-traffic/PaymentSheetAPITest/testDeferredConfirmsavedinsufficientfundscard/0002_post_v1_payment_intents_pi_3RW1OTFY0qyl6XeW1v2ixP94_confirm.tail
 [r-decline-si]: ../../../src/test/resources/stripe-ios-recorded-traffic/PaymentSheetAPITest/testDeferredConfirmsavedinsufficientfundscard/0006_post_v1_setup_intents_seti_1RW1OVFY0qyl6XeWTBEXiXIe_confirm.tail
 [r-method]: ../../../src/test/resources/stripe-ios-recorded-traffic/STPPaymentMethodFunctionalTest/testCreateCardPaymentMethod/0000_post_v1_payment_methods.tail
 [testing]: https://docs.stripe.com/testing.md
 [testing-declines]: https://docs.stripe.com/testing.md#declined-payments
-[without-auth]: https://docs.stripe.com/payments/without-card-authentication
