@@ -68,15 +68,28 @@ class StripeWireFaultsTest {
   }
 
   @Test
+  void the_text_for_a_failure_inside_it_states_the_two_answers_the_wire_gives() {
+    String said =
+        ((ProviderWireAnswer.NothingThisContractPublishes)
+                StripeWireFaults.theAnswerTo(WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED))
+            .whatThisContractPublishesInstead();
+
+    assertThat(said)
+        .contains("a failure nothing planned for is answered at the 5xx status nothing else chose")
+        .contains("with no body and no Content-Type")
+        .contains("a 5xx a scenario declares is answered in text/plain")
+        .doesNotContain("the same failure the same way");
+  }
+
+  @Test
   void a_failure_inside_this_simulator_is_not_dressed_as_an_answer_stripe_gave() {
     ProviderWireAnswer answered =
         StripeWireFaults.theAnswerTo(WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED);
 
     assertThat(answered)
         .as(
-            "the wire routes of this build answer an undecidable call in text/plain so it can"
-                + " never be read as stripe's, and a failure raised before the route is the same"
-                + " failure")
+            "stripe publishes no body for a failure inside the gateway, so this module names"
+                + " what it publishes instead and sends no envelope of its own")
         .isInstanceOf(ProviderWireAnswer.NothingThisContractPublishes.class);
     assertThat(
             ((ProviderWireAnswer.NothingThisContractPublishes) answered)

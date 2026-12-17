@@ -18,10 +18,11 @@ final class WorldlineWireFaults {
 
   static final String NO_ROUTE_ANSWERS_THIS_ADDRESS =
       "no route of provider worldline answers this address. This answer carries no errors.id and"
-          + " no errors.errorCode: the four published identifiers for something unknown name a"
-          + " payment, a refund, a payout and a capture, every published errorCode is an"
-          + " eight-digit number for a technical error or a transaction exception, and none of"
-          + " them is about the address a request was sent to";
+          + " no errors.errorCode: the published identifiers for something unknown are "
+          + String.join(", ", WorldlineErrors.THE_PUBLISHED_IDS_FOR_AN_UNKNOWN_OBJECT)
+          + ", each naming an object a request sent, every published errorCode is an eight-digit"
+          + " number for a technical error or a transaction exception, and none of them is about"
+          + " the address a request was sent to";
 
   static final String THE_ADDRESS_DOES_NOT_ANSWER_THIS_METHOD =
       "provider worldline answers this address, and not with this HTTP method. 405 is outside the"
@@ -36,8 +37,10 @@ final class WorldlineWireFaults {
           + " systems\", and an errorResponse whose errorId and errors are both required. What it"
           + " does not publish is an errors.id or an errors.errorCode for a failure of the"
           + " platform itself, and an envelope in worldline's field names would tell a client"
-          + " that worldline answered when this simulator is what failed. The wire routes of this"
-          + " build answer the same failure the same way, in text/plain, wherever it is raised";
+          + " that worldline answered when this simulator is what failed. So a failure nothing"
+          + " planned for is answered at the 5xx status nothing else chose, 500 for a raised"
+          + " exception, with no body and no Content-Type, while a 5xx a scenario declares is"
+          + " answered in text/plain, in the gateway's words and not worldline's";
 
   private final IdGenerator ids;
 

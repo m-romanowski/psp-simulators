@@ -57,8 +57,10 @@ final class CreatePayment {
           + " rather than choosing between two instruments a caller named at once";
 
   static final String NO_SESSION_ANSWERS_TO_THAT_HOSTED_TOKENIZATION_ID =
-      "hostedTokenizationId names no hosted tokenization session of this merchant. "
-          + WorldlineAnswers.NO_ERRORS_ID_IS_PUBLISHED_FOR_AN_UNKNOWN_HOSTED_TOKENIZATION;
+      "hostedTokenizationId names no hosted tokenization session of this merchant. None of the"
+          + " errors.id values provider worldline publishes for an unknown object is about a"
+          + " hosted tokenization session, so this answer refuses it as an INVALID_VALUE of"
+          + " hostedTokenizationId";
 
   static final String THE_TOKENIZATION_IS_NOT_FINISHED =
       "hostedTokenizationId names a hosted tokenization session no payer has finished, so there is"
@@ -473,10 +475,27 @@ final class CreatePayment {
     if (held != null) {
       return held;
     }
-    return WorldlineInstrument.refused(
-        answers.refusedValue(
-            WorldlineFields.CARD_PAYMENT_METHOD_SPECIFIC_INPUT + "." + WorldlineFields.TOKEN,
-            NO_TOKEN_ANSWERS_TO_THAT_VALUE));
+    return WorldlineInstrument.refused(anUnknownToken());
+  }
+
+  private WorldlineOperationResult anUnknownToken() {
+    return WorldlineOperationResult.failed(
+        WorldlineRefusals.theBodyWasRefused(),
+        WorldlineBody.of(
+            WorldlineAnswers.BAD_REQUEST,
+            WorldlineErrors.envelope(
+                answers.anErrorId(),
+                WorldlineErrors.item(
+                    null,
+                    WorldlineErrors.DIRECT_PLATFORM_ERROR,
+                    null,
+                    WorldlineAnswers.BAD_REQUEST,
+                    WorldlineErrors.UNKNOWN_TOKEN_ID,
+                    NO_TOKEN_ANSWERS_TO_THAT_VALUE,
+                    WorldlineFields.CARD_PAYMENT_METHOD_SPECIFIC_INPUT
+                        + "."
+                        + WorldlineFields.TOKEN,
+                    false))));
   }
 
   record WorldlineInstrument(

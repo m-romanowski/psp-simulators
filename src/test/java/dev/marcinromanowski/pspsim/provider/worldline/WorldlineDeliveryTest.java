@@ -448,7 +448,7 @@ class WorldlineDeliveryTest {
         .asInstanceOf(InstanceOfAssertFactories.type(OriginationOutcome.RefusedByTheProvider.class))
         .extracting(OriginationOutcome.RefusedByTheProvider::inItsOwnWords)
         .asString()
-        .contains(WorldlineErrors.INVALID_VALUE);
+        .contains("UNKNOWN_TOKEN_ID");
   }
 
   @Test

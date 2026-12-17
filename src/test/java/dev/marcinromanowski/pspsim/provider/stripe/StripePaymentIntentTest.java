@@ -242,6 +242,8 @@ class StripePaymentIntentTest {
     assertThat(bodyOf(response))
         .contains("\"code\":\"amount_too_large\"")
         .contains("\"param\":\"amount_to_capture\"")
+        .contains(
+            "\"message\":\"The amount to capture is above the amount this PaymentIntent can capture.\"")
         .contains("\"payment_intent\":{")
         .contains("\"status\":\"requires_capture\"");
     assertThat(theStoredIntent().status()).isEqualTo(StripeIntentStatus.REQUIRES_CAPTURE);
@@ -475,6 +477,9 @@ class StripePaymentIntentTest {
     assertThat(response.httpStatus()).isEqualTo(400);
     assertThat(bodyOf(response))
         .contains("\"code\":\"amount_too_large\"")
+        .contains(
+            "\"message\":\"The specified amount is greater than the maximum amount allowed. Use a lower"
+                + " amount and try again.\"")
         .as(
             "the refusal is answered before any intent is read, so it attaches none, and the key"
                 + " an attached one would sit under is what names that: a code or a message"
@@ -777,6 +782,8 @@ class StripePaymentIntentTest {
     assertThat(bodyOf(response))
         .contains("\"code\":\"amount_too_large\"")
         .contains("\"param\":\"amount_to_capture\"")
+        .contains(
+            "\"message\":\"The amount to capture is above the amount this PaymentIntent can capture.\"")
         .as(
             "the capture is refused by the parameter check that runs before the intent is looked"
                 + " up, so it attaches no intent, and the key an attached one would sit under is"
