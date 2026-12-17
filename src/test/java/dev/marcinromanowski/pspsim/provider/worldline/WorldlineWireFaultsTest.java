@@ -94,6 +94,20 @@ class WorldlineWireFaultsTest {
   }
 
   @Test
+  void the_text_for_a_failure_inside_it_states_the_two_answers_the_wire_gives() {
+    String said =
+        ((ProviderWireAnswer.NothingThisContractPublishes)
+                faults.theAnswerTo(WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED))
+            .whatThisContractPublishesInstead();
+
+    assertThat(said)
+        .contains("a failure nothing planned for is answered at the 5xx status nothing else chose")
+        .contains("with no body and no Content-Type")
+        .contains("a 5xx a scenario declares is answered in text/plain")
+        .doesNotContain("the same failure the same way");
+  }
+
+  @Test
   void a_failure_inside_this_simulator_is_not_dressed_as_an_answer_worldline_gave() {
     ProviderWireAnswer answered = faults.theAnswerTo(WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED);
 

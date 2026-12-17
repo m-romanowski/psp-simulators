@@ -36,8 +36,10 @@ final class WorldlineWireFaults {
           + " systems\", and an errorResponse whose errorId and errors are both required. What it"
           + " does not publish is an errors.id or an errors.errorCode for a failure of the"
           + " platform itself, and an envelope in worldline's field names would tell a client"
-          + " that worldline answered when this simulator is what failed. The wire routes of this"
-          + " build answer the same failure the same way, in text/plain, wherever it is raised";
+          + " that worldline answered when this simulator is what failed. So a failure nothing"
+          + " planned for is answered at the 5xx status nothing else chose, 500 for a raised"
+          + " exception, with no body and no Content-Type, while a 5xx a scenario declares is"
+          + " answered in text/plain, in the gateway's words and not worldline's";
 
   private final IdGenerator ids;
 
