@@ -69,7 +69,7 @@ Answers `{"status":1,"err":"","data":{"processId":...,"processToken":...,"url":.
 `processToken` is the only way to read the process again over the API.
 
 - **A typed HTTP client fails on this step.** Every Grow API answer is JSON under
-  `Content-Type: text/html; charset=UTF-8`. Clients that pick a converter by content type, such as Spring's
+  `Content-Type: text/html; charset=UTF-8`, as on the live wire. Clients that pick a converter by content type, such as Spring's
   `RestClient`, refuse it. Read the body as text, or set the account's `wireForm` to `PUBLISHED_EXAMPLE`, which answers
   `application/json` ([Authentication and Transport](providers/grow/README.md#authentication-and-transport)).
 - **`chargeType` decides what the payment becomes**: `2` a hold that `settleSuspendedTransaction` settles, `3` a saved
@@ -344,7 +344,7 @@ Neither provider answers a non-`200` on its API routes. Grow's hosted page is th
 
 ## What the screens do not do that the calls do
 
-The screens cover what the API covers and no more ([Screen Rules](ui/screen-rules.md#coverage-and-credentials)).
+The screens cover what the API covers and no more ([Coverage and credentials](ui/screen-rules.md#coverage-and-credentials)).
 
 - **Acknowledge a Grow callback.** No screen offers `approveTransaction`. Under `APPROVE_TRANSACTION`, a delivery stays
   `PENDING`, every attempt is `AWAITING_SEPARATE_CALL`, and retries run until it is `EXHAUSTED`.

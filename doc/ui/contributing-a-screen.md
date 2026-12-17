@@ -1,4 +1,4 @@
-# Contributing a Screen
+# Contributing a screen
 
 A provider-specific screen is one HTML file at `src/main/resources/templates/extensions/<provider>/<screen>.html`. The
 core discovers it, serves it at `GET /ui/x/<provider>/<screen>`, and offers a tab for it in the navigation. The file
@@ -41,7 +41,7 @@ none has a default. `switch` is declared only on a shared tab.
 
 | Declaration | What it is | Refused at startup when |
 | --- | --- | --- |
-| `tab` | The label the navigation prints. Nothing derives it from the file name, because a tab reading `pix` is a word a tester either already knows or does not. | missing or blank; or it reads like a tab already offered (see below) |
+| `tab` | The label the navigation prints. Not derived from the file name. | missing or blank; or it reads like a tab already offered (see below) |
 | `group` | Which part of a tester's work the screen belongs to. One of the four tokens below. | missing, blank, or not one of the four |
 | `order` | A whole number, which sorts the tab inside its own group. | missing, blank, or not a whole number |
 
@@ -103,15 +103,8 @@ read the code.
   Pairing screen".
 - A contributed page is named by the `switch` it declares, or by its `tab` when it declares none; a shared tab by its
   `tab`; never by a file name. Core and contributed tabs are both in the sweep.
-- The sweep finds its own trees: every directory named `src` in the repository, outside what git ignores and what the
-  build generates, so a module added later is swept without editing the test. Finding fewer trees than the build has
-  modules fails it.
-- In each tree it reads every `.java`, `.kt` and `.html` file, so a screen named in a test (an assertion description, a
-  printed measurement) is held to the label too. A tree that contributes no file fails the sweep, because a sweep that
-  read nothing reports the same zero as one that found nothing.
-- It skips exactly one file, its own source, and exactly as many wrong-cased names as that file is written around: one
-  more is a mention nothing reads, one fewer is an exemption with nothing to exempt, and renaming the file fails it.
-- It does not read `doc/`: no test reads documentation prose.
+- It reads every `.java`, `.kt` and `.html` under every `src` directory, tests included, except its own source. It does
+  not read `doc/`.
 
 ## What the model carries
 
@@ -161,8 +154,8 @@ and `done` are absent.
 ## Fragments
 
 `templates/fragments.html` defines: `head(title)`, `bar`, `refusal`, `done`, `fieldLabel(field)`, `whatItIsFor(field)`,
-`whatAFormRequires(required, has, secrets)`, `status(badge)`, `choose`, `sharedTab`, `fields(title, fields)`,
-`whatThatIdNames(objects)`, `personalData`.
+`whatAFormRequires(required, has, secrets)`, `status(badge)`, `choose`, `reservedRun`, `theRunNothingResolved`,
+`sharedTab`, `fields(title, fields)`, `whatThatIdNames(objects)`, `personalData`.
 
 There is no separate shell, rail or topbar fragment. `bar` is all of the chrome: the `div.shell`, the topbar with the
 skip link and the provider and test-run form, and `nav.rail`.
@@ -219,8 +212,8 @@ Other fields these routes read:
   (`TheParameterATestersValueArrivesUnder.ON_A_FORM_CONTROL`, the one declaration both ports and both surfaces read)
   and the kind of payment under `startedAs`, whose value is the provider's own wire spelling.
 
-- No CSRF token: this build has no Spring Security, and no `/ui` form carries one.
-- No message bundle: labels are literal English in the markup.
+There is no CSRF token: this build has no Spring Security, and no `/ui` form carries one. There is no message bundle:
+labels are literal English in the markup.
 
 ## A page reaches no bean of this application
 
