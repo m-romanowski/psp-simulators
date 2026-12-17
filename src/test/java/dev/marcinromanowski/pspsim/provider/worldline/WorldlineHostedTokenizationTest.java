@@ -220,6 +220,17 @@ class WorldlineHostedTokenizationTest {
   }
 
   @Test
+  void the_404_of_an_unknown_session_names_every_published_unknown_object_id_and_no_count() {
+    assertThat(WorldlineWire.bodyOf(read("00000000000000000000000000000000")))
+        .contains("UNKNOWN_PAYMENT_ID")
+        .contains("UNKNOWN_REFUND_ID")
+        .contains("UNKNOWN_PAYOUT_ID")
+        .contains("UNKNOWN_CAPTURE_ID")
+        .contains("UNKNOWN_TOKEN_ID")
+        .doesNotContain("four");
+  }
+
+  @Test
   void a_payer_who_paid_leaves_a_token_and_the_published_token_status_on_the_session() {
     String id = String.valueOf(open().providerObjectId());
     HostedCompletionOutcome completed = complete(id, PayerOutcome.PAID);

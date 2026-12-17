@@ -52,11 +52,25 @@ class WorldlineWireFaultsTest {
         .contains(WorldlineWireFaults.NO_ROUTE_ANSWERS_THIS_ADDRESS)
         .contains("\"" + WorldlineFields.RETRIABLE + "\":false")
         .as(
-            "the four published identifiers for something unknown name a payment, a refund, a"
-                + " payout and a capture, and borrowing one for an address would name a resource"
-                + " nobody asked about")
+            "every published identifier for something unknown names an object a request sent,"
+                + " and borrowing one for an address would name a resource nobody asked about")
         .doesNotContain("\"" + WorldlineFields.ID + "\"")
         .doesNotContain("\"" + WorldlineFields.ERROR_CODE + "\"");
+  }
+
+  @Test
+  void an_unanswered_address_names_every_published_unknown_object_id_and_no_count() {
+    ProviderWireAnswer.InThisProvidersOwnWords answered =
+        (ProviderWireAnswer.InThisProvidersOwnWords)
+            faults.theAnswerTo(WireFault.AN_ADDRESS_THIS_PROVIDER_DOES_NOT_SERVE);
+
+    assertThat(new String(answered.body(), StandardCharsets.UTF_8))
+        .contains("UNKNOWN_PAYMENT_ID")
+        .contains("UNKNOWN_REFUND_ID")
+        .contains("UNKNOWN_PAYOUT_ID")
+        .contains("UNKNOWN_CAPTURE_ID")
+        .contains("UNKNOWN_TOKEN_ID")
+        .doesNotContain("four");
   }
 
   @Test

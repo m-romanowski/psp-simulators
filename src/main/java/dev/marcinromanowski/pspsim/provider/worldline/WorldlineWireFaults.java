@@ -18,10 +18,11 @@ final class WorldlineWireFaults {
 
   static final String NO_ROUTE_ANSWERS_THIS_ADDRESS =
       "no route of provider worldline answers this address. This answer carries no errors.id and"
-          + " no errors.errorCode: the four published identifiers for something unknown name a"
-          + " payment, a refund, a payout and a capture, every published errorCode is an"
-          + " eight-digit number for a technical error or a transaction exception, and none of"
-          + " them is about the address a request was sent to";
+          + " no errors.errorCode: the published identifiers for something unknown are "
+          + String.join(", ", WorldlineErrors.THE_PUBLISHED_IDS_FOR_AN_UNKNOWN_OBJECT)
+          + ", each naming an object a request sent, every published errorCode is an eight-digit"
+          + " number for a technical error or a transaction exception, and none of them is about"
+          + " the address a request was sent to";
 
   static final String THE_ADDRESS_DOES_NOT_ANSWER_THIS_METHOD =
       "provider worldline answers this address, and not with this HTTP method. 405 is outside the"

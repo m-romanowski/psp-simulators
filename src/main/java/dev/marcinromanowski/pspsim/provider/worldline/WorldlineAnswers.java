@@ -21,9 +21,9 @@ final class WorldlineAnswers {
   static final int CONFLICT = 409;
 
   static final String NO_ERRORS_ID_IS_PUBLISHED_FOR_AN_UNKNOWN_HOSTED_TOKENIZATION =
-      "provider worldline publishes four symbolic identifiers for an unknown object —"
-          + " UNKNOWN_PAYMENT_ID, UNKNOWN_REFUND_ID, UNKNOWN_PAYOUT_ID and UNKNOWN_CAPTURE_ID —"
-          + " and none of them is about a hosted tokenization session. This answer therefore"
+      "provider worldline publishes these symbolic identifiers for an unknown object: "
+          + String.join(", ", WorldlineErrors.THE_PUBLISHED_IDS_FOR_AN_UNKNOWN_OBJECT)
+          + ", and none of them is about a hosted tokenization session. This answer therefore"
           + " carries no errors.id at all, and its errorCode is the one the vendor publishes for"
           + " an unknown payment id, borrowed because the schema requires an errorCode and"
           + " publishes none for this resource";
