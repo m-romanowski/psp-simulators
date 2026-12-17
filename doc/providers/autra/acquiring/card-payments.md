@@ -23,7 +23,7 @@ the default; `autra.sale-decline-status` reaches both.
 | `TWO_HUNDRED_WITH_ERRORS`  | `200`  | `paymentID` and `errors[]`               | the payment's identity is on the wire               |
 | `UNPROCESSABLE_WITH_ERRORS`| `422`  | `errors[]` only (`components.schemas.Error` has no other property) | the identity is lost, as on the `409` |
 
-Either way the payment exists here, `DECLINED`, normalized to `FAILED`.
+Either way the payment exists here, stored `DECLINED`.
 
 Elsewhere: pre-authorization and capture put every decline in `422` and publish no declined `200`; their `200` schemas
 have eight properties and no `required` list. Void may answer a provisional `200` ("aceito para análise"). OAuth has its
@@ -149,9 +149,8 @@ Simulator:
 | `paymentSplit`                               | accepted and not read; `SPLIT_MERCHANT_NOT_FOUND` is never answered                                           | code: `ChargeStoredCard` reads no such member |
 | `recurringData`                              | `400 BAD_REQUEST` ([Recurring Series](#recurring-series))                                                     | simulator decision                    |
 | repeat of an approved `orderId`              | `409 ORDER_ALREADY_APPROVED` ([Acquiring Idempotency](idempotency.md))                                        | published rule                        |
-| approved                                     | `ACCEPTED` → `SUCCEEDED`, one `CAPTURE` operation                                                             |                                       |
-| declined                                     | `DECLINED` → `FAILED`, status per `autra.sale-decline-status`                                                 |                                       |
-| a later void                                 | a refund: `VOIDED` / `PARTIALLY_VOIDED` → `REFUNDED` / `PARTIALLY_REFUNDED`                                   |                                       |
+| approved                                     | one `CAPTURE` operation; statuses: [Normalization](card-payment-status.md#normalization)                      |                                       |
+| declined                                     | HTTP status per `autra.sale-decline-status`                                                                   |                                       |
 | a later capture                              | refused: capture is published on pre-authorization alone, and "`PREAUTH` permanece mesmo após captura"         |                                       |
 
 ### Recurring Series
@@ -211,7 +210,8 @@ per-property examples (`status` `ACCEPTED`, `amount` `150`, `currency` `BRL`), s
 - `status` has no enum ([Card Payment Status](card-payment-status.md)). The guide's example spells `paymentId`
   ([Payment Identifier Spelling](identifiers.md#payment-identifier-spelling)).
 - "O limite do cartão está reservado, mas o cliente **ainda não foi cobrado**". Capture takes at most the reserved
-  amount; a hold lapses after the brand's period, "geralmente 5 a 7 dias" (FAQ). The simulator never expires a hold.
+  amount ("Se precisar mais, faça uma nova venda direta pela diferença"); a hold lapses after the brand's period,
+  "geralmente 5 a 7 dias" (FAQ). The simulator never expires a hold.
 - Failures: `400` invalid body, `403` token or IP, `409` `ORDER_ALREADY_PREAUTHORIZED`, `422` declined with `errors[]`.
   The `409` has a description and **no `content`**; here its body is the sale's `409` envelope with this code
   (inference).
@@ -289,8 +289,10 @@ body. `autra.void-request-shape` chooses.
   missing `nsu`).
 - Status (closed enum): `VOIDED` "cancelamento total aceito (síncrono, mesmo dia)", `PARTIALLY_VOIDED` "cancelamento
   parcial aceito", `REFUND_PENDING` / `PARTIAL_REFUND_PENDING` "aceito para análise", resolved later by
-  `acquiring.financial_cycle` by `rrn`; "`PENDING` nunca é retornado como erro". Autra pends a void made after the
-  acquirer's batch (FAQ); which status a resolved one lands on is unpublished, `REFUNDED` is the inference.
+  `acquiring.financial_cycle` by `rrn`; "`PENDING` nunca é retornado como erro". FAQ: same day, before the acquirer's
+  batch, `VOIDED` and the debit never shows; after the batch, a refund, credited in the next cycle. That this is the
+  `REFUND_PENDING` path is an inference; which status a resolved one lands on is unpublished, `REFUNDED` is the
+  inference.
 - Eligibility is the acquirer's: `422` with a reason, "ex.: `AMOUNT_IS_HIGHER_THAN_THE_REMAINING_BALANCE`,
   `CANT_REFUND_TRANSACTION_FROM_TODAY`, `ORIGINAL_TRANSACTION_DATE_IS_TOO_OLD`, `CARD_BRAND_NOT_SUPPORTED`,
   `ORIGINAL_CYCLE_NOT_ACCEPTED`" (open list). `CANT_REFUND_TRANSACTION_FROM_TODAY` means *later*;

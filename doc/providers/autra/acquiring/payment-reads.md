@@ -12,8 +12,8 @@ Common to both:
 - `INVALID_DOCUMENT` (`422`) answers a document that is not digits only or is over 32 characters, the shape account
   configuration enforces. The vendor also checks CPF and CNPJ check digits; this simulator does not, because a run's
   accounts may hold any digits-only document (simulator decision).
-- The published OpenAPI view under `src/main/resources/static/openapi` lists none of the query parameters or the header
-  (a provider route binds none); they are specified here.
+- This simulator's own OpenAPI view under `src/main/resources/static/openapi` lists none of the query parameters or the
+  header (a provider route binds none); they are specified here.
 
 ## Payment Lookup
 
@@ -101,8 +101,8 @@ has no value for is left out, never sent empty; the `200` marks nothing required
   two together or neither. A reversal is a `VOID` step, never `REFUND`: this contract publishes void and no refund. A
   payment stored before `autra_payment_event` existed has an empty `events`.
 - `includeRecurring` is accepted and changes nothing.
-- Unreachable: `TENANT_REQUIRED` (the tenant is always resolved,
-  [Test-run resolution](../../../core/test-runs.md#test-run-resolution)), `403` (no IP allow-list,
+- Unreachable: `TENANT_REQUIRED` (the bearer always resolves the tenant,
+  [Transport](../authentication.md#transport)), `403` (no IP allow-list,
   [Transport](../authentication.md#transport)) and `500 PAYMENT_LOOKUP_ERROR` (one store, no acquirer). A dead bearer is
   `401`.
 
