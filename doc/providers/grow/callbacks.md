@@ -144,6 +144,7 @@ simulator's decisions:
 - no credential is read, and `url` comes from the query string,
 - a missing or empty `url` is answered `54`,
 - a url no callback of the run has been addressed to is a refusal this simulator decides, so the route answers it with
-  this simulator's `text/plain` diagnostic rather than a Grow envelope, at `422`, the status the control API gives the
-  same refusal (`UpdateMyUrl.handle`). The trail records it as a refusal naming no object
+  this simulator's `text/plain` diagnostic rather than a Grow envelope, at `422` (`UpdateMyUrl.handle`). The status is
+  this simulator's choice: `422` is what the control API answers for a webhook it cannot schedule. The trail records it
+  as a refusal naming no object
   ([No exception handler answers this build's own faults](../../design-constraints/unanswered-requests.md#no-exception-handler-answers-this-builds-own-faults)).
