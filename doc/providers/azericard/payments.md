@@ -8,13 +8,13 @@ Index: [README.md](README.md).
 
 - Request fields: `AMOUNT`, `CURRENCY`, `ORDER`, `DESC`, `MERCH_NAME`, `MERCH_URL`, `TERMINAL`, `EMAIL`, `TRTYPE`,
   `COUNTRY`, `MERCH_GMT`, `BACKREF`, `TIMESTAMP`, `NONCE`, `LANG`, `P_SIGN`, `NAME`, `M_INFO`. None is marked required.
-- `TRTYPE=0`: "Pre-Authorization"; "TRTYPE=0 should be sent in the first POST request for preauthorization, and
+- `TRTYPE=0`: "Pre-Authorization", "TRTYPE=0 should be sent in the first POST request for preauthorization, and
   TRTYPE=21 should be sent to confirm the order after successful return information" (published rule, "2").
 - `TRTYPE=1`: "Authorization" in the e-commerce and S2S sections, "Finance document" in the MAC and token sections.
 - Response fields: `TERMINAL`, `TRTYPE`, `ORDER`, `AMOUNT`, `CURRENCY`, `ACTION`, `RC`, `APPROVAL`, `RRN`, `INT_REF`,
   `TIMESTAMP`, `NONCE`, `P_SIGN`, plus `<desc>` in every XML example.
 - Response `AMOUNT` is "Amount authorized. **Usually, will be equal to original amount plus acquirer's fee**".
-  **Simulator decision:** it signs and returns the requested amount; no fee.
+  **Simulator decision:** it signs and returns the requested amount, no fee.
 - Rejection (live probe): `HTTP 200`, XML, `action=3`, `rc=-17`, `desc=Access denied`, echoing `terminal`, `trtype`,
   `order`, `amount`, `rrn`, `intref`, with `<currency></currency>` empty even when `AZN` was sent, the gateway's own
   `timestamp`, and a signature.
@@ -24,12 +24,12 @@ Index: [README.md](README.md).
 `POST /cgi-bin/cgi_link`, `TRTYPE=21` ("2.1.1": "The following data must be posted to confirm the payment").
 
 - Request fields: `AMOUNT`, `CURRENCY`, `ORDER`, `RRN`, `INT_REF`, `TERMINAL`, `TRTYPE=21`, `TIMESTAMP`, `NONCE`,
-  `P_SIGN`; the sample also carries `LANG`. `RRN` and `INT_REF` are "from authorization response".
-- No response field list is published for `TRTYPE=21/22/24`; the simulator answers with the authorization's fields.
-- Vendor correspondence: completion cannot exceed the authorized amount; `/token/cgi_link` serves completion and
+  `P_SIGN`. The sample also carries `LANG`. `RRN` and `INT_REF` are "from authorization response".
+- No response field list is published for `TRTYPE=21/22/24`. The simulator answers with the authorization's fields.
+- Vendor correspondence: completion cannot exceed the authorized amount. `/token/cgi_link` serves completion and
   reversal. A hold of 5 followed by `TRTYPE=22` for 3 may be completed with `TRTYPE=21` for 2.
 - Simulator decisions: completion only against an approved hold, amount positive, not above the capturable remainder,
-  `CURRENCY` equal to the payment's (no relation is published; otherwise `ACTION=3`, `RC=-3`).
+  `CURRENCY` equal to the payment's (no relation is published. Otherwise `ACTION=3`, `RC=-3`).
 - A partial completion closes the authorization unless `azericard.partial-completion` is
   `LEAVES_THE_REMAINDER_CAPTURABLE`, measured against the remainder left after any release. No automatic expiry. The
   correspondence does not establish that partial capture alone releases the remainder.
@@ -39,7 +39,7 @@ Index: [README.md](README.md).
 `POST /cgi-bin/cgi_link`, `TRTYPE=22` ("Online reversal") or `TRTYPE=24` ("Offline reversal"). Request fields and MAC
 order are completion's.
 
-- Both sections say "The following data must be posted **for a refund**"; the overview says "to complete and refund the
+- Both sections say "The following data must be posted **for a refund**". The overview says "to complete and refund the
   payment should send below fields depending on trtype (trtype = 21 – checkout, trtype = 22 – online reversal, trtype =
   24 – offline reversal)", and the gateway "requests a reversal of **the pending or completed** transaction".
 - Vendor correspondence: `TRTYPE=22` releases part of an uncaptured hold before completion of the remaining amount. A
@@ -57,7 +57,7 @@ What the simulator does:
   released partly (`RC=-3`), because the correspondence covers a release before completion only.
 - A repeated identical partial `22` is applied again and appends another `RELEASE`, because no replay rule is
   published.
-- A hold that completed nothing reports `refundsAccepted` `true` with `refundableRemainder` zero; the release is
+- A hold that completed nothing reports `refundsAccepted` `true` with `refundableRemainder` zero. The release is
   reported by `capturableRemainder` ([state response rules](../../core/payment-objects.md#state-response-rules)).
 
 ## Transaction Status
@@ -89,12 +89,12 @@ Observed refusal (live probe):
 }
 ```
 
-This settles key spelling, content type and signing; `tr_type` carries the request's `TRAN_TRTYPE`. It settles nothing
+This settles key spelling, content type and signing. `tr_type` carries the request's `TRAN_TRTYPE`. It settles nothing
 about a success. **Simulator decision:** a success adds `amount`, `currency`, `transactionDate`, `order`, `approval`,
 `rrn` and `intRef`, key names of its own.
 
 | Inquiry                                                   | Answer                                                                                                                                                |
 |-----------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
-| signed, `ORDER` unknown                                   | `responseCode` `-24`, `statusMsg` "Transaction context mismatch" (live probe); `actionCode` `3` is a simulator decision (not recorded by the probe) |
+| signed, `ORDER` unknown                                   | `responseCode` `-24`, `statusMsg` "Transaction context mismatch" (live probe). `actionCode` `3` is a simulator decision (not recorded by the probe) |
 | `ORDER` known, only transactions older than 24 hours      | `-5` (simulator decision)                                                                                                                             |
 | `ORDER` names more than one transaction inside the window | `-6` (simulator decision)                                                                                                                             |

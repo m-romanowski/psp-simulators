@@ -25,13 +25,13 @@ Response (published schema, `createHostedTokenizationResponse`):
     vendor's own form path under this simulator's host.
   - `partialRedirectUrl` is the host and path of `public-base-url`, a slash, then that form path, so it keeps the double
     slash.
-  - The page is served at `hostedTokenizationUrl`; nothing promises a client that the double-slash form routes.
+  - The page is served at `hostedTokenizationUrl`. Nothing promises a client that the double-slash form routes.
 - `invalidTokens`, `expiredCardTokens` and `sri` are published and optional. A listed token holding a NUL is returned in
   `invalidTokens` (simulator decision).
 - Lifetime: "Sessions have a maximum life span of 3 hours." Enforced.
 - A scenario rule that declines the create is answered `400` `errorResponse`, `PAYMENT_PLATFORM_ERROR`, with the rule's
   code and `errors.id` `PAYMENT_PRODUCT_NOT_AVAILABLE` (inference: no decline is published for either hosted
-  tokenization route; `CreateHostedTokenization.NO_DECLINE_IS_PUBLISHED_FOR_THIS_ROUTE`).
+  tokenization route, `CreateHostedTokenization.NO_DECLINE_IS_PUBLISHED_FOR_THIS_ROUTE`).
 
 ## The Hosted Tokenization Page
 
@@ -74,7 +74,7 @@ Every rule below is a **simulator decision**.
   |--------------------------------------------------------------------------------------------------------|--------|
   | an id no run holds                                                                                     | `404`  |
   | a session already tokenized, past its three hours, or lost to a race with another completion between this page's offer check and its own | `410`, in the control completion's words |
-  | an outcome or card the page does not offer, or a store naming no card; changes nothing                 | `422`  |
+  | an outcome or card the page does not offer, or a store naming no card. Changes nothing                 | `422`  |
 
 - **Test run.** The page takes no `X-Simulator-Test-Run-Id` header and needs none. `hostedTokenizationId` is 32
   random lowercase hex digits and is unique across every run, so the id in the path names exactly one session and
@@ -118,11 +118,11 @@ Every rule below is a **simulator decision**.
   answers `isTemporary` `false` (`GetHostedTokenization.theTokenOf`,
   `WorldlineTokenization.A_TOKEN_OF_THIS_SIMULATOR_IS_NEVER_TEMPORARY`). Nothing here expires a token or spends it on
   one use, so neither half of that two-hour rule can be exercised.
-- Both members are optional; no example of an unfinished session is published. Simulator: `200 {}` before a payer
-  finishes; session states `AWAITING_THE_PAYER` and `EXPIRED` are its own words.
+- Both members are optional. No example of an unfinished session is published. Simulator: `200 {}` before a payer
+  finishes. Session states `AWAITING_THE_PAYER` and `EXPIRED` are its own words.
 - An unknown session is `404` with the unknown-payment `errorCode` and no `errors.id`
   ([Simulator Decisions](errors.md#simulator-decisions)). So is a session no payer finished within three hours, or one
-  the payer left; a read past three hours moves an unfinished session to `EXPIRED`. A tokenized session past three
+  the payer left. A read past three hours moves an unfinished session to `EXPIRED`. A tokenized session past three
   hours still reads `200` with its token.
 - A scenario rule that declines the read is answered as for the create
   ([Create Hosted Tokenization](#create-hosted-tokenization)).
@@ -130,7 +130,7 @@ Every rule below is a **simulator decision**.
 ## Seeded Personas
 
 One persona per intent, each seeding one tokenized card (`WorldlinePersonas`). Core rules:
-[Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas). A fixture's `providerIds.token` is required;
+[Seeded Personas](../../core/fixtures-and-personas.md#seeded-personas). A fixture's `providerIds.token` is required.
 `customerId` and `paymentMethodId` are refused, and only `type` `card` is accepted (`WorldlineFixtureCards`).
 
 | Persona                                                | Intent                                      | Writes                            |

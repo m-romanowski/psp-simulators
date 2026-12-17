@@ -7,12 +7,12 @@ Worldline's SDKs or Connect name. Index: [README.md](README.md).
 
 - `POST` to the merchant URL: "A webhook is a POST request from our platform to an HTTPS endpoint at your server."
   `Content-Type: application/json`.
-- Signature: "Validate the signature on the message." (published rule); the Java SDK says the request "should contain
+- Signature: "Validate the signature on the message." (published rule). The Java SDK says the request "should contain
   the two headers for the keyId and the signature". **Direct names neither header**
   ([Webhook Headers Named Only in Worldline's SDKs](#webhook-headers-named-only-in-worldlines-sdks)).
 - Retries ("Failure Recovery"): five, at 10 minutes, 1 hour, 2 hours, 8 hours, 24 hours, "relative to last delivery
-  attempt"; header `retry-count`, `0` on the first attempt.
-- Any non-2xx fails; "Decouple your business logic from the actual handling of the webhook message. We strongly
+  attempt". Header `retry-count`, `0` on the first attempt.
+- Any non-2xx fails. "Decouple your business logic from the actual handling of the webhook message. We strongly
   recommend answering right away with a 2xx status code before you perform any follow-up actions later on."
 - **No endpoint-verification handshake.** Direct uses `validateCredentials` and `sendtest` instead: "use our dedicated
   ValidateWebhookCredentials / SendTestWebhooks endpoints."
@@ -24,16 +24,16 @@ Connect, not Direct: `X-GCS-Signature` and `X-GCS-KeyId` on its webhooks page, a
 ## Webhook Headers Named Only in Worldline's SDKs
 
 - **`X-GCS-Signature` and `X-GCS-KeyId` are Direct's webhook headers, undocumented.** Both are hard-coded in the Direct
-  Java and PHP server SDKs; the signature is Base64 HMAC-SHA256 over the raw body, compared in constant time. Neither
+  Java and PHP server SDKs. The signature is Base64 HMAC-SHA256 over the raw body, compared in constant time. Neither
   string occurs on any of the 198 pages the Direct sitemap lists, and `GCS` does not occur in the contract document.
 - Other `X-GCS-` headers (idempotence key, its response timestamp, the date header) are documented on Direct.
 
 ## Configuration
 
 - up to five account URLs ("You can add up to five URLs by repeating the operation."),
-- request-level `feedbacks.webhooksUrls[]` (`maxItems: 5`, each `maxLength: 325`); `feedbacks.webhookUrl` is deprecated,
+- request-level `feedbacks.webhooksUrls[]` (`maxItems: 5`, each `maxLength: 325`). `feedbacks.webhookUrl` is deprecated,
 - request-level URLs **replace** account URLs: "sending any value in property feedbacks.webhooksUrls will overwrite the
-  values you have configured in your account"; "URLs defined on transaction level ... will override URLs in both
+  values you have configured in your account", "URLs defined on transaction level ... will override URLs in both
   PSPID/group level", and "API credentials defined on PSPID level will override credentials on group level",
 - a webhook needs "At least on endpoint URL" and "At least a valid API key/secret pair on either PSPID/group level".
 
@@ -82,7 +82,7 @@ A **bare JSON array** (published example, "Messages"):
 | `payment.pending_approval`         | "There are transactions waiting for your approval." |
 | `payment.pending_completion`       | "There are transactions waiting for you to complete them." |
 | `payment.pending_capture`          | "There are transactions waiting for you to capture them." |
-| `payment.capture_requested`        | `91`; "The transaction is in the queue to be captured. (For cards, this means that the transaction has been authorised.)" |
+| `payment.capture_requested`        | `91`, "The transaction is in the queue to be captured. (For cards, this means that the transaction has been authorised.)" |
 | `payment.captured`                 | `9`                                                                                                        |
 | `payment.rejected`                 |                                                                                                            |
 | `payment.rejected_capture`         | `93`                                                                                                       |
@@ -90,9 +90,9 @@ A **bare JSON array** (published example, "Messages"):
 | `payment.refunded`                 | `8`                                                                                                        |
 | `refund.refund_requested`          | `81`                                                                                                       |
 | `payment.test`                     | only in "Testing"                                                                                          |
-| `paymentlink.*`                    | `created`, `clicked`, `paid`, `cancelled`, `expired`, `payment.rejected`, `payment.cancelled`; out of scope |
+| `paymentlink.*`                    | `created`, `clicked`, `paid`, `cancelled`, `expired`, `payment.rejected`, `payment.cancelled`. Out of scope |
 
-- Online events (merchant-caused) mint a new payment id; offline events do not.
+- Online events (merchant-caused) mint a new payment id. Offline events do not.
 - Duplicates share `payment.id` and `type`, not the event `id`: "Duplicate webhooks will have identical values for both
   properties payment.id and type ." Duplicates are normal.
 

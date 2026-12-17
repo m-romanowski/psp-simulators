@@ -1,6 +1,6 @@
 # Merchant Callback
 
-Queued by the [payer page](payer-page.md) and by [`/token/cgi_link`](stored-cards.md#rules); a §2.3 request on
+Queued by the [payer page](payer-page.md) and by [`/token/cgi_link`](stored-cards.md#rules). A §2.3 request on
 `/cgi-bin/cgi_link` queues none, as nothing there says so. Index: [README.md](README.md).
 
 ## Contract
@@ -12,7 +12,7 @@ Queued by the [payer page](payer-page.md) and by [`/token/cgi_link`](stored-card
   key after `hex2bin` (published rule, stated three times). Empty fields contribute `-` with no length
   ([signing](signing.md#authentication-signing-and-transport)).
 - Unpublished: acknowledgement rule, retry schedule, attempt cap, handling of non-2xx or timeout. **Simulator
-  decision:** any `2xx` acknowledges; anything else, or no answer, is a refusal (`AzericardCallbackAcknowledgement.java`).
+  decision:** any `2xx` acknowledges. Anything else, or no answer, is a refusal (`AzericardCallbackAcknowledgement.java`).
   Retries follow the simulator's default plan ([Account Settings](README.md#account-settings)).
 - One payment sends one callback, so the preset `webhook-out-of-order` has nothing to reorder (`AzericardPresets`).
 - `CARD` is sent as twelve `*` and the card's last four digits when the payment's card was entered on the payer page or
@@ -22,7 +22,7 @@ Queued by the [payer page](payer-page.md) and by [`/token/cgi_link`](stored-card
 
 ## Delivery Target
 
-Stored-card requests carry no callback URL of their own; the target is `BACKREF` or simulator configuration
+Stored-card requests carry no callback URL of their own. The target is `BACKREF` or simulator configuration
 (inference). These rules apply to a callback queued by an immediate `/token/cgi_link` answer. The payer page refuses a
 missing target before the card form ([payer page](payer-page.md#which-requests-open-the-page)).
 
@@ -48,4 +48,4 @@ Published example ("6.1", "6.2", "7.1", "7.3"):
 ```
 
 with `"EXT_NET_REF"="xxxxxxxxxxxxxxxxxxxxx"` appended on the recurring card-save flows. The placeholder widths of
-`ACTION` (5) and `RC` (3) contradict the tables (`1`, `02`); the tables govern.
+`ACTION` (5) and `RC` (3) contradict the tables (`1`, `02`). The tables govern.

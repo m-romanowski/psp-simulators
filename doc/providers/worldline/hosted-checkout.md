@@ -42,7 +42,7 @@ Response (`createHostedCheckoutResponse`):
 - `RETURNMAC`: "When the customer is returned to your site we will append this property and value to the query-string.
   You should store this data, so you can identify the returning customer."
 - Lifetime three hours ("CreateHostedCheckout session is valid for three hours", "The redirectUrl is valid for three
-  hours", "the hostedCheckoutId is valid for three hours"); `hostedCheckoutSpecificInput.sessionTimeout` default 180
+  hours", "the hostedCheckoutId is valid for three hours"). `hostedCheckoutSpecificInput.sessionTimeout` default 180
   minutes, maximum 1440.
 - On expiry at code `0` the payment moves to code `1` and a webhook is sent.
 
@@ -79,4 +79,4 @@ Response (`createHostedCheckoutResponse`):
 - `status` enum: `IN_PROGRESS`, `PAYMENT_CREATED`, `CANCELLED_BY_CONSUMER`.
 - `paymentStatusCategory`: `SUCCESSFUL`, `REJECTED`, `STATUS_UNKNOWN`, distinct from `statusOutput.statusCategory` ("for
   API call GetHostedCheckoutStatus different values apply for this property").
-- Takes a `hostedCheckoutId`, not a payment id; after three hours use `GetPayment` or `GetPaymentDetails`.
+- Takes a `hostedCheckoutId`, not a payment id. After three hours use `GetPayment` or `GetPaymentDetails`.
