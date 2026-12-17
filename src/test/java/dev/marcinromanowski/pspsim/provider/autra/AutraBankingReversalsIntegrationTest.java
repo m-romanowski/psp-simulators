@@ -166,6 +166,33 @@ class AutraBankingReversalsIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void exact_cents_with_trailing_zeros_reverse_once_and_subcent_amounts_move_no_money() {
+    Paid paid = paid("20.000");
+
+    ResponseEntity<String> invalid = reverse(byBusinessKey(paid, "0.001", "REFUND"));
+
+    assertThat(invalid.getStatusCode().value()).isEqualTo(400);
+    assertThat(invalid.getBody()).contains("INVALID_AMOUNT");
+    assertThat(provider.state(RUN, paid.address()).orElseThrow().ledger().operations())
+        .extracting(operation -> operation.kind())
+        .containsExactly(OperationKind.CAPTURE);
+    assertBalance("20");
+
+    String id =
+        object(reverseWithHeader(byBusinessKey(paid, "0.0100", "REFUND"), "exact-cent"))
+            .text("id")
+            .orElseThrow();
+    ResponseEntity<String> replay =
+        reverseWithHeader(byBusinessKey(paid, "0.01", "REFUND"), "exact-cent");
+
+    assertThat(replay.getBody()).isEqualTo(get(REVERSALS + "/" + id).getBody());
+    assertThat(provider.state(RUN, paid.address()).orElseThrow().ledger().operations())
+        .extracting(operation -> operation.kind())
+        .containsExactly(OperationKind.CAPTURE, OperationKind.REFUND);
+    assertBalance("19.99");
+  }
+
+  @Test
   void reads_refuse_another_account_a_malformed_id_and_a_missing_id_alike() {
     Paid paid = paid("20");
     String id = object(reverse(byBusinessKey(paid, "5", "REFUND"))).text("id").orElseThrow();

@@ -5,7 +5,7 @@ import java.util.Optional;
 
 record BrlAmount(BigDecimal value, String compared) {
   static final String REFUSAL =
-      "amount must be a positive JSON number with at most 10 integer digits and 2 decimal places.";
+      "amount must be a positive JSON number with at most 10 integer digits and an exact value in cents.";
   private static final int MOST_DECIMAL_PLACES = 2;
   private static final long MOST_INTEGER_DIGITS = 10;
 
@@ -16,12 +16,15 @@ record BrlAmount(BigDecimal value, String compared) {
     } catch (NumberFormatException notANumber) {
       return Optional.empty();
     }
-    if (sent.signum() <= 0
-        || sent.scale() > MOST_DECIMAL_PLACES
-        || (long) sent.precision() - sent.scale() > MOST_INTEGER_DIGITS) {
+    if (sent.signum() <= 0 || (long) sent.precision() - sent.scale() > MOST_INTEGER_DIGITS) {
       return Optional.empty();
     }
-    BigDecimal value = sent.setScale(Math.max(sent.scale(), 0));
-    return Optional.of(new BrlAmount(value, value.stripTrailingZeros().toPlainString()));
+    BigDecimal compared = sent.stripTrailingZeros();
+    if (compared.scale() > MOST_DECIMAL_PLACES) {
+      return Optional.empty();
+    }
+    BigDecimal supported = sent.scale() > MOST_DECIMAL_PLACES ? compared : sent;
+    BigDecimal value = supported.setScale(Math.max(supported.scale(), 0));
+    return Optional.of(new BrlAmount(value, compared.toPlainString()));
   }
 }

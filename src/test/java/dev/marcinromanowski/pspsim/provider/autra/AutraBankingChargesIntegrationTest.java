@@ -11,6 +11,7 @@ import dev.marcinromanowski.pspsim.kernel.fault.FaultPlacement;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFault;
 import dev.marcinromanowski.pspsim.kernel.fault.TransportFaultKind;
 import dev.marcinromanowski.pspsim.kernel.idempotency.KeyedExchangeQuery;
+import dev.marcinromanowski.pspsim.kernel.money.OperationKind;
 import dev.marcinromanowski.pspsim.kernel.scenario.NewScenarioRule;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioAction;
 import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioMatch;
@@ -38,6 +39,9 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpMethod;
@@ -88,6 +92,90 @@ class AutraBankingChargesIntegrationTest extends PostgresBackedTest {
   void resetRuns() {
     reset(RUN);
     reset(OTHER);
+  }
+
+  @Test
+  void a_fixed_charge_with_trailing_zeros_replays_one_identity_and_captures_only_once() {
+    String fixed = body("50.000", "86400", KEY).replace("}", ",\"allowChange\":false}");
+
+    ResponseEntity<String> first = post(fixed);
+
+    String id = object(first).text("id").orElseThrow();
+    String chargeAddress = address("owner", BANK, id);
+    assertThat(post(body("50.00", "86400", KEY)).getBody()).isEqualTo(first.getBody());
+    assertThat(post(body("5e1", "86400", KEY).replace("}", ",\"allowChange\":false}")).getBody())
+        .isEqualTo(first.getBody());
+    assertThat(provider.state(RUN, chargeAddress).orElseThrow().ledger().operations()).isEmpty();
+
+    URI payer = URI.create(object(first).text("qrCode").orElseThrow());
+    String pay = payer.getRawPath() + "?" + payer.getRawQuery();
+    assertThat(exchanged(HttpMethod.POST, pay).getStatusCode().value()).isEqualTo(200);
+    assertThat(post(fixed).getBody()).isEqualTo(first.getBody());
+    assertThat(post(body("50", "86400", KEY)).getBody()).isEqualTo(first.getBody());
+    assertThat(object(request(HttpMethod.GET, GET + id, RUN, bearer, "")).text("status"))
+        .contains("COMPLETED");
+    assertThat(provider.objects(new ProviderObjectQuery(RUN, null, 10)))
+        .isInstanceOfSatisfying(
+            ProviderObjectPage.Listed.class,
+            page ->
+                assertThat(page.objects())
+                    .singleElement()
+                    .satisfies(
+                        state -> assertThat(state.providerObjectId()).isEqualTo(chargeAddress)));
+    assertThat(provider.state(RUN, chargeAddress).orElseThrow().ledger().operations())
+        .extracting(operation -> operation.kind())
+        .containsExactly(OperationKind.CAPTURE);
+  }
+
+  @Test
+  void an_omitted_allow_change_replays_with_explicit_false() {
+    ResponseEntity<String> first = post(body("20", "86400", KEY));
+
+    ResponseEntity<String> replay =
+        post(body("20.000", "86400", KEY).replace("}", ",\"allowChange\":false}"));
+
+    object(first);
+    assertThat(replay.getStatusCode().value()).isEqualTo(200);
+    assertThat(replay.getBody()).isEqualTo(first.getBody());
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "true|allowChange=true is not supported by this simulator.",
+        "null|allowChange must be a boolean.",
+        "0|allowChange must be a boolean.",
+        "\"false\"|allowChange must be a boolean.",
+        "[]|allowChange must be a boolean.",
+        "{}|allowChange must be a boolean."
+      })
+  void an_unsupported_allow_change_creates_no_charge(String allowChange, String message) {
+    String invalid =
+        body("50.000", "86400", KEY).replace("}", ",\"allowChange\":" + allowChange + "}");
+
+    ResponseEntity<String> refused = post(invalid);
+
+    assertRefused(refused, 400, "BAD_REQUEST");
+    assertThat(refused.getBody()).contains(message);
+    assertThat(provider.objects(new ProviderObjectQuery(RUN, null, 10)))
+        .isInstanceOfSatisfying(
+            ProviderObjectPage.Listed.class, page -> assertThat(page.objects()).isEmpty());
+    assertRefused(request(HttpMethod.GET, GET + KEY, RUN, bearer, ""), 404, "CHARGE_NOT_FOUND");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0.001", "1.001", "0.00100", "0", "-1", "\"50\"", "null"})
+  void an_invalid_amount_is_not_rounded_into_a_charge(String amount) {
+    String invalid = body(amount, "86400", KEY).replace("}", ",\"allowChange\":false}");
+
+    ResponseEntity<String> refused = post(invalid);
+
+    assertRefused(refused, 400, "INVALID_AMOUNT");
+    assertThat(provider.objects(new ProviderObjectQuery(RUN, null, 10)))
+        .isInstanceOfSatisfying(
+            ProviderObjectPage.Listed.class, page -> assertThat(page.objects()).isEmpty());
+    assertRefused(request(HttpMethod.GET, GET + KEY, RUN, bearer, ""), 404, "CHARGE_NOT_FOUND");
   }
 
   @Test
