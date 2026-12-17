@@ -1,35 +1,26 @@
 # Authentication and Transport
 
-Shared by both product lines: Pix Banking uses the same OAuth endpoint and credentials as acquiring.
+Both product lines use this OAuth endpoint and credential.
 
 ## Transport
 
-- Base URL `https://api.autra.io` ("Resumo dos endpoints"; the schema's single "Production" server). Hosted card page
-  origin `https://cards.autra.io` ("Quick start"). Served here under `simulator.public-base-url` (see
-  [Hosted Card Page](acquiring/card-sessions.md#hosted-card-page)).
-- OAuth: `POST /v1/oauth/token?grant_type=client_credentials`; `grant_type` is a required **query** parameter, "Único
-  valor aceito é `client_credentials`". Credentials: "`Authorization: Basic <base64(clientId:clientSecret)>`".
-- Every other call: `Authorization: Bearer <JWT>`, `Content-Type: application/json`. Schema: `bearer`, `bearerFormat:
-  JWT`.
-- Bearer validity: "A validade padrão é de 1 hora. Recomenda-se cachear o token e renová-lo apenas próximo da expiração."
-  "Não há refresh token — é sempre uma nova chamada de `/oauth/token`." Simulator: one hour, fixed.
-- `transactionalToken`: "gerado por `/initialize` e usado nas chamadas de pagamento. Válido por poucos minutos." "Posso
-  reaproveitar o `transactionalToken` em várias vendas? Não. Gere um novo a cada venda." No numeric TTL.
-- IP allow-list: most acquiring operations declare `403` "Token inválido ou IP não autorizado" (initialize,
-  pre-authorization, capture, void, get payment, Pix Checkout, tokenize card); card sessions say "Tenant não autenticado
-  ou IP fora da allow-list". A client cannot attribute such a `403`.
-- `401` is declared on one operation only: the sale, "Token de acesso inválido", beside `403` "IP não autorizado ou
-  merchant não encontrado". Prose elsewhere: "`401`/`403` token ou IP não autorizado"; the Pix guide gives `401` "JWT
-  expirado" and `403` "IP não autorizado ou token inválido". Published split: `401` bad or expired bearer, `403` IP.
-  Applying it to operations that declare only `403` is an inference.
-- `MERCHANT_NOT_FOUND` is published at `403` (sale), `404` (Pix initialize, both read routes) and `422` (acquiring "Erros
-  comuns"). `autra.merchant-not-found-status` chooses among the three, except on the two read routes
-  ([Payment Lookup](acquiring/payment-reads.md#payment-lookup)).
+- Base URL `https://api.autra.io` ("Resumo dos endpoints"; the schema's only server, "Production"). Hosted card page
+  origin `https://cards.autra.io` ("Quick start"). Both are served here under `simulator.public-base-url`.
+- Token: `POST /v1/oauth/token?grant_type=client_credentials`, `grant_type` a required **query** parameter ("Único valor
+  aceito é `client_credentials`"), credential "`Authorization: Basic <base64(clientId:clientSecret)>`".
+- Every other call: `Authorization: Bearer <JWT>` (schema `bearerFormat: JWT`), `Content-Type: application/json`.
+- Bearer: one hour ("A validade padrão é de 1 hora"); cache it and renew near expiry; no refresh token. Simulator: one
+  hour, fixed.
+- `transactionalToken`: "gerado por `/initialize` e usado nas chamadas de pagamento. Válido por poucos minutos", one per
+  sale ("Gere um novo a cada venda"); no numeric TTL. Simulator: [Payment Initialize](acquiring/card-payments.md#payment-initialize).
 
-Simulator: an unknown or expired bearer is `401` with code `UNAUTHORIZED` on every route (`AutraApi.acquiring`). There
-is no IP allow-list, so the address half of Autra's `403` is produced by nothing. The two `403`s this simulator answers
-are both attributable: `autra.merchant-not-found-status=FORBIDDEN` (`AutraMerchantNotFound.FORBIDDEN`) and the Pix
-checkout's sessionless token (`CreatePixCheckout.FORBIDDEN`).
+| Status | Where published                                                                                                                   | Published meaning                                                    | Simulator                                                                                         |
+|--------|-----------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| `401`  | declared on the sale only ("Token de acesso inválido"); prose: "`401`/`403` token ou IP não autorizado"; Pix guide `401` "JWT expirado" | bad or expired bearer; applying it to operations that declare only `403` is an inference | an unknown or expired bearer: acquiring `401` code `UNAUTHORIZED` (`AutraApi.acquiring`); Pix Banking `401` with no code ([errors](pix-banking/errors.md)) |
+| `403`  | initialize, pre-authorization, capture, void, get payment, Pix Checkout, tokenize card ("Token inválido ou IP não autorizado"); card sessions ("Tenant não autenticado ou IP fora da allow-list"); sale ("IP não autorizado ou merchant não encontrado"); Pix guide ("IP não autorizado ou token inválido") | IP allow-list; a client cannot attribute it | no IP allow-list, so never for an address; only `autra.merchant-not-found-status=FORBIDDEN` (`AutraMerchantNotFound.FORBIDDEN`) and the Pix Checkout sessionless token (`CreatePixCheckout.FORBIDDEN`) |
+
+`MERCHANT_NOT_FOUND` is published at `403` (sale), `404` (Pix initialize, both read routes) and `422` (acquiring "Erros
+comuns"). `autra.merchant-not-found-status` chooses among them, except on the two read routes, which answer `404`.
 
 ## OAuth
 
@@ -44,7 +35,7 @@ Autra publishes the endpoint twice:
 | Lifetime             | "Cache o token por até 3600s"                                              | "A validade padrão é de 1 hora"                                                        |
 
 Simulator decision: the reference by default (it is the OpenAPI and enumerates ten messages); `autra.oauth-field-casing`
-reaches the guide's body casing and `autra.oauth-failure` its status. The transport is always Basic.
+reaches the guide's casing and `autra.oauth-failure` its status. The transport is always Basic.
 
 Success (published example `OK`):
 
@@ -56,7 +47,7 @@ Success (published example `OK`):
 }
 ```
 
-`400`: "Erro na requisição, credenciais inválidas ou tenant inativo. O corpo devolve `{"error": "<mensagem>"}`."
+`400`: "Erro na requisição, credenciais inválidas ou tenant inativo."
 
 | Message                                                     | Cause                                        |
 |-------------------------------------------------------------|----------------------------------------------|
@@ -71,4 +62,4 @@ Success (published example `OK`):
 | `tenant not found`                                          | the credential's tenant does not exist       |
 | `tenant inactive`                                           | the tenant exists but is disabled            |
 
-The token route declares no `5xx`; see [5xx](acquiring/errors.md#5xx).
+The token route declares no `5xx` ([5xx](acquiring/errors.md#5xx)).

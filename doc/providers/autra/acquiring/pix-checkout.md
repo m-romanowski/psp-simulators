@@ -3,10 +3,9 @@
 Acquiring Pix: initialize, then checkout, then the payer step and `settle`. Vendor paths remain `/v1/acquiring/pix/*`.
 Webhooks: [Acquiring Webhooks](webhooks.md). `orderId`: [Acquiring Idempotency](idempotency.md).
 
-The **Pix Checkout** tab at `/ui/x/autra/pix-checkout` starts and lists acquiring Pix payments. The control API and
-Payments screen call this kind `a Pix Checkout payment`; the tab selects that kind explicitly. A QR payload on another
-kind does not put it on this screen. API-created and operator-created payments share the same screen, payer step and
-`settle` follow-up.
+The **Pix Checkout** tab at `/ui/x/autra/pix-checkout` starts and lists payments of the kind `a Pix Checkout payment`
+(the control API's and Payments screen's name); a QR payload on another kind does not put it there. API-created and
+operator-created payments share the screen, payer step and `settle` follow-up.
 
 ## Initialize Pix Session
 
@@ -65,7 +64,8 @@ State machine ("State machine"): `PENDING` → `AUTHORIZED` → `SETTLED`, or `P
 `SETTLED`, `EXPIRED`." `PENDING` "QR criado, aguardando pagamento", `AUTHORIZED` "Pagamento confirmado pelo banco (já
 caiu no fluxo)", `SETTLED` "Liquidado — dinheiro disponível na conta", `EXPIRED` "QR não foi pago no prazo".
 
-- `qrCode`: "Payload **copia-e-cola** do QR Code".
+- `qrCode`: "Payload **copia-e-cola** do QR Code". The published example is cut off after `...0136`; Autra publishes no
+  complete payload.
 - `pixId` equals `operationData.pixId` in webhooks and the Pix `txid`.
 - `expiresAt`: "Padrão atual: alguns minutos."
 - "**Sem endpoint público de status** — você depende de webhooks para confirmar pagamento."
@@ -80,10 +80,16 @@ caiu no fluxo)", `SETTLED` "Liquidado — dinheiro disponível na conta", `EXPIR
 - `amount` must be above zero, `400 INVALID_AMOUNT` (narrowing),
 - `expiresAt` is checkout plus **5 minutes**, not configurable,
 - `qrCode` is `00020126580014BR.GOV.BCB.PIX01` followed by the `pixId` (`CreatePixCheckout.theQrCodeOf`); **not a
-  valid EMV BR Code**. Audit and keyed history redact it ([Payer Webview](../pix-banking/charges.md#payer-webview)),
-- a NUL character in `orderId`, `currency` or `description` returns `400 BAD_REQUEST` naming the field
-  ([Amounts, Currencies and Identifiers](identifiers.md#amounts-and-field-formats)),
-- normalized `PENDING` → `PROCESSING`, `AUTHORIZED` and `SETTLED` → `SUCCEEDED`, `EXPIRED` → `CANCELLED`,
+  valid EMV BR Code**; redacted in audit and keyed history,
+- NUL in `orderId`, `currency` or `description`: [Amounts and Field Formats](identifiers.md#amounts-and-field-formats),
+- normalized:
+
+  | Native                   | Normalized   |
+  |--------------------------|--------------|
+  | `PENDING`                | `PROCESSING` |
+  | `AUTHORIZED`, `SETTLED`  | `SUCCEEDED`  |
+  | `EXPIRED`                | `CANCELLED`  |
+
 - payer step `POST /__simulator/autra/hosted/{pixId}/complete`: `PAID` → `AUTHORIZED` ("**Trate `AUTHORIZED` como pago**
   na maioria dos casos"), `ABANDONED` → `EXPIRED`, `DECLINED` refused (no declined state is published), past
   `expiresAt` refused and left `EXPIRED`,

@@ -1,6 +1,6 @@
 # Error Catalogue
 
-Acquiring and OAuth. Pix Banking codes are in each Pix Banking file ([pix-banking/](../pix-banking/README.md)).
+Acquiring and OAuth. Pix Banking: [pix-banking/errors.md](../pix-banking/errors.md).
 
 ## Shapes
 
@@ -20,6 +20,7 @@ answers `text/plain` of its own, never `errors[]`.
 | `INVALID_JSON`                                | `400`               | capture                                                                             | validation         |
 | `MISSING_DOCUMENT_ID`                         | `400`               | capture; lookup and listing, when neither the header nor the query names a document  | validation         |
 | `MISSING_TRANSACTIONAL_TOKEN`                 | `400`               | capture                                                                             | validation         |
+
 | `INVALID_AMOUNT`                              | `400` / `422`       | `400` when `amount <= 0`, `422` when above the pre-authorized value                 | validation / state |
 | `INVALID_PAYMENT_ID`                          | `400`               | lookup, a path parameter that is not a UUID                                         | validation         |
 | `TENANT_REQUIRED`                             | `400`               | lookup, listing; unreachable here, the tenant is always resolved                    | validation         |
@@ -50,7 +51,11 @@ answers `text/plain` of its own, never `errors[]`.
 | `ORIGINAL_TRANSACTION_DATE_IS_TOO_OLD`        | `422`               | void                                                                                | final              |
 | `CARD_BRAND_NOT_SUPPORTED`                    | `422`               | void                                                                                | final              |
 | `ORIGINAL_CYCLE_NOT_ACCEPTED`                 | `422`               | void                                                                                | final              |
-| `INTERNAL_ERROR`                              | `500`               | "Falha interna." (published example, the error table on each of the 14 subscription pages); answered here to a failure nothing on the way to the operation answered (inference) | transient |
+| `INTERNAL_ERROR`                              | `500`               | "Falha interna." ([5xx](#5xx))                                                      | transient          |
+
+Published on capture, `INVALID_JSON`, `MISSING_DOCUMENT_ID` and `MISSING_TRANSACTIONAL_TOKEN` are also answered here
+(simulator decision): the first two on the card session, both initializes, the sale, pre-authorization, void and Pix
+Checkout; the third on the sale, pre-authorization, void and Pix Checkout.
 
 `INSUFFICIENT_FUNDS` at `200` in the guide is the decline the payments schema routes through `AUTHORIZER_REJECTED` at
 `422` with `msg` `51 - Not sufficient funds`.
@@ -60,40 +65,31 @@ Autra's documentation. An unknown payment on capture is `404 PAYMENT_NOT_FOUND`.
 
 ## 5xx
 
-A `5xx` is published on two namespaces, `/v1/acquiring` and `/v1/banking`, and nowhere else (published rule). Of the
-189 reference pages `autra.readme.io/llms.txt` enumerates, 39 declare a `5xx` in an OpenAPI `responses` map; those 39
-pages carry 40 declarations, 20 of which give the `5xx` a body, always `application/json` `$ref` to
-`components.schemas.Error`, on 19 pages. The statuses are `500` (26), `502` (7) and `503` (7), and no `504` and no
-`5XX` wildcard appears. 23 of the 40 are under `/v1/acquiring` (`500` 19, `502` 3, `503` 1), 18 of them with a body and
-5 with none at all — the three `3ds` routes at `500`, and `capture` and `void` at `502`. The other 17 are under
-`/v1/banking`.
+A `5xx` is published under `/v1/acquiring` and `/v1/banking` only (published rule). Of the 189 reference pages
+`llms.txt` enumerates, 39 declare one: 40 declarations, no `504`, no `5XX` wildcard. Every body is `application/json`
+`$ref` `components.schemas.Error`.
 
-`INTERNAL_ERROR` is the code this simulator answers with for a failure nothing planned for under `/v1/acquiring`, as
-`500 application/json` `{"errors":[{"code":"INTERNAL_ERROR","msg":"Falha interna."}]}`. The evidence splits three ways:
+| Namespace       | Declarations | `500` | `502` | `503` | With body | Bodyless                                          |
+|-----------------|--------------|-------|-------|-------|-----------|---------------------------------------------------|
+| `/v1/acquiring` | 23           | 19    | 3     | 1     | 18        | 5: the three `3ds` routes at `500`, capture and void at `502` |
+| `/v1/banking`   | 17           | 7     | 4     | 6     | 2         | 15                                                |
 
-- Published rule: 14 acquiring operations — every `subscription-plans` and `subscriptions` route — declare a `500`
-  whose OpenAPI `description` is the bare string `INTERNAL_ERROR`, with a body `$ref` to `components.schemas.Error`.
-- Published example: the error table in the prose of those same 14 pages carries the row
-  `` | `INTERNAL_ERROR` | 500 | Falha interna. | Tente de novo; persistindo, fale com o suporte com o horário da
-  chamada. | `` (28 rows across the 14 pages). "Falha interna." is therefore the vendor's own text for this code on
-  this namespace, and this simulator sends it verbatim rather than a sentence of its own.
-- Inference: that the code covers a failure nothing planned for on an acquiring operation that declares no `5xx` of its
-  own. `INTERNAL_ERROR` appears as a `"code"` **value** on 0 of the 189 pages — only ever as a response `description`
-  or in prose — and `components.schemas.Error`'s `code` is a bare `{"type": "string"}` with no enum, const, example or
-  default. The reason to choose it: of the acquiring `5xx` descriptions, only three name a failure of Autra itself
-  rather than of an acquirer, and the other two are tied to one operation each — `PAYMENT_LOOKUP_ERROR` (reading one
-  payment) and `CHARGE_NOT_SENT` (a subscription charge Autra never dispatched). `INTERNAL_ERROR` is the only one that
-  names no operation. The seven that name the acquirer are `POST /v1/acquiring/payments` and the three `3ds` routes at
-  `500`, `capture` and `void` at `502`, and `fees/simulate` at `502`.
+The simulator answers a failure nothing planned for under `/v1/acquiring` with `500`
+`{"errors":[{"code":"INTERNAL_ERROR","msg":"Falha interna."}]}`:
 
-The strings "Erro interno ou na Autra" and "Erro na Autra" are **not** acquiring text: they are the `description` of
-bodyless `500`s on `/v1/banking/pix/automatic/*` (two pages each), which name no code at all. No acquiring `5xx`
-description contains "Autra". A gloss borrowed from another namespace is what this build's rule about asking a module
-with the address forbids, so it is not used here.
+- Published rule: the 14 `subscription-plans` and `subscriptions` operations declare a `500` described `INTERNAL_ERROR`
+  with an `Error` body.
+- Published example: their prose error tables carry `INTERNAL_ERROR` | 500 | "Falha interna." | "Tente de novo;
+  persistindo, fale com o suporte…"; the simulator sends "Falha interna." verbatim.
+- Inference: that the code covers an acquiring operation declaring no `5xx`. `INTERNAL_ERROR` is a `"code"` value on no
+  page, and `Error.code` has no enum. Chosen because it is the only acquiring `5xx` description that names neither an
+  operation nor the acquirer.
 
-The token route declares no `5xx` at all and publishes a different shape, the single `error` string, and the hosted
-card page answers html, so neither is answered in the acquiring envelope and both get a bodyless `5xx`. The
-`/v1/banking` fallback: [The /v1/banking Namespace](../pix-banking/README.md#the-v1banking-namespace).
+"Erro interno ou na Autra" and "Erro na Autra" are not acquiring text: they describe bodyless `500`s on
+`/v1/banking/pix/automatic/*`.
+
+The token route (its own `error` shape, no `5xx` declared) and the hosted card page (html) get a bodyless `5xx`. The
+`/v1/banking` fallback: [pix-banking/errors.md](../pix-banking/errors.md).
 
 ## Issuer Detail and Scenario Decline Codes
 

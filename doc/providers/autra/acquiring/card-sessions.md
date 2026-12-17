@@ -74,17 +74,21 @@ retryable? }`, codes `configuration_error`, `token_expired`, `message_origin_rej
 ### Simulator
 
 - the session is its own provider object with **no amount and no currency**,
-- `documentId` comes from the account; `nickname` comes from the create body, because the card page does not ask for it
-  ([Hosted Card Page](#hosted-card-page)),
+- `documentId` comes from the account; `nickname` from the create body, because the card page does not ask for it,
 - `hostedCardUrl` is `{simulator.public-base-url}/tokenize/sessions/{hostedCardSessionId}?token=<24 hex>`, served by
   this simulator; only the create answer carries it: no screen, `/state` or audit row of autra names it,
-- statuses `PENDING`, `TOKENIZED`, `EXPIRED` are the simulator's (Autra publishes none), normalized to `PROCESSING`,
-  `SUCCEEDED`, `CANCELLED`; they are not in the payment status vocabulary,
+- statuses are the simulator's (Autra publishes none) and are not in the payment status vocabulary:
+
+  | Session status | Normalized   |
+  |----------------|--------------|
+  | `PENDING`      | `PROCESSING` |
+  | `TOKENIZED`    | `SUCCEEDED`  |
+  | `EXPIRED`      | `CANCELLED`  |
+
 - `409 ACQUIRING_NOT_READY` and the CPF/CNPJ `422` have no producer,
 - `card-add-success` and `card-add-failed` expand onto this endpoint; `card-add-callback-delayed` is not expressible,
   because Autra publishes no tokenization webhook,
-- a NUL character in `nickname` returns `400 BAD_REQUEST` naming the field
-  ([Amounts, Currencies and Identifiers](identifiers.md#amounts-and-field-formats)).
+- NUL in `nickname`: [Amounts and Field Formats](identifiers.md#amounts-and-field-formats).
 
 ### Payer Step
 
@@ -137,8 +141,8 @@ Unpublished: the page's transport to the SDK, any redirect, any read of a card s
   `Referrer-Policy: no-referrer` and `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
   form-action 'self'`, in that order (simulator decision): the page is one self-contained document with inline style,
   no script and no external resource, and its form is posted to this origin.
-- The `POST` runs `HostedCompletionControl` then `SimulatorProvider#complete`, as the control route does. The audit
-  trail records it at the page's path, without the token, under the session's run with `OBJECT_CORRELATION`. A `POST`
+- A page `POST` has the control completion's effect. The audit trail records it at the page's path, without the token,
+  under the session's run with `OBJECT_CORRELATION`. A `POST`
   with an unknown token is recorded the same way, `404` naming no session, under the run its `testRunId` query
   parameter names, or `UNKNOWN`, with no rule. A `GET` is not recorded.
 - The page answers html, so a `5xx` there is bodyless ([5xx](errors.md#5xx)).
@@ -148,11 +152,9 @@ Simulator decisions (inference):
 - token in the query, not the fragment: a fragment never reaches a server and the page runs no script,
 - the test run is resolved from the token, unique across runs by index; `hostedCardSessionId` is unique only per run.
   Rows stored before the column get their URL's token, else a random one,
-- a card is picked by alias (`published-4111` and the run's fixtures), never typed: the control completion's list,
-- `DECLINED` is not offered: the provider refuses it,
-- the result is printed on the page, no redirect: Autra publishes neither transport nor redirect; `requestId` not
-  carried,
-- no `nickname` field: a completion carries none, so the create body's field is used,
+- a card is picked by alias from the [Payer Step](#payer-step) list, never typed,
+- the result is printed on the page, with no redirect,
+- no `nickname` field: a completion carries none,
 - no merchant credential and no card number on the page.
 
 ## Seeded Personas
@@ -173,9 +175,9 @@ One persona per intent, each seeding one stored card (`AutraPersonas`). Core rul
 | `type`                          | `card`                                                                                                            |
 | `providerIds.token`             | `tokenData.slugToken`                                                                                             |
 | `providerIds.paymentMethodId`   | `tokenData.slugStoredCard`                                                                                        |
-| both slugs                      | minted by `TokenizeOnTheHostedPage.aSlug`, the same minting the hosted card page uses when the payer names no card of their own: 16 uppercase hexadecimal characters each. Autra names a stored card by that pair and this build stores both (`AutraPersonas.HOW_THE_SLUGS_ARE_MINTED`) |
+| both slugs                      | 16 uppercase hex characters each, minted by `TokenizeOnTheHostedPage.aSlug` as the hosted card page mints them (`AutraPersonas.HOW_THE_SLUGS_ARE_MINTED`) |
 | `brand` / `last4`               | `VISA` / `1111`, from the `AutraCardTokenizedResult` example                                                      |
 | `expMonth` / `expYear`          | `12` / `2030`, from the same example                                                                              |
-| `funding`                       | `unpublished`, because Autra publishes no sandbox and no list of test cards (`AutraPayerCards.AUTRA_PUBLISHES_NO_TEST_CARDS`) |
+| `funding`                       | `unpublished`: Autra publishes no test cards (`AutraPayerCards.AUTRA_PUBLISHES_NO_TEST_CARDS`)                     |
 
 Each persona mints a fresh pair of slugs, so seeding one does not claim the ids another needs.

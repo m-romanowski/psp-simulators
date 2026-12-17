@@ -1,9 +1,7 @@
 # Acquiring Idempotency
 
-Acquiring has no idempotency header. Its `orderId` policy differs by endpoint. Pix Banking keys:
-[immediate charges](../pix-banking/charges.md#immediate-charges) use the `idempotencyKey` request field as a true
-idempotency key; [reversals](../pix-banking/reversals.md#idempotency) use that field and the `Idempotency-Key` header as a
-current-state idempotency key.
+Acquiring has no idempotency header; its `orderId` policy differs by endpoint. Pix Banking keys:
+[immediate charges](../pix-banking/charges.md#immediate-charges), [reversals](../pix-banking/reversals.md#idempotency).
 
 | Endpoint          | Published rule                                                                                                                                                                                                                                                                                     | Conflict                                                                     | Simulator                                                                           |
 |-------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
@@ -23,10 +21,6 @@ Consequences of the sale's rule:
   the condition.
 
 `MSG_GENERAL_ERROR` on pre-authorization: "retente com o **mesmo `orderId`**".
-
-The partial index `autra_payment_by_approved_order` (`V67`) is defined on exactly `native_status in ('ACCEPTED',
-'CAPTURED')`, the predicate this route queries. Whether the planner uses it is not claimed: the two values are bound as
-parameters rather than inlined, so the implication is not provable at plan time (inference).
 
 The simulator's key declaration names `orderId` once, in the pre-authorization's role; sale rows appear on the Retries
 screen under that role.

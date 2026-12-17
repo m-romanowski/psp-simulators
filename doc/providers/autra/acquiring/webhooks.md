@@ -151,7 +151,7 @@ Meaning:
 | after attempt 16 | abandoned, recorded as `DESPREZADO`                      |
 
 "**Total: 16 tentativas em ~60 min** antes de DESPREZAR." Only `2xx` counts; a timeout re-queues. The published
-receiver guidance is to answer immediately and process asynchronously, because of the 5-second timeout.
+guidance: answer at once, process asynchronously.
 
 ## Simulator
 
@@ -160,8 +160,7 @@ Pix only; deliveries appear on the **Webhooks** screen.
 - renders `acquiring.financial_transaction` and `acquiring.payout` from the Pix examples, each with its own status
   placement; the other three types are refused (no payload published),
 - envelope `eventId`, `eventType`, `occurredAt`, `userDocument` (the merchant's `documentId`), `status` (not on a
-  payout) and `operationData`; **no** `tenantId`, `ownerId`, `counterpartyName` (none exists in this contract, and the
-  Pix examples carry none),
+  payout) and `operationData`; **no** `tenantId`, `ownerId`, `counterpartyName`, which the Pix examples do not carry,
 - amounts are JSON numbers,
 - the retry plan above is the default of `webhook.retryPlan`,
 - nothing is queued for a `PENDING` Pix, or for a merchant with no callback target,
@@ -170,8 +169,7 @@ Pix only; deliveries appear on the **Webhooks** screen.
   of that event on an `EXPIRED` Pix is honoured,
 - `acquiring.payout` is queued by `settle` ([Simulator](pix-checkout.md#simulator)); `payload.status` is the Pix's
   stored status. SEND of `acquiring.payout` is a resend: `SETTLED` only; `AUTHORIZED` is `422` naming `settle`,
-- each attempt is signed with the current tenant secret, including retries of queued events. Without a secret, Checkout
-  callbacks are unsigned. The tenant secret is shared with the `pix-payments` subscription
-  ([Signing Secret](../pix-banking/webhooks.md#signing-secret)),
+- signing as published; without a secret Checkout callbacks are unsigned; the tenant secret is shared with the
+  `pix-payments` subscription ([Signing Secret](../pix-banking/webhooks.md#signing-secret)),
 - no card webhooks: the one card example carries `slugMerchant`, `payerName`, `payerDocument`, `payerEmail`, which no
   request here supplies.
