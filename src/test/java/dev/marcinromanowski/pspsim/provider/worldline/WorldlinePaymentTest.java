@@ -470,6 +470,24 @@ class WorldlinePaymentTest {
   }
 
   @Test
+  void a_token_that_does_not_exist_is_answered_with_the_published_unknown_token_id() {
+    configure(Map.of());
+    WorldlineApiResponse refused =
+        create(
+            WorldlineWire.aPaymentBody(
+                FIFTY, "PLN", "token-nobody-minted", WorldlineAuthorizationMode.SALE.name()));
+    assertThat(refused.httpStatus()).isEqualTo(400);
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("\"id\":\"UNKNOWN_TOKEN_ID\"")
+        .doesNotContain("INVALID_VALUE")
+        .contains("\"errorCode\":\"50001111\"")
+        .contains("\"code\":\"1008\"")
+        .contains("\"httpStatusCode\":400")
+        .contains("\"category\":\"DIRECT_PLATFORM_ERROR\"")
+        .contains("\"propertyName\":\"cardPaymentMethodSpecificInput.token\"");
+  }
+
+  @Test
   void a_payment_may_name_the_hosted_tokenization_session_instead_of_the_token_it_produced() {
     configure(Map.of());
     WorldlineApiResponse opened =

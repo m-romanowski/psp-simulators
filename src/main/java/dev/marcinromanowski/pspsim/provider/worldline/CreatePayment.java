@@ -473,10 +473,27 @@ final class CreatePayment {
     if (held != null) {
       return held;
     }
-    return WorldlineInstrument.refused(
-        answers.refusedValue(
-            WorldlineFields.CARD_PAYMENT_METHOD_SPECIFIC_INPUT + "." + WorldlineFields.TOKEN,
-            NO_TOKEN_ANSWERS_TO_THAT_VALUE));
+    return WorldlineInstrument.refused(anUnknownToken());
+  }
+
+  private WorldlineOperationResult anUnknownToken() {
+    return WorldlineOperationResult.failed(
+        WorldlineRefusals.theBodyWasRefused(),
+        WorldlineBody.of(
+            WorldlineAnswers.BAD_REQUEST,
+            WorldlineErrors.envelope(
+                answers.anErrorId(),
+                WorldlineErrors.item(
+                    WorldlineErrors.INVALID_VALUE_ERROR_CODE,
+                    WorldlineErrors.DIRECT_PLATFORM_ERROR,
+                    WorldlineErrors.INVALID_VALUE_DEPRECATED_CODE,
+                    WorldlineAnswers.BAD_REQUEST,
+                    WorldlineErrors.UNKNOWN_TOKEN_ID,
+                    NO_TOKEN_ANSWERS_TO_THAT_VALUE,
+                    WorldlineFields.CARD_PAYMENT_METHOD_SPECIFIC_INPUT
+                        + "."
+                        + WorldlineFields.TOKEN,
+                    false))));
   }
 
   record WorldlineInstrument(
