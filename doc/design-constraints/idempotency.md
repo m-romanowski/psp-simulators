@@ -5,10 +5,11 @@ How duplicates are handled, and how the kernel records a request made under a ke
 ## Duplicate handling is provider code
 
 Idempotency is not a shared header interceptor: the key, its storage and its outcome differ by provider. Example: Stripe
-refuses a differing payload under one `Idempotency-Key`, while Worldline replays it
-([stripe, Idempotency](../providers/stripe/request-handling.md#idempotency),
-[worldline, Idempotency](../providers/worldline/authentication-and-transport.md#idempotency)). Each provider's keys
-are in its own contract; the roles are in [Idempotency Inspector](../core/audit-trail.md#idempotency-inspector).
+refuses a differing payload under one `Idempotency-Key`
+([stripe, Authentication and Version Errors](../providers/stripe/errors.md#authentication-and-version-errors)), while
+Worldline replays it ([worldline, Idempotency](../providers/worldline/authentication-and-transport.md#idempotency)).
+Each provider's keys are in its own contract; the roles are in
+[Idempotency Inspector](../core/audit-trail.md#idempotency-inspector).
 
 ## The kernel records a keyed exchange
 

@@ -4,21 +4,19 @@ How a provider object is identified, how its money and status are kept, how its 
 
 ## Object identity may be composite
 
-Shared code must not assume that one string names an object. Example: Azericard identifies a payment by
-`(TERMINAL, ORDER)` before the answer, completion and reversal by `(ORDER, RRN, INT_REF, TERMINAL)`, and status by
-`ORDER`+`TERMINAL`; its `providerObjectId` is `INT_REF`, which only the response carries
+Shared code must not assume that one string names an object. Example: Azericard identifies one payment by different
+field sets per operation, and its `providerObjectId` is `INT_REF`, which only the response carries
 ([azericard, Transaction Status](../providers/azericard/payments.md#transaction-status),
 [Sales Completion](../providers/azericard/payments.md#sales-completion),
-[Reversal](../providers/azericard/payments.md#reversal)). Where a provider draws one id (Stripe), the shared column is
-the identity.
+[Reversal](../providers/azericard/payments.md#reversal)). Where a provider draws one id, the shared column is the
+identity.
 
 - The control read `state/{providerObjectId}` and `SimulatorProvider.state` take one string. Where the provider did not
   draw that string, it is a lookup convenience, not the identity.
-- An Azericard merchant who lost the authorization response holds only `TERMINAL` and `ORDER`. It recovers the payment
-  with the `TRTYPE=90` status inquiry, which finds the payment by `ORDER` within the terminal and a 24-hour window,
-  answers `RRN` and `INT_REF`, and refuses when more than one payment matches (`provider/azericard/LookUpStatus.java`,
-  `AzericardTimestamp.STATUS_WINDOW`). The pair is not unique across days: the last six digits of `ORDER` are unique
-  per terminal per day ([azericard, Identifier Spaces](../providers/azericard/fields.md#identifier-spaces)).
+- Example: an Azericard merchant who lost the authorization response holds only `TERMINAL` and `ORDER`, and recovers
+  the payment with the status inquiry, which refuses when more than one payment matches
+  (`provider/azericard/LookUpStatus.java`; the pair is not unique across days,
+  [azericard, Identifier Spaces](../providers/azericard/fields.md#identifier-spaces)).
 - A provider must not expand a preset for a journey its identity cannot complete without saying so in the answer.
 - A multi-step scenario keys on the flow, not on the object identity:
   [scenarios-and-faults.md](scenarios-and-faults.md#story-keys).
@@ -45,19 +43,17 @@ Keep the exact lexical form of an amount from end to end; a numeric column plus 
 An object can be in more than one monetary state at once, so it is not a status plus totals. The control API carries an
 ordered operation list and derives the balances from it ([state response rules](../core/payment-objects.md#state-response-rules)).
 
-- A Worldline capture of 2000 of 5000 with `isFinal=false` leaves 3000 both capturable and cancellable
+- Example: a partial non-final Worldline capture leaves the remainder both capturable and cancellable
   ([worldline, Maintenance State Rules](../providers/worldline/maintenance-operations.md#maintenance-state-rules)).
 - A row names one object: the object whose ledger holds it. `MonetaryOperation.createdObjectId` names a second object
-  the operation **created**, and is otherwise null. Example: a Grow or Stripe refund names the refund; a capture names
-  nothing.
-- `ProviderObjectState` refuses an operation that names its own object, and the operation tables make that row
+  the operation created ([state response rules](../core/payment-objects.md#state-response-rules)).
+  `ProviderObjectState` refuses an operation that names its own object, and the operation tables make that row
   unstorable.
 
 ## A refused operation does not move `updatedAt`
 
-`updatedAt` is the time of the object's last change, not of the last request that addressed it. `LedgerClaim` probes,
-claims, then records, and records only on `APPLIED`. A refused operation writes nothing: no row and no timestamp. A
-repeated refused call shows up in the audit, not on the object ([state response rules](../core/payment-objects.md#state-response-rules)).
+`LedgerClaim` probes, claims, then records, and records only on `APPLIED`, so a refused operation writes no row and no
+timestamp ([state response rules](../core/payment-objects.md#state-response-rules)).
 
 ## Status mapping is not a static table
 

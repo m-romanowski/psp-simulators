@@ -17,25 +17,24 @@ Stripe completes a SetupIntent through a client-secret flow
 ## The address is built where it is answered
 
 - A provider that answers a hosted URL builds it from the token on the row and `simulator.public-base-url`, where it is
-  answered. Example: grow builds `url` from `hosted_link`, autra `hostedCardUrl` from `page_token`; worldline builds its address from the
-  `hostedTokenizationId` that is the row's own `providerObjectId`.
-- No row keeps the built address (V81 drops grow's `hosted_page_url` and autra's `hosted_card_url`). Reason: the row
-  keeps the token the address is built from, so a stored address is a derived value only its own mapper and insert
-  touch. A derived address on a row is also the one shape `verifyNoPayerUrlAmongRelatedObjects` cannot see, since it
-  reaches a screen as no constant of this build.
+  answered. Example: grow builds `url` from `hosted_link`.
+- No row keeps the built address (`V81__a_payer_page_address_is_built_and_not_kept.sql`). Reason: the row keeps the
+  token the address is built from, so a stored address is a derived value only its own mapper and insert touch. A
+  stored address is also a shape `verifyNoPayerUrlAmongRelatedObjects` misses
+  ([ui, Shapes missed on purpose](../ui/payer-addresses.md#shapes-missed-on-purpose)).
 
 ## The address is the withholding floor
 
-- Each provider declares its page as `ThePayerStep.APageThisSimulatorServes`. Its name says in its own words that it is
-  an address, and for some providers it carries the one-time token a payer completes a payment with (grow's and
-  autra's do).
+- A provider that serves a payer page declares it as `ThePayerStep.APageThisSimulatorServes`. Its name says in its own
+  words that it is an address, and it may carry the one-time token a payer completes a payment with (grow's does).
 - A published name whose own words include `url`, `uri`, `link`, `href` or `location` is either withheld under the
   module's `SENSITIVE_RESPONSE_FIELDS` or registered in
   `TrailWithholdingConvention.THE_ADDRESSES_A_MODULE_MAY_ANSWER_IN_THE_CLEAR` against the one provider that publishes
-  it, with the reason that address is no secret of that provider. The registration is the decision; the gate
-  (`verifyEveryProviderWithholdsWhatItAnswers`, see
-  [withholding-and-redaction.md](withholding-and-redaction.md#response-declarations)) reports only that nobody made it.
-- Token- or secret-shaped names are not covered.
+  it, with the reason that address is no secret of that provider
+  ([a registration is the decision](withholding-and-redaction.md#response-declarations)).
+- Token- or secret-shaped names are not covered: across the modules such a name names an account setting, an
+  environment variable, a persona or a database column far more often than a field an answer carries, so a floor over
+  those words would be a guess with a registry larger than the rule.
 - A provider that answers no address for its page is registered in
   `TrailWithholdingConvention.THE_PAGES_WHOSE_ADDRESS_NOTHING_ANSWERS`. Example: a payer reaches azericard's page because
   the merchant posts their browser to the gateway address it configured; what a merchant may not forge is the `P_SIGN`
@@ -45,6 +44,5 @@ Stripe completes a SetupIntent through a client-secret flow
   alone, which the same trail row keeps as the object it names, so for worldline the withholding keeps the address out
   of the body and nothing more: the floor holds the module to withholding every field that carries the address, not to
   the address being secret.
-- The declaration governs the body a module hands the trail, while the object screen prints `relatedObjects` verbatim,
-  so `verifyNoPayerUrlAmongRelatedObjects` holds every module to keeping the address out of `relatedObjects` too.
-  Example: `WorldlineProvider.relatedObjectsOfSession` names the merchant, the deadline and the card a payer stored.
+- The declaration governs only the trail. Keeping the address out of `relatedObjects` is held by
+  `verifyNoPayerUrlAmongRelatedObjects` ([ui, Related objects](../ui/payer-addresses.md#related-objects)).

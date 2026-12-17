@@ -18,8 +18,8 @@ A provider owns its account schema. The core owns the identity, the transaction 
 The core keys an account by an opaque label, unique per provider and test run, not by a merchant id. It uses the label
 only to key rows, echo the configured list, and name a webhook target's account. A provider with a merchant id maps it
 to the label in its own table; example: Azericard carries `TERMINAL`, not a merchant
-([azericard, Shared Fields](../providers/azericard/fields.md#shared-fields)). Test-run resolution by credential never
-reads the label ([test-run resolution](../core/test-runs.md#test-run-resolution)).
+([azericard, Shared Fields](../providers/azericard/fields.md#shared-fields)). Rule 3 of
+[test-run resolution](../core/test-runs.md#test-run-resolution) (credential binding) never reads the label.
 
 ## Refused before anything is written
 
@@ -29,8 +29,7 @@ reads the label ([test-run resolution](../core/test-runs.md#test-run-resolution)
   before `store` runs, so a rejected configuration leaves the existing accounts alone.
 - Only the provider can spell its story key, so it answers with the longest key a value could produce, not with a list
   of fields. That check is a diagnostic, not the defence: `StoryKey` refuses an unstorable key wherever one arrives
-  (non-blank, bounded, no NUL, no unpaired surrogate, a leading space name; see
-  [scenarios-and-faults.md](scenarios-and-faults.md#story-keys)).
+  ([core, Stories](../core/scenarios.md#stories); [scenarios-and-faults.md](scenarios-and-faults.md#story-keys)).
 
 ## Configuring is one transaction, opened explicitly
 
