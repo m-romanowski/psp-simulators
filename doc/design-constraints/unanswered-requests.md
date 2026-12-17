@@ -67,12 +67,19 @@ in [ui, Route separation](../ui/README.md#route-separation).
 - Each provider's contract records what it publishes for the three faults, not always in its errors file: for example
   [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions) and
   [grow, Requests Grow Never Read](../providers/grow/transport-and-credentials.md#requests-grow-never-read).
-- **Open defect** (`provider/autra/AutraBankingWireFaults.java:theAnswerTo`). Vendor: the Pix Banking material publishes
-  no answer for an unserved address or an unanswered method, so the rules above give `/v1/banking` the `text/plain`
-  diagnostic; it declares `5xx` on `/v1/banking`, 15 of its 17 declarations with no body
-  ([autra, 5xx](../providers/autra/acquiring/errors.md#5xx)), so a platform failure there is a bodyless `5xx`.
-  Simulator: an envelope in autra's field names that the vendor never published, `404 NOT_FOUND`,
-  `405 METHOD_NOT_ALLOWED` and `500 INTERNAL_ERROR` `Falha interna.`
+- Worldline and tranzila answer an unserved address or an unanswered method in their own envelopes (simulator
+  decision: [worldline, Simulator Decisions](../providers/worldline/errors.md#simulator-decisions),
+  [tranzila, Error Shape](../providers/tranzila/status-and-errors.md#error-shape)). Vendor: tranzila publishes nothing
+  for either; worldline publishes no status, and its troubleshooting page's example for a wrong endpoint is "header
+  content-lenght = 0", an empty body, while its schema states "We use JSON for all of our payloads, including error
+  messages."
+- **Open defect** against the rules above (`provider/autra/AutraBankingWireFaults.java:theAnswerTo`). Vendor: autra
+  publishes nothing for an unserved address or an unanswered method under `/v1/banking`, so the rules above give it the
+  `text/plain` diagnostic. It declares `5xx` there per operation only: 19 declarations (7×`500`, 5×`502`, 7×`503`), 3
+  with an `application/json` `Error` body and 16 with none, and none on the pix-keys, webhook, charge and reversal
+  operations listed in [autra, 5xx](../providers/autra/acquiring/errors.md#5xx), so a platform failure there is a
+  bodyless `5xx`. Simulator: autra's own `Error` shape, `{"errors":[{"code","msg"}]}`, with codes of this simulator's,
+  `404 NOT_FOUND` and `405 METHOD_NOT_ALLOWED`, and `500 INTERNAL_ERROR` `Falha interna.`
   ([autra, Pix Banking Errors](../providers/autra/pix-banking/errors.md)).
 
 ## One mechanism per namespace
@@ -178,9 +185,10 @@ its body, such as a payer page's policy and `Cache-Control: no-store`: tokens fo
 | a provider's namespace                                | one its contract publishes an answer for                                                                             | that provider's own envelope                                                                              | published rule     |
 | a provider's namespace                                | an unserved address or unanswered method, where its contract publishes nothing                                       | this simulator's `text/plain` diagnostic at the status nothing else chose, naming the provider and what its contract publishes instead | simulator decision |
 | a provider's namespace                                | a failure nothing else answered, **where its contract publishes nothing for a failure of its own platform**          | no body, no `Content-Type`, at the status nothing else chose                                              | simulator decision |
+| worldline's and tranzila's namespaces                 | an unserved address, an unanswered method                                                                            | that provider's own envelope: JSON, or html on tranzila's page hosts ([above](#what-a-provider-answers))  | simulator decision |
 | `/v1/acquiring`                                       | a failure nothing else answered                                                                                      | autra's `500` envelope (see below)                                                                        | published rule     |
-| `/v1/banking`                                         | an unserved address, an unanswered method                                                                            | autra's envelope, `404 NOT_FOUND`, `405 METHOD_NOT_ALLOWED`                                               | open defect ([above](#what-a-provider-answers)) |
-| `/v1/banking`                                         | a failure nothing else answered                                                                                      | autra's envelope, `500 INTERNAL_ERROR`                                                                    | open defect ([above](#what-a-provider-answers)) |
+| `/v1/banking`                                         | an unserved address, an unanswered method                                                                            | autra's `Error` shape with this simulator's codes, `404 NOT_FOUND`, `405 METHOD_NOT_ALLOWED`                  | open defect ([above](#what-a-provider-answers)) |
+| `/v1/banking`                                         | a failure nothing else answered                                                                                      | autra's `Error` shape, `500 INTERNAL_ERROR`                                                                | open defect ([above](#what-a-provider-answers)) |
 | a path exactly one provider publishes under           | any                                                                                                                  | whatever that provider's namespace would answer                                                           | simulator decision |
 | a path more than one provider publishes under (`/v1`) | an address nobody serves, a method nobody answers                                                                    | this simulator's `text/plain` diagnostic naming the contested path and every provider publishing under it | simulator decision |
 | a path more than one provider publishes under (`/v1`) | a failure nothing else answered                                                                                      | no body, no `Content-Type`                                                                                | simulator decision |

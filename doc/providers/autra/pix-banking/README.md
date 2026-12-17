@@ -21,7 +21,7 @@ Pix Banking on an already opened Autra Banking account. Onboarding, KYC and devi
 | POST     | `/v1/banking/pix/reversals`                 | [Pix Banking Reversals](reversals.md)                  |
 | GET      | `/v1/banking/pix/reversals/{id}`, `/v1/banking/pix/reversals` | [Reads](reversals.md#reads)          |
 | PUT      | `/v1/banking/webhooks/{domain}`             | [Pix Banking Webhook Subscription](webhooks.md)        |
-| any      | any other `/v1/banking` address             | [errors.md](errors.md) (`404`, `405`, `500` fallback, simulator decisions) |
+| any      | any other `/v1/banking` address             | [errors.md](errors.md) (`404`, `405`, `500` fallback: open defect) |
 
 Shared by every `/v1/banking` route:
 

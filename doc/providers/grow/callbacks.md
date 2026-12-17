@@ -144,7 +144,9 @@ simulator's decisions:
 - no credential is read, and `url` comes from the query string,
 - a missing or empty `url` is answered `54`.
 
-Open defect: a url no callback has been addressed to is meant to be refused with a diagnostic rather than a Grow
-envelope. It is answered `500` with no body and no `Content-Type`, as a
+Open defect, against this simulator's own rule: Grow publishes no answer for this call, so a url no callback has been
+addressed to is a refusal this simulator decides, answered by the route with a diagnostic rather than a Grow envelope
+([No exception handler answers this build's own faults](../../design-constraints/unanswered-requests.md#no-exception-handler-answers-this-builds-own-faults)).
+It is answered `500` with no body and no `Content-Type`, as a
 [failure inside the gateway](transport-and-credentials.md#requests-grow-never-read): `UpdateMyUrl.handle` throws
 `WebhookNotSchedulableException` and nothing on the grow route catches it.
