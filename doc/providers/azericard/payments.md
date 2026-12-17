@@ -11,8 +11,6 @@ Index: [README.md](README.md).
 - `TRTYPE=0`: "Pre-Authorization"; "TRTYPE=0 should be sent in the first POST request for preauthorization, and
   TRTYPE=21 should be sent to confirm the order after successful return information" (published rule, "2").
 - `TRTYPE=1`: "Authorization" in the e-commerce and S2S sections, "Finance document" in the MAC and token sections.
-- With the [S2S card fields](fields.md#s2s-card-fields) the answer is immediate XML; without them the request opens the
-  [payer page](payer-page.md).
 - Response fields: `TERMINAL`, `TRTYPE`, `ORDER`, `AMOUNT`, `CURRENCY`, `ACTION`, `RC`, `APPROVAL`, `RRN`, `INT_REF`,
   `TIMESTAMP`, `NONCE`, `P_SIGN`, plus `<desc>` in every XML example.
 - Response `AMOUNT` is "Amount authorized. **Usually, will be equal to original amount plus acquirer's fee**".

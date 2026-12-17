@@ -74,9 +74,8 @@ cavv, eci}`, and `original_request` as create sent it, card masked and `cvv` `**
   `original_request`, so the lookups answer them as for any create; its `xid`, `cavv` and `eci` there are empty,
   because `xid` and `cavv` are never stored.
 - A challenge keeps the create's `original_request`, `card_holder_id` included, and for the Hosted Fields the charge's
-  `user_form_data`, until it is completed or its test run is reset. Neither is shown on the challenge's own state; the
-  trail and the idempotency inspector withhold `card_holder_id`, the values of identity-named `user_defined_fields` and
-  the identity keys of `user_form_data` wherever an answer carries them.
+  `user_form_data`, until it is completed or its test run is reset. Neither is shown on the challenge's own state
+  ([Withheld from the Trail](README.md#withheld-from-the-trail)).
 
 ## Test Cards and Scenario Rules
 

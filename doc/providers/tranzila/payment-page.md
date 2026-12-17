@@ -4,7 +4,7 @@
 rule, "Data Transfer Methods"). The page itself is a simulator decision: Tranzila publishes its parameters and its
 return, not its form. Every refusal of a parameter is a page of the simulator's own words
 ([Error Shape](status-and-errors.md#error-shape)) and opens nothing. The payer routes and how they are recorded:
-[Hosts and Paths](README.md#hosts-and-paths).
+[Hosts and Paths](transport.md#hosts-and-paths).
 
 ## Parameters
 
@@ -108,6 +108,6 @@ cardtype=1, cardissuer=1, cardacquirer=2, TranzilaTK, txn_type=debit, tranmode=A
 | notify address: `notify_url_address`, "Or add through tranzila settings"                              | published rule                    | `notify_url_address`; without one, the account's one configured callback target stands for the terminal's setting, and with none or several no notify is sent |
 | notify acknowledged by `Return "OK" with status 200 (otherwise Tranzila retries).`                      | published rule (Base44 guide)     | `200` with body `OK` acknowledges; anything else is retried                |
 | notify signature                                                                                       | none published                    | unsigned                                                                   |
-| notify retry schedule; notify on a declined attempt                                                    | unpublished                       | `simulator.webhook.retry-delays`; sent for every finished attempt, approved or declined |
+| notify retry schedule; notify on a declined attempt                                                    | unpublished                       | `simulator.webhook.retry-delays` ([Account Settings](README.md#account-settings)); sent for every finished attempt, approved or declined |
 
 `Responsecv` (one `v`) is the page's spelling; the API answers `Responsecvv`.

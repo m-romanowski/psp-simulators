@@ -42,10 +42,9 @@ final class GrowOperations {
       "provider grow publishes no currency parameter and no currency error";
 
   private static final String NO_ORDER =
-      "provider grow publishes no order identifier on any endpoint of this contract; the nearest"
-          + " facts it publishes are transactionUniqueIdentifier and transactionGroupIdentifier,"
-          + " which doc/providers/grow/token-charges.md defines as duplicate-detection keys and"
-          + " not as an order";
+      "this simulator declares no order identifier for provider grow; the nearest facts a grow"
+          + " request carries are transactionUniqueIdentifier and transactionGroupIdentifier,"
+          + " which this simulator keys as duplicate detection and not as an order";
 
   private static final String ERROR_ID =
       "provider grow answers a failure with a numeric err.id, which is "

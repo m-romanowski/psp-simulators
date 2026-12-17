@@ -1,14 +1,14 @@
 # Tranzila Transaction Lookups
 
 `POST /v1/transactions` on `api.tranzila.com` and `POST /tranzila/report/v1/transaction` (`report.tranzila.com`).
-Authentication: [README](README.md#authentication-and-transport).
+Authentication: [README](transport.md#authentication-and-transport).
 
 ## Routes and Rules
 
 | Route                                   | Request (published schema)                                                                                               | Simulator                                                                                         |
 |-----------------------------------------|--------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
 | `POST /v1/transactions`                 | `terminal_name`; `transaction_index`, or `transaction_start_date` + `transaction_end_date` (`YYYY-MM-DD`); `page`; ≤1000 rows | every field a string; `amount` in minor units (inference: the published example `amount: '500'` matches the reports' minor units); `user_defined_1`..`20`; `user_defined[]` metadata |
-| `POST /tranzila/report/v1/transaction`  | as above, plus `detailed` `Y`/`N`, `page_results` 1–1000, `order_direction`, `ufields[]`, `dfields[]`                     | typed fields; `user_defined_1`..`25`; `items[]` when `detailed` is `Y`; `ufields`/`dfields` refused `400` |
+| `POST /tranzila/report/v1/transaction`  | as above, plus `detailed` `Y`/`N`, `page_results` 1–1000, `order_direction`, `ufields[]`, `dfields[]`                     | typed fields, `txn_type` upper case; `user_defined_1`..`25`; `items[]` when `detailed` is `Y` |
 
 Response `{transactions:[…], user_defined:[…], total:"<string>", rows:<int>}` on both routes. Both answer the
 transactions of this run's terminal: every transaction of the card API, the payment page and Hosted Fields, approved

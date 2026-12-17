@@ -93,14 +93,14 @@
     "evidence": "published example",
     "note": "the Success Example of get transaction information: every transaction field a string, user_defined metadata beside the rows, total a string and rows an integer; values illustrative",
     "source": "https://docs.tranzila.com/docs/reports/track-transaction-data/get-transaction-information",
-    "reference": "doc/providers/tranzila/lookups.md, Fields",
+    "reference": "doc/providers/tranzila/lookups.md, Routes and Rules",
     "body": "transactions-found.json"
   },
   "report-found": {
     "evidence": "published example",
     "note": "the success_with_items response of getTransactions: typed fields, txn_type upper case and the items of a detailed answer; values illustrative",
     "source": "https://docs.tranzila.com/docs/reports/tranzila-transaction-reports-api/gettransactions",
-    "reference": "doc/providers/tranzila/lookups.md, Fields",
+    "reference": "doc/providers/tranzila/lookups.md, Routes and Rules",
     "status": 200,
     "body": "report-found.json"
   },

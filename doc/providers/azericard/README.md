@@ -1,15 +1,14 @@
 # Azericard Simulator Contract
 
 Each statement names its evidence class ([evidence classes](../../core/README.md#evidence-classes)): published rule,
-published example, live probe, vendor correspondence, inference or simulator decision. Each operation's file is linked
-from its row of the route table below.
+published example, live probe, vendor correspondence, inference or simulator decision.
 
 | Question                                                                     | File                                           |
 |------------------------------------------------------------------------------|------------------------------------------------|
 | How is `P_SIGN` computed, over which fields in which order, with which keys? | [signing.md](signing.md)                       |
-| What does a field mean, how long may it be, which identifiers exist?         | [fields.md](fields.md)                         |
+| What does a field mean, how long may it be, which identifiers exist, which keys does the idempotency inspector show? | [fields.md](fields.md) |
 | `ACTION` and `RC`, normalized states, error and fault scenarios              | [results-and-errors.md](results-and-errors.md) |
-| Test cards, test terminals, published keys, seeded personas                  | [test-data.md](test-data.md)                   |
+| Test cards, test terminals, published keys, fixtures, seeded personas        | [test-data.md](test-data.md)                   |
 
 ## Routes and Response Formats
 
@@ -23,7 +22,7 @@ published. The base URL is configurable.
 |------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------|
 | [`POST /cgi-bin/cgi_link` `TRTYPE=0/1`](payments.md#authorization-and-pre-authorization) | with the §2.3 card fields: verifies `P_SIGN`, claims the order trace, authorizes, XML under `text/html`. Without them: the same checks, then the [payer page](payer-page.md)                                                                                            | the response `P_SIGN` order is a simulator decision, the amount signed is never fee-adjusted                                             |
 | [`POST /cgi-bin/cgi_link` `TRTYPE=21`](payments.md#sales-completion) | completes a hold, in full or in part                                                                                                                                                                                                                                    | partial completion closes the authorization unless `azericard.partial-completion` says otherwise, MAC always required                    |
-| [`POST /cgi-bin/cgi_link` `TRTYPE=22/24`](payments.md#reversal) | releases a hold in full, or partly with `22`, reverses completed money in full                                                                                                                                                                                          | partial hold release stays `READY_FOR_CAPTURE`, full release is `CANCELLED`, returned completed money is `REFUNDED`                      |
+| [`POST /cgi-bin/cgi_link` `TRTYPE=22/24`](payments.md#reversal) | releases a hold in full, or partly with `22`, reverses completed money in full                                                                                                                                                                                          | resulting states: [Status and Decision Mapping](results-and-errors.md#status-and-decision-mapping)                                        |
 | [`POST /cgi-bin/cgi_link` `TRTYPE=90`](payments.md#transaction-status) | status inquiry, JSON under `application/json; charset=UTF-8`                                                                                                                                                                                                            | the success keys beyond the observed refusal are the simulator's own, `-5` and `-6` are invented codes                                   |
 | [`POST /token/cgi_link`](stored-cards.md) | card save (`TOKEN_ACTION=REGISTER`, `MERCH_TRAN_STATE=S`, payer page unless the §2.3 card fields are sent), stored-card payment (`TOKEN`) and MIT unscheduled payment/hold (`MERCH_TRAN_STATE=M`, `TRTYPE=1/0`); queues the `BACKREF` callback; with the §2.3 card fields or a `TOKEN` and no target of the terminal's account, it still authorizes and the callback is undeliverable | signed with the `TRTYPE=0/1` order, CIT (`C`) payment refused, MIT scheduled payment (`TRTYPE=185`) not served                           |
 | [`POST /token/cgi_link` `TRTYPE=21/22/24`](payments.md#sales-completion) | completion and reversal of a hold, using the original terminal, ORDER, RRN and INT_REF, no TOKEN required                                                                                                                                                               | vendor correspondence names this endpoint, settlement rules are the same as on `/cgi-bin/cgi_link`, `TRTYPE=90` is refused on this route |
@@ -64,13 +63,20 @@ no read, screen or bundle carries it (`AzericardTerminal.ACCOUNT_FIELDS`).
 | Setting                               | Values                                                                                    | Owner                                                    |
 |---------------------------------------|-------------------------------------------------------------------------------------------|----------------------------------------------------------|
 | `terminalId`                          | the `TERMINAL`, at most 32 characters                                                     | [Identifier Spaces](fields.md#identifier-spaces)         |
-| `apiKey`                              | merchant public key, PEM                                                                  | [signing](signing.md#authentication-signing-and-transport) |
-| `apiSecret`                           | gateway private key, PEM                                                                  | [signing](signing.md#authentication-signing-and-transport) |
+| `apiKey`                              | the merchant's RSA public key (PEM) that request `P_SIGN` is verified against              | [signing](signing.md#authentication-signing-and-transport) |
+| `apiSecret`                           | the gateway's RSA private key (PEM) that answers and callbacks are signed with             | [signing](signing.md#authentication-signing-and-transport) |
 | `azericard.duplicate-response-code`   | `-1` default                                                                              | [ACTION and RC](results-and-errors.md#action-and-rc)     |
 | `azericard.partial-completion`        | `CLOSES_THE_AUTHORIZATION` default, `LEAVES_THE_REMAINDER_CAPTURABLE`                     | [Sales Completion](payments.md#sales-completion)         |
 | `azericard.callback-signature`        | `VALID` default, `CORRUPTED`, `ABSENT`                                                    | [callback](callback.md#contract)                         |
 | `storedCardSourceTerminalIds`         | comma-separated terminal ids, empty by default                                            | [stored cards](stored-cards.md#rules)                    |
 | `azericard.settlement-mac`            | `LIVE_WIRE` default, `PUBLISHED_EXAMPLE`                                                  | [Signature Field Order](signing.md#signature-field-order) |
+| `webhook.retryPlan` (run `settings`)  | not declared: setting it is `422`; callbacks follow `simulator.webhook.retry-delays`      | [provider settings](../../core/configuration.md#provider-settings) |
+
+## Compatibility Checks
+
+`AzericardCompatibilityChecks.all()` ([core rules](../../core/compatibility-checks.md)): a `TRTYPE=1` authorization,
+a wrong `P_SIGN`, a request with no `TERMINAL`, a `TRTYPE=90` status refusal, and the audit trail. None checks fixture
+or scenario creation, callback retries or idempotency.
 
 ## Sources
 

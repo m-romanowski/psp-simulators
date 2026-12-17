@@ -6,8 +6,9 @@ Envelope: [Response Envelope](transport-and-credentials.md#response-envelope). C
 ## Error Scenarios
 
 Source: https://developers.grow.business/reference/errors unless marked. "There might be more", so the table is not
-exhaustive. A scenario may emit any code of 2 to 4 digits with no leading zero, with an empty message when none is
-recorded (`GrowErrors.ERROR_ID_PATTERN`), or name a [decline](#declines) by its scenario code.
+exhaustive. A scenario may emit any code of 2 to 4 digits with no leading zero (`GrowErrors.ERROR_ID_PATTERN`), with an empty
+`err.message` whatever this table records; a [decline](#declines) named by its scenario code carries its published text
+(`GrowErrors.chosenByScenario`).
 
 | Code   | Wire text                                                                                           | Gloss                                                           | Emitted by the simulator                                        |
 |--------|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|-----------------------------------------------------------------|

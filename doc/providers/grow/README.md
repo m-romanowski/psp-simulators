@@ -7,26 +7,21 @@ The Grow Light API as this simulator serves it: hosted card registration (`charg
 |--------------------------------------------------------------------------------------------------|------------------------------------------------------------|
 | How is a request sent, which credential does each endpoint take, what does an answer look like?  | [transport-and-credentials.md](transport-and-credentials.md) |
 | How is a hosted process created, and what does completing the payer page produce?                | [hosted-payment.md](hosted-payment.md)                     |
-| How is a saved card charged, how is a lost token charge retraced, where does a `cardToken` come from? | [token-charges.md](token-charges.md)                  |
+| How is a saved card charged, how is a lost token charge retraced, which keys does the idempotency inspector show? | [token-charges.md](token-charges.md)       |
 | How is a hold settled, when does it expire, how is it voided?                                    | [holds.md](holds.md)                                       |
 | What may be refunded, how often, and what does a refund row look like?                           | [refunds.md](refunds.md)                                   |
 | What do `getTransactionInfo` and `getPaymentProcessInfo` answer?                                 | [lookups.md](lookups.md)                                   |
 | What does a callback carry, must it be approved, how is it resent?                               | [callbacks.md](callbacks.md)                               |
 | Which error codes exist, which ones does the simulator emit, how is a decline expressed?         | [errors.md](errors.md)                                     |
 | Which native `statusCode` values exist, and which normalized state does each map to?             | [status-mapping.md](status-mapping.md)                     |
+| What may a fixture carry, why is there no persona, where does a `cardToken` come from?        | [test-data.md](test-data.md)                               |
 
 ## Evidence Classes
 
-Every file of this area labels its statements with these classes, per
-[Evidence Classes](../../core/README.md#evidence-classes):
-
-- **rule**: prose or a table on a Grow page,
-- **example**: a saved example on a Grow page or in the official Postman collection,
-- **probe**: observed on 2026-09-15 against `https://sandbox.meshulam.co.il/api/light/server/1.0/` with credentials
-  that match no business. It shows what Grow answers a caller it does not recognise, and nothing about a successful
-  call. Re-confirm with real sandbox credentials before relying on it,
-- **decision**: a choice made by this simulator,
-- **inference**: read off the wording, stated nowhere.
+Labels in this area, per [Evidence Classes](../../core/README.md#evidence-classes): **rule** (published rule),
+**example** (published example: a Grow page or the official Postman collection), **probe** (live probe: 2026-09-15
+against `https://sandbox.meshulam.co.il/api/light/server/1.0/` with credentials that match no business, so it shows only
+what Grow answers a caller it does not recognise), **decision** (simulator decision), **inference**.
 
 Hebrew strings are wire values and are quoted verbatim. The English beside them is a gloss and is never emitted.
 
@@ -48,12 +43,12 @@ API routes are `POST /api/light/server/1.0/<name>` unless stated otherwise. Grow
 | `createTransactionWithToken`                                        | `userId`               | stored-card charge                                                                          | `paymentNum` required (probe), duplicates answered `712` (decision), declines from the published token table                  | [token-charges.md](token-charges.md#create-stored-card-transaction) |
 | `getTokenTransactionsByExternalIdentifiers` (trailing `/` accepted) | `userId`               | retraces a token charge by the caller's identifier, from the wire or the **Look a payment up** screen | the response shape is a decision, because Grow publishes none                                                       | [token-charges.md](token-charges.md#retracing-a-token-payment-by-the-callers-own-identifier) |
 | `approveTransaction`                                                | `pageCode`             | acknowledges a callback                                                                     | every failure is `180`                                                                                                        | [callbacks.md](callbacks.md#approve-transaction-callback) |
-| `GET updateMyUrl?url=` (trailing `/` accepted)                      | none                   | re-sends the newest callback already addressed to `url`                                     | refuses a url that no callback has been addressed to                                                                          | [callbacks.md](callbacks.md#resend-on-demand-updatemyurl) |
+| `GET updateMyUrl?url=` (trailing `/` accepted)                      | none                   | re-sends the newest callback already addressed to `url`                                     | a url no callback has been addressed to is answered `500` with no body (open defect)                                          | [callbacks.md](callbacks.md#resend-on-demand-updatemyurl) |
 | `settleSuspendedTransaction`                                        | `userId`               | captures a hold (J4)                                                                        | ceiling `804` by default and `814` by setting, unknown transaction `813` (decision)                                           | [holds.md](holds.md#settle-suspended-transaction) |
 | `refundTransaction`                                                 | `userId` or `pageCode` | refund, which creates a new transaction row                                                 | credential code set by what was sent (`801`, `716` or `724`), excess `105`/`190`/`218` by setting, allowance of 1 or 2 refunds | [refunds.md](refunds.md#refund-transaction) |
 | `getTransactionInfo`                                                | `pageCode`             | transaction lookup                                                                          | `716` for every failure                                                                                                       | [lookups.md](lookups.md#get-transaction-info) |
 | `getPaymentProcessInfo`                                             | `pageCode`             | process lookup, with a zeroed row for an unpaid process                                     | unknown process `716` by default, `730` by setting                                                                            | [lookups.md](lookups.md#get-payment-process-info) |
-| `cancelBitTransaction`                                              | `pageCode`             | always refuses with `730` (Bit is out of scope)                                             | only the Postman path is served, not the portal's `/api/light/andriod/1.0/...`                                                | [holds.md](holds.md#voiding-a-suspended-transaction) |
+| `cancelBitTransaction`                                              | `pageCode`             | refuses every call: `730`, or `54` for a missing field (Bit is out of scope)                | only the Postman path is served, not the portal's `/api/light/andriod/1.0/...`                                                | [holds.md](holds.md#voiding-a-suspended-transaction) |
 
 A route Grow does not serve is answered outside the Grow envelope: see
 [Requests Grow Never Read](transport-and-credentials.md#requests-grow-never-read).
@@ -77,6 +72,13 @@ name the same value. Both are secret fields: no read, screen or bundle carries t
 
 The callback retry plan is the provider setting `webhook.retryPlan`, default `PT0S,PT1S,PT5S,PT30S,PT2M,PT5M`
 ([Acknowledgement and Resend](callbacks.md#acknowledgement-and-resend)).
+
+## Compatibility Checks
+
+`GrowCompatibilityChecks.all()` ([core rules](../../core/compatibility-checks.md)): `createPaymentProcess` success,
+a scenario decline and a credential failure; the callback signature (not applying: Grow signs none); the callback resend; scenario
+and fixture creation on the control API; the audit trail. None checks idempotency: it needs a `cardToken`, which only a
+merchant callback carries.
 
 ## Sources
 
