@@ -63,7 +63,7 @@ A first payment is [`doc/quickstart.md`](doc/quickstart.md). To work on the simu
 | Tranzila         | the card transaction API (debit, J2/J5 verification, force, reversal, credit, cancel, 3-D Secure), Handshake V2, the DirectNG payment page, Hosted Fields and two lookups                                                                | [`doc/providers/tranzila/README.md`](doc/providers/tranzila/README.md)   |
 
 [`doc/core/README.md`](doc/core/README.md) is the whole control API and the shared rules. Each provider's contract is its
-`doc/providers/<id>/README.md`.
+[`doc/providers/<id>/README.md`](doc/providers/).
 Each provider file records what the vendor publishes, what it does not, and where the simulator departs from it.
 
 ## What it does for a test

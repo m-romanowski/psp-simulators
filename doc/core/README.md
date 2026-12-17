@@ -25,7 +25,7 @@ disagree with the code, so no file here carries a JSON schema.
 
 ## Provider Surfaces
 
-Each provider's contract is `doc/providers/<id>/README.md`: routes served and not built, published statuses never
+Each provider's contract is [`doc/providers/<id>/README.md`](../providers/): routes served and not built, published statuses never
 reached, account settings, fixture keys, idempotency keys, preset expansions and vendor deviations.
 
 ## Common Simulator Control API
@@ -106,7 +106,8 @@ Screens with no control route: `/ui/timeline` ([payment timeline](audit-trail.md
   `500`). A cursor the run no longer holds, or an empty `?after=`, is `404`.
 - `idempotency` pages by `after` and `limit` (default `50`, `1` to `500`). An empty `after` starts from the newest row,
   and an `after` that is not a whole number above zero is `400` (`KeyedExchangeQuery.afterOf`). No cursor is `404`.
-- An unknown provider is `404`. A malformed `testRunId` is `400`.
+- An unknown provider is `404` in this API's words and leaves no trail row, because the trail is keyed by provider. A
+  malformed `testRunId` is `400`.
 - Status codes: `200` read or update, `201` created, `400` malformed request, `404` unknown provider, run or object,
   `409` conflict, `422` valid JSON the provider cannot apply.
 - An unreadable body, a `Content-Type` no route reads, an address not served, a method not answered and a failure
@@ -160,8 +161,6 @@ Simulator decision: the namespace answers these shapes, and a CI suite that pars
   any reader is chosen, so no reader was chosen, nothing of the body was looked at, and the handler holds no fields to
   name and no words of its own
   (`RefusedActionsIntegrationTest.a_content_type_no_route_of_this_api_reads_is_turned_away_before_any_reader_and_leaves_none`).
-- An address naming a provider this build does not serve answers `404` in this API's words and leaves no row, as every
-  route of it does, because the trail is keyed by provider.
 
 A failure nothing planned for:
 
