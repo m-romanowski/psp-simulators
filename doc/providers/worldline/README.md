@@ -30,19 +30,23 @@ payment endpoints need merchant credentials.
 | [`POST /v2/{merchantId}/payments`](payments.md#create-payment-with-stored-token) | `201`, `createPaymentResponse`, `Location` header; `token` or `hostedTokenizationId`; `402` on decline      | omitted `authorizationMode` is treated as `FINAL_AUTHORIZATION` (inference); both instruments at once refused                   |
 | [`POST /v2/{merchantId}/payments/{paymentId}/capture`](maintenance-operations.md#capture-payment) | `201`, `captureResponse`, new `payment.id`                                                                  | landing status is `worldline.capture-landing`; response body is an inference                                                    |
 | [`POST /v2/{merchantId}/payments/{paymentId}/cancel`](maintenance-operations.md#cancel-payment) | `200`, `cancelPaymentResponse` at `CANCELLED` / `UNSUCCESSFUL` / `6`                                        | only the whole remaining amount; never `61`; amount read at the root or under `order`                                           |
-| [hosted checkout](hosted-checkout.md), [refund](maintenance-operations.md#refund-payment), [`GET` payment / details / captures / refunds](maintenance-operations.md#payment-reads), [webhooks and webhook test routes](webhooks.md), [approval](payments.md#approval-has-no-endpoint) | **not served**                                                         | a captured payment reports `refundsAccepted` `false`                                                                            |
+| [hosted checkout](hosted-checkout.md), [refund](maintenance-operations.md#refund-payment), [`GET` payment / details / captures / refunds](maintenance-operations.md#payment-reads), [webhooks and webhook test routes](webhooks.md), [approval](payments.md#approval-has-no-endpoint) | **not served**                                                         | every payment reports `refundsAccepted` `false`                                                                                 |
 
 ## Account Settings
 
-`merchantId` (the PSPID), `apiKey` and `apiSecret` are required. `merchantId` is at most 128 code points. `merchantId`
-and `apiKey` are unique in the run. `apiSecret` is the HMAC-SHA256 key and a secret field: no read, screen or bundle
-carries it (`WorldlineMerchant.ACCOUNT_FIELDS`).
+`merchantId` (the PSPID), `apiKey` and `apiSecret` are required. `merchantId` and `apiKey` are unique in the run.
+`apiSecret` is the HMAC-SHA256 key and a [secret field](../../core/configuration.md#account-keys)
+(`WorldlineMerchant.ACCOUNT_FIELDS`).
+
+`merchantId` is at most 128 code points and one path segment, with no `/`, `?` or `#` (**simulator decision**: the
+simulator puts it in the path, where such a character would address another route; Worldline publishes no shape for it).
 
 | Setting                          | Values (default first)                                                                                  | Chooses between                                                     |
 |----------------------------------|---------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|
 | `worldline.signed-path-version`  | `V2_AS_THE_SCHEMA_AND_THE_PROPERTY_TABLE_PUBLISH_IT`, `V1_AS_THE_WORKED_EXAMPLES_SIGN_IT`                | `v2` or `v1` inside the signed string; routing is always `v2`       |
 | `worldline.capture-landing`      | `CAPTURED_9`, `CAPTURE_REQUESTED_91`, `PENDING_CAPTURE_9`                                               | the four publications of a successful capture's status              |
 | `worldline.authentication`       | `THE_SIGNATURE_IS_VERIFIED`, `THE_SIGNATURE_IS_NOT_VERIFIED`                                            | simulator decision: permissive auth for local tests; `apiKey` must still name the account |
+| `settings.webhook.retryPlan` (run setting) | not declared: setting it is `422` ([provider settings](../../core/configuration.md#provider-settings)) | none: no webhook is scheduled ([webhooks.md](webhooks.md)) |
 
 ## Vendor Contradictions and Gaps
 
@@ -72,6 +76,12 @@ carries it (`WorldlineMerchant.ACCOUNT_FIELDS`).
 `GET /payments/{paymentId}` and `GET /payments/{paymentId}/details` are not served, so a client that captures and
 receives a new `payment.id` has no Worldline route to read it back. Testers use `GET
 /__simulator/worldline/state/{anyIdentifier}` and the Payments screen, which link every id of a payment.
+
+## Compatibility Checks
+
+[Checks](../../core/compatibility-checks.md) (`WorldlineCompatibilityChecks`): a hold, a capture minting a new
+`payment.id`, a refused signature, an unknown payment, an idempotent replay and the audit trail. None creates a fixture
+or a scenario.
 
 ## Sources
 

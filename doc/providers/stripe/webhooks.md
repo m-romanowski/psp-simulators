@@ -14,7 +14,7 @@
 | Attempts | Fresh timestamp/signature each attempt; identical timestamps can produce identical signatures | rule [webhooks] |
 | Body/withholding | [Stored signed bytes and history](request-handling.md#withholding-and-write-effects) | decision |
 | Missing account | Do not send unsigned; own-target attempt becomes `UNDELIVERABLE`; screen retry to another target refuses without effects | decision |
-| Retries | Stripe live: up to three days exponential backoff; sandbox: three retries across a few hours; simulator schedule configurable | rule [webhooks]; decision |
+| Retries | Stripe live: up to three days exponential backoff; sandbox: three retries across a few hours. Simulator: [`simulator.webhook.retry-delays`, no per-run plan](README.md#account-settings) | rule [webhooks]; decision |
 | Ordering | No guaranteed event order; `created` is seconds, distinct events can share it | rule [webhooks] |
 | Deduplication | Same Event may repeat: use event id; distinct Event objects for one notification: use `data.object` id + event type, not `created` | rule [webhooks] |
 | Controls | Duplicate event id, delayed delivery, corrupt signature and stale timestamp ([`webhookSignature`, `webhookTimestampAge`](README.md#account-settings)), convergence with GET unless scenario overrides | decision |

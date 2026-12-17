@@ -61,6 +61,9 @@ Minimum pre-authorization body:
   Tokenization session to create a payment with the tokenized payment method details." Simulator: one of the two is
   required, both is refused. An unknown `hostedTokenizationId`, or one no payer has finished, is `400` `INVALID_VALUE`
   naming `hostedTokenizationId` (simulator decision: no published `errors.id` fits a session).
+- Unknown `token`: Worldline publishes `errors.id` `UNKNOWN_TOKEN_ID` ("Fix errors.id"). Simulator: `400`
+  `INVALID_VALUE` naming `cardPaymentMethodSpecificInput.token`, **open defect** (`CreatePayment.theInstrumentOf`;
+  `WorldlineErrors.UNKNOWN_TOKEN_ID` is unused).
 - `amount` is minor units, `0` to `999999999999`; `amount` and `currencyCode` required; `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
 - NUL handling (simulator decision: no rule for that value is published):

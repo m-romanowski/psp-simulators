@@ -77,6 +77,9 @@ Response `201` (published schema, `captureResponse`):
 Simulator:
 
 - An `amount` over the capturable remainder is `400` `INVALID_VALUE` naming `amount`.
+- An omitted `amount` is the authorized total, checked against the remainder. After a partial capture it is therefore
+  `400` `INVALID_VALUE` naming `amount`, where Worldline publishes that the full amount is captured: **open defect**
+  (`CapturePayment.theAnswerItWouldGive`).
 - A capture of a payment not awaiting capture is `400` `ACTION_NOT_ALLOWED_ON_TRANSACTION`, not the cancel route's `409`.
 - See [Scenario Refusals](#scenario-refusals) for a refused capture.
 
@@ -124,7 +127,7 @@ Simulator:
 - A cancel lands at `CANCELLED` / `UNSUCCESSFUL` / `6`, the settled code, and never at `61` or `62`: the two published
   ways a caller learns how a `61` resolved, the webhook and `GET .../details`, are both unserved
   (`CancelPayment.A_CANCELLATION_LANDS_AT_THE_SETTLED_CODE`).
-- A cancel naming less than the remaining authorized amount is answered `400` `ACTION_NOT_ALLOWED_ON_TRANSACTION`,
+- A cancel naming any amount other than the remaining authorized amount is answered `400` `ACTION_NOT_ALLOWED_ON_TRANSACTION`,
   although Worldline publishes partial cancellation under `PRE_AUTHORIZATION`. This simulator's monetary ledger has an
   `AUTHORIZATION`, a `CAPTURE` and a `REFUND` and no operation that lowers an authorization without capturing
   (`CancelPayment.THIS_SLICE_CANCELS_IN_FULL_ONLY`). A cancel naming the whole remainder, or no amount, is served, also
@@ -209,9 +212,9 @@ Published walk under `PRE_AUTHORIZATION`:
 Every step mints a new `payment.id`; amounts are recoverable from `GET .../details`.
 
 Simulator: of that walk, the capture and cancel steps are served ([Cancel Payment](#cancel-payment)) and no route
-reaches the refund steps: `WorldlineApiController` maps five routes and none of them refunds. A captured payment reports
-`derivedBalances.refundableRemainder` equal to the captured amount with `refundsAccepted` `false`
-(`WorldlinePayment.refundsAccepted`).
+reaches the refund steps: `WorldlineApiController` maps five routes and none of them refunds. Every payment reports
+`refundsAccepted` `false` (`WorldlinePayment.refundsAccepted`); a captured one reports
+`derivedBalances.refundableRemainder` equal to the captured amount.
 
 ## Payment Reads
 

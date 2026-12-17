@@ -6,10 +6,7 @@ Signing, credential checks and idempotency for every Worldline route. Index: [RE
 
 - Published rule, "Environments and endpoints": test `https://payment.preprod.direct.worldline-solutions.com/`,
   production `https://payment.direct.worldline-solutions.com/`, each "(Generic European endpoint)". Base URL and
-  merchant id are configurable.
-- **Simulator decision:** `merchantId` must be one path segment, carrying no `/`, `?` or `#`, because the simulator puts
-  it in the path and a value carrying one would address a route other than the one it named. Worldline publishes no
-  shape for a `merchantId` anywhere.
+  merchant id are configurable; `merchantId` rules: [Account Settings](README.md#account-settings).
 
 ## Request Signing
 
@@ -20,7 +17,7 @@ Signing, credential checks and idempotency for every Worldline route. Index: [RE
   string.
 - `Date` is RFC 1123 UTC and "Must be identical for both request header and the string-to-hash". `x-gcs-date` when
   signed as a canonical header.
-- "Our platform will reject requests with a timestamp older than 5 minutes." The simulator enforces five minutes.
+- "Our platform will reject requests with a timestamp older than 5 minutes."
 
 Canonical string (published rule, "Build signature subject (create string-to-hash)"), each element terminated by `\n`:
 
@@ -46,7 +43,7 @@ the signature subject, make sure to add it in the actual request."
 
 ## Credential Checks
 
-- The simulator verifies the signature by default, so a client whose signing is wrong finds out here.
+- Default: the signature is verified (`THE_SIGNATURE_IS_VERIFIED`).
 - `worldline.authentication` set to `THE_SIGNATURE_IS_NOT_VERIFIED` leaves the signature and the `Date` unchecked while
   the `apiKey` must still name the account. Worldline publishes no such mode; it is this simulator's own. The two values
   and the reason for the second are `WorldlineAuthentication.WHY_THERE_ARE_TWO`.
@@ -86,12 +83,12 @@ The header name is published two ways:
 
 | Contradiction                         | Publication A                                                                                                                                              | Publication B                                                                                                                                                           | Simulator                                                     |
 |---------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------|
-| idempotence-key header name           | `X-GCS-Idempotence-Key` ("Supported Methods": "Using universally unique identifiers (UUIDs) for generating the X-GCS-Idempotence-Key , minimising the risk of key collisions."; Java SDK: "The SDK will send an X-GCS-Idempotence-Key header") | `X-GCS-Idempotency-Key`, canonicalised `x-gcs-idempotency-key`, in the manual-authentication table and all six language samples                                        | both read; both with different values refused, because no precedence is published |
+| idempotence-key header name           | `X-GCS-Idempotence-Key` ("Supported Methods": "Using universally unique identifiers (UUIDs) for generating the X-GCS-Idempotence-Key , minimising the risk of key collisions."; Java SDK: "The SDK will send an X-GCS-Idempotence-Key header") | `X-GCS-Idempotency-Key`, canonicalised `x-gcs-idempotency-key`, in the manual-authentication table and all six language samples                                        | both read                                                     |
 
 Simulator:
 
 - A key over 40 characters, a key outside ASCII, or both spellings with different values is `400` `INVALID_VALUE`
-  naming the header.
+  naming the header; no precedence is published.
 - A key is held for the whole test run, per account, and does not expire. It is not scoped to the operation: a key
   reused on another operation is answered from the stored answer.
 - A request whose outcome is `UNKNOWN` releases its key, so a retry under the same key runs again.
