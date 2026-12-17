@@ -37,9 +37,12 @@ class ImmediateChargeRequestTest {
     "1e2,100",
     "1e9,1000000000",
     "2000e-2,20.00",
-    "2.0E1,20"
+    "2.0E1,20",
+    "50.000,50",
+    "20.000,20",
+    "0.0100,0.01"
   })
-  void the_amount_keeps_its_decimal_places_and_reads_without_an_exponent(String sent, String kept) {
+  void exact_cents_keep_supported_places_and_read_without_an_exponent(String sent, String kept) {
     assertThat(parse(VALID.replace("20.00", sent)).amount().toString()).isEqualTo(kept);
   }
 
@@ -54,7 +57,7 @@ class ImmediateChargeRequestTest {
     "amount,1e100000,INVALID_AMOUNT",
     "amount,1e-20000,INVALID_AMOUNT",
     "amount,0.001,INVALID_AMOUNT",
-    "amount,20.000,INVALID_AMOUNT",
+    "amount,1.001,INVALID_AMOUNT",
     "amount,10000000000,INVALID_AMOUNT",
     "amount,1e10,INVALID_AMOUNT",
     "expirationSeconds,0,INVALID_EXPIRATION",

@@ -19,14 +19,16 @@ record ImmediateChargeRequest(
   static final long DEFAULT_EXPIRATION = 86400;
   private static final Instant END_OF_STORABLE_TIME = Instant.parse("+294277-01-01T00:00:00Z");
   private static final Set<String> FIELDS =
-      Set.of("accountUuid", "pixKey", "amount", "expirationSeconds", "idempotencyKey");
+      Set.of(
+          "accountUuid", "pixKey", "amount", "allowChange", "expirationSeconds", "idempotencyKey");
 
   static ImmediateChargeRequest parsed(AutraJson.JsonObject body, Instant now) {
     if (!FIELDS.containsAll(body.members().keySet())) {
       throw new BankingInputRejected(
           "BAD_REQUEST",
-          "This simulator accepts only accountUuid, pixKey, amount, expirationSeconds and idempotencyKey.");
+          "This simulator accepts only accountUuid, pixKey, amount, allowChange, expirationSeconds and idempotencyKey.");
     }
+    requireFixedAmount(body);
     String account =
         body.text("accountUuid")
             .filter(v -> !v.isBlank())
@@ -68,6 +70,19 @@ record ImmediateChargeRequest(
     }
     return new ImmediateChargeRequest(
         account, key, amount.value(), amount.compared(), expiration, idempotency);
+  }
+
+  private static void requireFixedAmount(AutraJson.JsonObject body) {
+    if (!body.has("allowChange")) {
+      return;
+    }
+    if (!(body.member("allowChange") instanceof AutraJson.JsonFlag allowChange)) {
+      throw new BankingInputRejected("BAD_REQUEST", "allowChange must be a boolean.");
+    }
+    if (allowChange.value()) {
+      throw new BankingInputRejected(
+          "BAD_REQUEST", "allowChange=true is not supported by this simulator.");
+    }
   }
 
   FingerprintedRequest fingerprinted() {
