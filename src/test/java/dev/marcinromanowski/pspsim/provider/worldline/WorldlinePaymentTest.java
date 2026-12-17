@@ -399,6 +399,23 @@ class WorldlinePaymentTest {
   }
 
   @Test
+  void the_refusal_of_an_unknown_hosted_tokenization_id_says_nothing_its_envelope_contradicts() {
+    configure(Map.of());
+    WorldlineApiResponse refused =
+        create(
+            "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\"PLN\"}},"
+                + "\"hostedTokenizationId\":\"no-such-session\"}");
+    assertThat(refused.httpStatus()).isEqualTo(400);
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("\"id\":\"INVALID_VALUE\"")
+        .contains("\"errorCode\":\"50001111\"")
+        .contains("\"propertyName\":\"hostedTokenizationId\"")
+        .contains("refuses it as an INVALID_VALUE of hostedTokenizationId")
+        .doesNotContain("no errors.id")
+        .doesNotContain("unknown payment id");
+  }
+
+  @Test
   void a_token_a_payment_method_fixture_of_this_run_seeded_is_one_a_payment_may_charge() {
     configure(Map.of());
     fixtures.seed(
