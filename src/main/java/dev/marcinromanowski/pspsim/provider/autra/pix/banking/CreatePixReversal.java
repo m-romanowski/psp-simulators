@@ -115,8 +115,16 @@ final class CreatePixReversal {
             request.accountUuid(),
             businessKey,
             request.amount().value(),
+            () ->
+                rejected(
+                    request,
+                    businessKey,
+                    charge,
+                    receipt,
+                    ReversalRejection.SCENARIO_REFUSAL,
+                    context),
             landing -> accepted(request, businessKey, charge, receipt, landing, account, context));
-    if (result.outcome() == ProviderOutcome.SUCCESS) {
+    if (result.outcome() != ProviderOutcome.UNKNOWN) {
       recorded(context, request, businessKey, KeyedOutcome.RAN_THE_OPERATION, result, true);
     }
     return result;
@@ -185,6 +193,7 @@ final class CreatePixReversal {
             held.address().account(),
             held.businessKey(),
             held.amount(),
+            () -> current,
             landing -> current);
     if (replay.outcome() != ProviderOutcome.UNKNOWN) {
       recorded(

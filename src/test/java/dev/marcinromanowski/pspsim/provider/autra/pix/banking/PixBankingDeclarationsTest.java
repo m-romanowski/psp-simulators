@@ -63,7 +63,7 @@ class PixBankingDeclarationsTest {
   @Test
   void a_reversal_failure_code_is_an_uppercase_word_of_at_most_sixty_four_characters() {
     var codes = AutraPixBanking.scenarioFailureCodes("POST /v1/banking/pix/reversals", ACQUIRING);
-    assertThat(List.of("A", "AM04", "BACEN_TIMEOUT", "A" + "_".repeat(63)))
+    assertThat(List.of("A", "AM04", "REVERSAL_REJECTED", "BACEN_TIMEOUT", "A" + "_".repeat(63)))
         .allSatisfy(code -> assertThat(codes.admits(code)).as(code).isTrue());
     assertThat(List.of("", "am04", "4AM", "_A", "AM-04", "AM 04", "A" + "B".repeat(64)))
         .allSatisfy(code -> assertThat(codes.admits(code)).as(code).isFalse());
@@ -71,7 +71,12 @@ class PixBankingDeclarationsTest {
         .isEqualTo(
             "an uppercase letter followed by at most 63 uppercase letters, digits or underscores"
                 + " that is not one of the codes the acquiring operations decline with, which the"
-                + " reversal lands FAILED or REJECTED with as lastError. Autra publishes lastError"
+                + " reversal lands FAILED or REJECTED with as lastError. TERMINAL_FAILURE with"
+                + " REVERSAL_REJECTED instead refuses initial submission with HTTP 422, stores a"
+                + " released FAILED reversal and never debits, holds money or sends a callback;"
+                + " repeating its key answers 200 with that reversal as it stands."
+                + " PROCESSING_THEN_TERMINAL still uses this code as a delayed FAILED landing."
+                + " Autra publishes lastError"
                 + " as free text with no list of values, so this shape is a simulator decision. A"
                 + " rule that fails a reversal names this operation, because a rule naming no"
                 + " operation is judged by the acquiring codes, which the reversal never answers");
@@ -166,7 +171,8 @@ class PixBankingDeclarationsTest {
     assertThat(way.whatItLeavesBehind())
         .isEqualTo(
             "A Pix Banking reversal in BRL on the selected account, returning all or part of a"
-                + " payment that account received. When the balance or what remains of that"
+                + " payment that account received. When a TERMINAL_FAILURE scenario names"
+                + " REVERSAL_REJECTED, or the balance or what remains of that"
                 + " payment cannot cover the amount, this simulator rejects the reversal at"
                 + " submission: Autra answers 422 REVERSAL_REJECTED and the reversal is stored"
                 + " FAILED, holding nothing and never debited. Autra may instead refuse a reversal"
