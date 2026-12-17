@@ -1,7 +1,7 @@
 # Testing Support Features
 
 What a CI harness or a tester can use above the provider APIs, and where each feature stops. What each route does and
-what it answers is in `README.md`, "Common Simulator Control API". This file lists only the routes, the screens and
+what it answers is in `doc/core/README.md`, "Common Simulator Control API". This file lists only the routes, the screens and
 the gaps.
 
 | Feature | Control route | Screen |
@@ -60,10 +60,10 @@ sentence that leaves it out.
 Grow specifics:
 
 - `cancel-hold-success` expands to `settleSuspendedTransaction` for the full hold, then `refundTransaction` for the same
-  amount, because Grow has no card void (`grow.md`, "Voiding a Suspended Transaction"). Assert the normalized state, not
+  amount, because Grow has no card void (`doc/providers/grow/README.md`, "Voiding a Suspended Transaction"). Assert the normalized state, not
   `statusCode`.
 - `preauth-success-capture-decline` and `card-add-failed` are driven by a scenario, because the Grow sandbox has no
-  decline card. Assert the failure envelope and a numeric `err.id` (`grow.md`, "Declines").
+  decline card. Assert the failure envelope and a numeric `err.id` (`doc/providers/grow/README.md`, "Declines").
 
 Not supported:
 
@@ -81,7 +81,7 @@ field, a callback event or delivery id, then a value sent under one of the provi
 key, no timeline is shown. The timeline is the audit trail in arrival order. A retry shows its attempt number and the
 callback's next scheduled attempt, and an accepted operation whose response was lost is flagged on its row
 (`TimelineScreen.Entry`, `TimelineScreen.Callback`). The ledger and the callbacks are shown in panels beside it
-(`design-constraints.md`, "A timeline is one store's order, and the other stores hang off it").
+(`doc/design-constraints/README.md`, "A timeline is one store's order, and the other stores hang off it").
 
 Not supported:
 
@@ -113,7 +113,7 @@ Not supported:
 
 A delivery goes only to a target configured for the run's accounts. It does not follow redirects. It enforces connect
 and read timeouts and keeps a bounded, redacted response preview. Every attempt is written to the audit. Retry plans are
-in `README.md`, "Provider settings".
+in `doc/core/README.md`, "Provider settings".
 
 | Action | How |
 |---|---|
@@ -149,12 +149,12 @@ may be declared again for other operations, and a recorded request is read under
 
 | Provider | True idempotency key | Current-state idempotency key | Duplicate or correlation keys | Differing payload under one key |
 |---|---|---|---|---|
-| Stripe | `Idempotency-Key` | none | — | refused (`stripe.md`, "Idempotency") |
-| Worldline | `X-GCS-Idempotence-Key` (SDK) and `X-GCS-Idempotency-Key` (signed by non-SDK clients). Both are read | none | `order.references.merchantReference`, `payment.id` (a new one for each operation) | replayed, never a conflict (`worldline.md`, "Authentication and Transport") |
+| Stripe | `Idempotency-Key` | none | — | refused (`doc/providers/stripe/README.md`, "Idempotency") |
+| Worldline | `X-GCS-Idempotence-Key` (SDK) and `X-GCS-Idempotency-Key` (signed by non-SDK clients). Both are read | none | `order.references.merchantReference`, `payment.id` (a new one for each operation) | replayed, never a conflict (`doc/providers/worldline/README.md`, "Authentication and Transport") |
 | Grow | none | none | `transactionUniqueIdentifier`: any repeat is a duplicate error, never a replay, and it also retraces a lost stored-card charge. `transactionGroupIdentifier`: a duplicate only against a successful payment. `transactionId`/`transactionToken`. A refund has an id and no token | no published rule |
-| Autra | `idempotencyKey` on POST immediate charge | `idempotencyKey` and the `Idempotency-Key` header on POST reversal: a repeat answers the reversal as it stands now | `orderId`: a sale `409`. A pre-authorization `409` is released when the attempt fails. Pix Checkout has no key. `paymentId` is used for lookup. `rrn` is used for a reversal. `transactionalToken` is single-use | charge `409 IDEMPOTENCY_CONFLICT`. Reversal and `orderId`: payload not compared (`autra.md`, "Idempotency") |
+| Autra | `idempotencyKey` on POST immediate charge | `idempotencyKey` and the `Idempotency-Key` header on POST reversal: a repeat answers the reversal as it stands now | `orderId`: a sale `409`. A pre-authorization `409` is released when the attempt fails. Pix Checkout has no key. `paymentId` is used for lookup. `rrn` is used for a reversal. `transactionalToken` is single-use | charge `409 IDEMPOTENCY_CONFLICT`. Reversal and `orderId`: payload not compared (`doc/providers/autra/README.md`, "Idempotency") |
 | Azericard | none | none | `TERMINAL`+`ORDER` (last six digits, per terminal, per day), `RRN`, `INT_REF`. Status inquiry uses terminal, order and original type | no published rule |
-| Tranzila | none | none | `DCdisable` (create's `user_defined_fields`, a payment page or Hosted Fields parameter), per terminal, `txn_type` and `verify_mode`, 24 hours: a repeat of an approved original is answered as its duplicate and runs nothing, a 3-D Secure completion meeting one included. `reference_txn_id` names the original of a follow-on. `track_id` completes a challenge once | no published rule (`tranzila.md`, "Duplicates and DCdisable") |
+| Tranzila | none | none | `DCdisable` (create's `user_defined_fields`, a payment page or Hosted Fields parameter), per terminal, `txn_type` and `verify_mode`, 24 hours: a repeat of an approved original is answered as its duplicate and runs nothing, a 3-D Secure completion meeting one included. `reference_txn_id` names the original of a follow-on. `track_id` completes a challenge once | no published rule (`doc/providers/tranzila/README.md`, "Duplicates and DCdisable") |
 
 A request's body is its answer's fields as its audit trail row keeps them, with the provider's withheld fields
 redacted, written as JSON. It is not the bytes the client read, and the content type shown is that JSON's. A request
@@ -181,12 +181,12 @@ advancing an unpinned clock is refused. The clock belongs to the run, so it move
 deliveries and provider signatures use this clock.
 
 To expire a session, a hold or a token, make a callback due, or advance the retry queue: pin the clock, create the
-object, then advance past its deadline. There is no separate expiry control, on purpose (`README.md`, "Common Simulator
+object, then advance past its deadline. There is no separate expiry control, on purpose (`doc/core/README.md`, "Common Simulator
 Control API").
 
 ## Scenario Import / Export
 
-Bundle format and import rules are in `README.md`, "Run Bundle Schema".
+Bundle format and import rules are in `doc/core/README.md`, "Run Bundle Schema".
 
 Not carried: webhook jobs, a run-level audit snapshot (use the reproduction bundle), payments (drive them again),
 and a transition queue (a delayed rule travels as a rule). A run holding a `match.header` rule cannot be exported: the
@@ -195,7 +195,7 @@ export answers `422`.
 ## Mobile Pairing Helpers
 
 `/ui/pairing` shows the public base URL, each provider's path, the run and its header, the callback targets, and the
-plain (non-secret) account settings. It links to the run's provider traffic in `/ui/audit`. Details are in `README.md`,
+plain (non-secret) account settings. It links to the run's provider traffic in `/ui/audit`. Details are in `doc/core/README.md`,
 "Connect my app".
 
 Not supported: a drawn QR code (the payload is printed as text), a copyable snippet block, editing an alias here (that
@@ -203,7 +203,7 @@ is done in `/ui/configuration`), or a merchant id separate from the account id.
 
 ## Seeded Personas
 
-Details are in `README.md`, "Seeded Personas". A persona writes the provider's presets and seeds one fixture in one
+Details are in `doc/core/README.md`, "Seeded Personas". A persona writes the provider's presets and seeds one fixture in one
 press. It has no state of its own: what it creates are ordinary rules and fixtures.
 
 Not supported: rules narrowed to the persona's own instrument (give each persona its own run), editing, customer objects
@@ -212,7 +212,7 @@ and capture answer lost.
 
 ## Contract Compatibility Smoke Tests
 
-Details are in `README.md`, "Contract Compatibility Checks". `/ui/smoke` runs each provider's checks against run `smoke`.
+Details are in `doc/core/README.md`, "Contract Compatibility Checks". `/ui/smoke` runs each provider's checks against run `smoke`.
 Each check names the provider, the operation, the field and the vendor sample.
 
 Not supported: fixture and scenario creation is checked only through Grow and Stripe. Azericard and Autra have no retry
@@ -223,7 +223,7 @@ carries.
 
 One payment is packaged by the id the provider answered with. The `replayable` half (setup) imports. The `readable` half (state,
 ledger, trail, callbacks) never imports. Ids are preserved unless `remapProviderIds` is sent. An id collision answers
-`409`, and a bad remap answers `422`. Schema: `README.md`, "Run Bundle Schema".
+`409`, and a bad remap answers `422`. Schema: `doc/core/README.md`, "Run Bundle Schema".
 
 Not supported: signature verification of the carried bytes (the bundle carries no key), writing trail rows, callbacks or
 payments on import, lookup by any key except the object id, keyed-request records, and a trail over 4,000 rows
@@ -231,7 +231,7 @@ payments on import, lookup by any key except the object id, keyed-request record
 
 ## Scenario Diff
 
-Details are in `README.md`, "Scenario Diff". It compares two rules of one provider field by field. A copy writes a new
+Details are in `doc/core/README.md`, "Scenario Diff". It compares two rules of one provider field by field. A copy writes a new
 rule with the edits applied.
 
 Not supported: resting state, the delivery plan beyond one delivery, damaged wire bytes, a story's current state, a

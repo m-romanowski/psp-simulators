@@ -48,7 +48,7 @@ final class AzericardPresets {
           + " and not a rule a preset could write";
 
   private static final String NO_PARTIAL_REVERSAL =
-      "provider azericard publishes nothing that permits a partial reversal, and azericard.md"
+      "provider azericard publishes nothing that permits a partial reversal, and doc/providers/azericard/README.md"
           + " counts PARTIALLY_REFUNDED among the states this contract cannot produce, so a"
           + " TRTYPE=22 or TRTYPE=24 of this simulator reverses the whole reversible remainder and"
           + " there is no partial first reversal for this preset to write";

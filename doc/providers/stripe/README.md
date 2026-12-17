@@ -2,8 +2,8 @@
 
 ## What This File Covers
 
-Stripe `/v1` as served by this simulator. Shared terms: [evidence classes](README.md#evidence-classes) and
-[normalized states](README.md#common-normalized-state-vocabulary).
+Stripe `/v1` as served by this simulator. Shared terms: [evidence classes](../../core/README.md#evidence-classes) and
+[normalized states](../../core/README.md#common-normalized-state-vocabulary).
 
 ## Supported Variants
 
@@ -929,7 +929,7 @@ Card mappings: **rule** [testing-declines], [declines]; alias/setup qualificatio
 
 ## Seeded Personas
 
-One Customer and saved card per persona (**decision**); shared rules: [Seeded Personas](README.md#seeded-personas).
+One Customer and saved card per persona (**decision**); shared rules: [Seeded Personas](../../core/README.md#seeded-personas).
 
 | Persona | Intent | Scenario preset |
 |---|---|---|

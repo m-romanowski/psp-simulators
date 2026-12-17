@@ -7,7 +7,7 @@ call below worked against a running simulator. `<processId>`, `<transactionId>`,
 ## Before the first call
 
 Start the application and its database with one `docker compose up --wait`, which returns once
-`GET http://localhost:8080/actuator/health/readiness` answers `UP`. The root `README.md` covers running it from a JDK
+`GET http://localhost:8080/actuator/health/readiness` answers `UP`. The root `doc/core/README.md` covers running it from a JDK
 and against a database it does not own.
 
 Pick a test-run id and use it everywhere. Nothing creates a run: it exists once a configuration call names it. Every read
@@ -49,7 +49,7 @@ curl -s -X POST http://localhost:8080/__simulator/grow/scenarios \
 ```
 
 - Answers `201` with a `scn_...` id. The audit row of every exchange the rule decided carries that id.
-- Example rules and the action vocabulary are in `README.md`, "Common Simulator Control API". A refusal also prints the
+- Example rules and the action vocabulary are in `doc/core/README.md`, "Common Simulator Control API". A refusal also prints the
   action vocabulary.
 - A rule with no `match` matches everything. If a narrow rule loses its `match` in an edit, it widens and does not fail.
 
@@ -72,10 +72,10 @@ Answers `{"status":1,"err":"","data":{"processId":...,"processToken":...,"url":.
 - **A typed HTTP client fails on this step.** Every Grow API answer is JSON under
   `Content-Type: text/html; charset=UTF-8`, as on the live wire. Clients that pick a converter by content type, such as
   Spring's `RestClient`, refuse the answer. Either read the body as text, or set the account's `wireForm` to
-  `PUBLISHED_EXAMPLE`, which answers `application/json`. See `grow.md`, "Authentication and Transport".
+  `PUBLISHED_EXAMPLE`, which answers `application/json`. See `doc/providers/grow/README.md`, "Authentication and Transport".
 - **`chargeType` decides what the payment becomes.** `2` makes a hold that `settleSuspendedTransaction` settles. `3`
   saves a card that `createTransactionWithToken` charges. `cField2` does not decide this. It is what a merchant reads on
-  the callback to tell the two flows apart. See `grow.md`, "The Hosted Page, and What Completing It Produces".
+  the callback to tell the two flows apart. See `doc/providers/grow/README.md`, "The Hosted Page, and What Completing It Produces".
 - The `url` is `/far?l=<link>` on `simulator.public-base-url` (default `http://localhost:8080`). If the simulator listens
   elsewhere, keep the `l=` value and build the URL around it. A link stops working when its run is reset.
 
@@ -125,7 +125,7 @@ curl -s -X POST http://localhost:8080/api/light/server/1.0/approveTransaction \
 - Answers `{"status":1,"err":"","data":""}`.
 - Before this call, `GET .../webhooks` shows the delivery `PENDING`, with its attempt `AWAITING_SEPARATE_CALL`. After it,
   the delivery is `DELIVERED`.
-- `pageCode` is the only credential. Grow says this call does not change the transaction (`grow.md`, "Approve
+- `pageCode` is the only credential. Grow says this call does not change the transaction (`doc/providers/grow/README.md`, "Approve
   Transaction Callback").
 
 ### 7. Settle the hold
@@ -138,8 +138,8 @@ curl -s -X POST http://localhost:8080/api/light/server/1.0/settleSuspendedTransa
 ```
 
 - Answers Grow's transaction record with `statusCode` `"2"` and `status` `שולם`. Every scalar is a JSON string.
-- `userId` is the only credential. The amount rule is in `grow.md`, "Settle Suspended Transaction".
-- Read `grow.md`, "The Hosted Page, and What Completing It Produces" before you assert on the card fields.
+- `userId` is the only credential. The amount rule is in `doc/providers/grow/README.md`, "Settle Suspended Transaction".
+- Read `doc/providers/grow/README.md`, "The Hosted Page, and What Completing It Produces" before you assert on the card fields.
 
 ## Callbacks and completions a payer cannot cause
 
@@ -193,9 +193,9 @@ curl -s -X POST http://localhost:8080/api/light/server/1.0/getPaymentProcessInfo
 
 The requests are signed, the callback is signed back, and there is no acknowledgement call. This journey sends the card
 in the S2S fields, so the gateway answers at once and a control call delivers the callback. The same request without
-the card fields opens the payer page instead (`azericard.md`, "Payer Page").
+the card fields opens the payer page instead (`doc/providers/azericard/README.md`, "Payer Page").
 
-Generate two RSA key pairs, one for the merchant and one for the gateway. The commands are in `azericard.md`,
+Generate two RSA key pairs, one for the merchant and one for the gateway. The commands are in `doc/providers/azericard/README.md`,
 "Authentication, Signing and Transport". Put the merchant's **public** key in `apiKey` and the gateway's **private** key
 in `apiSecret`. Keep the gateway's public key to verify the callback.
 
@@ -229,7 +229,7 @@ prints this list.
 `CURRENCY`, `TIMESTAMP`, `NONCE`, `BACKREF`, `MERCH_URL`, `P_SIGN` and a published test card in `CARD`, `EXP`,
 `EXP_YEAR` and `CVC2` (`4127208104942601`, `05`, `31`, `796`). The card fields are not signed.
 
-- `P_SIGN` signs the authorization field order from `azericard.md`, "Signature Field Order": `AMOUNT`, `CURRENCY`,
+- `P_SIGN` signs the authorization field order from `doc/providers/azericard/README.md`, "Signature Field Order": `AMOUNT`, `CURRENCY`,
   `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`, `MERCH_URL`. Do not take the order from the request field table.
 - Each value is prefixed with its decimal length. An absent field is written as `-`. Sign with `SHA256withRSA`, and send
   the hex in either case.
@@ -267,7 +267,7 @@ and `<trtype>21</trtype>`.
 `ORDER`, `TERMINAL`, `TRTYPE`, `TIMESTAMP`, `NONCE`. It finds the payment by `ORDER` and answers JSON under
 `application/json`, with the keys `actionCode`, `responseCode`, `statusMsg`, `amount`, `currency`, `transactionDate`,
 `order`, `approval`, `rrn`, `intRef`, `tr_type`, `nonce`, `signature` and `timestamp`. Seven of these keys are the
-simulator's invention (`azericard.md`, "Transaction Status").
+simulator's invention (`doc/providers/azericard/README.md`, "Transaction Status").
 
 ## The same two payments, from the screens
 
@@ -341,14 +341,14 @@ Neither provider answers a non-`200` on its API routes. Grow's hosted page is th
 
 ## What the screens do not do that the calls do
 
-The screens cover what the API covers and no more (`README.md`, "The Screens a Tester Drives").
+The screens cover what the API covers and no more (`doc/core/README.md`, "The Screens a Tester Drives").
 
 - **Acknowledge a Grow callback.** No screen offers `approveTransaction`. Under `APPROVE_TRANSACTION`, a delivery stays
   `PENDING`, every attempt is `AWAITING_SEPARATE_CALL`, and retries run until it is `EXHAUSTED`.
 - **Provider reconciliation reads.** `getTransactionInfo`, `getPaymentProcessInfo` and `TRTYPE=90` are on no screen.
 - **Shape a delivery from the payment screen.** It sends one callback now. A delay or a reused event id is composed on
   `/ui/webhooks`, and a drop is a rule on `/ui/scenarios`.
-- **Four Hosted Sessions actions** from `technical-ui-requirements.md`, "Hosted Sessions": expire session, complete and
+- **Four Hosted Sessions actions** from `doc/ui/technical-ui-requirements.md`, "Hosted Sessions": expire session, complete and
   save method, complete as hold, and fail with a provider error. Hold versus save is chosen when the payment is started.
   A decline is chosen by a scenario rule. An expiry comes from advancing the clock.
 - **Tell two Grow rows apart.** Open one and read `relatedObjects`.

@@ -38,7 +38,7 @@ final class GrowPresets {
 
   private static final String NO_CALLBACK_SIGNATURE =
       "no scenario action corrupts the signature of a callback, and provider grow requires no"
-          + " signature on a callback in provider-compatible mode (grow.md, \"Merchant Callback"
+          + " signature on a callback in provider-compatible mode (doc/providers/grow/README.md, \"Merchant Callback"
           + " Contract\"), so the only header this preset could invalidate is a callback signature"
           + " header, and this simulator defines no such header for grow";
 

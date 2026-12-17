@@ -26,7 +26,7 @@ pages, trigger callbacks and reproduce scenarios without any change to the clien
 - The `X-Simulator-Test-Run-Id` header only chooses a test run. It weakens no credential or signature check.
 - An invalid credential or an invalid signature is produced by sending one, because no scenario action answers either
   (`ScenarioGrammar.theDeclarableActionTypes`). The refusal is a trail row whose `refusal` says what it refused
-  instead of naming an object (`RefusalSubject.NoObjectWasNamed`, `README.md`, "Audit trail"). An outbound callback's
+  instead of naming an object (`RefusalSubject.NoObjectWasNamed`, `doc/core/README.md`, "Audit trail"). An outbound callback's
   signature is corrupted or omitted by an account setting: Stripe `webhookSignature`
   (`StripeWebhookSigning.EMISSION_SETTING`) and Azericard `azericard.callback-signature`
   (`AzericardCallbackSignature`).
@@ -69,7 +69,7 @@ method is matched by `match.paymentMethodId` alone: a card token and a masked fi
 
 Its action is one of `FIXED_SUCCESS`, `TERMINAL_FAILURE`, `TRANSPORT_FAULT`, `TRANSPORT_FAULT_INSTEAD_OF_OPERATION`,
 `PROCESSING_THEN_TERMINAL`, `DELIVERY_DELAYED`, `DELIVERY_DUPLICATED` and `DELIVERY_DROPPED`
-(`ScenarioGrammar.theDeclarableActionTypes`), and what each one does is in `README.md`, "Common Simulator Control API".
+(`ScenarioGrammar.theDeclarableActionTypes`), and what each one does is in `doc/core/README.md`, "Common Simulator Control API".
 A validation or configuration error, an invalid credential or signature, and a duplicate or idempotency conflict come
 only from a request that really is invalid, never from a rule.
 
@@ -316,9 +316,9 @@ and send the payment's callback now from its callback panel. The provider-native
 to read off.
 
 A delayed callback is scheduled on `/ui/webhooks` rather than on the session. Hold versus save is chosen when the
-payment is started, and a decline carrying a chosen provider error is written as a scenario rule (`quickstart.md`,
+payment is started, and a decline carrying a chosen provider error is written as a scenario rule (`doc/quickstart.md`,
 "What the screens do not do that the calls do"). A session is expired by advancing the run's clock past its deadline
-(`testing-support-features.md`, "Time Travel / Clock Control").
+(`doc/core/testing-support-features.md`, "Time Travel / Clock Control").
 
 ### Payments and Orders
 
@@ -346,7 +346,7 @@ List scheduled and completed deliveries, with the target URL, event id, the id t
 attempt count.
 Retry now, replay the same event id, send a duplicate, send out of order. Inspect the sanitized payload and headers.
 Signature validation material is shown only at a safe level, never with secrets. Gaps are listed in
-`testing-support-features.md`, "Webhook / Callback Lab".
+`doc/core/testing-support-features.md`, "Webhook / Callback Lab".
 
 ### Audit
 

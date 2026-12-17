@@ -6,7 +6,7 @@ The vendor contract for the Azericard e-Commerce gateway, and what this simulato
 hosted authorization and pre-authorization, sales completion, online and offline reversal, card storage and stored-card
 payment, the transaction-status inquiry, the `BACKREF` callback, and `P_SIGN` RSA signing.
 
-Each statement names its evidence class (`README.md`, "Evidence Classes"): published rule, published example, live probe, vendor correspondence,
+Each statement names its evidence class (`doc/core/README.md`, "Evidence Classes"): published rule, published example, live probe, vendor correspondence,
 inference or simulator decision.
 
 | Route                                    | What the simulator does                                                                                                                                                                                                                                                                                                                                                               | Key deviations                                                                                                                            |
@@ -329,7 +329,7 @@ gateway publishes no pending or processing outcome.**
 - Simulator: a repeated identical partial `22` is applied again and appends another `RELEASE`, because no replay rule is
   published.
 - A hold that completed nothing reports `refundsAccepted` `true` with `refundableRemainder` zero; the release is
-  reported by `capturableRemainder` (`README.md`, "State response rules").
+  reported by `capturableRemainder` (`doc/core/README.md`, "State response rules").
 
 ### Card Storage and Stored-Card Payment
 
@@ -477,7 +477,7 @@ Vendor reading of the pair:
 - `ACTION=6`, `7`, `8`: repeats, defined by what is repeated, not by the repeat's outcome,
 - no pending or processing value.
 
-Normalized state (`README.md` vocabulary):
+Normalized state (`doc/core/README.md` vocabulary):
 
 | Condition                                                                 | State                                            |
 |---------------------------------------------------------------------------|--------------------------------------------------|
@@ -581,7 +581,7 @@ the test public key serves all three terminals, and whether the `MPI Public Key`
 
 ## Seeded Personas
 
-One persona per intent, each seeding one stored card (`AzericardPersonas`). Core rules are in `README.md`, "Seeded
+One persona per intent, each seeding one stored card (`AzericardPersonas`). Core rules are in `doc/core/README.md`, "Seeded
 Personas".
 
 | Persona                                                 | Intent                                      | Writes                            |

@@ -280,8 +280,8 @@ class OpenApiConventionTest {
         OpenApiConvention.build(COMPILED_MAIN, Map.of(), List.of(), "1.2.3", "0.0.1");
 
     assertThat(published.files().get("grow.json"))
-        .contains("specified in doc/grow.md.")
-        .doesNotContain("doc/grow.md, \"");
+        .contains("specified in doc/providers/grow/README.md.")
+        .doesNotContain("doc/providers/grow/README.md, \"");
     assertThat(messages(published.findings())).noneMatch(message -> message.contains("doc/"));
   }
 

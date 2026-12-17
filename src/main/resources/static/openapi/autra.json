@@ -3,7 +3,7 @@
   "info": {
     "title": "PSP simulator provider autra",
     "version": "1.4.0",
-    "description": "Provider autra answers this simulator's imitation of its vendor's own wire format, assembled by hand and described by no record of this build, so every body below is published untyped rather than published as a shape nothing could check. doc/autra.md describes the shapes it really answers."
+    "description": "Provider autra answers this simulator's imitation of its vendor's own wire format, assembled by hand and described by no record of this build, so every body below is published untyped rather than published as a shape nothing could check. doc/providers/autra/README.md describes the shapes it really answers."
   },
   "servers": [
     {
@@ -32,10 +32,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -64,10 +64,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -76,7 +76,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -107,10 +107,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -155,10 +155,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -171,10 +171,10 @@
     "/v1/acquiring/card-sessions": {
       "post": {
         "operationId": "cardSession",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -183,7 +183,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -196,10 +196,10 @@
     "/v1/acquiring/payments": {
       "get": {
         "operationId": "payments",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -210,10 +210,10 @@
       },
       "post": {
         "operationId": "sale",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -222,7 +222,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -235,10 +235,10 @@
     "/v1/acquiring/payments/initialize": {
       "post": {
         "operationId": "initialize",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -247,7 +247,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -260,10 +260,10 @@
     "/v1/acquiring/payments/pre-authorization": {
       "post": {
         "operationId": "preAuthorization",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -272,7 +272,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -295,10 +295,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -321,10 +321,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -333,7 +333,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -356,10 +356,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -368,7 +368,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -381,10 +381,10 @@
     "/v1/acquiring/pix/checkout": {
       "post": {
         "operationId": "pixCheckout",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -393,7 +393,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -406,10 +406,10 @@
     "/v1/acquiring/pix/initialize": {
       "post": {
         "operationId": "pixInitialize",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -418,7 +418,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -441,10 +441,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -465,10 +465,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -477,7 +477,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -490,10 +490,10 @@
     "/v1/banking/pix/charges/immediate": {
       "post": {
         "operationId": "createCharge",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -502,7 +502,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -525,10 +525,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -541,10 +541,10 @@
     "/v1/banking/pix/reversals": {
       "get": {
         "operationId": "listReversals",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -555,10 +555,10 @@
       },
       "post": {
         "operationId": "createReversal",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -567,7 +567,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -590,10 +590,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -616,10 +616,10 @@
             }
           }
         ],
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -628,7 +628,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -641,10 +641,10 @@
     "/v1/oauth/token": {
       "post": {
         "operationId": "token",
-        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/autra.md.",
+        "description": "provider autra answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/autra/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider autra answers, specified in doc/autra.md",
+            "description": "the body provider autra answers, specified in doc/providers/autra/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -653,7 +653,7 @@
           }
         },
         "requestBody": {
-          "description": "provider autra reads this body in its own wire format, specified in doc/autra.md",
+          "description": "provider autra reads this body in its own wire format, specified in doc/providers/autra/README.md",
           "content": {
             "*/*": {
               "schema": { }

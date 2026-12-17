@@ -7,7 +7,7 @@ Java SDK namespace `com.onlinepayments`), and what this simulator answers on eac
 Collect (`docs.connect.worldline-solutions.com`) is a different product; it shares the `X-GCS-` prefix and the
 `errorId`/`errors[]` envelope but not its webhook transport or retry schedule. Anything sourced from Connect is marked.
 
-Each statement names its evidence class (`README.md`, "Evidence Classes"). "Published schema" is the machine-readable
+Each statement names its evidence class (`doc/core/README.md`, "Evidence Classes"). "Published schema" is the machine-readable
 contract; "published rule" and "published example" are the prose pages. No live probe: the payment endpoints need
 merchant credentials.
 
@@ -666,7 +666,7 @@ Worldline qualifies a captured payment by what has been refunded against it: a f
 `8` or `85`, or through the deletion branch to `7`, and a refused refund (`83`) leaves the payment at `9`. This
 simulator writes no Worldline refund, through any route (`WorldlineApiController`), and answers `refundsAccepted`
 `false` on every payment (`WorldlinePayment.refundsAccepted`), so a `CAPTURED` payment here is `SUCCEEDED`, no refund
-total qualifies it, and the shared vocabulary's `PARTIALLY_REFUNDED` and `REFUNDED` (`README.md`, "Common Normalized
+total qualifies it, and the shared vocabulary's `PARTIALLY_REFUNDED` and `REFUNDED` (`doc/core/README.md`, "Common Normalized
 State Vocabulary") are carried by no Worldline payment of this simulator.
 
 | Native                                           | Normalized                                                                                   |
@@ -890,7 +890,7 @@ No `events` key is published. The `payment.test` sample under "Testing" is a bar
 
 ## Seeded Personas
 
-One persona per intent, each seeding one tokenized card (`WorldlinePersonas`). Core rules are in `README.md`, "Seeded
+One persona per intent, each seeding one tokenized card (`WorldlinePersonas`). Core rules are in `doc/core/README.md`, "Seeded
 Personas".
 
 | Persona                                                | Intent                                      | Writes                            |

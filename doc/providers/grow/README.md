@@ -7,7 +7,7 @@ pre-authorized hold (`chargeType=2`, J4/J5), stored-card charge, settlement, ref
 lookups. For each route it records what Grow publishes, what the simulator emits, the error codes with their Hebrew wire
 texts, and where the simulator deviates.
 
-Evidence classes, per `README.md`, "Evidence Classes":
+Evidence classes, per `doc/core/README.md`, "Evidence Classes":
 
 - **rule**: prose or a table on a Grow page,
 - **example**: a saved example on a Grow page or in the official Postman collection,
@@ -794,7 +794,7 @@ in the message, not the code.
 - A test may assert the envelope and `err.id`. On `createTransactionWithToken` it may also assert the published message
   and its class.
 - `retryWithAnotherSource` is not set for Grow. `סופי`/`לא סופי` is the retryability class the indicator would carry
-  (see `technical-ui-requirements.md`, "State Model").
+  (see `doc/ui/technical-ui-requirements.md`, "State Model").
 - Growin wallet SDK (browser, out of scope) client messages: `onFailure` `{"status": 0, "message": "תשלום נכשל"}`
   (payment failed), and `onError` `{"status": 0, "message": "לא ניתן לבצע עסקת תשלומים על כרטיס מסוג זה"}` (instalments
   not possible on this card type) and `{"status": 0, "message": "התשלום סורב"}` (payment refused).
@@ -831,7 +831,7 @@ published `statusCode` for a decline, an expired hold (only `803`), or a partly 
 | decline or failed process                                                  | `FAILED`, with no `retryWithAnotherSource`   |
 | unknown or malformed callback                                              | `UNKNOWN` or rejected                        |
 
-- A partial refund needs clock control, because a same-day partial refund is `130` (see `testing-support-features.md`,
+- A partial refund needs clock control, because a same-day partial refund is `130` (see `doc/core/testing-support-features.md`,
   "Time Travel / Clock Control").
 - There is no `PARTIALLY_CAPTURED` for Grow, because the fate of an unsettled remainder is unpublished.
 - A registered card never expires, while its 1-unit `11` transaction looks like a hold. The two are not reconciled.
@@ -1001,4 +1001,4 @@ with, which is Grow's contract and not an omission.
   method one of its addresses does not answer, and a failure inside the gateway have no code and no status in the
   error table; the one published status rule is that every answer on the API routes is HTTP 200, which means the
   operation ran. The simulator answers these in `text/plain` of its own and never in the grow envelope
-  (`design-constraints.md`, "No shared error rendering and no shared exception handling over provider routes").
+  (`doc/design-constraints/README.md`, "No shared error rendering and no shared exception handling over provider routes").

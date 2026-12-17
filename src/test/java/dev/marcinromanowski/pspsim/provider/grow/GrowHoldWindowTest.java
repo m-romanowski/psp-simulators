@@ -209,7 +209,7 @@ class GrowHoldWindowTest {
         .as(
             "a published bound and an invented one are different facts, and the reason a tester"
                 + " can act on is the only one that belongs in a refusal: grow's disagreeing"
-                + " figures and where each is published are recorded in doc/grow.md instead")
+                + " figures and where each is published are recorded in doc/providers/grow/README.md instead")
         .startsWith(setting + " must be at most 365 days")
         .contains("this simulator's own bound and not a figure grow publishes")
         .contains("a form states one as a number and a unit")

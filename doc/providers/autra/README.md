@@ -7,7 +7,7 @@ direct sale with a tokenized card, pre-authorization with capture and void, paym
 Pix Banking account configuration, EVP keys, immediate charges, received payments, reversals and webhook subscriptions. The acquirer behind Autra is Dock ("**Provedor adquirente:** Dock. Você não fala com o adquirente — só com a API da
 Autra."), and several irregular shapes below are Dock's, passed through.
 
-Each statement names its evidence class (`README.md`, "Evidence Classes"). **No statement rests on a live probe except
+Each statement names its evidence class (`doc/core/README.md`, "Evidence Classes"). **No statement rests on a live probe except
 one** (see "Payment Initialize"): a tenant of either environment is released only "exclusivamente por meio do canal
 oficial", "após validação do contexto da parceria", with an allow-listed IP, and there is no self-serve signup.
 
@@ -143,7 +143,7 @@ Each configured Autra account supports one Banking account and represents a sepa
 atomically. Conflicting concurrent writes are refused without partial changes.
 
 Different runs may reuse account labels, credentials and Banking identities. Requests with credentials shared by multiple runs require explicit run
-selection, using the standard `X-Simulator-Test-Run-Id` header or a route alias. See [test-run resolution](README.md#test-run-resolution). Clients
+selection, using the standard `X-Simulator-Test-Run-Id` header or a route alias. See [test-run resolution](../../core/README.md#test-run-resolution). Clients
 sharing a run and account share its state. Reset clears that run's sessions and execution state, retaining configuration. Removing an account releases
 its identity. Configuration creates no Banking keys, subscriptions or balance.
 
@@ -208,7 +208,7 @@ profile:
   under that run with no resolution rule, and a malformed one under the reserved run `UNKNOWN` with no resolution rule. Pay reads `testRunId` and
   `charge` as published parameters, from the query or a form body, because they are the charge's address. The page's form posts both in its
   action's query. A failure nothing answered on Pay is filed as every such failure is ("A failure nothing answered leaves one row on the
-  trail" in `design-constraints.md`): by its `X-Simulator-Test-Run-Id` header, and with no header under the run the page's form posts in the query.
+  trail" in `doc/design-constraints/README.md`): by its `X-Simulator-Test-Run-Id` header, and with no header under the run the page's form posts in the query.
 - The public URL uses `simulator.public-base-url`. The payer page requires no OAuth bearer. Audit and keyed history redact `qrCode`, including the
   same field on Pix Checkout. Provider API responses retain it.
 - Control reads and object pages use `pix-banking:charge:<owner>:<account>:<id>`, with canonical base64url UTF-8 segments without padding. A
@@ -1400,7 +1400,7 @@ What this simulator answers, property by property, in the vendor's own declared 
   it into, and two surfaces describing one query drift apart. Each payment links on to the Payments screen, where a read
   is paged, and to the audit trail. The screen holds no form control at all.
 - `TENANT_REQUIRED`, `403` and `500 PAYMENT_LOOKUP_ERROR` are **unreachable**. The tenant is always resolved (see
-  "Test Run Resolution" in `README.md`); there is no IP allow-list, so the address half of autra's `403` is produced by
+  "Test Run Resolution" in `doc/core/README.md`); there is no IP allow-list, so the address half of autra's `403` is produced by
   nothing (see "Authentication and Transport"); and the read touches one store and no acquirer, so no published failure
   of it can occur. A dead bearer is `401`, as on every route here.
 
@@ -1510,7 +1510,7 @@ body. `autra.void-request-shape` chooses.
 
 Simulator: synchronous `VOIDED` / `PARTIALLY_VOIDED` only. A repeated full void (nothing remaining) is `422
 INVALID_STATUS` (simulator's choice; the vendor publishes no code). An uncaptured hold reports `refundsAccepted` `true`
-with `refundableRemainder` zero (`README.md`, "State response rules").
+with `refundableRemainder` zero (`doc/core/README.md`, "State response rules").
 
 ### Pix Checkout initialize
 
@@ -1985,7 +1985,7 @@ Autra's documentation. An unknown payment on capture is `404 PAYMENT_NOT_FOUND`.
 
 ## Seeded Personas
 
-One persona per intent, each seeding one stored card (`AutraPersonas`). Core rules are in `README.md`, "Seeded
+One persona per intent, each seeding one stored card (`AutraPersonas`). Core rules are in `doc/core/README.md`, "Seeded
 Personas".
 
 | Persona                                             | Intent                                      | Writes                            |

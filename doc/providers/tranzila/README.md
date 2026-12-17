@@ -5,7 +5,7 @@
 The vendor contract for Tranzila's card API, its DirectNG payment page, Hosted Fields, Handshake V2, 3-D Secure over the
 API and the two transaction lookups, and what this simulator answers on each route.
 
-Each statement names its evidence class (`README.md`, "Evidence Classes"): published rule, published example, published
+Each statement names its evidence class (`doc/core/README.md`, "Evidence Classes"): published rule, published example, published
 schema (the OpenAPI YAML behind a reference page), vendor script (Tranzila's own JavaScript at `hf.tranzila.com`),
 vendor correspondence (Tranzila's written answer to a merchant questionnaire, not documentation, the weakest class),
 inference, simulator decision. No live probe: no sandbox host, test terminal or self-serve credential is published.
@@ -72,7 +72,7 @@ Where the two card API pages disagree, the visible Transactions API page governs
 Simulator decision: the three non-API hosts sit under a prefix because the payment page's first path segment is the
 terminal name, which at the root would shadow every other route. The 3-D Secure challenge page is served under `/tranzila/3ds`, an address of this simulator,
 because Tranzila publishes only that its address arrives in `challengeUrl`. The pairing screen publishes one base URL per host,
-and route aliases (`README.md`, "Route aliases") map the vendor's absolute URLs. Pairing publishes
+and route aliases (`doc/core/README.md`, "Route aliases") map the vendor's absolute URLs. Pairing publishes
 `TRANZILA_API_BASE_URL` (`/v1`), `TRANZILA_API_V2_BASE_URL` (`/v2`), `TRANZILA_DIRECTNG_BASE_URL`
 (`/tranzila/directng`), `TRANZILA_HF_BASE_URL` (`/tranzila/hf`) and `TRANZILA_REPORT_BASE_URL` (`/tranzila/report`). The payer's own submission goes to `/tranzila/directng/{terminal}/payer/{pageId}`, a route of
 the simulator's page and not a vendor address; a `GET` there shows the waiting page again, and

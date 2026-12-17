@@ -15,9 +15,9 @@ Shared code must not derive success, failure or processing from the HTTP status 
 
 | Provider | Where the outcome is | Citation |
 |---|---|---|
-| Grow | body `status=1` or `status != 1` with `err`, always HTTP 200, even for credential failures. `status` is `1`, `"0"` or `0` | `grow.md`, "Authentication and Transport", "Invalid Credentials", "Response Envelope" |
-| Azericard | the pair `ACTION`+`RC` in a signed body. A refusal is HTTP 200 with `ACTION=3` | `azericard.md`, "ACTION and RC", "Error and Fault Scenarios" |
-| Autra | `status` or `errors` present in the body, on the same endpoint as success. Capture alone reads 2xx as success | `autra.md`, "Where the Outcome Lives", "Capture Pre-Authorization" |
+| Grow | body `status=1` or `status != 1` with `err`, always HTTP 200, even for credential failures. `status` is `1`, `"0"` or `0` | `doc/providers/grow/README.md`, "Authentication and Transport", "Invalid Credentials", "Response Envelope" |
+| Azericard | the pair `ACTION`+`RC` in a signed body. A refusal is HTTP 200 with `ACTION=3` | `doc/providers/azericard/README.md`, "ACTION and RC", "Error and Fault Scenarios" |
+| Autra | `status` or `errors` present in the body, on the same endpoint as success. Capture alone reads 2xx as success | `doc/providers/autra/README.md`, "Where the Outcome Lives", "Capture Pre-Authorization" |
 
 ### Authentication cannot run as a pre-routing filter
 
@@ -25,15 +25,15 @@ Provider authentication runs inside provider code, after the body is parsed and 
 
 | Provider | Why | Citation |
 |---|---|---|
-| Grow | credentials are multipart body fields, and differ per endpoint (`userId`+`pageCode`, `userId` only, or `pageCode` only). Whether credentials are checked before business rules also varies by operation | `grow.md`, "Authentication and Transport", "Invalid Credentials" |
-| Azericard | `P_SIGN` covers operation-specific fields in a published order, with length prefixes. The algorithm is set per terminal. Four orders are published and two are the simulator's own. The operation is the body field `TRTYPE` | `azericard.md`, "Authentication, Signing and Transport", "Signature Field Order", "Shared Fields" |
+| Grow | credentials are multipart body fields, and differ per endpoint (`userId`+`pageCode`, `userId` only, or `pageCode` only). Whether credentials are checked before business rules also varies by operation | `doc/providers/grow/README.md`, "Authentication and Transport", "Invalid Credentials" |
+| Azericard | `P_SIGN` covers operation-specific fields in a published order, with length prefixes. The algorithm is set per terminal. Four orders are published and two are the simulator's own. The operation is the body field `TRTYPE` | `doc/providers/azericard/README.md`, "Authentication, Signing and Transport", "Signature Field Order", "Shared Fields" |
 
 ### The operation is not derivable from method and path
 
 Operation resolution belongs to the provider and may need the parsed body. Azericard's `POST /cgi-bin/cgi_link` carries
 authorization, pre-authorization, completion, reversal and status, selected by `TRTYPE` `0`/`1`, `21`, `22`/`24` and
 `90`. `POST /token/cgi_link` multiplexes card storage, stored-card payments and holds, and the completion and reversal
-of a hold (`azericard.md`, "Routes and Response Formats").
+of a hold (`doc/providers/azericard/README.md`, "Routes and Response Formats").
 
 ### Provider response bodies are bytes, not shared-serialized DTOs
 
@@ -41,8 +41,8 @@ Each provider renders its own bytes. Shared code does not choose the content typ
 
 - Azericard serves XML under `text/html` for every operation except `TRTYPE=90`, which is JSON. The field names differ
   between the two (`intref` against `intRef`). A missing field gets an HTML page. Values must reach the merchant exactly
-  as signed (`azericard.md`, "Routes and Response Formats", "Authentication, Signing and Transport").
-- Grow answers JSON, and its callbacks are form-encoded (`grow.md`, "Authentication and Transport").
+  as signed (`doc/providers/azericard/README.md`, "Routes and Response Formats", "Authentication, Signing and Transport").
+- Grow answers JSON, and its callbacks are form-encoded (`doc/providers/grow/README.md`, "Authentication and Transport").
 
 ### No shared error rendering and no shared exception handling over provider routes
 
@@ -50,20 +50,20 @@ Provider routes have no common exception handler and no common error body. Each 
 
 | Provider | Shape | Citation |
 |---|---|---|
-| Stripe | `error` with `type`, `code`, `message` | `stripe.md`, "Required Error Shape" |
-| Grow | `status=0` + `err`, at HTTP 200. The JSON types of `status` and `err.id` vary | `grow.md`, "Response Envelope" |
-| Autra (acquiring) | `errors[]` of `code`+`msg`. A decline adds `paymentID`. A `409` names no payment | `autra.md`, "Error Catalogue", "Idempotency" |
-| Autra (OAuth) | a single `error` string | `autra.md`, "Error Catalogue" |
-| Worldline | `errorId` + `errors[]` of `category`, `code`, `message`, `propertyName` | `worldline.md`, "Error Shape" |
-| Azericard (signed) | an ordinary signed response: `ACTION=2` with an issuer `RC`, or `ACTION=3` with a negative `RC` | `azericard.md`, "ACTION and RC" |
-| Azericard (missing field) | an HTML page with no `ACTION`, `RC` or signature | `azericard.md`, "Error and Fault Scenarios" |
-| Tranzila (card API) | `error_code` + `message`: an integer at HTTP 200 for an application error, a string under the `Error` schema for `400`, `401`, `404` and `405` | `tranzila.md`, "Error Shape" |
-| Tranzila (Handshake V2) | `error_code` equal to the HTTP status + `message` | `tranzila.md`, "Error Shape" |
-| Tranzila (reports) | `error` + `message` | `tranzila.md`, "Error Shape" |
-| Tranzila (Hosted Fields) | `errors[]` of `code`, `param`, `message` beside `transaction_response` `null` and `response_hash`, at HTTP 200 | `tranzila.md`, "Hosted Fields" |
-| Tranzila (payment page, frames, challenge) | an HTML page in this simulator's own words | `tranzila.md`, "Error Shape" |
+| Stripe | `error` with `type`, `code`, `message` | `doc/providers/stripe/README.md`, "Required Error Shape" |
+| Grow | `status=0` + `err`, at HTTP 200. The JSON types of `status` and `err.id` vary | `doc/providers/grow/README.md`, "Response Envelope" |
+| Autra (acquiring) | `errors[]` of `code`+`msg`. A decline adds `paymentID`. A `409` names no payment | `doc/providers/autra/README.md`, "Error Catalogue", "Idempotency" |
+| Autra (OAuth) | a single `error` string | `doc/providers/autra/README.md`, "Error Catalogue" |
+| Worldline | `errorId` + `errors[]` of `category`, `code`, `message`, `propertyName` | `doc/providers/worldline/README.md`, "Error Shape" |
+| Azericard (signed) | an ordinary signed response: `ACTION=2` with an issuer `RC`, or `ACTION=3` with a negative `RC` | `doc/providers/azericard/README.md`, "ACTION and RC" |
+| Azericard (missing field) | an HTML page with no `ACTION`, `RC` or signature | `doc/providers/azericard/README.md`, "Error and Fault Scenarios" |
+| Tranzila (card API) | `error_code` + `message`: an integer at HTTP 200 for an application error, a string under the `Error` schema for `400`, `401`, `404` and `405` | `doc/providers/tranzila/README.md`, "Error Shape" |
+| Tranzila (Handshake V2) | `error_code` equal to the HTTP status + `message` | `doc/providers/tranzila/README.md`, "Error Shape" |
+| Tranzila (reports) | `error` + `message` | `doc/providers/tranzila/README.md`, "Error Shape" |
+| Tranzila (Hosted Fields) | `errors[]` of `code`, `param`, `message` beside `transaction_response` `null` and `response_hash`, at HTTP 200 | `doc/providers/tranzila/README.md`, "Hosted Fields" |
+| Tranzila (payment page, frames, challenge) | an HTML page in this simulator's own words | `doc/providers/tranzila/README.md`, "Error Shape" |
 
-Provider routes never return simulator-native payloads (`technical-ui-requirements.md`, "Route Separation").
+Provider routes never return simulator-native payloads (`doc/ui/technical-ui-requirements.md`, "Route Separation").
 
 A request that reaches no operation at all — an address inside a provider's namespace that this build does not serve, a
 method one of its addresses does not answer, or a failure raised before the route — is not an exception to that rule.
@@ -96,7 +96,7 @@ vendor's to every client that logs one, which is why it is not written.
   type none of those platforms ever sends, so a generated client dispatching on content type, or one with a strict
   `Accept`, would behave differently here than against the real thing.
 - Vendors publish that shape (published rule): 5 of the 23 `5xx` declarations under autra's `/v1/acquiring` carry no
-  body at all, `capture` and `void` among them at `502` (`autra.md`, "Error Catalogue").
+  body at all, `capture` and `void` among them at `502` (`doc/providers/autra/README.md`, "Error Catalogue").
 - The reason is on the trail instead, in a row written before the client can read it back.
 - `WireAnswer` refuses bytes handed over without a media type, so the bodyless answer is the only unlabelled one.
 
@@ -117,11 +117,11 @@ What each provider answers, and on what evidence:
 
 | Provider | An address it does not serve | A method an address does not answer | A failure nothing else answered | Citation |
 |---|---|---|---|---|
-| Stripe | `404`, `error` with `type=invalid_request_error` and no `code` | the same `404`: `405` is outside the published status list | nothing published: `api_error` is a type and no code, message or body is published for a failure of the platform, so a bodyless `5xx` | `stripe.md`, "Authentication and Transport", "Required Error Shape" |
-| Worldline | `404` `errorResponse`, no `errors.id` and no `errors.errorCode` | `405`, which the vendor instructs a caller to expect outside its list | nothing published: `500`, `502`, `503` and the `IO_ERROR` category are published, and no `errors.id` or `errors.errorCode` for a failure of the platform itself, so a bodyless `5xx` | `worldline.md`, "Error Shape" |
-| Grow | nothing published | nothing published | nothing published: every documented answer is HTTP `200` with the outcome in the body, and no `5xx` appears anywhere, so a bodyless `5xx` | `grow.md`, "Routes", "Error Scenarios" |
-| Autra | nothing published | nothing published | `500 application/json` `{"errors":[{"code":"INTERNAL_ERROR","msg":"Falha interna."}]}` on `/v1/acquiring`; nothing published on its token route or its hosted card page, so a bodyless `5xx` there | `autra.md`, "Error Catalogue" |
-| Azericard | nothing published | nothing published | nothing published for a failure of the gateway itself: what the vendor does publish is HTTP `200` carrying either a signed refusal or an unsigned HTML page, and neither is an answer to a fault of the platform behind it, so a bodyless `5xx` | `azericard.md`, "Routes and Response Formats", "Error and Fault Scenarios" |
+| Stripe | `404`, `error` with `type=invalid_request_error` and no `code` | the same `404`: `405` is outside the published status list | nothing published: `api_error` is a type and no code, message or body is published for a failure of the platform, so a bodyless `5xx` | `doc/providers/stripe/README.md`, "Authentication and Transport", "Required Error Shape" |
+| Worldline | `404` `errorResponse`, no `errors.id` and no `errors.errorCode` | `405`, which the vendor instructs a caller to expect outside its list | nothing published: `500`, `502`, `503` and the `IO_ERROR` category are published, and no `errors.id` or `errors.errorCode` for a failure of the platform itself, so a bodyless `5xx` | `doc/providers/worldline/README.md`, "Error Shape" |
+| Grow | nothing published | nothing published | nothing published: every documented answer is HTTP `200` with the outcome in the body, and no `5xx` appears anywhere, so a bodyless `5xx` | `doc/providers/grow/README.md`, "Routes", "Error Scenarios" |
+| Autra | nothing published | nothing published | `500 application/json` `{"errors":[{"code":"INTERNAL_ERROR","msg":"Falha interna."}]}` on `/v1/acquiring`; nothing published on its token route or its hosted card page, so a bodyless `5xx` there | `doc/providers/autra/README.md`, "Error Catalogue" |
+| Azericard | nothing published | nothing published | nothing published for a failure of the gateway itself: what the vendor does publish is HTTP `200` carrying either a signed refusal or an unsigned HTML page, and neither is an answer to a fault of the platform behind it, so a bodyless `5xx` | `doc/providers/azericard/README.md`, "Routes and Response Formats", "Error and Fault Scenarios" |
 
 ### The control API answers a failure nothing planned for in its own shape
 
@@ -374,8 +374,8 @@ The normalized status depends on the native status, the scenario and the monetar
 configuration.
 
 - Worldline `CREATED`, `AUTHORIZATION_REQUESTED` and `CAPTURE_REQUESTED` map to `PROCESSING` or `UNKNOWN` depending on
-  the scenario, and a `CAPTURED` payment maps by its refunded total (`worldline.md`, "Status Mapping").
-- Autra publishes its status list and its webhook `productType` as open ("a lista pode crescer") (`autra.md`, "Card
+  the scenario, and a `CAPTURED` payment maps by its refunded total (`doc/providers/worldline/README.md`, "Status Mapping").
+- Autra publishes its status list and its webhook `productType` as open ("a lista pode crescer") (`doc/providers/autra/README.md`, "Card
   Payment Status Expectations").
 
 ### Money is not a scalar
@@ -383,12 +383,12 @@ configuration.
 Keep the exact lexical form of an amount from end to end. A numeric column plus a formatter is not enough.
 
 - Azericard's MAC prefixes each value with its length, so `10.00` and `10.0` sign differently. `AMOUNT` varies in form
-  (`10`, `1.00`, `11.48`) and is echoed as received (`azericard.md`, "Authentication, Signing and Transport", "Shared
+  (`10`, `1.00`, `11.48`) and is echoed as received (`doc/providers/azericard/README.md`, "Authentication, Signing and Transport", "Shared
   Fields").
-- Autra sends decimal reais, never integer cents (`autra.md`, "Amounts, Currencies and Identifiers"). Worldline sends
-  minor units (`worldline.md`, "Create Payment With Stored Token"). The same business amount therefore has two wire
+- Autra sends decimal reais, never integer cents (`doc/providers/autra/README.md`, "Amounts, Currencies and Identifiers"). Worldline sends
+  minor units (`doc/providers/worldline/README.md`, "Create Payment With Stored Token"). The same business amount therefore has two wire
   forms.
-- Control API amounts are strings that keep their lexical form, with the currency beside them (`README.md`, "Common
+- Control API amounts are strings that keep their lexical form, with the currency beside them (`doc/core/README.md`, "Common
   Simulator Control API").
 
 A derived amount keeps the scale its arithmetic produced and is always written in plain notation, never as `1E+3`.
@@ -414,9 +414,9 @@ Shared code must not assume that one string names an object. Identity **may** be
 
 | Provider | Identity | Citation |
 |---|---|---|
-| Azericard | `(TERMINAL, ORDER)` before the answer. Completion and reversal use `(ORDER, RRN, INT_REF, TERMINAL)`. Status uses `ORDER`+`TERMINAL`. `providerObjectId` is `INT_REF`, which only the response carries | `azericard.md`, "Transaction Status", "Sales Completion", "Reversal" |
-| Grow | `transactionId`+`transactionToken`, and `processId`+`processToken`. A refund has an id and no token | `grow.md`, "Get Transaction Info", "Refund Transaction", "Get Payment Process Info" |
-| Stripe | one drawn id. Here the shared column **is** the identity | `stripe.md`, "PaymentIntents" |
+| Azericard | `(TERMINAL, ORDER)` before the answer. Completion and reversal use `(ORDER, RRN, INT_REF, TERMINAL)`. Status uses `ORDER`+`TERMINAL`. `providerObjectId` is `INT_REF`, which only the response carries | `doc/providers/azericard/README.md`, "Transaction Status", "Sales Completion", "Reversal" |
+| Grow | `transactionId`+`transactionToken`, and `processId`+`processToken`. A refund has an id and no token | `doc/providers/grow/README.md`, "Get Transaction Info", "Refund Transaction", "Get Payment Process Info" |
+| Stripe | one drawn id. Here the shared column **is** the identity | `doc/providers/stripe/README.md`, "PaymentIntents" |
 
 The control read `state/{providerObjectId}` and `SimulatorProvider.state` take one string. Where the provider did not
 draw that string, it is a lookup convenience, not the identity.
@@ -425,7 +425,7 @@ An Azericard merchant who lost the authorization response holds only `TERMINAL` 
 with the `TRTYPE=90` status inquiry. The inquiry finds the payment by `ORDER` within the terminal and a 24-hour window,
 answers `RRN` and `INT_REF`, and refuses when more than one payment matches (`provider/azericard/LookUpStatus.java`,
 `AzericardTimestamp.STATUS_WINDOW`). The pair is not unique across days: the last six digits of `ORDER` are unique per
-terminal per day (`azericard.md`, "Identifier Spaces").
+terminal per day (`doc/providers/azericard/README.md`, "Identifier Spaces").
 
 A provider must not expand a preset for a journey its identity cannot complete without saying so in the answer.
 
@@ -448,14 +448,14 @@ Duplicate handling differs by provider in its key, its storage and its outcome, 
 
 | Provider | Mechanism | Citation |
 |---|---|---|
-| Stripe | `Idempotency-Key` header. A differing payload is refused | `stripe.md`, "Idempotency" |
-| Worldline | idempotence-key header, spelled two ways. A differing payload is replayed. `409` means the first request is still running | `worldline.md`, "Authentication and Transport" |
-| Autra | body `orderId`, with three policies: a sale `409`, a pre-authorization `409` that is released when the attempt fails, and no idempotency on PIX. A released key is neither new nor a duplicate | `autra.md`, "Idempotency" |
-| Grow | `transactionUniqueIdentifier` gives a duplicate error. `transactionGroupIdentifier` is a duplicate only against a successful payment. Neither is a replay | `grow.md`, "Create Stored-Card Transaction" |
-| Azericard | derived from state: the last six digits of `ORDER`, per terminal, per day | `azericard.md`, "Identifier Spaces" |
-| Tranzila | `DCdisable` in the body or a page parameter, per terminal, `txn_type` and `verify_mode`, 24 hours back: only an approved original blocks, and its repeat is answered as a duplicate rather than replayed. `track_id` completes a 3-D Secure challenge once | `tranzila.md`, "Duplicates and DCdisable" |
+| Stripe | `Idempotency-Key` header. A differing payload is refused | `doc/providers/stripe/README.md`, "Idempotency" |
+| Worldline | idempotence-key header, spelled two ways. A differing payload is replayed. `409` means the first request is still running | `doc/providers/worldline/README.md`, "Authentication and Transport" |
+| Autra | body `orderId`, with three policies: a sale `409`, a pre-authorization `409` that is released when the attempt fails, and no idempotency on PIX. A released key is neither new nor a duplicate | `doc/providers/autra/README.md`, "Idempotency" |
+| Grow | `transactionUniqueIdentifier` gives a duplicate error. `transactionGroupIdentifier` is a duplicate only against a successful payment. Neither is a replay | `doc/providers/grow/README.md`, "Create Stored-Card Transaction" |
+| Azericard | derived from state: the last six digits of `ORDER`, per terminal, per day | `doc/providers/azericard/README.md`, "Identifier Spaces" |
+| Tranzila | `DCdisable` in the body or a page parameter, per terminal, `txn_type` and `verify_mode`, 24 hours back: only an approved original blocks, and its repeat is answered as a duplicate rather than replayed. `track_id` completes a 3-D Secure challenge once | `doc/providers/tranzila/README.md`, "Duplicates and DCdisable" |
 
-The per-provider key table is in `testing-support-features.md`, "Retry, Idempotency and Correlation Inspector".
+The per-provider key table is in `doc/core/testing-support-features.md`, "Retry, Idempotency and Correlation Inspector".
 
 ### A keyed exchange is recorded by the kernel, never by a provider's own insert
 
@@ -516,8 +516,8 @@ that ran, or a body text, so no provider can number, judge or redact an exchange
 ### Webhook delivery is not "2xx means delivered"
 
 Acknowledgement belongs to the provider and may need a separate inbound call. Grow can hold a delivery until
-`approveTransaction`, keeps a missing acknowledgement visible and retryable, and resends up to 5 more times (`grow.md`,
-"Approve Transaction Callback"). The common model allows this (`README.md`, "Common Webhook and Callback Delivery").
+`approveTransaction`, keeps a missing acknowledgement visible and retryable, and resends up to 5 more times (`doc/providers/grow/README.md`,
+"Approve Transaction Callback"). The common model allows this (`doc/core/README.md`, "Common Webhook and Callback Delivery").
 
 ### Provider account configuration is one transaction, opened explicitly
 
@@ -550,9 +550,9 @@ The core keys an account by an opaque label, unique per provider and test run. I
 the configured list, and name a webhook target's account. A provider with a merchant id maps it to the label in its own
 table.
 
-Azericard carries `TERMINAL`, not a merchant (`azericard.md`, "Shared Fields"). Grow carries `userId`/`pageCode`
-(`grow.md`, "Authentication and Transport"). Worldline's `{merchantId}` path value is mapped by Worldline itself.
-Test-run resolution by credential never reads the label (`README.md`, "Common Simulator Control API").
+Azericard carries `TERMINAL`, not a merchant (`doc/providers/azericard/README.md`, "Shared Fields"). Grow carries `userId`/`pageCode`
+(`doc/providers/grow/README.md`, "Authentication and Transport"). Worldline's `{merchantId}` path value is mapped by Worldline itself.
+Test-run resolution by credential never reads the label (`doc/core/README.md`, "Common Simulator Control API").
 
 ### A provider owns its account schema, the core owns the identity, the transaction and the refusal
 
@@ -581,14 +581,14 @@ bounded, no NUL, no unpaired surrogate, a leading space name).
 
 Encoding, nesting and parameter repetition belong to the provider. Grow and Azericard callbacks are form-encoded. Grow
 nests keys (`data[customFields][cField1]`). Azericard needs a negative test with duplicate parameters, so the writer must
-be able to repeat a key (`grow.md`, "Merchant Callback Contract", `azericard.md`, "Merchant Callback", "Error and Fault
+be able to repeat a key (`doc/providers/grow/README.md`, "Merchant Callback Contract", `doc/providers/azericard/README.md`, "Merchant Callback", "Error and Fault
 Scenarios"). Stripe and Autra send JSON.
 
 ### A callback's bytes are not rendered once per delivery
 
 Delivery storage may keep a rendered payload, but the provider must be free to render each attempt. Stripe's
 `Stripe-Signature` signs `t.payload`, where `t` is the time of the attempt, and a stale timestamp must be reachable only
-by configuration (`stripe.md`, "Webhooks"). The time between attempts has no upper limit in simulator time.
+by configuration (`doc/providers/stripe/README.md`, "Webhooks"). The time between attempts has no upper limit in simulator time.
 
 `AttemptRendering.renderFor(delivery, instant)` answers either nothing, which sends the stored payload, or a fresh
 render. Grow (unsigned) and Azericard (whose signature covers only payment fields) register nothing. Stripe registers
@@ -604,21 +604,21 @@ monotonic arrival column, never by timestamp.
 
 `updatedAt` is the time of the object's last change, not of the last request that addressed it. `LedgerClaim` probes,
 claims, then records, and records only on `APPLIED`. A refused operation writes nothing: no row and no timestamp. A
-repeated refused call shows up in the audit, not on the object (`README.md`, "State response rules").
+repeated refused call shows up in the audit, not on the object (`doc/core/README.md`, "State response rules").
 
 ### Outbound delivery is one POST, and a verification call would be a second operation
 
 The transport is one `post` that returns a status and a bounded preview. Every provider built needs only that. No
 contract here reads the merchant's body to decide anything. The GET-and-echo endpoint verification is Worldline
-Connect's, not Direct's, and Direct publishes dedicated test endpoints instead (`worldline.md`, "Webhooks"). If a
+Connect's, not Direct's, and Direct publishes dedicated test endpoints instead (`doc/providers/worldline/README.md`, "Webhooks"). If a
 provider needs such a call, it is a second port operation that compares the whole body. The preview cannot do this,
 because it is bounded.
 
 ### Transport faults act on already-rendered, already-signed bytes
 
 Fault injection runs after provider rendering and signing, so it can truncate or corrupt a valid signed body, or drop
-the connection. The operation ran and its state is written. Only the delivery is lost (`README.md`, "Scenario
-rules", `azericard.md`, "Error and Fault Scenarios").
+the connection. The operation ran and its state is written. Only the delivery is lost (`doc/core/README.md`, "Scenario
+rules", `doc/providers/azericard/README.md`, "Error and Fault Scenarios").
 
 ### A fault answered instead of the operation runs no operation and writes no provider state
 
@@ -641,7 +641,7 @@ and outbound audit rows and the story's new state are still written. Both placem
 - The body never says which placement happened. A real edge 5xx cannot tell the caller whether the provider processed
   the request.
 - This sets a floor, not a universal rule. Worldline's own `502` is an `errors[]` body that a Worldline operation renders
-  (`worldline.md`, "Error Shape"). The content type tells the two apart.
+  (`doc/providers/worldline/README.md`, "Error Shape"). The content type tells the two apart.
 - A `DELAYED_RESPONSE` cut short answers the same way, under `text/plain; charset=utf-8`: `RESET_WHILE_HELD` (`503`,
   the run was reset), `STOPPING_WHILE_HELD` (`503`, the simulator is stopping) or `UNDELIVERED` (`504`, the request
   deadline passed first), in each provider controller (`provider/grow/GrowLightApiController.java`).
@@ -650,8 +650,8 @@ and outbound audit rows and the story's new state are still written. Both placem
 ### A multi-step scenario is keyed on a flow the provider names, not on the object a request addresses
 
 The provider supplies the story key, and the kernel treats it as opaque. One Grow payment addresses a `processId` and a
-`transactionId` (`grow.md`, "Minimum API Surface"). An Azericard payment is addressed by different field sets
-(`azericard.md`, "Transaction Status", "Sales Completion").
+`transactionId` (`doc/providers/grow/README.md`, "Minimum API Surface"). An Azericard payment is addressed by different field sets
+(`doc/providers/azericard/README.md`, "Transaction Status", "Sales Completion").
 
 | | Grow | Azericard |
 |---|---|---|
@@ -682,16 +682,16 @@ The provider supplies the story key, and the kernel treats it as opaque. One Gro
 - Out of order needs two deliveries. It is reached by holding the earlier one back. A provider with one callback per
   object says it has nothing to reorder.
 - Three delivery actions are configurable as scenarios: `DELIVERY_DELAYED`, `DELIVERY_DUPLICATED` and
-  `DELIVERY_DROPPED`. Out of order is composed from `DELIVERY_DELAYED`, not a fourth action (`README.md`, "Common
+  `DELIVERY_DROPPED`. Out of order is composed from `DELIVERY_DELAYED`, not a fourth action (`doc/core/README.md`, "Common
   Webhook and Callback Delivery").
 
 ### Monetary state is a ledger, not a status plus totals
 
 An object can be in more than one monetary state at once. The control API carries an ordered operation list and derives
-the balances from it (`README.md`, "Common Simulator Control API").
+the balances from it (`doc/core/README.md`, "Common Simulator Control API").
 
 - A Worldline capture of 2000 of 5000 with `isFinal=false` leaves 3000 both capturable and cancellable. A full refund
-  lands on status `8`, `85` or `7`, so the status alone does not give the totals (`worldline.md`, "Maintenance State
+  lands on status `8`, `85` or `7`, so the status alone does not give the totals (`doc/providers/worldline/README.md`, "Maintenance State
   Rules").
 - A row names one object: the object whose ledger holds it. `MonetaryOperation.createdObjectId` names a second object
   the operation **created**, and is otherwise null. Grow and Stripe refunds name the refund. An Azericard
@@ -702,11 +702,11 @@ the balances from it (`README.md`, "Common Simulator Control API").
 
 ### The hosted-session lifecycle is not uniformly create, url, complete
 
-Only Grow, Worldline and Autra return a hosted URL from a server-to-server create (`grow.md`, "Create Hosted Payment
-Process", `worldline.md`, "Create Hosted Tokenization", `autra.md`, "Card Session Creation"). Azericard publishes no URL.
+Only Grow, Worldline and Autra return a hosted URL from a server-to-server create (`doc/providers/grow/README.md`, "Create Hosted Payment
+Process", `doc/providers/worldline/README.md`, "Create Hosted Tokenization", `doc/providers/autra/README.md`, "Card Session Creation"). Azericard publishes no URL.
 Its card storage is a signed browser post to `/token/cgi_link` that carries 3-D Secure browser data, with no published
-TTL (`azericard.md`, "Card Storage and Stored-Card Payment"). Stripe completes a SetupIntent through a client-secret flow
-(`stripe.md`, "SetupIntents").
+TTL (`doc/providers/azericard/README.md`, "Card Storage and Stored-Card Payment"). Stripe completes a SetupIntent through a client-secret flow
+(`doc/providers/stripe/README.md`, "SetupIntents").
 
 ### The address of a payer page is built where it is answered, and kept nowhere
 
@@ -724,7 +724,7 @@ the row keeps, which is what makes the two columns derived.
 ### Test-run resolution can require body parsing
 
 Rule 3 of resolution (credential binding) reads body fields: Grow's `userId`/`pageCode` and Azericard's `TERMINAL`. An
-ambiguous resolution is `UNKNOWN`, so resolution must see every candidate before it chooses (`README.md`, "Common
+ambiguous resolution is `UNKNOWN`, so resolution must see every candidate before it chooses (`doc/core/README.md`, "Common
 Simulator Control API").
 
 ### A route alias routes before the body is read, and supplies a candidate rather than a verdict
@@ -751,12 +751,12 @@ This rule covers diagnostics, not form state. An input field may show back what 
 A redacted entry keeps its key, and one fixed-length marker per value sent. Key matching ignores case.
 
 The reasons: a value that is redacted is redacted the same way wherever that happens, secrets arrive as values that
-something validates, and the configuration surface carries credentials (`technical-ui-requirements.md`, "Security
-Model", "Non-Functional Requirements", `README.md`, "Common Simulator Control API").
+something validates, and the configuration surface carries credentials (`doc/ui/technical-ui-requirements.md`, "Security
+Model", "Non-Functional Requirements", `doc/core/README.md`, "Common Simulator Control API").
 
 Withholding a secret is the other answer, not a lapse in that consistency. A run bundle carries no secret and names the
 field it left out in `PortableAccount.secretsItDoesNotCarry`, so there is nothing in it to redact
-(`technical-ui-requirements.md`, "Non-Functional Requirements").
+(`doc/ui/technical-ui-requirements.md`, "Non-Functional Requirements").
 
 ### A time source is recognized by its shape, not by its name
 

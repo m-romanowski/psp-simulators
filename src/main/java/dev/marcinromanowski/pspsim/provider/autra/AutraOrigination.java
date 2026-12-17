@@ -217,7 +217,7 @@ final class AutraOrigination {
     filled.put(
         AutraFields.CARD,
         "autra requires card or tokenData and never both, and this simulator reads nothing inside"
-            + " card: doc/autra.md quotes one field name of the card object and none of its"
+            + " card: doc/providers/autra/README.md quotes one field name of the card object and none of its"
             + " types. A pre-authorization started from this screen therefore carries a card"
             + " object the simulator never reads and never stores, and the audit trail redacts it"
             + " whole. A sale started here carries tokenData instead, built from the stored-card"

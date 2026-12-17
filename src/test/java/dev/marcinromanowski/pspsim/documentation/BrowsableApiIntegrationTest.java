@@ -97,10 +97,10 @@ class BrowsableApiIntegrationTest extends PostgresBackedTest {
     JsonNode refund = grow.get("paths").get("/api/light/server/1.0/refundTransaction").get("post");
 
     assertThat(refund.get("description").stringValue())
-        .contains("doc/grow.md")
+        .contains("doc/providers/grow/README.md")
         .contains("no schema is published for it here");
     JsonNode answered = refund.get("responses").get("default");
-    assertThat(answered.get("description").stringValue()).contains("doc/grow.md");
+    assertThat(answered.get("description").stringValue()).contains("doc/providers/grow/README.md");
     assertThat(answered.get("content").get("*/*").get("schema").properties()).isEmpty();
   }
 
