@@ -65,8 +65,7 @@ final class CapturePaymentIntent {
     if (requested.compareTo(capturable) > 0) {
       return StripeOperationResult.refused(
           RefusalSubject.theObject(intent.intentId()),
-          StripeErrors.amountTooLarge(StripeFields.AMOUNT_TO_CAPTURE)
-              .about(StripeIntentView.of(intent, now)));
+          StripeErrors.amountToCaptureTooLarge().about(StripeIntentView.of(intent, now)));
     }
     boolean closing = closesTheAuthorization(form);
     if (!closing && !StripeMulticapture.hasRoomForANonFinalCapture(intent)) {
@@ -92,7 +91,7 @@ final class CapturePaymentIntent {
       return null;
     }
     if (StripeAmounts.isTooLongForAJsonReader(requested)) {
-      return StripeErrors.amountTooLarge(StripeFields.AMOUNT_TO_CAPTURE);
+      return StripeErrors.amountToCaptureTooLarge();
     }
     return StripeAmounts.isPositiveMinorUnits(requested)
         ? null

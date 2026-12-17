@@ -212,7 +212,10 @@ class StripeRefundTest {
     assertThat(refused.httpStatus()).isEqualTo(400);
     assertThat(bodyOf(refused))
         .contains("\"code\":\"" + StripeErrors.AMOUNT_TOO_LARGE + "\"")
-        .contains("\"param\":\"amount\"");
+        .contains("\"param\":\"amount\"")
+        .contains(
+            "\"message\":\"The specified amount is greater than the maximum amount allowed. Use a lower"
+                + " amount and try again.\"");
   }
 
   @Test
