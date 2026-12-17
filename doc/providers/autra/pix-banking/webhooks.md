@@ -40,8 +40,9 @@ subscription per account and run. Not implemented: auth other than `NONE`, listi
 
 - Leaving `secret` out reuses the active tenant secret, else the configured `webhookSecret`, else generates 64 hex
   characters.
-- The active secret is shared with Pix Checkout callbacks. Each attempt signs its unchanged raw body with the current
-  secret; earlier attempts' headers stay in history. Request and response secrets are redacted in audit.
+- The tenant secret also signs acquiring webhooks ([Acquiring Webhooks](../acquiring/webhooks.md#simulator)). Each
+  attempt signs its unchanged raw body with the current secret; earlier attempts' headers stay in history. Request and
+  response secrets are redacted in audit.
 - Reset and identity changes: [Reset and Identity Changes](README.md#reset-and-identity-changes).
 
 ## Recorded Deliveries

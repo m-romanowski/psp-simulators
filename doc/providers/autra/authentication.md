@@ -5,12 +5,14 @@ Both product lines use this OAuth endpoint and credential.
 ## Transport
 
 - Base URL `https://api.autra.io` ("Resumo dos endpoints"; the schema's only server, "Production"). Hosted card page
-  origin `https://cards.autra.io` ("Quick start"). Both are served here under `simulator.public-base-url`.
+  origin `https://cards.autra.io` ("Quick start"). The hosted card page URL and the Pix Banking `qrCode` are built on
+  `simulator.public-base-url`.
 - Token: `POST /v1/oauth/token?grant_type=client_credentials`, `grant_type` a required **query** parameter ("Único valor
   aceito é `client_credentials`"), credential "`Authorization: Basic <base64(clientId:clientSecret)>`".
 - Every other call: `Authorization: Bearer <JWT>` (schema `bearerFormat: JWT`), `Content-Type: application/json`.
-- Bearer: one hour ("A validade padrão é de 1 hora"); cache it and renew near expiry; no refresh token. Simulator: one
-  hour, fixed.
+- Bearer: no refresh token; simulator: one hour, fixed ([OAuth](#oauth) lifetime).
+- Tenant: a bearer names the account whose credential it was issued for (`AutraAccessToken.accountId`), and that account
+  is the tenant. A call without a live bearer is `401` first, so every call a route judges has its tenant resolved.
 - `transactionalToken`: "gerado por `/initialize` e usado nas chamadas de pagamento. Válido por poucos minutos", one per
   sale ("Gere um novo a cada venda"); no numeric TTL. Simulator: [Payment Initialize](acquiring/card-payments.md#payment-initialize).
 

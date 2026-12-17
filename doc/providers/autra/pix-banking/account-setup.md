@@ -25,7 +25,8 @@ values and bounds: [Account Settings](../README.md#account-settings).
 ```
 
 - `ownerId` and `documentId` become the `ownerId` and `userDocument` of every
-  [`pix_reversal.completed`](reversals.md#webhook). Both change at any time, also while the account holds Banking state,
+  [`pix_reversal.completed`](reversals.md#webhook). Autra's example carries both fields; their sources are simulator
+  decisions. Both change at any time, also while the account holds Banking state,
   and apply to events built afterwards. Requiring `ownerId` with the Banking identity, and `documentId` on every account,
   is a simulator decision.
 - Every account configures acquiring through `documentId`, and Banking through `bankingAccountUuid`, `tenantId` and
@@ -49,7 +50,8 @@ values and bounds: [Account Settings](../README.md#account-settings).
 `incubating` lists, comma-separated, features Autra announced and has not confirmed live. A listed feature behaves as
 announced; unlisted, the account behaves as Autra describes its live service. An unknown name is refused, and so is any
 feature without `bankingAccountUuid` and `tenantId`. A change applies from the next request. A confirmed feature becomes
-the default.
+the default. The `autra_merchant_incubating` constraint admits exactly these names; adding or retiring one is a
+migration.
 
 | Feature                 | Effect                                                                                                                       | Evidence                                                                                                                 |
 |-------------------------|------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|

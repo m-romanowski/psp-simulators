@@ -160,7 +160,8 @@ Pix only; deliveries appear on the **Webhooks** screen.
 - renders `acquiring.financial_transaction` and `acquiring.payout` from the Pix examples, each with its own status
   placement; the other three types are refused (no payload published),
 - envelope `eventId`, `eventType`, `occurredAt`, `userDocument` (the merchant's `documentId`), `status` (not on a
-  payout) and `operationData`; **no** `tenantId`, `ownerId`, `counterpartyName`, which the Pix examples do not carry,
+  payout) and `operationData`; **no** `tenantId`, `ownerId`, `counterpartyName`: none exists in this contract, and the
+  Pix examples carry none,
 - amounts are JSON numbers,
 - the retry plan above is the default of `webhook.retryPlan`,
 - nothing is queued for a `PENDING` Pix, or for a merchant with no callback target,

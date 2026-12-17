@@ -7,8 +7,8 @@ schema. The simulator answers `ACCEPTED` to an open reservation and uses `type` 
 (simulator decision): that is what the schemas publish and what the listing's headline query
 `?status=ACCEPTED&type=PREAUTH` requires.
 
-Four vocabularies name a reserved hold. Of the three guide answers, only `AUTHORIZED` is accepted by the listing filter
-(published rule), and it is not chosen:
+Four vocabularies name a reserved hold. Of the three guide answers, only `AUTHORIZED` is accepted by the listing filter,
+and it is not chosen. Each count, date and value below is read off the published pages (published rule):
 
 - `PRE_AUTHORIZED` appears on 1 page of 189 and in 0 of 274 enums.
 - `AUTHORIZED` comes from "Pagamento com Cartão", the oldest acquiring page (`updatedAt 2026-01-08`, against
@@ -29,12 +29,11 @@ Four vocabularies name a reserved hold. Of the three guide answers, only `AUTHOR
 
 ## Normalization
 
-The native values are Autra's; the mapping is this project's. `READY_FOR_CAPTURE` is derived from the reservation's
-ledger, not from `native_status` (simulator decision).
+The native values are Autra's; the mapping is this project's.
 
 | Native                                        | Normalized                                  |
 |-----------------------------------------------|---------------------------------------------|
-| a reservation nothing has closed, whatever its native status | `READY_FOR_CAPTURE`: `AutraPayment.normalizedStatus` checks typed `PREAUTH`, an `AUTHORIZATION` and no `CAPTURE` on its ledger, nothing stamped `hold_released_at`, before the native word |
+| a reservation nothing has closed, whatever its native status | `READY_FOR_CAPTURE`: `AutraPayment.normalizedStatus` checks typed `PREAUTH`, an `AUTHORIZATION` and no `CAPTURE` on its ledger, nothing stamped `hold_released_at`, before the native word (simulator decision) |
 | `ACCEPTED` on anything else                   | `SUCCEEDED`                                 |
 | `CAPTURED`                                    | `SUCCEEDED`                                 |
 | `VOIDED`, nothing captured                    | `CANCELLED`                                 |

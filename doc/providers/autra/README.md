@@ -1,7 +1,7 @@
 # Autra Simulator Contract
 
-The vendor contract for Autra and what this simulator answers. One provider id, `autra`, one OAuth endpoint and one
-credential serve two product lines. The acquirer behind Autra is Dock ("Você não fala com o adquirente — só com a API
+The vendor contract for Autra and what this simulator answers. One provider id, `autra`, serves two product lines ([one
+OAuth credential](authentication.md)). The acquirer behind Autra is Dock ("Você não fala com o adquirente — só com a API
 da Autra."); several irregular acquiring shapes are Dock's, passed through.
 
 Each statement names its evidence class ([Evidence Classes](../../core/README.md#evidence-classes)). A tenant of either
@@ -22,20 +22,23 @@ self-serve signup, so live-probe evidence is rare and labelled where used.
 | `GET`/`POST /__simulator/autra/accounts/{accountId}/setup[/{step}]`    | [One-Time Setup](pix-banking/account-setup.md#one-time-setup)         |
 | `GET /__simulator/autra/accounts/{accountId}/balance`                  | [Received Payments](pix-banking/charges.md#received-payments)         |
 | `POST /__simulator/autra/originations`                                 | [charges](pix-banking/charges.md#control-ui-and-scenarios), [reversals](pix-banking/reversals.md#control-and-ui) |
-| `POST /__simulator/autra/scenarios`                                    | [reversal scenarios](pix-banking/reversals.md#scenarios), [charge scenarios](pix-banking/charges.md#control-ui-and-scenarios) |
+| `POST /__simulator/autra/scenarios`                                    | [reversal scenarios](pix-banking/reversals.md#scenarios), [charge scenarios](pix-banking/charges.md#control-ui-and-scenarios), [acquiring decline codes](acquiring/errors.md#issuer-detail-and-scenario-decline-codes), [void presets](acquiring/card-payments.md#void-and-cancellation) |
+| `/__simulator/autra/fixtures/payment-methods`, `/__simulator/autra/personas` | [Test Data](acquiring/test-data.md)                                   |
 | explicit scheduling of a stored event                                  | [`pix_payment.received`](pix-banking/charges.md#received-payments), [`pix_reversal.completed`](pix-banking/reversals.md#webhook) |
 | `POST /__simulator/autra/hosted/{id}/complete`                         | [card session](acquiring/card-sessions.md#payer-step), [Pix Checkout](acquiring/pix-checkout.md#simulator) |
 | `POST /__simulator/autra/objects/{pixId}/follow-ups/settle`            | [Pix Checkout](acquiring/pix-checkout.md#simulator)                   |
-| `GET /__simulator/autra/webhooks`                                      | [Recorded Deliveries](pix-banking/webhooks.md#recorded-deliveries), [Compatibility Checks](pix-banking/README.md#compatibility-checks) |
+| `GET /__simulator/autra/webhooks`                                      | [Recorded Deliveries](pix-banking/webhooks.md#recorded-deliveries), [Compatibility Checks](compatibility-checks.md) |
 | `/ui/x/autra/pix-banking`                                              | [charges](pix-banking/charges.md#control-ui-and-scenarios), [reversals](pix-banking/reversals.md#control-and-ui), [setup](pix-banking/account-setup.md#one-time-setup) |
 | `/ui/x/autra/pix-checkout`                                             | [Pix Checkout](acquiring/pix-checkout.md)                             |
 | **Look a payment up** screen, **Read back** tab                        | [Read Screens](acquiring/payment-reads.md#read-screens)               |
-| `/ui/smoke`                                                            | [Compatibility Checks](pix-banking/README.md#compatibility-checks)    |
+| `/ui/smoke`                                                            | [Compatibility Checks](compatibility-checks.md)                       |
 
 ## Account Settings
 
 Keys of an account's `configuration` in `PUT /__simulator/autra/config`. Defaults come first. `clientSecret` and
-`webhookSecret` are secret fields: no read, screen or bundle carries them (`AutraMerchant.ACCOUNT_FIELDS`).
+`webhookSecret` are secret fields: no read, screen or bundle carries them (`AutraMerchant.ACCOUNT_FIELDS`). The run
+setting `webhook.retryPlan` is declared (`AutraSettings.DECLARED`) and applies to every Autra delivery; its default is
+the published plan, `PT0S`, ten of `PT1M`, five of `PT10M` ([Delivery](acquiring/webhooks.md#delivery)).
 
 | Setting                                  | Values and bounds                                                                 | Meaning or choice                                                           | Where                                                                 |
 |------------------------------------------|-----------------------------------------------------------------------------------|-----------------------------------------------------------------------------|-----------------------------------------------------------------------|
@@ -85,9 +88,9 @@ written answers ("Autra answered").
 | Checkout Embed SDK                     | `checkout`                                        | "Callback data"                                                                                                                                |
 
 The reference pages come from one OpenAPI document, `Autra Platform API` `1.5.0`, at
-https://dash.readme.com/api/v1/api-registry/1tzdu6xmtm6h0qr ("published schema"); the prose pages are the "published
-guide". Autra indexes itself at `llms.txt` and serves each page as markdown with `.md` appended; search engines do not
-index the pages.
+https://dash.readme.com/api/v1/api-registry/1tzdu6xmtm6h0qr (published schema); the prose pages are published rule.
+Autra indexes itself at `llms.txt` and serves each page as markdown with `.md` appended; search engines do not index the
+pages.
 
 Out of scope: cards, payment links, boleto, Pix Automático, split, 3-D Secure, terminals, fee simulation, merchant
 listing.

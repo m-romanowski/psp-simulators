@@ -20,10 +20,9 @@ answers `text/plain` of its own, never `errors[]`.
 | `INVALID_JSON`                                | `400`               | capture                                                                             | validation         |
 | `MISSING_DOCUMENT_ID`                         | `400`               | capture; lookup and listing, when neither the header nor the query names a document  | validation         |
 | `MISSING_TRANSACTIONAL_TOKEN`                 | `400`               | capture                                                                             | validation         |
-
 | `INVALID_AMOUNT`                              | `400` / `422`       | `400` when `amount <= 0`, `422` when above the pre-authorized value                 | validation / state |
 | `INVALID_PAYMENT_ID`                          | `400`               | lookup, a path parameter that is not a UUID                                         | validation         |
-| `TENANT_REQUIRED`                             | `400`               | lookup, listing; unreachable here, the tenant is always resolved                    | validation         |
+| `TENANT_REQUIRED`                             | `400`               | lookup, listing; unreachable here, the bearer resolves the tenant ([Transport](../authentication.md#transport)) | validation         |
 | `INVALID_FROM`, `INVALID_TO`                  | `400`               | listing, a `from` or `to` that is no RFC3339 moment and no `YYYY-MM-DD` day         | validation         |
 | `INVALID_RANGE`                               | `400`               | listing; no published condition, answered here to a `from` after its `to`           | validation         |
 | `RANGE_TOO_LARGE`                             | `400`               | listing, "> 31 dias"                                                                | validation         |
@@ -67,7 +66,7 @@ Autra's documentation. An unknown payment on capture is `404 PAYMENT_NOT_FOUND`.
 
 A `5xx` is published under `/v1/acquiring` and `/v1/banking` only (published rule). Of the 189 reference pages
 `llms.txt` enumerates, 39 declare one: 40 declarations, no `504`, no `5XX` wildcard. Every body is `application/json`
-`$ref` `components.schemas.Error`.
+`$ref` `components.schemas.Error`. Two independent sweeps of all 189 pages agree on every count here, the 0 included.
 
 | Namespace       | Declarations | `500` | `502` | `503` | With body | Bodyless                                          |
 |-----------------|--------------|-------|-------|-------|-----------|---------------------------------------------------|

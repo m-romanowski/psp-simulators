@@ -9,8 +9,7 @@
 Sources: the [POST](https://autra.readme.io/reference/post_v1-banking-pix-reversals),
 [GET](https://autra.readme.io/reference/get_v1-banking-pix-reversals-id) and
 [listing](https://autra.readme.io/reference/get_v1-banking-pix-reversals) references, the Pix Banking guide supplied by
-Autra, and Autra's written answers ("Autra answered"). A reversal returns a received Pix in full or in part, several
-partial reversals are allowed up to the original amount, and the amount is debited from the account balance. Codes:
+Autra, and Autra's written answers ("Autra answered"). A reversal returns a received Pix in full or in part. Codes:
 [errors.md](errors.md).
 
 ## Request and Rules
@@ -112,33 +111,34 @@ status never changes after acceptance. All of this is simulator decision.
 
 | Case                                               | POST answers                          | Reads before landing                                                                    | Lands as, when                                                        | Stored balance     | Amount held until landing | `pix_reversal.completed`                     | Released                                    |
 |----------------------------------------------------|---------------------------------------|-----------------------------------------------------------------------------------------|-----------------------------------------------------------------------|--------------------|---------------------------|----------------------------------------------|---------------------------------------------|
-| no rule                                            | `200 ACCEPTED`                        | —                                                                                       | `COMPLETED` at acceptance (`completedAt` = `createdAt`)               | debited at acceptance | no                     | stored at acceptance, sent                   | never                                        |
-| `FIXED_SUCCESS`                                    | `200 COMPLETED`, `completedAt` = `createdAt` | —                                                                                | `COMPLETED` at acceptance                                             | debited at acceptance | no                     | none, stored or sent                         | never                                        |
+| no rule                                            | `200 ACCEPTED`                        | only at a clock pinned before acceptance: `ACCEPTED`                                                | `COMPLETED` at acceptance (`completedAt` = `createdAt`)               | debited at acceptance | no                     | stored at acceptance, sent                   | never                                        |
+| `FIXED_SUCCESS`                                    | `200 COMPLETED`, `completedAt` = `createdAt` | only at a clock pinned before acceptance: `ACCEPTED`                                         | `COMPLETED` at acceptance                                             | debited at acceptance | no                     | none, stored or sent                         | never                                        |
 | `PROCESSING_THEN_TERMINAL`, no `providerCode`      | `200 ACCEPTED`                        | `ACCEPTED`                                                                              | `COMPLETED` after `settlesAfterMs`                                    | debited at acceptance | no                     | stored at acceptance, first attempt at landing | never                                      |
 | `PROCESSING_THEN_TERMINAL`, `providerCode`         | `200 ACCEPTED`                        | `ACCEPTED`                                                                              | `FAILED` after `settlesAfterMs`, `lastError` = the code               | untouched          | yes                       | none                                         | at the first reversal POST after landing     |
 | the same with a `fault`, no `providerCode`         | the fault                             | `FAILED`, `lastError` "The outcome of this reversal is not confirmed yet.", `failedAt` = `createdAt` | `COMPLETED` after `settlesAfterMs`, `completedAt` = landing | debited at acceptance | the original is held from acceptance and never released | stored at acceptance, sent on landing | never                       |
 | the same with a `fault` and `providerCode`         | the fault                             | as above                                                                                | `FAILED` after `settlesAfterMs`, `lastError` = the code, `failedAt` = landing | untouched  | yes                       | none                                         | at the first reversal POST after landing     |
 | `TERMINAL_FAILURE`                                 | `200 ACCEPTED`                        | only at a clock pinned before acceptance: `ACCEPTED`, holding its amount                 | `REJECTED` at acceptance, `lastError` = `providerCode`               | untouched          | only while read before acceptance | none                                 | at a reversal POST at or after landing, the clock no earlier than acceptance |
-| rejected at submission (sum or balance)            | `422 REVERSAL_REJECTED`               | —                                                                                       | `FAILED` at creation, `lastError` = the `msg`, `failedAt` = `createdAt` | untouched        | no                        | none                                         | created released                             |
+| rejected at submission (sum or balance)            | `422 REVERSAL_REJECTED`               | only at a clock pinned before its creation: `ACCEPTED`, holding nothing                             | `FAILED` at creation, `lastError` = the `msg`, `failedAt` = `createdAt` | untouched        | no                        | none                                         | created released                             |
 
 The two `fault` rows are the **unconfirmed** reversal. Autra answered: "A 5xx response or a timeout means the outcome is
 not confirmed, even if the record shows FAILED. Keep the amount reserved and check GET /reversals/{id}.
-pix_reversal.completed is always authoritative." The text, the failure moment and when it settles are unpublished
-(simulator decisions).
+pix_reversal.completed is always authoritative: if it arrives, the record moves to COMPLETED regardless of an earlier
+status." The text, the failure moment and when it settles are unpublished (simulator decisions).
 
 - The POST of an unconfirmed reversal never answers `FAILED`. A fault that still delivers the body (`DELAYED_RESPONSE`,
   `TRUNCATED_BODY`, `CORRUPTED_BODY`) delivers the `ACCEPTED` body as the fault damages it; GET, the list, the Payments
   state, the screen and a repeated POST read the record. Autra's statement covers a 5xx or a timeout only (simulator
   decision).
 - To model Autra's timeout, use `DELAYED_RESPONSE` with a `delayMs` above the client's read timeout: a delay the client
-  waits out delivers `ACCEPTED` while the record reads `FAILED`.
+  waits out delivers `ACCEPTED` while the record reads `FAILED` (simulator decision).
 - Started from the Pix Banking screen under such a rule, a reversal is stored unconfirmed though no HTTP answer is
   faulted, and the screen reports it started.
 - A settling rule's code always lands `FAILED`, never `REJECTED`; only `TERMINAL_FAILURE` lands `REJECTED`.
 
 Database guards: only a reversal landing `COMPLETED` at acceptance can be stored as answered `COMPLETED`; `FAILED` before
 landing is refused unless the reversal lands `COMPLETED` or `FAILED` after acceptance; an event is refused for a reversal
-answered `COMPLETED`; the stored balance never falls below zero; a release is never undone or moved.
+answered `COMPLETED` (a guard on writes; rows stored before it are not checked); the stored balance never falls below
+zero; a release is never undone or moved.
 
 Balance and release:
 
@@ -168,7 +168,8 @@ Balance and release:
   rule answers instead of the operation, it answers the current state, and its trail row names the deciding rule. A
   failure or settling action changes nothing stored on a repeat (simulator decisions).
 - A retry under the same key takes a fault again while the rule matches, and answers `200` with the current state once
-  it no longer does.
+  it no longer does. Written as a story step (second example), the rule matches once, so the retry answers the current
+  state.
 
 ```json
 {"testRunId":"run-1","priority":10,"match":{"operation":"POST /v1/banking/pix/reversals"},"action":{"type":"FIXED_SUCCESS"}}
@@ -211,8 +212,8 @@ Payload, as Autra answered, in its order: `eventId`, `eventType`, `occurredAt`, 
 | `occurredAt`             | the landing moment                                                                                      |                    |
 | `tenantId`, `accountUuid` | the configured Banking identity                                                                        |                    |
 | `amount`                 | as in the reversal response, a JSON number                                                              |                    |
-| `userDocument`           | the configured `documentId`, the CPF or CNPJ of the account owner (the merchant); always present        | simulator decision |
-| `ownerId`                | the configured `ownerId`; always present                                                                | simulator decision |
+| `userDocument`           | the configured `documentId`, the CPF or CNPJ of the account owner (the merchant); always present        | source: simulator decision; presence: Autra's example |
+| `ownerId`                | the configured `ownerId`; always present                                                                | source: simulator decision; presence: Autra's example |
 | `endToEnd`               | the reversal's own synthetic 32-character id, generated at acceptance from the run clock and IdGenerator; unique among the run's reversals, and nothing keeps a receipt from drawing the same value; a rejection at submission gets one too | simulator decision |
 | `counterpartyName`       | the `name` of the original receipt's payer snapshot, the refund's receiver                              | simulator decision |
 | `operationData.txId`     | the original charge's `txId`                                                                            | simulator decision |
@@ -247,10 +248,12 @@ Autra answered: "The list endpoint has no businessKey filter. It filters by acco
 (RFC3339, on creation time), and each item includes businessKey. It has no pagination, so use a narrow time window. There
 is no visibility delay."
 
-- Listing: `accountUuid` required (`400 BAD_REQUEST`), another account `404 ACCOUNT_NOT_FOUND`; `status` is `SENDING`,
-  `ACCEPTED`, `COMPLETED`, `FAILED` or `REJECTED`; `from` and `to` are RFC3339 date-times with an offset on `createdAt`,
-  `from` inclusive and `to` exclusive; items ordered by `createdAt`, then `id`; an invalid or blank filter is
-  `400 BAD_REQUEST` (simulator decision).
+- Listing, as the quote says: filters `status` (`SENDING`, `ACCEPTED`, `COMPLETED`, `FAILED`, `REJECTED`), `reason` and
+  `from`/`to` (RFC3339 date-times with an offset, on `createdAt`); no pagination; `businessKey` on every item; a reversal
+  is listed as soon as it is stored. `accountUuid` required (`400 BAD_REQUEST`), another account
+  `404 ACCOUNT_NOT_FOUND`.
+- Listing, simulator decisions: `from` inclusive and `to` exclusive; items ordered by `createdAt`, then `id`; an invalid
+  or blank filter is `400 BAD_REQUEST`.
 - GET by id takes an optional `accountUuid` query. An unknown or malformed id, another account's reversal, or a different
   or blank `accountUuid` is `404 REVERSAL_NOT_FOUND`.
 - A rejection at submission is read like any reversal: by id, in the listing, in state, on the screen, by a repeated

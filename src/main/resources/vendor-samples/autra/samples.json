@@ -95,14 +95,14 @@
     "evidence": "published example",
     "note": "the payload Autra answered for pix_reversal.completed, read from this simulator's record of the delivery because a check runs no receiver, found by accountUuid, as Autra advises, and by the reversal the check created, its eventType and status compared with this example, and confirmed by GET. The check reads the refund once, relying on this simulator landing it at acceptance",
     "source": "Autra's answer to the Pix Banking reversal questions, and https://autra.readme.io/reference/get_v1-banking-pix-reversals-id",
-    "reference": "doc/providers/autra/pix-banking/reversals.md, Pix Banking Reversals",
+    "reference": "doc/providers/autra/pix-banking/reversals.md, Webhook",
     "body": "pix-reversal-completed.json"
   },
   "pix-reversal-window-expired": {
     "evidence": "published rule",
     "note": "a Pix is refunded up to 90 days after the payment, and a refund past that window is refused",
     "source": "the Pix Banking guide supplied by Autra, and https://autra.readme.io/reference/post_v1-banking-pix-reversals",
-    "reference": "doc/providers/autra/pix-banking/reversals.md, Pix Banking Reversals",
+    "reference": "doc/providers/autra/pix-banking/reversals.md, Request and Rules",
     "rules": {
       "httpStatus": "409",
       "errors.code": "REFUND_WINDOW_EXPIRED"
