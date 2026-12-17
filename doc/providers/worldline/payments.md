@@ -64,8 +64,9 @@ Minimum pre-authorization body:
 - Unknown `token`: Worldline publishes `errors.id` `UNKNOWN_TOKEN_ID` (published rule, "Fix errors.id": "You have sent
   a CreatePayment/CreateHostedCheckout request for a Card On File payment with an invalid/non-existent token"), and no
   HTTP status, `code` or `errorCode` for it. Simulator: `400` `UNKNOWN_TOKEN_ID` naming
-  `cardPaymentMethodSpecificInput.token`, with no `errorCode` and no `code`, as for the other published ids with no
-  published code (simulator decision: no status is published for this id).
+  `cardPaymentMethodSpecificInput.token`, with no `errorCode` and no `code`, although the schema requires `errorCode` on
+  every `aPIError`. A client that reads `errorCode` without allowing for its absence fails on that response (simulator
+  decision: no status and no code are published for this id).
 - `amount` is minor units, `0` to `999999999999`; `amount` and `currencyCode` required; `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
 - NUL handling (simulator decision: no rule for that value is published):
