@@ -55,7 +55,7 @@ in [ui, Route separation](../ui/README.md#route-separation).
 - No provider envelope of this build is `text/plain`. The other `text/plain` answers are this simulator's own: a
   held response cut short, which each provider's controller answers (for example `GrowLightApiController`), and a
   transport-fault `SERVER_ERROR` (`kernel/fault/GatewayAnswer.java`), both in
-  [A transport-fault 5xx is the gateway's](scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways); and a
+  [A transport-fault 5xx is the gateway's](scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways), and a
   refusal a route decides on a call whose vendor publishes no answer (for example grow's
   [Resend on Demand](../providers/grow/callbacks.md#resend-on-demand-updatemyurl)). So the diagnostic cannot be read
   as a provider's envelope.

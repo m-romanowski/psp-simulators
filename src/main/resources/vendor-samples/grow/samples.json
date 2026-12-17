@@ -7,7 +7,7 @@
   },
   "every-saved-answer-is-http-200": {
     "evidence": "published example",
-    "note": "each saved Success and Error response of the collection carries 200 OK; no prose states the status",
+    "note": "each saved Success and Error response of the collection carries 200 OK. No prose states the status",
     "source": "https://documenter.gw.postman.com/api/collections/7312873/UVeGrRaX",
     "reference": "doc/providers/grow/transport-and-credentials.md, Authentication and Transport",
     "status": 200
