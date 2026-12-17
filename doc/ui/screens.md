@@ -9,11 +9,11 @@ one-line link. Rules: [`screen-rules.md`](screen-rules.md).
 
 `/ui/objects`. Shows the provider payment id, merchant reference, customer, payment method, amount, the captured,
 cancelled and refunded balances derived from the operation list, the operation history, native and normalized status,
-and the available next actions. The main list carries no account column; the hosted sessions panel does
+and the available next actions. The main list carries no account column, the hosted sessions panel does
 (`templates/objects.html`).
 
 - Object actions: capture or complete a hold, cancel or reverse a hold, refund a captured payment. These are all there
-  are; any other value is refused (`kernel/spi/ObjectAction.java`, `ObjectAction.declared`).
+  are. Any other value is refused (`kernel/spi/ObjectAction.java`, `ObjectAction.declared`).
 - A callback is sent or replayed from the payment's callback panel.
 - A step the provider itself names is taken from the follow-up panel (`FollowUp`).
 - Forcing a status change and triggering a reconciliation response are reachable from nowhere: no control-API route, no
@@ -28,14 +28,14 @@ created and expiry times, and status. A creation time is the simulator's own rec
 the run's clock. The provider-native ids are text on
 the row, for a tester to read off.
 
-Tester actions: take the payer step as `PAID` with a card fixture, as `DECLINED`, or as `ABANDONED` (`PayerOutcome`);
-send the payment's callback now from its callback panel.
+Tester actions: take the payer step as `PAID` with a card fixture, as `DECLINED`, or as `ABANDONED` (`PayerOutcome`).
+Send the payment's callback now from its callback panel.
 
 Not a session action:
 
-- a delayed callback: scheduled on Webhooks;
-- hold versus save the method: chosen when the payment is started;
-- a decline with a chosen provider error: a scenario rule;
+- a delayed callback: scheduled on Webhooks,
+- hold versus save the method: chosen when the payment is started,
+- a decline with a chosen provider error: a scenario rule,
 - an expired session: advance the run's clock past its deadline
   ([Clock](../core/configuration.md#clock)).
 
@@ -116,20 +116,20 @@ pending captures/refunds/webhooks, failed callbacks and active scenarios. From i
 resets it, creates a scenario, seeds a payment method, and opens the sessions queue and the audit.
 
 Its run list offers each run a reset and a removal, so it lists only runs a tester can configure. It holds no row for the
-reserved run `UNKNOWN` (`JdbcAuditTrail.theRunsNewestTouchFirst` excludes it in SQL); that namespace is read on Audit
+reserved run `UNKNOWN` (`JdbcAuditTrail.theRunsNewestTouchFirst` excludes it in SQL). That namespace is read on Audit
 and Correlation.
 
 ### Audit
 
 `/ui/audit`.
 
-- Filters: provider and test run from the bar; account, origin, direction, audit id, the id the provider answered with,
+- Filters: provider and test run from the bar. Also account, origin, direction, audit id, the id the provider answered with,
   scenario id, HTTP method and status, and time range (`kernel/audit/AuditQuery.java`). Order id and customer are not
   filters.
 - Shows the provider request and response, the matched scenario, latency and fault details, and links to related
   objects and attempts.
 - An empty page names the narrowing that answered nothing only when that narrowing is the only one asked for and no
-  cursor was carried in; otherwise it says only that nothing matches. Emptiness alone cannot tell an absent row from one
+  cursor was carried in. Otherwise it says only that nothing matches. Emptiness alone cannot tell an absent row from one
   another filter excluded or one the cursor has passed (`ui/AuditScreen.java`).
 - Audit exports nothing (`templates/audit.html`). The sanitized export for a bug report is per payment, on Reproduction
   bundle.

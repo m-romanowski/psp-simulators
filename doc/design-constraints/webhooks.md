@@ -2,7 +2,7 @@
 
 How the kernel delivers a provider's webhook or callback, and what stays with the provider. The common model is in
 [Common Webhook and Callback Delivery](../core/webhooks.md#common-webhook-and-callback-delivery). Shaping a delivery with a scenario is in
-[scenarios-and-faults.md](scenarios-and-faults.md#request-rules-and-delivery-rules); withholding its body is in
+[scenarios-and-faults.md](scenarios-and-faults.md#request-rules-and-delivery-rules). Withholding its body is in
 [withholding-and-redaction.md](withholding-and-redaction.md#delivery-declarations).
 
 ## Payload encoding belongs to the provider
@@ -51,7 +51,7 @@ No transaction is held across an outbound call. The delivery protocol is a seque
 Outbound delivery is one `post` that returns a status and a bounded preview. Every provider built needs only that, and no
 contract here reads the merchant's body to decide anything.
 
-- Endpoint verification by GET-and-echo is Worldline Connect's, not Direct's; Direct publishes dedicated test endpoints
+- Endpoint verification by GET-and-echo is Worldline Connect's, not Direct's. Direct publishes dedicated test endpoints
   instead ([worldline, Delivery](../providers/worldline/webhooks.md#delivery)). A provider that needs such a call adds a second port
   operation that compares the whole body. The preview cannot do this, because it is bounded.
 - Destroy the outbound `HttpClient` explicitly. Its threads outlive a closed application context.

@@ -4,8 +4,8 @@
 
 A grow fixture carries the card facts and the scenario it names and no provider-native id: `providerIds` reads no key.
 A seeded `token` is refused `422`, because `createTransactionWithToken` answers `140` for a `cardToken` no saved
-process minted; `customerId` and `paymentMethodId` are refused with their own reasons. Any fixture `type` is accepted
-(`GrowFixtureCards.PAYMENT_METHOD_FIELDS`; core rules: [Fixtures](../../core/fixtures-and-personas.md#fixtures)).
+process minted. `customerId` and `paymentMethodId` are refused with their own reasons. Any fixture `type` is accepted
+(`GrowFixtureCards.PAYMENT_METHOD_FIELDS`, core rules: [Fixtures](../../core/fixtures-and-personas.md#fixtures)).
 
 ## Seeded Personas
 

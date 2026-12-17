@@ -8,7 +8,7 @@ Idempotency is not a shared header interceptor: the key, its storage and its out
 refuses a differing payload under one `Idempotency-Key`
 ([stripe, Authentication and Version Errors](../providers/stripe/errors.md#authentication-and-version-errors)), while
 Worldline replays it ([worldline, Idempotency](../providers/worldline/authentication-and-transport.md#idempotency)).
-Each provider's keys are in its own contract; the roles are in
+Each provider's keys are in its own contract. The roles are in
 [Idempotency Inspector](../core/audit-trail.md#idempotency-inspector).
 
 ## The kernel records a keyed exchange

@@ -2,12 +2,12 @@
 
 A provider-specific screen is one HTML file at `src/main/resources/templates/extensions/<provider>/<screen>.html`. The
 core discovers it, serves it at `GET /ui/x/<provider>/<screen>`, and offers a tab for it in the navigation. The file
-declares its tab's label and position; the core puts a fixed set of attributes in the model and nothing else.
+declares its tab's label and position. The core puts a fixed set of attributes in the model and nothing else.
 
 Worked example: `src/main/resources/templates/extensions/autra/pix-checkout.html`.
 
-Each rule says what enforces it. **Refused at startup**: the application does not start and the message names the file;
-the same refusals fail `verifyClickableCapabilities`, which re-runs discovery. **Convention**: nothing checks it.
+Each rule says what enforces it. **Refused at startup**: the application does not start and the message names the file.
+The same refusals fail `verifyClickableCapabilities`, which re-runs discovery. **Convention**: nothing checks it.
 
 ## Where the file goes
 
@@ -41,7 +41,7 @@ none has a default. `switch` is declared only on a shared tab.
 
 | Declaration | What it is | Refused at startup when |
 | --- | --- | --- |
-| `tab` | The label the navigation prints. Not derived from the file name. | missing or blank; or it reads like a tab already offered (see below) |
+| `tab` | The label the navigation prints. Not derived from the file name. | missing or blank, or it reads like a tab already offered (see below) |
 | `group` | Which part of a tester's work the screen belongs to. One of the four tokens below. | missing, blank, or not one of the four |
 | `order` | A whole number, which sorts the tab inside its own group. | missing, blank, or not a whole number |
 
@@ -51,9 +51,9 @@ How the scan reads them:
   them in the head is convention.
 - Attribute values must be double-quoted. `name='tab'` or an unquoted value is invisible, so the declaration counts as
   missing.
-- The `name` is matched case-insensitively; the `content` is taken verbatim, so a group token's case and hyphens matter.
+- The `name` is matched case-insensitively. The `content` is taken verbatim, so a group token's case and hyphens matter.
 - A missing `content` attribute reads as blank.
-- The first meta of a given name wins; a later duplicate is ignored without a word.
+- The first meta of a given name wins, and a later duplicate is ignored without a word.
 - The declarations exist for this scan alone. The example replaces its whole `<head>` with the `head` fragment, so they
   never reach a browser.
 
@@ -101,14 +101,14 @@ read the code.
 - The phrase `<name> screen` in any template or Java source is refused unless `<name>` is the label the screen is
   reached by. The code's name for a screen is refused too: `/ui/pairing` is "the Connect my app screen", never "the
   Pairing screen".
-- A contributed page is named by the `switch` it declares, or by its `tab` when it declares none; a shared tab by its
-  `tab`; never by a file name. Core and contributed tabs are both in the sweep.
+- A contributed page is named by the `switch` it declares, or by its `tab` when it declares none. A shared tab is named by its
+  `tab`. Neither is ever named by a file name. Core and contributed tabs are both in the sweep.
 - It reads every `.java`, `.kt` and `.html` under every `src` directory, tests included, except its own source. It does
   not read `doc/`.
 
 ## What the model carries
 
-`ContributedPage` builds the model; `TheShellOnEveryScreen` adds the navigation to it afterwards. A contributed page
+`ContributedPage` builds the model, and `TheShellOnEveryScreen` adds the navigation to it afterwards. A contributed page
 reads these and nothing else.
 
 Always present:
@@ -116,10 +116,10 @@ Always present:
 | Attribute | Type | Note |
 | --- | --- | --- |
 | `providers` | `List<String>` | every provider id this build carries |
-| `path` | `String` | `/ui/x/<p>/<s>`; the shell's provider and test-run form comes back here |
-| `screen` | `String` | `x/<p>/<s>`; what the navigation marks `aria-current` on |
+| `path` | `String` | `/ui/x/<p>/<s>`, the shell's provider and test-run form comes back here |
+| `screen` | `String` | `x/<p>/<s>`, what the navigation marks `aria-current` on |
 | `provider` | `String` | the folder name, re-stated as the provider id once a run is named |
-| `testRunId` | `String` | may be null; non-null once a run is named |
+| `testRunId` | `String` | may be null, non-null once a run is named |
 | `theScreenIsOneProvidersOwn` | `Boolean` | always true, which is why the shell offers a link away instead of a provider picker. A contributed page draws no provider picker of its own. |
 | `sharedTab` | `List<ScreenUnderASharedTab>` | the screens under its tab, in `order`, each with `label`, `path` and `current`. Empty unless the tab is shared. |
 | `rail` | `List<RailGroupOnScreen>` | from `TheShellOnEveryScreen` |
@@ -135,15 +135,15 @@ provider at startup.
 
 | Attribute | Type | Note |
 | --- | --- | --- |
-| `objects` | `List<ContributedObject>` | at most 100 rows; each carries the provider object state, the follow-up forms it offers and its payer step |
-| `theWholeRunWasRead` | `boolean` | false when the run holds more than 100 objects **or** when the provider refused the read; true for an empty run and for exactly 100. A screen that says "this run holds none" after a short read is stating something it did not read. |
+| `objects` | `List<ContributedObject>` | at most 100 rows. Each carries the provider object state, the follow-up forms it offers and its payer step |
+| `theWholeRunWasRead` | `boolean` | false when the run holds more than 100 objects **or** when the provider refused the read. True for an empty run and for exactly 100. A screen that says "this run holds none" after a short read is stating something it did not read. |
 | `accounts` | `List<String>` | the accounts configured for this provider and run |
 | `accountBalances` | `List<AccountBalance>` | the balance the provider keeps for each configured account, none for an account it keeps none for |
 | `accountSetups` | `List<AccountSetup>` | the one-time setup the provider reads for each configured account, none for an account it declares none for. `GET /__simulator/{provider}/accounts/{accountId}/setup` answers the same. Read only when the page evaluates it, and once. A form performs a step by posting to `/ui/accounts/setup` with `provider`, `testRunId`, `accountId`, the step's `key` as `step`, `returnTo` and a `field.<name>` input per field, and the screen comes back with `done`, or with `refusal` and `typed` |
 | `valuesThisRunProduced` | `List<AValueThisRunProduced>` | for each way of starting a payment, each configured account and each field drawn from the values this run produced, every value the provider offers, with `startedAs`, `accountId`, `fieldKey`, `value` and `label`. Read only when the page evaluates it, and once |
 | `now` | `Instant` | the run's own clock |
 | `inWords` | `AMomentInWords` | renders a moment relative to `now` |
-| `typed` | `WhatWasTyped` | never null; carries what a tester typed into a form that was refused |
+| `typed` | `WhatWasTyped` | never null, carries what a tester typed into a form that was refused |
 
 `Selection.Unnamed` puts a `choose` attribute, and the `choose` fragment exists for it, but that branch cannot be
 reached through `/ui/x/**`, because the provider is always named by the path.
@@ -163,7 +163,7 @@ skip link and the provider and test-run form, and `nav.rail`.
 | Fragment | Standing |
 | --- | --- |
 | `bar` | Mandatory in practice. `EveryContributedScreenObeysTheCoreTest` in the browser suite fails a contributed screen that does not render exactly one `nav.rail`, or that marks a tab other than its own as the one a reader is on. Only `bar` satisfies both. |
-| `status(badge)` | The only sanctioned way to colour a status; a status tone is `StatusBadge`'s to decide (`ColourBelongsToStatusTest`). |
+| `status(badge)` | The only sanctioned way to colour a status. A status tone is `StatusBadge`'s to decide (`ColourBelongsToStatusTest`). |
 | `head(title)` | Convention. Omit it and the page is served with no stylesheet, no title and no htmx, and nothing refuses it. |
 | `refusal`, `done` | Convention. Omit them and a tester sent back here by a form sees nothing saying what happened. |
 | the rest | Available, unused by the example. |
@@ -198,7 +198,7 @@ model as `typed`. A page redraws a field from it, or the tester types the value 
 | `/ui/objects/complete` | the payer step and the card, against the object they were chosen for | `typed.theStepChosenFor(id)`, `typed.theCardChosenFor(id)` |
 | `/ui/objects/act` | the amount, keyed by the action it was typed against | `ObjectScreen.Offered.amountDrawnFrom(typed)` |
 | `/ui/objects/webhook` | the event type | `typed.valueOf(DeliveryForm.THE_EVENT_TYPE_A_SEND_NAMES)` |
-| `/ui/objects/follow-up` | nothing; the form has no field to type in | |
+| `/ui/objects/follow-up` | nothing, the form has no field to type in | |
 
 The last two are keyed apart from the bare field names, because a page drawing a start form reads those names and would
 otherwise fill a box the tester never typed in. The action's amount carries its action in the key for the same reason:
@@ -206,7 +206,7 @@ one payment draws one amount box per offered action, all named `amount`.
 
 Other fields these routes read:
 
-- `provider` and `testRunId` on every form; `providerObjectId` on every form but `start`, which creates the object.
+- `provider` and `testRunId` on every form, `providerObjectId` on every form but `start`, which creates the object.
 - `confirm` must be exactly `yes` on `complete`, `follow-up`, `act` and `webhook`, which each refuse without it.
 - `/ui/objects/start` reads the provider's own declared inputs under the `field.` prefix
   (`TheParameterATestersValueArrivesUnder.ON_A_FORM_CONTROL`, the one declaration both ports and both surfaces read)
@@ -223,7 +223,7 @@ database password, and contributing a screen is dropping a file in, so this is e
 
 - **At startup**, `ContributedScreens` scans the markup and refuses a file that names any `@bean` inside a `${}`, `*{}`
   or `#{}` expression, listing what it reached. Character references are resolved before the scan, so `&commat;` does
-  not slip past; text inside single quotes is skipped.
+  not slip past. Text inside single quotes is skipped.
 - **At render time**, `TheEngineTheScreensAreRenderedBy` replaces Thymeleaf's Spring dialect with one that takes the
   bean resolver off the evaluation context. A file edited after startup therefore fails its own request rather than
   being served, with a message naming the bean it asked for and no value from it.
@@ -237,7 +237,7 @@ Any other unreadable expression is a 500 whose body names the file, the line and
 | `verifyNoComments` | Scans `src/main/resources/templates/**/*.html` for the four characters that open a markup comment, wherever they stand, and fails the build naming the file and the line. There is no exemption: put the fact in a test, or in `doc/`. |
 | `verifyClickableCapabilities` | Constructs `ContributedScreens` itself, so **every refusal above is a Gradle failure before anything boots**: a contributed file that is wrong is named by `./gradlew verifyClickableCapabilities` without starting the application. It also requires each `/ui/x/<p>/<s>` the navigation offers to be answered by a route, and the route `/ui/x/{provider}/{screen}` to be reached by some destination — a build shipping no contributed screen at all fails it, because no page links that route and only a concrete destination can match it. |
 | `EveryContributedScreenObeysTheCoreTest` (browser suite) | Walks every provider's navigation, clicks every `/ui/x/` tab it finds, and fails a screen that prints a card number in rendered text or in delivered markup, delivers an HTML comment, marks another tab as current, renders other than one `nav.rail`, or pushes the document wider than a 390px phone viewport. It reads the navigation rather than a list, so a new screen is held to this without being named anywhere. |
-| `verifyEveryFormSendsWhatItCarries` | Reads every `<form>` of every template, including a contributed one, and fails a form a browser submits as a query that names a value only in the address it submits to. A browser replaces the query of that address with the fields of the form, so such a value never reaches the route; name it in a hidden input beside the fields a tester fills in. A form naming no method at all is one of these, and a path variable the address binds is not a value the query carries. |
+| `verifyEveryFormSendsWhatItCarries` | Reads every `<form>` of every template, including a contributed one, and fails a form a browser submits as a query that names a value only in the address it submits to. A browser replaces the query of that address with the fields of the form, so such a value never reaches the route. Name it in a hidden input beside the fields a tester fills in. A form naming no method at all is one of these, and a path variable the address binds is not a value the query carries. |
 | `spotless`, `checkstyle` | Neither touches HTML. |
 
 A contributed screen needs no entry in `screensThatOfferAControlCapability`: its route reads and changes nothing, and

@@ -16,11 +16,11 @@ Autra, and Autra's written answers ("Autra answered"). A reversal returns a rece
 
 | Field or rule        | Requirement                                                                                                                        | Refusal                                    | Evidence           |
 |----------------------|------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------|--------------------|
-| `accountUuid`        | required, the configured Banking account                                                                                           | `404 ACCOUNT_NOT_FOUND`                    | requirement: published schema; refusal: simulator decision |
+| `accountUuid`        | required, the configured Banking account                                                                                           | `404 ACCOUNT_NOT_FOUND`                    | requirement: published schema, refusal: simulator decision |
 | `amount`             | the charge rule: positive JSON number, at most 10 integer digits and 2 decimal places                                              | `400 INVALID_AMOUNT`                       |                    |
 | `reason`             | one of the four rows below                                                                                                         | `400 INVALID_REASON`                       |                    |
-| original reference   | `originalBusinessKey` (the paid charge's `txId`), then `originalReceivedId`, then `originalEndToEnd`; the first present decides and the others are not compared; the original is a receipt of this account, run and simulator account | none: `400 ORIGINAL_REQUIRED`; unmatched, or an unpaid charge: `404 ORIGINAL_NOT_FOUND` |                    |
-| `originalReceivedId` | not modelled, no surface of this simulator publishes such an id; responses omit it                                                 | `404 ORIGINAL_NOT_FOUND` when it decides   | simulator decision |
+| original reference   | `originalBusinessKey` (the paid charge's `txId`), then `originalReceivedId`, then `originalEndToEnd`. The first present decides and the others are not compared. The original is a receipt of this account, run and simulator account | none: `400 ORIGINAL_REQUIRED`. Unmatched, or an unpaid charge: `404 ORIGINAL_NOT_FOUND` |                    |
+| `originalReceivedId` | not modelled, no surface of this simulator publishes such an id, responses omit it                                                 | `404 ORIGINAL_NOT_FOUND` when it decides   | simulator decision |
 | `description`        | optional string                                                                                                                    |                                            |                    |
 | anything else        | other fields, non-string references, NUL in `description` or a reference, unreadable JSON                                          | `400 BAD_REQUEST`                          |                    |
 
@@ -31,8 +31,8 @@ Autra, and Autra's written answers ("Autra answered"). A reversal returns a rece
 | `MED_OPERATIONAL` | `BE08`           | 80 days                            | `409 MED_WINDOW_EXPIRED`  |
 | `MED_FRAUD`       | `FR01`           | 80 days                            | `409 MED_WINDOW_EXPIRED`  |
 
-Autra confirmed the start, the lengths and the codes. Days are 24-hour days of the run clock; the window closes at
-`now >= paidAt + N days`; a closed window stores nothing (simulator decisions).
+Autra confirmed the start, the lengths and the codes. Days are 24-hour days of the run clock. The window closes at
+`now >= paidAt + N days`, and a closed window stores nothing (simulator decisions).
 
 Rules, under the account lock in one transaction, in this order:
 
@@ -47,19 +47,19 @@ Rules, under the account lock in one transaction, in this order:
    their receipts, so this rule is reached only after the balance is changed outside the API.
 
 A reversal refused by the sum or the balance is rejected at submission: `422 REVERSAL_REJECTED`, reason in `msg`, stored
-`FAILED`, never executed, as Autra describes. Autra refuses either at submission or during processing; this simulator
+`FAILED`, never executed, as Autra describes. Autra refuses either at submission or during processing, this simulator
 always at submission (simulator decision). The `msg` texts are unpublished (simulator decisions):
 
 - sum: `The reversals of the original Pix would exceed its amount.`
 - balance: `The account balance does not cover the reversal amount.`
 
-The sum and the balance are judged at the run clock; a reversal landed `FAILED` or `REJECTED` no longer counts.
+The sum and the balance are judged at the run clock. A reversal landed `FAILED` or `REJECTED` no longer counts.
 
 Never answered (simulator decisions):
 
 - `400 AMOUNT_EXCEEDS_ORIGINAL`: Autra answered "When originalReceivedId is used, a larger amount returns 400
   AMOUNT_EXCEEDS_ORIGINAL", but a deciding `originalReceivedId` is `404` here.
-- `409 ORIGINAL_BUSINESS_KEY_MISSING`: Autra answered it is returned when "the original payment cannot be matched"; every
+- `409 ORIGINAL_BUSINESS_KEY_MISSING`: Autra answered it is returned when "the original payment cannot be matched". Every
   receipt here has a `txId`.
 
 ## Idempotency
@@ -67,7 +67,7 @@ Never answered (simulator decisions):
 The key is the body `idempotencyKey` or the `Idempotency-Key` header ("The key can go in the body field or in the
 Idempotency-Key header", Autra answered). It becomes `businessKey`.
 
-- Non-blank, at most 255 characters, no NUL; when both are sent they must be equal; otherwise
+- Non-blank, at most 255 characters, no NUL. When both are sent they must be equal. Otherwise
   `400 INVALID_IDEMPOTENCY_KEY` (simulator decision).
 - Autra answered: "The same key returns the same reversal (same id) with 200 and its current status, and the reversal is
   executed only once. The body is not compared." The answer is the reversal as GET by id renders it at the run clock,
@@ -77,14 +77,14 @@ Idempotency-Key header", Autra answered). It becomes `businessKey`.
   every rule: a malformed repeat or another `accountUuid` still gets its `400` or `404`, and a valid repeat is answered
   whatever the original, window, sum or balance say now (simulator decision).
 - Scope: "per tenant, across all accounts, for the reversals endpoint. Keys do not expire" (Autra answered). Here the
-  key belongs to the run, the tenant and the POST reversal operation, apart from charges, and never expires; the run is
+  key belongs to the run, the tenant and the POST reversal operation, apart from charges, and never expires. The run is
   an isolation boundary (simulator decision). A tenant here is one simulator account and one Banking account, so the
   database enforces one reversal per run, simulator account, Banking account and `businessKey`.
 - Concurrency: Autra answered that only one concurrent request with a key is executed and a duplicate that receives an
   error should retry. Here a request under the key waits for the account transaction and answers the reversal it holds,
   so no duplicate receives an error (simulator decision).
 - No key: `businessKey` is a generated UUID v4 no reversal of the tenant holds, drawn under the account lock before the
-  scenario decision, and recorded as the first keyed exchange under that value; a later request sending it answers that
+  scenario decision, and recorded as the first keyed exchange under that value. A later request sending it answers that
   reversal.
 - Refusals by validation, the Banking account, the original lookup, the window and `END_TO_END_YEAR_OUT_OF_RANGE` hold
   no key and record no keyed exchange ("a missing record means it was not executed", Autra answered). A rejection at
@@ -106,7 +106,7 @@ decision).
 ## Lifecycle
 
 Each reversal stores, at acceptance, the status it reads before landing, the moment it lands and the status it lands as.
-Status is derived from the run clock on every read; reads write nothing; a repeated POST answers like a read. The landing
+Status is derived from the run clock on every read. Reads write nothing, and a repeated POST answers like a read. The landing
 status never changes after acceptance. All of this is simulator decision.
 
 | Case                                               | POST answers                          | Reads before landing                                                                    | Lands as, when                                                        | Stored balance     | Amount held until landing | `pix_reversal.completed`                     | Released                                    |
@@ -126,19 +126,22 @@ pix_reversal.completed is always authoritative: if it arrives, the record moves 
 status." The text, the failure moment and when it settles are unpublished (simulator decisions).
 
 - The POST of an unconfirmed reversal never answers `FAILED`. A fault that still delivers the body (`DELAYED_RESPONSE`,
-  `TRUNCATED_BODY`, `CORRUPTED_BODY`) delivers the `ACCEPTED` body as the fault damages it; GET, the list, the Payments
+  `TRUNCATED_BODY`, `CORRUPTED_BODY`) delivers the `ACCEPTED` body as the fault damages it. GET, the list, the Payments
   state, the screen and a repeated POST read the record. Autra's statement covers a 5xx or a timeout only (simulator
   decision).
 - To model Autra's timeout, use `DELAYED_RESPONSE` with a `delayMs` above the client's read timeout: a delay the client
   waits out delivers `ACCEPTED` while the record reads `FAILED` (simulator decision).
 - Started from the Pix Banking screen under such a rule, a reversal is stored unconfirmed though no HTTP answer is
   faulted, and the screen reports it started.
-- A settling rule's code always lands `FAILED`, never `REJECTED`; only `TERMINAL_FAILURE` lands `REJECTED`.
+- A settling rule's code always lands `FAILED`, never `REJECTED`. Only `TERMINAL_FAILURE` lands `REJECTED`.
 
-Database guards: only a reversal landing `COMPLETED` at acceptance can be stored as answered `COMPLETED`; `FAILED` before
-landing is refused unless the reversal lands `COMPLETED` or `FAILED` after acceptance; an event is refused for a reversal
-answered `COMPLETED` (a guard on writes; rows stored before it are not checked); the stored balance never falls below
-zero; a release is never undone or moved.
+Database guards:
+
+- Only a reversal landing `COMPLETED` at acceptance can be stored as answered `COMPLETED`.
+- `FAILED` before landing is refused unless the reversal lands `COMPLETED` or `FAILED` after acceptance.
+- An event is refused for a reversal answered `COMPLETED` (a guard on writes, rows stored before it are not checked).
+- The stored balance never falls below zero.
+- A release is never undone or moved.
 
 Balance and release:
 
@@ -184,9 +187,9 @@ Balance and release:
   success completes the reversal in the response. The `psp-5xx-then-success` story is kept per test run and shared by
   every Autra operation its rules match: once any of them takes the 5xx, every later matching reversal POST that creates
   a reversal answers `COMPLETED` with no webhook. The preset says so beside its rules.
-- `PROCESSING_THEN_TERMINAL` is admitted on this operation only; every other Autra operation refuses it with the core's
+- `PROCESSING_THEN_TERMINAL` is admitted on this operation only. Every other Autra operation refuses it with the core's
   generic refusal on `match.operation`.
-- `providerCode` matches `[A-Z][A-Z0-9_]{0,63}` and is not an acquiring decline code; Autra documents `lastError` as free
+- `providerCode` matches `[A-Z][A-Z0-9_]{0,63}` and is not an acquiring decline code. Autra documents `lastError` as free
   text with no list (simulator decision).
 - A reversal failure needs `match.operation` `POST /v1/banking/pix/reversals`. A failure rule naming no operation is
   judged by the acquiring decline codes, which the reversal never answers, so it leaves the reversal unchanged.
@@ -198,7 +201,7 @@ Balance and release:
 
 `pix_reversal.completed` is stored in the transaction that accepts a reversal landing `COMPLETED`, also when it lands
 later, unless its POST answered `COMPLETED` ([Lifecycle](#lifecycle)). "No webhook is sent for FAILED or REJECTED"
-(Autra answered). The Pix Banking guide supplied by Autra names this event on the pix-payments webhook; the
+(Autra answered). The Pix Banking guide supplied by Autra names this event on the pix-payments webhook. The
 [Outbound Webhooks](https://autra.readme.io/reference/outbound-webhooks) page does not list it and says intermediate
 states, `ACCEPTED` included, send no webhook.
 
@@ -212,9 +215,9 @@ Payload, as Autra answered, in its order: `eventId`, `eventType`, `occurredAt`, 
 | `occurredAt`             | the landing moment                                                                                      |                    |
 | `tenantId`, `accountUuid` | the configured Banking identity                                                                        |                    |
 | `amount`                 | as in the reversal response, a JSON number                                                              |                    |
-| `userDocument`           | the configured `documentId`, the CPF or CNPJ of the account owner (the merchant); always present        | source: simulator decision; presence: Autra's example |
-| `ownerId`                | the configured `ownerId`; always present                                                                | source: simulator decision; presence: Autra's example |
-| `endToEnd`               | the reversal's own synthetic 32-character id, generated at acceptance from the run clock and IdGenerator; unique among the run's reversals, and nothing keeps a receipt from drawing the same value; a rejection at submission gets one too | simulator decision |
+| `userDocument`           | the configured `documentId`, the CPF or CNPJ of the account owner (the merchant), always present        | source: simulator decision, presence: Autra's example |
+| `ownerId`                | the configured `ownerId`, always present                                                                | source: simulator decision, presence: Autra's example |
+| `endToEnd`               | the reversal's own synthetic 32-character id, generated at acceptance from the run clock and IdGenerator. Unique among the run's reversals, and nothing keeps a receipt from drawing the same value. A rejection at submission gets one too | simulator decision |
 | `counterpartyName`       | the `name` of the original receipt's payer snapshot, the refund's receiver                              | simulator decision |
 | `operationData.txId`     | the original charge's `txId`                                                                            | simulator decision |
 | `operationData.paidAt`   | the landing moment                                                                                      | simulator decision |
@@ -234,7 +237,7 @@ Delivery:
   while `reversal-event-filter` is incubated (read when queued). Once the feature is unlisted, a subscription holding
   `pix_reversal.completed` without `*` receives no further reversal event, and explicit scheduling finds no recipient in
   it (simulator decision).
-- The first attempt waits until the landing moment, or follows the retry plan once landed. Without a subscription the event still persists; a later
+- The first attempt waits until the landing moment, or follows the retry plan once landed. Without a subscription the event still persists. A later
   subscription does not backfill. Signing, retry, acknowledgement and delivery scenarios are those of
   [`pix_payment.received`](charges.md#received-payments). A repeated POST queues nothing.
 - Explicit scheduling on the reversal's control address queues the stored event again as a new job, with the original
@@ -249,13 +252,16 @@ Autra answered: "The list endpoint has no businessKey filter. It filters by acco
 is no visibility delay."
 
 - Listing, as the quote says: filters `status`, `reason` and `from`/`to` (RFC3339 date-times with an offset, on
-  `createdAt`); no pagination; `businessKey` on every item; a reversal is listed as soon as it is stored.
+  `createdAt`), no pagination, `businessKey` on every item. A reversal is listed as soon as it is stored.
 - Listing, as the listing reference publishes: `status` is one of `SENDING`, `ACCEPTED`, `COMPLETED`, `FAILED`,
-  `REJECTED` (published schema); without `accountUuid` it answers `400` when the possession check is on (published
+  `REJECTED` (published schema). Without `accountUuid` it answers `400` when the possession check is on (published
   rule, no code published).
-- Listing, simulator decisions: `accountUuid` always required, absent is `400 BAD_REQUEST`; another account is
-  `404 ACCOUNT_NOT_FOUND`; `from` inclusive and `to` exclusive; items ordered by `createdAt`, then `id`; an invalid or
-  blank filter is `400 BAD_REQUEST`.
+- Listing, simulator decisions:
+  - `accountUuid` always required, absent is `400 BAD_REQUEST`.
+  - Another account is `404 ACCOUNT_NOT_FOUND`.
+  - `from` inclusive and `to` exclusive.
+  - Items ordered by `createdAt`, then `id`.
+  - An invalid or blank filter is `400 BAD_REQUEST`.
 - GET by id takes an optional `accountUuid` query. An unknown or malformed id, another account's reversal, or a different
   or blank `accountUuid` is `404 REVERSAL_NOT_FOUND`.
 - A rejection at submission is read like any reversal: by id, in the listing, in state, on the screen, by a repeated
@@ -287,16 +293,16 @@ Simulator decision.
 ## Control and UI
 
 - `POST /__simulator/autra/originations` takes `startedAs=POST /v1/banking/pix/reversals` with `originalEndToEnd`,
-  `amount`, `reason`, and optional `description` and `idempotencyKey`; the selected simulator account supplies
+  `amount`, `reason`, and optional `description` and `idempotencyKey`. The selected simulator account supplies
   `accountUuid`. It runs the POST's own use case (validation, rules, idempotency, scenarios, webhook), a rejection at
   submission stores its `FAILED` reversal, and the reversal records the control or UI origin. Autra's refusal is `422`
   with its HTTP status, code and message.
 - The Pix Banking screen at `/ui/x/autra/pix-banking` starts a reversal with the same fields. `reason` suggests the four
   values and imposes none, so `400 INVALID_REASON` stays reachable. `originalEndToEnd` suggests the `endToEnd` of each
-  paid charge the screen lists; the wizard and the control route's declaration suggest those the selected account
+  paid charge the screen lists. The wizard and the control route's declaration suggest those the selected account
   received. Any value is still sent, so `404 ORIGINAL_NOT_FOUND` stays reachable.
 - A refusal is drawn with Autra's code and message. The submitted form, charge or reversal, gets back its typed values
-  and selected account; the other form stays empty. After a rejection at submission the reversal form, here and in the
+  and selected account, and the other form stays empty. After a rejection at submission the reversal form, here and in the
   Start a payment wizard, gets back every value but `idempotencyKey`, which the `FAILED` reversal now holds.
 - `whatItLeavesBehind` and the screen state the balance effect of the [lifecycle](#lifecycle) case.
 - The screen lists the run's reversals newest first: control address, simulator account, Banking account UUID, id,

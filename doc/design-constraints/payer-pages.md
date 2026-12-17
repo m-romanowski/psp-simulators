@@ -37,7 +37,7 @@ Stripe completes a SetupIntent through a client-secret flow
   those words would be a guess with a registry larger than the rule.
 - A provider that answers no address for its page is registered in
   `TrailWithholdingConvention.THE_PAGES_WHOSE_ADDRESS_NOTHING_ANSWERS`. Example: a payer reaches azericard's page because
-  the merchant posts their browser to the gateway address it configured; what a merchant may not forge is the `P_SIGN`
+  the merchant posts their browser to the gateway address it configured. What a merchant may not forge is the `P_SIGN`
   it computes.
 - An address published under two names is withheld under both. Example: worldline's `hostedTokenizationUrl` and the
   deprecated-but-populated `partialRedirectUrl`. Its page asks for no token and is reached by `hostedTokenizationId`

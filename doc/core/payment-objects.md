@@ -7,11 +7,19 @@ object: completing its payer page, a provider-side follow-up, and the payment sc
 
 Durable state is kept for:
 
-- provider accounts and merchant configurations; test runs; customers and owners;
-- payment method fixtures and provider-native tokens; hosted card and tokenization sessions;
-- payment intents, processes and orders; authorizations and holds; captures and completions; cancellations, reversals
-  and refunds; provider-native status lookup records; scheduled state transitions;
-- webhook subscriptions, jobs and delivery attempts; the sanitized request and response audit.
+- provider accounts and merchant configurations,
+- test runs,
+- customers and owners,
+- payment method fixtures and provider-native tokens,
+- hosted card and tokenization sessions,
+- payment intents, processes and orders,
+- authorizations and holds,
+- captures and completions,
+- cancellations, reversals and refunds,
+- provider-native status lookup records,
+- scheduled state transitions,
+- webhook subscriptions, jobs and delivery attempts,
+- the sanitized request and response audit.
 
 Every object carries its simulator id, provider, test run, account, provider-native id or token, normalized status,
 native status, amounts as exact lexical strings with their currency, the operation list its balances are derived from,
@@ -66,8 +74,8 @@ a decline says about retrying is read from the provider's own vocabulary, record
   `automaticVoidAfter`.
 - `refundableRemainder` is captures less refunds. `refundsAccepted` says whether a refund would be admitted now. They
   differ for a Grow transaction that has used its refund allowance, and for Worldline, which has no refund.
-- An open uncaptured hold whose reversal releases it reports both acceptances `true` and `refundableRemainder` zero;
-  the release shows in `capturableRemainder`. Each provider where this holds says so in its contract.
+- An open uncaptured hold whose reversal releases it reports both acceptances `true` and `refundableRemainder` zero.
+  The release shows in `capturableRemainder`. Each provider where this holds says so in its contract.
 - Both acceptances are floors: a rule, a ceiling or a decline can still refuse. An object nothing can capture or refund
   reports `false`. A state that contradicts its own balances is refused, not returned.
 - Past a Stripe capture window the intent reports `canceled`, `CANCELLED`, remainder zero and `capturesAccepted`
@@ -88,9 +96,12 @@ a decline says about retrying is read from the provider's own vocabulary, record
 - `outcome` is `PAID`, `DECLINED` or `ABANDONED`. `card` goes with `PAID` only, and only where the page collects one
   (an Autra Pix does not). It names a published test card or a fixture alias.
 - The route and the payer's page run the same code and produce the same object, state and callback.
-- `400`: a blank `providerObjectId`; an `outcome` the page's payer step does not offer, answered with what it offers
-  instead; a `card` with `DECLINED` or `ABANDONED`; no `card` on `PAID` where the page collects one; a `card` on a page
-  that collects none (`HostedCompletionRequest`).
+- `400`:
+  - a blank `providerObjectId`,
+  - an `outcome` the page's payer step does not offer, answered with what it offers instead,
+  - a `card` with `DECLINED` or `ABANDONED`,
+  - no `card` on `PAID` where the page collects one,
+  - a `card` on a page that collects none (`HostedCompletionRequest`).
 - Completing a page that already has an outcome is `422`. So is an unknown card. An unknown object is `404`.
 - A provider with no payer step refuses in its own words.
 
@@ -101,9 +112,9 @@ a decline says about retrying is read from the provider's own vocabulary, record
 - A follow-up is a provider-side step on an existing object (Autra: `settle` on a Pix). An object offers it by name,
   in the provider's words, only while its state allows it.
 - `testRunId` is in the body. An unreadable `testRunId` or a blank name is `400`.
-- The provider performs it; what it moves or sends is the provider's own description of it. The answer carries
+- The provider performs it. What it moves or sends is the provider's own description of it. The answer carries
   `state` and `webhookJobIds`, empty when it queued nothing.
-- A name the object does not offer now is `422` in the core's words; the provider is not asked. One the provider
+- A name the object does not offer now is `422` in the core's words. The provider is not asked. One the provider
   refuses at the move is `422` in its words. An unknown object is `404`, also when it is gone once moved.
 - A provider with no follow-ups offers none, so the core answers every name `422`.
 

@@ -14,7 +14,7 @@
 - An empty form value counts as absent: `pageCode=` is answered `54` (probe). Callbacks are the opposite: an empty
   `err=` is present.
 - Every answer of `/api/light/server/1.0`, success and failure alike, is HTTP 200 (example: every saved response of
-  the Postman collection is `200 OK`). Success is body `status=1`; a failure has `status` other than `1` and an `err`
+  the Postman collection is `200 OK`). Success is body `status=1`. A failure has `status` other than `1` and an `err`
   object ([Response Envelope](#response-envelope)). The simulator also answers otherwise: an injected scenario fault,
   a held delay cut short (`503`/`504` `text/plain`,
   [A transport-fault 5xx is the gateway's](../../design-constraints/scenarios-and-faults.md#a-transport-fault-5xx-is-the-gateways)),
@@ -187,5 +187,5 @@ Nothing is published for a request Grow never read: an address under `/api/light
 one of its addresses does not answer, and a failure inside the gateway have no code and no status in the error table.
 The one published status pattern, HTTP 200 on every saved answer of the API routes (example), means the operation ran.
 The simulator never answers these in the Grow envelope. An unserved address and an unanswered method get this simulator's
-`text/plain` diagnostic; a failure inside the gateway gets no body and no `Content-Type`
-(`GrowWireFaults.THE_ANSWER`; [what a provider answers](../../design-constraints/unanswered-requests.md#what-a-provider-answers)).
+`text/plain` diagnostic. A failure inside the gateway gets no body and no `Content-Type`
+(`GrowWireFaults.THE_ANSWER`, [what a provider answers](../../design-constraints/unanswered-requests.md#what-a-provider-answers)).

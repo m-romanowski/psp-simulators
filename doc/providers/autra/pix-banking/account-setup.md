@@ -25,7 +25,7 @@ values and bounds: [Account Settings](../README.md#account-settings).
 ```
 
 - `ownerId` and `documentId` become the `ownerId` and `userDocument` of every
-  [`pix_reversal.completed`](reversals.md#webhook). Autra's example carries both fields; their sources are simulator
+  [`pix_reversal.completed`](reversals.md#webhook). Autra's example carries both fields. Their sources are simulator
   decisions. Both change at any time, also while the account holds Banking state,
   and apply to events built afterwards. Requiring `ownerId` with the Banking identity, and `documentId` on every account,
   is a simulator decision.
@@ -36,27 +36,27 @@ values and bounds: [Account Settings](../README.md#account-settings).
 - A database holding a Banking account without an owner, or an account without a document, cannot apply the current
   schema and must be reset.
 - Each Autra account holds one Banking account and is a separate tenant within its run. One configuration request can
-  exchange identities between accounts atomically; conflicting concurrent writes are refused without partial changes.
+  exchange identities between accounts atomically. Conflicting concurrent writes are refused without partial changes.
 - Runs may reuse account labels, credentials and Banking identities. Credentials shared by several runs need explicit
   run selection, by `X-Simulator-Test-Run-Id` or a route alias
   ([test-run resolution](../../../core/test-runs.md#test-run-resolution)). Clients sharing a run and account share its
   state.
 - Reset clears the run's sessions and execution state ([Reset and Identity Changes](README.md#reset-and-identity-changes)).
-- Pairing exposes `AUTRA_BANKING_ACCOUNT_UUID`, `AUTRA_TENANT_ID` and `AUTRA_DOCUMENT_ID` beside the credentials; the
+- Pairing exposes `AUTRA_BANKING_ACCOUNT_UUID`, `AUTRA_TENANT_ID` and `AUTRA_DOCUMENT_ID` beside the credentials, and the
   account form shows them too.
 
 ### Incubating Features
 
 `incubating` lists, comma-separated, features Autra announced and has not confirmed live. A listed feature behaves as
-announced; unlisted, the account behaves as Autra describes its live service. An unknown name is refused, and so is any
+announced. Unlisted, the account behaves as Autra describes its live service. An unknown name is refused, and so is any
 feature without `bankingAccountUuid` and `tenantId`. A change applies from the next request. A confirmed feature becomes
 the default. The `autra_merchant_incubating` constraint admits exactly these features, stored upper-case with `_`
-(`REVERSAL_CORRELATION`, `REVERSAL_EVENT_FILTER`); adding or retiring one is a migration.
+(`REVERSAL_CORRELATION`, `REVERSAL_EVENT_FILTER`). Adding or retiring one is a migration.
 
 | Feature                 | Effect                                                                                                                       | Evidence                                                                                                                 |
 |-------------------------|------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------|
 | `reversal-correlation`  | `operationData` of `pix_reversal.completed` also carries `reversalId` and `idempotencyKey` ([Webhook](reversals.md#webhook)) | Autra announced both fields                                                                                              |
-| `reversal-event-filter` | a `pix-payments` subscription may name `pix_reversal.completed` and `pix_reversal.received` ([filters](webhooks.md#event-filters)) | Autra announced the `pix_reversal.completed` filter for its next deployment; admitting `pix_reversal.received` too is a simulator decision |
+| `reversal-event-filter` | a `pix-payments` subscription may name `pix_reversal.completed` and `pix_reversal.received` ([filters](webhooks.md#event-filters)) | Autra announced the `pix_reversal.completed` filter for its next deployment. Admitting `pix_reversal.received` too is a simulator decision |
 
 ## EVP Keys
 
@@ -88,21 +88,21 @@ after it. An app, and the payer journeys, do both steps through the provider API
 - Without a subscription step 2 is `TO_DO` and names the secret a PUT leaving out `secret` would sign with.
 - `signing secret` says only whether a secret is active and where it came from: the configured `webhookSecret`, or a
   subscription PUT (sent or generated). The value is never read back.
-- Every account the run configures answers; one without a Banking identity answers `200`, "not configured", with no
+- Every account the run configures answers. One without a Banking identity answers `200`, "not configured", with no
   step. An account the run does not configure is `404`. The balance route is `404` for an account without a Banking
   identity.
 
 | Step `{step}` | Does                                                                                     | Fields                                                                                           |
 |---------------|------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| `pix-key`     | step 1, through `POST /v1/banking/accounts/{accountId}/pix-keys`, same lock and refusals | optional `type`, sent as that route's `type`; the panel's Create an EVP key button sends none     |
-| `pix-webhook` | step 2, through `PUT /v1/banking/webhooks/pix-payments`, with its validation             | see below; any other field is refused as the PUT refuses it                                      |
+| `pix-key`     | step 1, through `POST /v1/banking/accounts/{accountId}/pix-keys`, same lock and refusals | optional `type`, sent as that route's `type`. The panel's Create an EVP key button sends none     |
+| `pix-webhook` | step 2, through `PUT /v1/banking/webhooks/pix-payments`, with its validation             | see below. Any other field is refused as the PUT refuses it                                      |
 
 | `pix-webhook` field | Parsing                                                               | Left out                 |
 |---------------------|-----------------------------------------------------------------------|--------------------------|
 | `url`               | as the PUT                                                            | as the PUT               |
 | `eventTypes`        | comma-separated, whitespace around each type stripped                 | empty: `*`               |
 | `enabled`           | `true` or `false`                                                     | `true`                   |
-| `auth`              | the auth type, sent as `{"type": ...}`; only `NONE` is supported      | no auth                  |
+| `auth`              | the auth type, sent as `{"type": ...}`, only `NONE` is supported      | no auth                  |
 | `secret`            | refused                                                               |                          |
 
 - The panel's Subscribe form carries `url` and `eventTypes`, filled from the current subscription. The step refuses an
@@ -116,6 +116,6 @@ after it. An app, and the payer journeys, do both steps through the provider API
   the fields sent, never their values.
 
 Key suggestions: the Pix Banking screen's charge form suggests the `ACTIVE` keys of every account of the run, labelled
-by account; the Start a payment screen, and `GET /__simulator/autra/originations` with `accountId` and a charge's
-`startedAs`, suggest those of that one account. Any value is still sent; a key not active on the account is
+by account. The Start a payment screen, and `GET /__simulator/autra/originations` with `accountId` and a charge's
+`startedAs`, suggest those of that one account. Any value is still sent. A key not active on the account is
 `400 INVALID_PIX_KEY`.

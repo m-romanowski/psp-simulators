@@ -4,7 +4,7 @@
 
 A fixture names a stored card by `providerIds.token` (`tokenData.slugToken`) and `providerIds.paymentMethodId`
 (`tokenData.slugStoredCard`), at least one of the two, as the [Payer Step](card-sessions.md#payer-step) hands them back. Nothing is
-stored provider-side. `customerId` is refused, and only `type` `card` is accepted (`AutraFixtureCards`; core rules:
+stored provider-side. `customerId` is refused, and only `type` `card` is accepted (`AutraFixtureCards`, core rules:
 [Fixtures](../../../core/fixtures-and-personas.md#fixtures)).
 
 ## Seeded Personas
