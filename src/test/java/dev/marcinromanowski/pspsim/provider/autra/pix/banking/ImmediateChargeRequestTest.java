@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ImmediateChargeRequestTest {
   private static final Instant NOW = Instant.parse("2026-12-04T10:00:00Z");
@@ -99,6 +100,37 @@ class ImmediateChargeRequestTest {
         .isInstanceOfSatisfying(
             BankingInputRejected.class,
             error -> assertThat(error.code()).isEqualTo("INVALID_IDEMPOTENCY_KEY"));
+  }
+
+  @Test
+  void an_absent_or_false_allow_change_creates_a_fixed_charge() {
+    assertThat(parse(VALID).amount()).isEqualByComparingTo("20.00");
+    assertThat(parse(VALID.replace("}", ",\"allowChange\":false}")).amount())
+        .isEqualByComparingTo("20.00");
+  }
+
+  @Test
+  void a_true_allow_change_is_refused_as_unsupported() {
+    assertThatThrownBy(() -> parse(VALID.replace("}", ",\"allowChange\":true}")))
+        .isInstanceOfSatisfying(
+            BankingInputRejected.class,
+            error -> {
+              assertThat(error.code()).isEqualTo("BAD_REQUEST");
+              assertThat(error.detail())
+                  .isEqualTo("allowChange=true is not supported by this simulator.");
+            });
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"null", "0", "\"false\"", "[]", "{}"})
+  void an_allow_change_that_is_not_a_boolean_is_refused(String value) {
+    assertThatThrownBy(() -> parse(VALID.replace("}", ",\"allowChange\":" + value + "}")))
+        .isInstanceOfSatisfying(
+            BankingInputRejected.class,
+            error -> {
+              assertThat(error.code()).isEqualTo("BAD_REQUEST");
+              assertThat(error.detail()).isEqualTo("allowChange must be a boolean.");
+            });
   }
 
   private static ImmediateChargeRequest parse(String value) {
