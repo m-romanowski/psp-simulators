@@ -547,6 +547,92 @@ class AutraBankingReversalScenariosIntegrationTest extends PostgresBackedTest {
   }
 
   @Test
+  void a_submission_refusal_leaves_a_failed_record_and_retries_answer_its_current_state() {
+    Paid paid = paid(RUN, "20");
+    try (LocalMerchantServer endpoint = new LocalMerchantServer()) {
+      subscribe(RUN, endpoint.url());
+      String rule = written(RUN, action("TERMINAL_FAILURE", "REVERSAL_REJECTED", null));
+      String body = byKey(paid.txId(), "20", "submission-refused");
+
+      ResponseEntity<String> refused = reverse(RUN, body);
+
+      assertThat(refused.getStatusCode().value()).isEqualTo(422);
+      assertThat(refused.getBody())
+          .isEqualTo(
+              "{\"errors\":[{\"code\":\"REVERSAL_REJECTED\","
+                  + "\"msg\":\"The reversal was rejected at submission.\"}]}");
+      String id = idUnder("submission-refused");
+      var failed = object(get(RUN, REVERSALS + "/" + id));
+      assertThat(failed.text("status")).contains("FAILED");
+      assertThat(failed.text("lastError")).contains("The reversal was rejected at submission.");
+      assertThat(failed.text("failedAt")).contains(NOW.toString());
+      assertThat(failed.text("createdAt")).contains(NOW.toString());
+      assertThat(ids(list(RUN, "&status=FAILED"))).containsExactly(id);
+      assertThat(released(id)).isTrue();
+      assertThat(releasedAt(id)).isEqualTo(NOW);
+      assertBalance(RUN, "20");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("20");
+      assertThat(provider.state(RUN, paid.address()).orElseThrow().ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE);
+      assertThat(provider.state(RUN, paid.address()).orElseThrow().normalizedStatus())
+          .isEqualTo(NormalizedStatus.SUCCEEDED);
+      assertThat(provider.state(RUN, reversalAddress(id)).orElseThrow().ledger().operations())
+          .isEmpty();
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.of(AutraIdentity.AUTRA, RUN)).isEmpty();
+      assertThat(endpoint.received()).isEmpty();
+      assertThat(audited(RUN, rule))
+          .filteredOn(record -> "OUTBOUND_RESPONSE".equals(record.get("direction")))
+          .singleElement()
+          .satisfies(record -> assertThat(record).containsEntry("status", 422));
+
+      ResponseEntity<String> repeated = reverse(RUN, body);
+      assertThat(repeated.getStatusCode().value()).isEqualTo(200);
+      assertThat(repeated.getBody()).isEqualTo(get(RUN, REVERSALS + "/" + id).getBody());
+      assertThat(
+              object(reverse(RUN, byKey("unknown-original", "1", "submission-refused"))).text("id"))
+          .contains(id);
+      assertThat(reverse(RUN, byKey(paid.txId(), "20", "another-refused")).getStatusCode().value())
+          .isEqualTo(422);
+      assertThat(idUnder("another-refused")).isNotEqualTo(id);
+      assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(2);
+      assertBalance(RUN, "20");
+      assertThat(count(RUN, EVENTS)).isZero();
+      assertThat(dispatcher.deliverDue(AutraIdentity.AUTRA, RUN)).isZero();
+      assertThat(endpoint.received()).isEmpty();
+
+      forget(RUN, rule);
+      assertThat(reverse(RUN, body).getBody()).isEqualTo(repeated.getBody());
+      assertThat(
+              jdbc.sql(
+                      "select verdict || ' ' || http_status from autra_keyed_exchange"
+                          + " where test_run_id = ? and key_value = ? order by seq")
+                  .params(RUN.value(), "submission-refused")
+                  .query(String.class)
+                  .list())
+          .containsExactly(
+              "FIRST_REQUEST 422",
+              "OBJECT_ANSWERED_AS_IT_STANDS 200",
+              "OBJECT_ANSWERED_AS_IT_STANDS 200",
+              "OBJECT_ANSWERED_AS_IT_STANDS 200");
+      assertThat(count(RUN, "autra_banking_pix_reversal")).isEqualTo(2);
+      var accepted = object(reverse(RUN, byKey(paid.txId(), "20", "fresh-after-removal")));
+      assertThat(accepted.text("status")).contains("ACCEPTED");
+      assertThat(
+              object(get(RUN, REVERSALS + "/" + accepted.text("id").orElseThrow())).text("status"))
+          .contains("COMPLETED");
+      assertBalance(RUN, "0");
+      assertThat(storedBalance(RUN)).isEqualByComparingTo("0");
+      assertThat(provider.state(RUN, paid.address()).orElseThrow().ledger().operations())
+          .extracting(operation -> operation.kind())
+          .containsExactly(OperationKind.CAPTURE, OperationKind.REFUND);
+      assertThat(count(RUN, EVENTS)).isEqualTo(1);
+      assertThat(endpoint.received()).hasSize(1);
+    }
+  }
+
+  @Test
   void a_fixed_success_answers_the_post_completed_debits_once_and_sends_no_event() {
     Paid paid = paid(RUN, "20");
     try (LocalMerchantServer endpoint = new LocalMerchantServer()) {

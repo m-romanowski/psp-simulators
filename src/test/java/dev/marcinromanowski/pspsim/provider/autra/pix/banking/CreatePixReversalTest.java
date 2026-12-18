@@ -332,6 +332,39 @@ class CreatePixReversalTest {
   }
 
   @Test
+  void the_submission_refusal_code_fails_with_422_and_records_the_failed_released_object() {
+    decidedAs(new ScenarioDecision.Fail("submission-refusal", "REVERSAL_REJECTED"));
+
+    var result = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+
+    PixReversal held = stored();
+    assertThat(result.body().httpStatus()).isEqualTo(422);
+    assertThat(result.outcome()).isEqualTo(ProviderOutcome.FAILURE);
+    assertThat(result.scenarioId()).isEqualTo("submission-refusal");
+    assertThat(result.refusal().theObjectItNames()).contains(held.address().encoded());
+    assertThat(result.fault()).isNull();
+    assertThat(held.landsAs()).isEqualTo(PixReversalStatus.FAILED);
+    assertThat(held.landsAt()).isEqualTo(STORED);
+    assertThat(held.released()).isTrue();
+    assertThat(held.holdsTheOriginalAt(PAID)).isFalse();
+    assertThat(held.heldFromTheBalanceAt(PAID)).isFalse();
+    assertThat(held.lastError()).isEqualTo("The reversal was rejected at submission.");
+    verify(receipts, never()).debit(any(), anyString(), anyString(), any());
+    verify(reversals, never()).record(any(), any(), any());
+    verifyNoInteractions(dispatcher, subscriptions);
+    assertThat(onlyExchange().requests())
+        .extracting(KeyedRequest::verdict)
+        .containsExactly(ExchangeVerdict.FIRST_REQUEST);
+
+    when(reversals.underKey(RUN, "owner", "bank", "key-1")).thenReturn(Optional.of(held));
+    var replay = create.handle(call(BY_KEY), ACCOUNT, CONTEXT);
+    assertThat(replay.body().httpStatus()).isEqualTo(200);
+    assertThat(replay.body().fields()).containsEntry("status", List.of("FAILED"));
+    assertThat(replay.scenarioId()).isEqualTo("submission-refusal");
+    verify(reversals, times(1)).insert(any());
+  }
+
+  @Test
   void a_terminal_failure_accepts_and_lands_rejected_at_acceptance_without_an_event() {
     decidedAs(new ScenarioDecision.Fail("rejecting", "BACEN_UNAVAILABLE"));
 

@@ -68,6 +68,7 @@ final class PixBankingScenarios {
       String accountUuid,
       String businessKey,
       BigDecimal amount,
+      Supplier<AutraOperationResult> rejection,
       Function<PixReversalLanding, AutraOperationResult> action) {
     ScenarioDecision decision =
         decision(
@@ -93,9 +94,11 @@ final class PixBankingScenarios {
       case ScenarioDecision.Preempt preempted ->
           AutraOperationResult.answeredInsteadOf(preempted.scenarioId(), preempted.answer());
       case ScenarioDecision.Fail failed ->
-          action
-              .apply(PixReversalLanding.rejectedWith(failed.providerCode()))
-              .proceededUnder(failed.scenarioId());
+          ReversalRejection.CODE.equals(failed.providerCode())
+              ? rejection.get().declinedBy(failed.scenarioId())
+              : action
+                  .apply(PixReversalLanding.rejectedWith(failed.providerCode()))
+                  .proceededUnder(failed.scenarioId());
       case ScenarioDecision.Pend pending -> settled(action.apply(landingOf(pending)), pending);
     };
   }

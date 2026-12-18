@@ -124,7 +124,7 @@ class TransportFaultTest {
   }
 
   @ParameterizedTest(name = "a transport fault cannot put status {0} where the response was")
-  @ValueSource(ints = {200, 400, 499, 600, 700})
+  @ValueSource(ints = {200, 400, 422, 499, 600, 700})
   void a_status_that_is_not_a_server_error_is_a_status_the_provider_would_have_chosen(int status) {
     assertThatThrownBy(() -> new TransportFault.ServerError(status))
         .isInstanceOf(IllegalArgumentException.class)

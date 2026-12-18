@@ -252,9 +252,12 @@ class PixBankingScenariosTest {
         null,
         PixBankingDeclarations.CREATE,
         () -> ANSWER);
-    scenarios.reverse(CALL, CONTEXT, "bank", "key", new BigDecimal("5.50"), landing -> ANSWER);
-    scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.TEN, landing -> ANSWER);
-    scenarios.reverse(CALL, CONTEXT, "bank", "other-key", BigDecimal.TEN, landing -> ANSWER);
+    scenarios.reverse(
+        CALL, CONTEXT, "bank", "key", new BigDecimal("5.50"), () -> ANSWER, landing -> ANSWER);
+    scenarios.reverse(
+        CALL, CONTEXT, "bank", "key", BigDecimal.TEN, () -> ANSWER, landing -> ANSWER);
+    scenarios.reverse(
+        CALL, CONTEXT, "bank", "other-key", BigDecimal.TEN, () -> ANSWER, landing -> ANSWER);
     var reversal = requests.get(1);
     assertThat(reversal.operation()).isEqualTo("POST /v1/banking/pix/reversals");
     assertThat(reversal.storyKey()).startsWith("pix-banking-reversal:");
@@ -277,25 +280,41 @@ class PixBankingScenariosTest {
           landings.add(landing);
           return ANSWER;
         };
-    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+    assertThat(
+            scenarios
+                .reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, () -> ANSWER, action)
+                .scenarioId())
         .isNull();
     when(engine.decide(any())).thenReturn(new ScenarioDecision.Proceed("success"));
-    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+    assertThat(
+            scenarios
+                .reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, () -> ANSWER, action)
+                .scenarioId())
         .isEqualTo("success");
     when(engine.decide(any())).thenReturn(new ScenarioDecision.Fail("rejecting", "AM04"));
-    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+    assertThat(
+            scenarios
+                .reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, () -> ANSWER, action)
+                .scenarioId())
         .isEqualTo("rejecting");
     when(engine.decide(any()))
         .thenReturn(new ScenarioDecision.Pend("settling", Duration.ofSeconds(3), null, null));
-    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+    assertThat(
+            scenarios
+                .reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, () -> ANSWER, action)
+                .scenarioId())
         .isEqualTo("settling");
     when(engine.decide(any()))
         .thenReturn(new ScenarioDecision.Pend("failing", Duration.ofSeconds(4), "AM05", null));
-    assertThat(scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action).scenarioId())
+    assertThat(
+            scenarios
+                .reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, () -> ANSWER, action)
+                .scenarioId())
         .isEqualTo("failing");
     var fault = new TransportFault.ServerError(502);
     when(engine.decide(any())).thenReturn(new ScenarioDecision.Disrupt("lost", fault));
-    var disrupted = scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action);
+    var disrupted =
+        scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, () -> ANSWER, action);
     assertThat(disrupted.scenarioId()).isEqualTo("lost");
     assertThat(disrupted.fault()).isEqualTo(fault);
     assertThat(disrupted.body()).isEqualTo(ANSWER.body());
@@ -339,7 +358,8 @@ class PixBankingScenariosTest {
                 "preempt",
                 ((TransportFault.WithoutTheOperation.Answered) fault.answeredWithoutTheOperation())
                     .delivery()));
-    var preempted = scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, action);
+    var preempted =
+        scenarios.reverse(CALL, CONTEXT, "bank", "key", BigDecimal.ONE, () -> ANSWER, action);
     assertThat(preempted.scenarioId()).isEqualTo("preempt");
     assertThat(preempted.insteadOfTheOperation().httpStatus()).isEqualTo(502);
     assertThat(landings).hasSize(6);
@@ -359,6 +379,7 @@ class PixBankingScenariosTest {
             "bank",
             "key",
             BigDecimal.ONE,
+            () -> ANSWER,
             landing -> {
               landings.add(landing);
               return ANSWER;
@@ -391,6 +412,7 @@ class PixBankingScenariosTest {
             "bank",
             "key",
             BigDecimal.ONE,
+            () -> ANSWER,
             landing -> {
               landings.add(landing);
               return ANSWER;
