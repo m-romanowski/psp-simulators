@@ -60,12 +60,15 @@ Minimum pre-authorization body:
 - Instead of the token, a root-level `hostedTokenizationId` may be sent: "Use this field after a successful Hosted
   Tokenization session to create a payment with the tokenized payment method details." Simulator: one of the two is
   required, both is refused. An unknown `hostedTokenizationId`, or one no payer has finished, is `400` `INVALID_VALUE`
-  naming `hostedTokenizationId` (simulator decision: no published `errors.id` fits a session).
+  naming `hostedTokenizationId` (simulator decision: no published unknown-object `errors.id` fits a session). Only
+  Worldline's SDK prose names one, "an unknown id gives `HOSTED_TOKENIZATION_SESSION_NOT_FOUND`", with no status: a
+  published example at most.
 - Unknown `token`: Worldline publishes `errors.id` `UNKNOWN_TOKEN_ID` (published rule, "Fix errors.id": "You have sent
   a CreatePayment/CreateHostedCheckout request for a Card On File payment with an invalid/non-existent token"), and no
-  HTTP status, `code` or `errorCode` for it. Simulator: `400` `INVALID_VALUE`, `errorCode` `50001111`, naming
-  `cardPaymentMethodSpecificInput.token`, **open defect** (`CreatePayment.theInstrumentOf`.
-  `WorldlineErrors.UNKNOWN_TOKEN_ID` is unused).
+  HTTP status, `code` or `errorCode` for it. Simulator: `400` `UNKNOWN_TOKEN_ID` naming
+  `cardPaymentMethodSpecificInput.token`, with no `errorCode` and no `code`, although the schema requires `errorCode` on
+  every `aPIError`. A client that reads `errorCode` without allowing for its absence fails on that response (simulator
+  decision: no status and no code are published for this id).
 - `amount` is minor units, `0` to `999999999999`. `amount` and `currencyCode` required. `currencyCode` three characters.
   `merchantReference` `maxLength: 40`.
 - NUL handling (simulator decision: no rule for that value is published):

@@ -112,7 +112,7 @@ public final class GrowCompatibilityChecks {
         thePublishedApproval.provenance(),
         List.of(
             new ContractExpectation(
-                "httpStatus", grow.sample("every-answer-is-http-200").rule("httpStatus")),
+                "httpStatus", grow.sample("every-saved-answer-is-http-200").status()),
             new ContractExpectation("status", thePublishedApproval.json("/status"))),
         transport -> {
           prepare(transport);

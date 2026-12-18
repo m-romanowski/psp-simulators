@@ -163,6 +163,46 @@ class WhatAProviderAnswersOffItsRoutesTest {
   }
 
   @Test
+  void a_diagnostic_claims_only_that_no_envelope_of_the_provider_is_text_plain() {
+    String said =
+        new String(
+            answers
+                .to(WireFault.AN_ADDRESS_THIS_PROVIDER_DOES_NOT_SERVE, "/cgi-bin/nothingHere", 404)
+                .orElseThrow()
+                .body(),
+            UTF_8);
+
+    assertThat(said)
+        .as(
+            "a client under this namespace is answered text/plain by the gateway's fault text"
+                + " and by a held response cut short, so text/plain is a media type it does"
+                + " receive there; what no answer of the provider's own carries is an envelope"
+                + " in it")
+        .doesNotContain("not a media type")
+        .contains("not the media type of any envelope");
+  }
+
+  @Test
+  void a_contested_path_claims_only_that_no_envelope_of_its_providers_is_text_plain() {
+    String said =
+        new String(
+            twoProvidersUnderOnePath
+                .to(WireFault.AN_ADDRESS_THIS_PROVIDER_DOES_NOT_SERVE, "/v1/paymentintents", 404)
+                .orElseThrow()
+                .body(),
+            UTF_8);
+
+    assertThat(said)
+        .as(
+            "a client under a provider's namespace is answered text/plain by the gateway's"
+                + " fault text and by a held response cut short, so text/plain is a media type"
+                + " it does receive there; what no provider's own answer carries is an envelope"
+                + " in it")
+        .doesNotContain("not a media type")
+        .contains("not the media type of any envelope");
+  }
+
+  @Test
   void a_provider_that_publishes_nothing_keeps_the_status_nothing_else_chose_for_every_fault() {
     for (WireFault fault : WireFault.values()) {
       Optional<WireAnswer> answered = answers.to(fault, "/token/cgi_link", METHOD_NOT_ALLOWED);

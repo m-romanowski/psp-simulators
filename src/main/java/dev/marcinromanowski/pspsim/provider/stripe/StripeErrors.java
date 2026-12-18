@@ -407,8 +407,17 @@ final class StripeErrors {
     return invalidRequest(
         BAD_REQUEST,
         AMOUNT_TOO_LARGE,
-        "The amount to capture is above the amount this PaymentIntent can capture.",
+        "The specified amount is greater than the maximum amount allowed. Use a lower amount and"
+            + " try again.",
         param);
+  }
+
+  static StripeError amountToCaptureTooLarge() {
+    return invalidRequest(
+        BAD_REQUEST,
+        AMOUNT_TOO_LARGE,
+        "The amount to capture is above the amount this PaymentIntent can capture.",
+        StripeFields.AMOUNT_TO_CAPTURE);
   }
 
   static StripeError nonFinalCaptureCeilingReached() {

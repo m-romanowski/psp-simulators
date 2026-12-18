@@ -52,11 +52,25 @@ class WorldlineWireFaultsTest {
         .contains(WorldlineWireFaults.NO_ROUTE_ANSWERS_THIS_ADDRESS)
         .contains("\"" + WorldlineFields.RETRIABLE + "\":false")
         .as(
-            "the four published identifiers for something unknown name a payment, a refund, a"
-                + " payout and a capture, and borrowing one for an address would name a resource"
-                + " nobody asked about")
+            "every published identifier for something unknown names an object a request sent,"
+                + " and borrowing one for an address would name a resource nobody asked about")
         .doesNotContain("\"" + WorldlineFields.ID + "\"")
         .doesNotContain("\"" + WorldlineFields.ERROR_CODE + "\"");
+  }
+
+  @Test
+  void an_unanswered_address_names_every_published_unknown_object_id_and_no_count() {
+    ProviderWireAnswer.InThisProvidersOwnWords answered =
+        (ProviderWireAnswer.InThisProvidersOwnWords)
+            faults.theAnswerTo(WireFault.AN_ADDRESS_THIS_PROVIDER_DOES_NOT_SERVE);
+
+    assertThat(new String(answered.body(), StandardCharsets.UTF_8))
+        .contains("UNKNOWN_PAYMENT_ID")
+        .contains("UNKNOWN_REFUND_ID")
+        .contains("UNKNOWN_PAYOUT_ID")
+        .contains("UNKNOWN_CAPTURE_ID")
+        .contains("UNKNOWN_TOKEN_ID")
+        .doesNotContain("four");
   }
 
   @Test
@@ -91,6 +105,20 @@ class WorldlineWireFaultsTest {
             StandardCharsets.UTF_8);
 
     assertThat(first).isNotEqualTo(second);
+  }
+
+  @Test
+  void the_text_for_a_failure_inside_it_states_the_two_answers_the_wire_gives() {
+    String said =
+        ((ProviderWireAnswer.NothingThisContractPublishes)
+                faults.theAnswerTo(WireFault.A_FAILURE_NOTHING_ELSE_ANSWERED))
+            .whatThisContractPublishesInstead();
+
+    assertThat(said)
+        .contains("a failure nothing planned for is answered at the 5xx status nothing else chose")
+        .contains("with no body and no Content-Type")
+        .contains("a 5xx a scenario declares is answered in text/plain")
+        .doesNotContain("the same failure the same way");
   }
 
   @Test

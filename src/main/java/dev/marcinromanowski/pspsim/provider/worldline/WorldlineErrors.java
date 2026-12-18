@@ -20,6 +20,14 @@ final class WorldlineErrors {
 
   static final String UNKNOWN_TOKEN_ID = "UNKNOWN_TOKEN_ID";
 
+  static final List<String> THE_PUBLISHED_IDS_FOR_AN_UNKNOWN_OBJECT =
+      List.of(
+          UNKNOWN_PAYMENT_ID,
+          "UNKNOWN_REFUND_ID",
+          "UNKNOWN_PAYOUT_ID",
+          "UNKNOWN_CAPTURE_ID",
+          UNKNOWN_TOKEN_ID);
+
   static final String INVALID_VALUE = "INVALID_VALUE";
 
   static final String ACCESS_TO_MERCHANT_NOT_ALLOWED = "ACCESS_TO_MERCHANT_NOT_ALLOWED";

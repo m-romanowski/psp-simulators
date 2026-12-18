@@ -14,6 +14,7 @@ import dev.marcinromanowski.pspsim.kernel.scenario.ScenarioEngine;
 import dev.marcinromanowski.pspsim.kernel.spi.HostedCompletionRequest;
 import dev.marcinromanowski.pspsim.kernel.spi.PayerOutcome;
 import dev.marcinromanowski.pspsim.kernel.testrun.TestRunId;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +39,10 @@ class WorldlineIdempotenceTest {
   private final IdGenerator ids = new WorldlineDoubles.CountingIds();
 
   private WorldlineApi api() {
+    return apiAt(WHEN);
+  }
+
+  private WorldlineApi apiAt(Instant now) {
     return WorldlineWiring.api(
         merchants,
         sessions,
@@ -45,7 +50,7 @@ class WorldlineIdempotenceTest {
         keys,
         audit,
         RUN,
-        WHEN,
+        now,
         new ScenarioEngine(new InMemoryScenarioRules()),
         ids,
         fixtures);
@@ -155,6 +160,27 @@ class WorldlineIdempotenceTest {
             WorldlineWire.aPaymentBody(9999L, "EUR", token, "PRE_AUTHORIZATION"),
             under(WorldlineFields.IDEMPOTENCE_KEY_AS_THE_IDEMPOTENT_REQUESTS_PAGE_SPELLS_IT, KEY));
     assertThat(repeat.httpStatus()).isEqualTo(first.httpStatus());
+    assertThat(WorldlineWire.bodyOf(repeat)).isEqualTo(WorldlineWire.bodyOf(first));
+    assertThat(keys.everythingItObserved())
+        .extracting(RecordedKeyedRequest::verdict)
+        .containsExactly(ExchangeVerdict.FIRST_REQUEST, ExchangeVerdict.TRUE_IDEMPOTENT_REPLAY);
+  }
+
+  @Test
+  void a_repeat_two_days_later_still_replays_because_the_published_period_is_at_least_a_day() {
+    String body = WorldlineWire.aPaymentBody(5000L, "PLN", aStoredToken(), "SALE");
+    Map<String, List<String>> headers =
+        under(WorldlineFields.IDEMPOTENCE_KEY_AS_THE_IDEMPOTENT_REQUESTS_PAGE_SPELLS_IT, KEY);
+    WorldlineApiResponse first = create(body, headers);
+    WorldlineApiResponse repeat =
+        apiAt(WHEN.plus(Duration.ofDays(2)))
+            .createPayment(
+                WorldlineWire.call(
+                    WorldlineWire.POST,
+                    WorldlineApiController.thePaymentsOf(WorldlineWire.MERCHANT),
+                    headers,
+                    body),
+                WorldlineWire.MERCHANT);
     assertThat(WorldlineWire.bodyOf(repeat)).isEqualTo(WorldlineWire.bodyOf(first));
     assertThat(keys.everythingItObserved())
         .extracting(RecordedKeyedRequest::verdict)

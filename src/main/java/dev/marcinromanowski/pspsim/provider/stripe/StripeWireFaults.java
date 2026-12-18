@@ -38,8 +38,10 @@ final class StripeWireFaults {
           + " instruction to \"Treat requests that return 500 errors as indeterminate\". What it"
           + " does not publish is a code, a message or a body for a failure inside the gateway,"
           + " and an error envelope carrying only a type would tell a client that stripe had"
-          + " answered when this simulator is what failed. The wire routes of this build answer"
-          + " the same failure the same way, in text/plain, wherever it is raised";
+          + " answered when this simulator is what failed. So a failure nothing planned for is"
+          + " answered at the 5xx status nothing else chose, 500 for a raised exception, with no"
+          + " body and no Content-Type, while a 5xx a scenario declares is answered in text/plain,"
+          + " in the gateway's words and not stripe's";
 
   private StripeWireFaults() {}
 

@@ -38,6 +38,18 @@ record GrowOperationResult(
         body);
   }
 
+  static GrowOperationResult refusedInThisSimulatorsWords(
+      RefusalSubject refusal, FaultedDelivery diagnostic) {
+    return new GrowOperationResult(
+        ProviderOutcome.FAILURE,
+        refusal.theObjectItNames().orElse(null),
+        refusal,
+        null,
+        null,
+        diagnostic,
+        GrowJson.object());
+  }
+
   static GrowOperationResult decidedBy(
       ScenarioDecision decision,
       Supplier<GrowOperationResult> operation,

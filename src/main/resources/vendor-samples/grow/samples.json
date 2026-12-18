@@ -5,14 +5,12 @@
     "reference": "doc/providers/grow/hosted-payment.md, Create Hosted Payment Process",
     "body": "create-payment-process-approved.json"
   },
-  "every-answer-is-http-200": {
-    "evidence": "published rule",
-    "note": "every answer, error responses included, is HTTP 200: each saved Success and Error response of the collection carries 200 OK",
+  "every-saved-answer-is-http-200": {
+    "evidence": "published example",
+    "note": "each saved Success and Error response of the collection carries 200 OK. No prose states the status",
     "source": "https://documenter.gw.postman.com/api/collections/7312873/UVeGrRaX",
     "reference": "doc/providers/grow/transport-and-credentials.md, Authentication and Transport",
-    "rules": {
-      "httpStatus": "200"
-    }
+    "status": 200
   },
   "create-payment-process-unknown-business": {
     "evidence": "live probe",

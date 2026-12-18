@@ -1,6 +1,5 @@
 package dev.marcinromanowski.pspsim.provider.worldline;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -10,8 +9,6 @@ import org.jspecify.annotations.Nullable;
 final class WorldlineIdempotence {
 
   static final int LONGEST_KEY = 40;
-
-  static final Duration WINDOW = Duration.ofHours(24);
 
   static final char HIGHEST_ASCII = 0x7f;
 

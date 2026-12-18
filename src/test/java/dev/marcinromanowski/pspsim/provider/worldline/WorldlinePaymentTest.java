@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.marcinromanowski.pspsim.kernel.NormalizedStatus;
 import dev.marcinromanowski.pspsim.kernel.ObjectOrigin;
+import dev.marcinromanowski.pspsim.kernel.RefusalSubject;
+import dev.marcinromanowski.pspsim.kernel.audit.AuditDirection;
 import dev.marcinromanowski.pspsim.kernel.fixture.FixtureCard;
 import dev.marcinromanowski.pspsim.kernel.fixture.InMemoryPaymentMethodFixtures;
 import dev.marcinromanowski.pspsim.kernel.fixture.NewPaymentMethodFixture;
@@ -399,6 +401,36 @@ class WorldlinePaymentTest {
   }
 
   @Test
+  void the_refusal_of_an_unknown_hosted_tokenization_id_says_nothing_its_envelope_contradicts() {
+    configure(Map.of());
+    WorldlineApiResponse refused =
+        create(
+            "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\"PLN\"}},"
+                + "\"hostedTokenizationId\":\"no-such-session\"}");
+    assertThat(refused.httpStatus()).isEqualTo(400);
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("\"id\":\"INVALID_VALUE\"")
+        .contains("\"errorCode\":\"50001111\"")
+        .contains("\"propertyName\":\"hostedTokenizationId\"")
+        .contains("refuses it as an INVALID_VALUE of hostedTokenizationId")
+        .doesNotContain("no errors.id")
+        .doesNotContain("unknown payment id");
+  }
+
+  @Test
+  void the_refusal_of_an_unknown_hosted_tokenization_id_names_the_one_id_the_sdk_prose_gives() {
+    configure(Map.of());
+    WorldlineApiResponse refused =
+        create(
+            "{\"order\":{\"amountOfMoney\":{\"amount\":5000,\"currencyCode\":\"PLN\"}},"
+                + "\"hostedTokenizationId\":\"no-such-session\"}");
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("an unknown id gives `HOSTED_TOKENIZATION_SESSION_NOT_FOUND`")
+        .contains("published example at most")
+        .contains("\"id\":\"INVALID_VALUE\"");
+  }
+
+  @Test
   void a_token_a_payment_method_fixture_of_this_run_seeded_is_one_a_payment_may_charge() {
     configure(Map.of());
     fixtures.seed(
@@ -467,6 +499,39 @@ class WorldlinePaymentTest {
     assertThat(refused.httpStatus()).isEqualTo(WorldlineAnswers.BAD_REQUEST);
     assertThat(WorldlineWire.bodyOf(refused))
         .contains(CreatePayment.NO_TOKEN_ANSWERS_TO_THAT_VALUE);
+  }
+
+  @Test
+  void a_token_that_does_not_exist_is_answered_with_the_published_unknown_token_id() {
+    configure(Map.of());
+    WorldlineApiResponse refused =
+        create(
+            WorldlineWire.aPaymentBody(
+                FIFTY, "PLN", "token-nobody-minted", WorldlineAuthorizationMode.SALE.name()));
+    assertThat(refused.httpStatus()).isEqualTo(400);
+    assertThat(WorldlineWire.bodyOf(refused))
+        .contains("\"id\":\"UNKNOWN_TOKEN_ID\"")
+        .doesNotContain("INVALID_VALUE")
+        .doesNotContain("\"errorCode\"")
+        .doesNotContain("\"code\"")
+        .contains("\"httpStatusCode\":400")
+        .contains("\"category\":\"DIRECT_PLATFORM_ERROR\"")
+        .contains("\"propertyName\":\"cardPaymentMethodSpecificInput.token\"");
+  }
+
+  @Test
+  void the_trail_files_an_unknown_token_as_no_object_answering_to_the_field_that_named_it() {
+    configure(Map.of());
+    create(
+        WorldlineWire.aPaymentBody(
+            FIFTY, "PLN", "token-nobody-minted", WorldlineAuthorizationMode.SALE.name()));
+    assertThat(
+            audit.all().stream()
+                .filter(record -> record.direction() == AuditDirection.OUTBOUND_RESPONSE)
+                .reduce((first, last) -> last)
+                .orElseThrow()
+                .refusal())
+        .isEqualTo(new RefusalSubject.NoObjectAnsweredTo("cardPaymentMethodSpecificInput.token"));
   }
 
   @Test

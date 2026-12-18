@@ -228,7 +228,7 @@ class VendorSamplesTest {
   void the_samples_of_an_owner_are_read_from_the_classpath_by_its_name() {
     VendorSamples grow = VendorSamples.of("grow");
 
-    assertThat(grow.sample("every-answer-is-http-200").rule("httpStatus").value()).isEqualTo("200");
+    assertThat(grow.sample("every-saved-answer-is-http-200").status().value()).isEqualTo("200");
     assertThat(grow.sample("create-payment-process-approved").json("/status").value())
         .isEqualTo("1");
     assertThatThrownBy(() -> VendorSamples.of("no-such-provider"))
