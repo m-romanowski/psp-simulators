@@ -48,10 +48,13 @@ Rules, under the account lock in one transaction, in this order:
 
 A reversal refused by the sum or the balance is rejected at submission: `422 REVERSAL_REJECTED`, reason in `msg`, stored
 `FAILED`, never executed, as Autra describes. Autra refuses either at submission or during processing, this simulator
-always at submission (simulator decision). The `msg` texts are unpublished (simulator decisions):
+always at submission (simulator decision). A `TERMINAL_FAILURE` scenario rule naming `providerCode`
+`REVERSAL_REJECTED` rejects a reversal rules 1 to 4 admit the same way ([Scenarios](#scenarios), simulator decision).
+The `msg` texts are unpublished (simulator decisions):
 
 - sum: `The reversals of the original Pix would exceed its amount.`
 - balance: `The account balance does not cover the reversal amount.`
+- a `TERMINAL_FAILURE` scenario rule: `The reversal was rejected at submission.`
 
 The sum and the balance are judged at the run clock. A reversal landed `FAILED` or `REJECTED` no longer counts.
 
@@ -71,8 +74,9 @@ Idempotency-Key header", Autra answered). It becomes `businessKey`.
   `400 INVALID_IDEMPOTENCY_KEY` (simulator decision).
 - Autra answered: "The same key returns the same reversal (same id) with 200 and its current status, and the reversal is
   executed only once. The body is not compared." The answer is the reversal as GET by id renders it at the run clock,
-  whatever the rest of the validated request says, a rejection at submission included (`FAILED`). A repeat debits,
-  creates and queues nothing.
+  whatever the rest of the validated request says, a rejection at submission included (`FAILED`), unless a scenario
+  rule answers instead of the operation or faults its answer ([Scenarios](#scenarios)). A repeat debits, creates and
+  queues nothing.
 - The held key is checked after request validation and the Banking account check, and before the original lookup and
   every rule: a malformed repeat or another `accountUuid` still gets its `400` or `404`, and a valid repeat is answered
   whatever the original, window, sum or balance say now (simulator decision).
@@ -117,8 +121,8 @@ status never changes after acceptance. All of this is simulator decision.
 | `PROCESSING_THEN_TERMINAL`, `providerCode`         | `200 ACCEPTED`                        | `ACCEPTED`                                                                              | `FAILED` after `settlesAfterMs`, `lastError` = the code               | untouched          | yes                       | none                                         | at the first reversal POST after landing     |
 | the same with a `fault`, no `providerCode`         | the fault                             | `FAILED`, `lastError` "The outcome of this reversal is not confirmed yet.", `failedAt` = `createdAt` | `COMPLETED` after `settlesAfterMs`, `completedAt` = landing | debited at acceptance | the original is held from acceptance and never released | stored at acceptance, sent on landing | never                       |
 | the same with a `fault` and `providerCode`         | the fault                             | as above                                                                                | `FAILED` after `settlesAfterMs`, `lastError` = the code, `failedAt` = landing | untouched  | yes                       | none                                         | at the first reversal POST after landing     |
-| `TERMINAL_FAILURE`                                 | `200 ACCEPTED`                        | only at a clock pinned before acceptance: `ACCEPTED`, holding its amount                 | `REJECTED` at acceptance, `lastError` = `providerCode`               | untouched          | only while read before acceptance | none                                 | at a reversal POST at or after landing, the clock no earlier than acceptance |
-| rejected at submission (sum or balance)            | `422 REVERSAL_REJECTED`               | only at a clock pinned before its creation: `ACCEPTED`, holding nothing                             | `FAILED` at creation, `lastError` = the `msg`, `failedAt` = `createdAt` | untouched        | no                        | none                                         | created released                             |
+| `TERMINAL_FAILURE`, a `providerCode` other than `REVERSAL_REJECTED` | `200 ACCEPTED`                        | only at a clock pinned before acceptance: `ACCEPTED`, holding its amount                 | `REJECTED` at acceptance, `lastError` = `providerCode`               | untouched          | only while read before acceptance | none                                 | at a reversal POST at or after landing, the clock no earlier than acceptance |
+| rejected at submission (sum, balance, or `TERMINAL_FAILURE` with `REVERSAL_REJECTED`) | `422 REVERSAL_REJECTED`               | only at a clock pinned before its creation: `ACCEPTED`, holding nothing                             | `FAILED` at creation, `lastError` = the `msg`, `failedAt` = `createdAt` | untouched        | no                        | none                                         | created released                             |
 
 The two `fault` rows are the **unconfirmed** reversal. Autra answered: "A 5xx response or a timeout means the outcome is
 not confirmed, even if the record shows FAILED. Keep the amount reserved and check GET /reversals/{id}.
@@ -133,7 +137,8 @@ status." The text, the failure moment and when it settles are unpublished (simul
   waits out delivers `ACCEPTED` while the record reads `FAILED` (simulator decision).
 - Started from the Pix Banking screen under such a rule, a reversal is stored unconfirmed though no HTTP answer is
   faulted, and the screen reports it started.
-- A settling rule's code always lands `FAILED`, never `REJECTED`. Only `TERMINAL_FAILURE` lands `REJECTED`.
+- A settling rule's code, `REVERSAL_REJECTED` included, always lands `FAILED`, never `REJECTED`. Only
+  `TERMINAL_FAILURE` with a `providerCode` other than `REVERSAL_REJECTED` lands `REJECTED`.
 
 Database guards:
 
@@ -165,8 +170,11 @@ Balance and release:
 - FLOW stories: a fingerprint of the run, simulator account, Banking account and `businessKey`, a generated one included,
   apart from the charge's stories. A keyless client gets a fresh `businessKey` per call, so its FLOW story never
   advances.
-- Validation, the original lookup and the rules precede the decision: a rejection at submission consults no rule and
-  moves no story.
+- Validation, the original lookup and rules 1 to 4 of [Request and Rules](#request-and-rules) precede the decision: a
+  reversal they refuse consults no scenario rule and moves no story, so a rejection by the sum or the balance answers
+  its own `msg` whatever scenario rule would match.
+- A `TERMINAL_FAILURE` rule naming `REVERSAL_REJECTED` decides a rejection at submission: it moves its story and its
+  trail row names it (simulator decision).
 - A repeat passes through the decision with the held reversal's amount and `businessKey` and moves a story on. Unless a
   rule answers instead of the operation, it answers the current state, and its trail row names the deciding rule. A
   failure or settling action changes nothing stored on a repeat (simulator decisions).

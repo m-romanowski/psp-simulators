@@ -72,10 +72,14 @@ class PixBankingDeclarationsTest {
             "an uppercase letter followed by at most 63 uppercase letters, digits or underscores"
                 + " that is not one of the codes the acquiring operations decline with, which the"
                 + " reversal lands FAILED or REJECTED with as lastError. TERMINAL_FAILURE with"
-                + " REVERSAL_REJECTED instead refuses initial submission with HTTP 422, stores a"
-                + " released FAILED reversal and never debits, holds money or sends a callback;"
-                + " repeating its key answers 200 with that reversal as it stands."
-                + " PROCESSING_THEN_TERMINAL still uses this code as a delayed FAILED landing."
+                + " REVERSAL_REJECTED is the exception. When no other refusal applies, such a rule"
+                + " answers HTTP 422 REVERSAL_REJECTED and stores the reversal FAILED and released,"
+                + " with lastError \"The reversal was rejected at submission.\" It is never"
+                + " debited, holds no money and sends no pix_reversal.completed. A repeat of its"
+                + " key that passes validation and names"
+                + " the same account answers 200 with that reversal as it stands, unless a rule"
+                + " answers instead of the operation or faults its answer. PROCESSING_THEN_TERMINAL"
+                + " lands REVERSAL_REJECTED as FAILED after settlesAfterMs, like any other code."
                 + " Autra publishes lastError"
                 + " as free text with no list of values, so this shape is a simulator decision. A"
                 + " rule that fails a reversal names this operation, because a rule naming no"
@@ -189,7 +193,8 @@ class PixBankingDeclarationsTest {
                 + " has landed and then releases it, and is unchanged by a reversal"
                 + " that lands REJECTED. Repeating a key a reversal holds, with a request that"
                 + " passes validation and names the same account, whatever the rest of it says,"
-                + " answers 200 with that reversal as it stands now and executes nothing again, so a"
+                + " answers 200 with that reversal as it stands now, unless a rule answers instead"
+                + " of the operation or faults its answer, and executes nothing again, so a"
                 + " rejected reversal reads FAILED.");
     assertThat(way.thePayerStep())
         .isEqualTo(
