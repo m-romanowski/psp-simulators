@@ -8,7 +8,7 @@ final class StripeChargeView {
   static final String OBJECT = "charge";
 
   static final String ONLY_THE_FIELDS_THIS_CONTRACT_LISTS =
-      "stripe.md, \"Charges\" specifies a charge field by field, so this object carries those"
+      "doc/providers/stripe/payment-lifecycle.md, \"Charges\" specifies a charge field by field, so this object carries those"
           + " fields and nothing else; every other published attribute of a Stripe charge is a"
           + " deliberate narrowing of this build";
 

@@ -249,7 +249,7 @@ public final class OpenApiConvention {
       String productVersion) {
     JsonSchemaOfARecord schemas =
         new JsonSchemaOfARecord(new CompiledRecords(classesRoot), classesRoot);
-    String cited = "doc/" + provider + ".md";
+    String cited = "doc/providers/" + provider + "/README.md";
     ObjectNode paths = NODES.objectNode();
     for (RoutesInTheBuild.Route route : routes) {
       ObjectNode operation = operationOn(paths, route);

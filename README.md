@@ -55,14 +55,15 @@ A first payment is [`doc/quickstart.md`](doc/quickstart.md). To work on the simu
 
 | Provider         | What it answers                                                                                                                                                                                                                          | Contract                               |
 |------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------|
-| Grow / Meshulam  | the hosted payment process and its payer page, the stored-card charge, settlement, refund, the callback handshake and resend, and three reconciliation lookups                                                                           | [`doc/grow.md`](doc/grow.md)           |
-| Azericard        | the gateway form post: authorization, pre-authorization, sales completion, both reversals, the status inquiry and card storage, signed both ways                                                                                         | [`doc/azericard.md`](doc/azericard.md) |
-| Stripe           | [Supported variants](doc/stripe.md#supported-variants), [generic flow](doc/stripe.md#generic-flow)                                                                                                                                       | [`doc/stripe.md`](doc/stripe.md)       |
-| Autra            | the OAuth token, acquiring session, pre-authorization with capture and void, Pix Checkout, hosted card session with direct sale, and Pix Banking account configuration, EVP keys, webhook subscriptions, immediate charges and reversals | [`doc/autra.md`](doc/autra.md)         |
-| Worldline Direct | hosted tokenization, the pre-authorization hold with capture and cancel, the charge of a stored token, and HMAC signing                                                                                                                  | [`doc/worldline.md`](doc/worldline.md) |
-| Tranzila         | the card transaction API (debit, J2/J5 verification, force, reversal, credit, cancel, 3-D Secure), Handshake V2, the DirectNG payment page, Hosted Fields and two lookups                                                                | [`doc/tranzila.md`](doc/tranzila.md)   |
+| Grow / Meshulam  | the hosted payment process and its payer page, the stored-card charge, settlement, refund, the callback handshake and resend, and three reconciliation lookups                                                                           | [`doc/providers/grow/README.md`](doc/providers/grow/README.md)           |
+| Azericard        | the gateway form post: authorization, pre-authorization, sales completion, both reversals, the status inquiry and card storage, signed both ways                                                                                         | [`doc/providers/azericard/README.md`](doc/providers/azericard/README.md) |
+| Stripe           | customers, ephemeral keys, SetupIntents, PaymentIntents with confirm, capture and cancel, charges, refunds and PaymentMethods ([routes](doc/providers/stripe/README.md#routes)), signed webhooks, and the [generic flow](doc/providers/stripe/generic-flow.md) | [`doc/providers/stripe/README.md`](doc/providers/stripe/README.md)       |
+| Autra            | the OAuth token, acquiring session, pre-authorization with capture and void, Pix Checkout, hosted card session with direct sale, and Pix Banking account configuration, EVP keys, webhook subscriptions, immediate charges and reversals | [`doc/providers/autra/README.md`](doc/providers/autra/README.md)         |
+| Worldline Direct | hosted tokenization, the pre-authorization hold with capture and cancel, the charge of a stored token, and HMAC signing                                                                                                                  | [`doc/providers/worldline/README.md`](doc/providers/worldline/README.md) |
+| Tranzila         | the card transaction API (debit, J2/J5 verification, force, reversal, credit, cancel, 3-D Secure), Handshake V2, the DirectNG payment page, Hosted Fields and two lookups                                                                | [`doc/providers/tranzila/README.md`](doc/providers/tranzila/README.md)   |
 
-[`doc/README.md`](doc/README.md) is the contract: each provider's surface, the whole control API and the shared rules.
+[`doc/core/README.md`](doc/core/README.md) is the whole control API and the shared rules. Each provider's contract is its
+directory under `doc/providers/`, indexed by its `README.md` ([index](doc/README.md)).
 Each provider file records what the vendor publishes, what it does not, and where the simulator departs from it.
 
 ## What it does for a test
@@ -70,7 +71,7 @@ Each provider file records what the vendor publishes, what it does not, and wher
 - **Outcomes are chosen.** A scenario rule matches on account, order, instrument, amount, currency, operation or a
   request header such as `X-Simulator-Scenario`, and answers with a success, a decline in the provider's vocabulary, a
   transport fault before or after the operation, a processing state that settles later, or a lost response.
-  Stripe: [test-card outcomes](doc/stripe.md#test-data).
+  Stripe: [test-card outcomes](doc/providers/stripe/test-data.md#test-cards).
 - **Every run is isolated.** State, fixtures, rules, clock and audit belong to a `testRunId`. A provider request is
   assigned to one by header, by route alias, by account credential, or by an object it names.
 - **Time is moved, not waited on.** A run pins its clock and advances it. Every deadline is computed from that clock
@@ -92,8 +93,8 @@ From `/ui`, a tester can:
 - seed a card or a persona, write a rule or expand a preset, and compare or copy rules,
 - send or replay a callback, run the contract checks, and read the trail.
 
-The screen for each control route is in [`doc/README.md`](doc/README.md), "Common Simulator Control API". The rules
-the screens follow are [`doc/technical-ui-requirements.md`](doc/technical-ui-requirements.md).
+The screen for each control route is in [`doc/core/README.md`, Routes](doc/core/README.md#routes). The rules
+the screens follow are [`doc/ui/README.md`](doc/ui/README.md).
 
 ## Prerequisites
 
@@ -143,7 +144,7 @@ Boot's relaxed binding: environment, `-D`, `--simulator...` or an external `appl
 |---------------------------------------------------|----------------------------------------------------------------------|---------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------|
 | `simulator.public-base-url`                       | `SIMULATOR_PUBLIC_BASE_URL`                                          | `http://localhost:8080`                                       | the address given to a payer and a paired application                                                                        |
 | `simulator.default-test-run-id`                   | `SIMULATOR_DEFAULT_TEST_RUN_ID`                                      | `default`                                                     | the run a request without one uses                                                                                           |
-| `simulator.webhook.retry-delays`                  |                                                                      | `PT0S,PT1S,PT5S,PT30S,PT2M`                                   | the retry plan of Stripe and Azericard, rules below. Grow and Autra declare their own (`doc/README.md`, "Provider settings") |
+| `simulator.webhook.retry-delays`                  |                                                                      | `PT0S,PT1S,PT5S,PT30S,PT2M`                                   | the retry plan of every provider that declares none of its own ([provider settings](doc/core/configuration.md#provider-settings)), rules below |
 | `simulator.webhook.connect-timeout`               | `SIMULATOR_WEBHOOK_CONNECT_TIMEOUT`                                  | `PT2S`                                                        | connect timeout of a callback attempt                                                                                        |
 | `simulator.webhook.read-timeout`                  | `SIMULATOR_WEBHOOK_READ_TIMEOUT`                                     | `PT5S`                                                        | read timeout of a callback attempt                                                                                           |
 | `simulator.webhook.max-response-preview-bytes`    | `SIMULATOR_WEBHOOK_MAX_RESPONSE_PREVIEW_BYTES`                       | `2048`                                                        | how much of the merchant's answer is read and kept, 1 to 65536                                                               |
@@ -161,7 +162,7 @@ plan is valid. Delays run on the run's clock, not the wall clock.
 Callbacks never follow redirects.
 
 A query string may carry `[` and `]` unescaped on every route (`server.tomcat.relaxed-query-chars`), because a provider
-client sends bracketed parameter names that way (`doc/stripe.md`, "Authentication and Transport") and the servlet
+client sends bracketed parameter names that way ([Form Grammar](doc/providers/stripe/request-handling.md#form-grammar)) and the servlet
 container refuses them by default.
 
 ## Pointing it at a database it does not own
@@ -239,13 +240,13 @@ beside the stack [Run it](#run-it) brings up on 8080 rather than taking its port
 
 | Document                                                                                                                                                                                                             | What it is                                                                           |
 |----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`doc/README.md`](doc/README.md)                                                                                                                                                                                     | the contract: provider surfaces, the control API and the shared rules                |
+| [`doc/README.md`](doc/README.md)                                                                                                                                                                                               | the documentation index: one row per area and per provider                           |
+| [`doc/core/README.md`](doc/core/README.md)                                                                                                                                                                                     | the control API and the shared rules                                                 |
 | [`doc/quickstart.md`](doc/quickstart.md)                                                                                                                                                                             | a first payment, by call and by clicking                                             |
-| [`doc/grow.md`](doc/grow.md), [`doc/azericard.md`](doc/azericard.md), [`doc/stripe.md`](doc/stripe.md), [`doc/autra.md`](doc/autra.md), [`doc/worldline.md`](doc/worldline.md), [`doc/tranzila.md`](doc/tranzila.md) | one per provider: the vendor's contract and where the simulator departs from it      |
-| [`doc/testing-support-features.md`](doc/testing-support-features.md)                                                                                                                                                 | presets, faults, time travel, bundles and inspectors, and their gaps                 |
-| [`doc/technical-ui-requirements.md`](doc/technical-ui-requirements.md)                                                                                                                                               | what the screens must be, and the security model                                     |
-| [`doc/design-constraints.md`](doc/design-constraints.md)                                                                                                                                                             | the constraints the kernel imposes on every provider                                 |
-| [`doc/contributing-a-screen.md`](doc/contributing-a-screen.md)                                                                                                                                                       | the one file a provider-specific screen is, and what the core insists on             |
+| [`doc/providers/<id>/`](doc/providers/)                                                                                                                                                                                        | one directory per provider: the vendor's contract and where the simulator departs from it |
+| [`doc/ui/README.md`](doc/ui/README.md)                                                                                                                                                                                         | what the screens show and must do, and the security model                            |
+| [`doc/design-constraints/README.md`](doc/design-constraints/README.md)                                                                                                                                                             | the constraints the kernel imposes on every provider                                 |
+| [`doc/ui/contributing-a-screen.md`](doc/ui/contributing-a-screen.md)                                                                                                                                                       | the one file a provider-specific screen is, and what the core insists on             |
 | [`e2e-example/README.md`](e2e-example/README.md)                                                                                                                                                                     | an outside-in Cucumber suite over two providers                                      |
 | [`browser-e2e/README.md`](browser-e2e/README.md)                                                                                                                                                                     | the journeys and the layout, through a real browser                                  |
 | [`demo-shop/README.md`](demo-shop/README.md)                                                                                                                                                                         | a Stripe shop started by one `docker compose up --build`, linking each step to `/ui` |

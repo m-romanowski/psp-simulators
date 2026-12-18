@@ -3,7 +3,7 @@
     "evidence": "published rule",
     "note": "the PaymentIntent will transition to the succeeded status (or requires_capture, if capture_method is set to manual)",
     "source": "https://docs.stripe.com/payments/paymentintents/lifecycle",
-    "reference": "stripe.md, Status Mapping",
+    "reference": "doc/providers/stripe/payment-lifecycle.md, Status Mapping",
     "rules": {
       "status": "requires_capture"
     }
@@ -11,7 +11,7 @@
   "card-declined-insufficient-funds": {
     "evidence": "published rule",
     "source": "https://docs.stripe.com/declines/codes",
-    "reference": "stripe.md, Required Error Shape",
+    "reference": "doc/providers/stripe/errors.md, Required Error Shape",
     "rules": {
       "httpStatus": "402",
       "error.type": "card_error",
@@ -24,7 +24,7 @@
     "probed": "2026-09-28",
     "note": "curl -i -X POST with no credentials",
     "source": "https://api.stripe.com/v1/payment_intents",
-    "reference": "stripe.md, Authentication and Transport",
+    "reference": "doc/providers/stripe/errors.md, Authentication and Version Errors",
     "status": 401,
     "headers": {
       "content-type": "application/json",
@@ -36,7 +36,7 @@
     "evidence": "published rule",
     "note": "Subsequent requests with the same key return the same result, and a replay carries Idempotent-Replayed: true",
     "source": "https://docs.stripe.com/api/idempotent_requests",
-    "reference": "stripe.md, Idempotency",
+    "reference": "doc/providers/stripe/request-handling.md, Idempotency",
     "rules": {
       "Idempotent-Replayed": "true",
       "sameKeySameResult": "true"
@@ -45,7 +45,7 @@
   "webhook-signature": {
     "evidence": "published example",
     "source": "https://docs.stripe.com/webhooks",
-    "reference": "stripe.md, Webhooks",
+    "reference": "doc/providers/stripe/webhooks.md, Transport and Signing",
     "headers": {
       "Stripe-Signature": "t=1492774577,v1=5257a869...,v0=6ffbb59b..."
     }

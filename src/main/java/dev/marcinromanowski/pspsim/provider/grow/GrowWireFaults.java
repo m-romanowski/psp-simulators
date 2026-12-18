@@ -12,9 +12,10 @@ final class GrowWireFaults {
       new ProviderWireRoutes(GrowLightApi.GROW, List.of(API, GrowHostedPage.PATH));
 
   static final String WHAT_THIS_CONTRACT_PUBLISHES_INSTEAD =
-      "one rule about its statuses and one error row that is itself a status. The rule is that"
-          + " every answer on POST /api/light/server/1.0/<name> is HTTP 200, with the outcome in"
-          + " the body as status 0 beside an err object. The row is 403 Forbidden, which belongs"
+      "one pattern in its examples about statuses and one error row that is itself a status."
+          + " The pattern is that every saved answer on POST /api/light/server/1.0/<name>, errors"
+          + " included, is HTTP 200, with the outcome in the body as status 0 beside an err"
+          + " object. The row is 403 Forbidden, which belongs"
           + " to the x-api-key endpoints. Neither covers an address grow does not serve, a method"
           + " one of its addresses does not answer, or a failure inside the gateway: no code in"
           + " the published error table names any of the three, and 170 transaction does not"

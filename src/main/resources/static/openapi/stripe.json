@@ -3,7 +3,7 @@
   "info": {
     "title": "PSP simulator provider stripe",
     "version": "1.4.0",
-    "description": "Provider stripe answers this simulator's imitation of its vendor's own wire format, assembled by hand and described by no record of this build, so every body below is published untyped rather than published as a shape nothing could check. doc/stripe.md describes the shapes it really answers."
+    "description": "Provider stripe answers this simulator's imitation of its vendor's own wire format, assembled by hand and described by no record of this build, so every body below is published untyped rather than published as a shape nothing could check. doc/providers/stripe/README.md describes the shapes it really answers."
   },
   "servers": [
     {
@@ -24,10 +24,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -40,10 +40,10 @@
     "/v1/customers": {
       "post": {
         "operationId": "createCustomer",
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -52,7 +52,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -75,10 +75,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -99,10 +99,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -123,10 +123,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -135,7 +135,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -158,10 +158,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -174,10 +174,10 @@
     "/v1/ephemeral_keys": {
       "post": {
         "operationId": "createEphemeralKey",
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -186,7 +186,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -199,10 +199,10 @@
     "/v1/payment_intents": {
       "post": {
         "operationId": "createPaymentIntent",
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -211,7 +211,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -234,10 +234,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -260,10 +260,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -272,7 +272,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -295,10 +295,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -307,7 +307,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -330,10 +330,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -342,7 +342,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -355,10 +355,10 @@
     "/v1/payment_methods": {
       "get": {
         "operationId": "listPaymentMethods",
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -369,10 +369,10 @@
       },
       "post": {
         "operationId": "createPaymentMethod",
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -381,7 +381,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -404,10 +404,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -430,10 +430,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -442,7 +442,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -455,10 +455,10 @@
     "/v1/refunds": {
       "post": {
         "operationId": "createRefund",
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -467,7 +467,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -480,10 +480,10 @@
     "/v1/setup_intents": {
       "post": {
         "operationId": "createSetupIntent",
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -492,7 +492,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }
@@ -515,10 +515,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -541,10 +541,10 @@
             }
           }
         ],
-        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/stripe.md.",
+        "description": "provider stripe answers this route in its own wire format, which no record of this build describes, so no schema is published for it here. Its shape is specified in doc/providers/stripe/README.md.",
         "responses": {
           "default": {
-            "description": "the body provider stripe answers, specified in doc/stripe.md",
+            "description": "the body provider stripe answers, specified in doc/providers/stripe/README.md",
             "content": {
               "*/*": {
                 "schema": { }
@@ -553,7 +553,7 @@
           }
         },
         "requestBody": {
-          "description": "provider stripe reads this body in its own wire format, specified in doc/stripe.md",
+          "description": "provider stripe reads this body in its own wire format, specified in doc/providers/stripe/README.md",
           "content": {
             "*/*": {
               "schema": { }

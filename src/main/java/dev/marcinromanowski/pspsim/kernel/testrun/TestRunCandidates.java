@@ -11,7 +11,8 @@ public record TestRunCandidates(
   public TestRunCandidates {
     if (!rule.producesCandidates()) {
       throw new IllegalArgumentException(
-          "rule must be one of the candidate-producing rules of doc/README.md, not " + rule.name());
+          "rule must be one of the candidate-producing rules of doc/core/test-runs.md, not "
+              + rule.name());
     }
     if (!evaluated && !testRunIds.isEmpty()) {
       throw new IllegalArgumentException(
